@@ -276,6 +276,17 @@ test("pickFlashLiftOffTarget prefers Medium, falling back to Low", () => {
   assert.equal(pickFlashLiftOffTarget("Low", ["Low"]), null);
 });
 
+test("flash targets require a reported value that can be restored", () => {
+  for (const baseline of [0, -1, 0.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+    assert.equal(pickFlashDpiTarget(baseline, [baseline, 800]), null);
+    assert.equal(pickFlashPollRateTarget(baseline, [baseline, 500]), null);
+  }
+  assert.equal(pickFlashDpiTarget(3600, [800, 1600]), null);
+  assert.equal(pickFlashPollRateTarget(1000, [125, 500]), null);
+  assert.equal(pickFlashDpiTarget(3600, [800, 3600]), 800);
+  assert.equal(pickFlashPollRateTarget(1000, [125, 500, 1000]), 500);
+});
+
 test("flashWriteResult scores the round-trip legs — DPI, poll rate, lift-off", () => {
   const pass = flashWriteResult({
     roundTrips: [

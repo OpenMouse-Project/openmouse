@@ -160,6 +160,7 @@ export function traitsFor(status: MouseStatus | null): DriverTraits {
   return {
     ...traits,
     advancedSection: traits.advancedSection || egg || ui?.showAdvancedSection === true,
+    debounce: traits.debounce || (family === "attackshark" && status.debounceMs != null),
     signal: traits.signal && ui?.hideSignalCard !== true,
     sleep: traits.sleep && ui?.hideSleepCard !== true,
     eggControls: egg,

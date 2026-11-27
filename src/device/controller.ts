@@ -6879,6 +6879,19 @@ export function toggleSleep(enabled: boolean): void {
   applyPulsarValue("sleep", enabled ? lastSleepSeconds : WLMOUSE_SLEEP_NEVER);
 }
 
+export function applyDeepSleep(minutes: number): void {
+  if (latestDeviceStatus?.deepSleepMinutes == null) return;
+  const label = `${st("x11.deepSleep")} ${sleepLabel(minutes * 60, interfacePreferences.locale)}`;
+  stageChange({
+    key: "deep-sleep",
+    label,
+    command: label,
+    progress: label,
+    preview: (status) => { status.deepSleepMinutes = minutes; },
+    apply: () => callClientMethod("setDeepSleepTimeout", label, minutes),
+  });
+}
+
 export function applyKeychronDynamicDpi(value: NonNullable<NonNullable<MouseStatus["keychronMouse"]>["dynamicDpi"]>): void {
   if (!latestDeviceStatus?.keychronMouse?.dynamicDpi) return;
   const next = structuredClone(value);
@@ -6913,6 +6926,56 @@ export async function refreshKeychronReceiver(): Promise<void> {
     if (activeSettingsClient() === client && activeDevice === device) toastForError("Receiver", error);
   }
   finally { refreshInProgress = false; }
+}
+
+export async function loadX11Settings(): Promise<boolean> {
+  const client = activeSettingsClient();
+  if (!client || !("readX11Configuration" in client) || !latestDeviceStatus?.ui?.x11ConfigurationAvailable
+    || settingInProgress || activationInProgress || hasPendingChanges() || gameProfileDraft) return false;
+  const device = activeDevice;
+  const label = st("x11.loadSettings");
+  const stillActive = (): boolean => activeSettingsClient() === client && activeDevice === device;
+  const load = async (): Promise<boolean> => {
+    const deadline = Date.now() + REFRESH_WAIT_TIMEOUT_MS;
+    while (refreshInProgress && stillActive() && Date.now() <= deadline) await wait(25);
+    if (!stillActive() || refreshInProgress || settingInProgress || activationInProgress
+      || hasPendingChanges() || gameProfileDraft) return false;
+    refreshInProgress = true;
+    settingInProgress = true;
+    setReadStatus(label);
+    emit();
+    try {
+      const status = await client.readX11Configuration();
+      if (!stillActive()) return false;
+      applyStatus(status);
+      return true;
+    } catch (error) {
+      if (stillActive()) {
+        // Earlier reports in a stopped scan can still contain valid settings.
+        const partial = await client.readStatus().catch(() => null);
+        if (stillActive()) {
+          if (partial) applyStatus(partial);
+          toastForError(label, error);
+        }
+      }
+      return false;
+    } finally {
+      refreshInProgress = false;
+      settingInProgress = false;
+      emit();
+    }
+  };
+  try {
+    if (!navigator.locks) return await load();
+    return await navigator.locks.request("openmouse.x11-settings", { ifAvailable: true }, async (lock) => {
+      if (lock) return load();
+      if (stillActive()) setReadStatus(st("ctl.waitRefresh"));
+      return false;
+    });
+  } catch (error) {
+    if (stillActive()) toastForError(label, error);
+    return false;
+  }
 }
 
 export function applyKeychronReceiverLighting(value: MouseLighting): void {
@@ -8057,6 +8120,47 @@ export function applyIncottMacro(button: string, macro: IncottMacro, onApplied?:
  */
 export function incottMacroDeviceKey(): string | null {
   return activeDevice ? receiverKey(activeDevice) : null;
+}
+
+export function applyX11Macro(
+  button: string,
+  name: string,
+  events: readonly { usage: number; down: boolean; delayMs: number }[],
+  playback: number,
+  repeats: number,
+): void {
+  if (!latestDeviceStatus?.ui?.x11MacroBindings || !activeDevice || gameProfileDraft) return;
+  const device = activeDevice;
+  const steps = events.map((event) => ({ ...event }));
+  const label = `${displayText(interfacePreferences.locale, button)} → ${name}`;
+  stageChange({
+    key: `button-${button}`,
+    label,
+    command: label,
+    progress: label,
+    preview: (status) => { if (status.buttonMappings) status.buttonMappings[button] = "Macro"; },
+    apply: async () => {
+      if (activeDevice !== device) throw new Error(st("ctl.gone"));
+      await requireClientMethod("assignX11Macro", "the X11 macro").assignX11Macro(button, steps, playback, repeats, name);
+    },
+  }, { force: true });
+}
+
+export function applyX11Shortcut(button: string, modifiers: number, usage: number, shortcut: string): void {
+  if (!latestDeviceStatus?.ui?.x11MacroBindings || !activeDevice || gameProfileDraft) return;
+  const device = activeDevice;
+  const label = `${button}: ${shortcut}`;
+  stageChange({
+    key: `button-${button}`,
+    label,
+    command: label,
+    progress: label,
+    preview: (status) => { if (status.buttonMappings) status.buttonMappings[button] = shortcut; },
+    apply: async () => {
+      if (activeDevice !== device) throw new Error(st("ctl.gone"));
+      await requireClientMethod("setX11KeyboardShortcut", "the X11 keyboard shortcut").setX11KeyboardShortcut(button, modifiers, usage);
+    },
+  });
 }
 
 /**

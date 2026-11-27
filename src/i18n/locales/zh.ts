@@ -3,6 +3,13 @@ import { WOOTING_UI_STRINGS } from "./wooting-ui.ts";
 import { VENDOR_KEYBOARD_UI_STRINGS } from "./vendor-keyboard-ui.ts";
 
 export const zh: Record<I18nKey, string> = {
+  "x11.macroAssign": "分配到按键",
+  "x11.macroRecording": "按下键盘键或鼠标键。按 Esc 停止录制。",
+  "x11.macroCapacity": "已使用 {n}/{max} 个动作单元。超过 1270 毫秒的延迟会占用两个单元。",
+  "x11.macroBalance": "每次按下都需要有对应的释放。请检查步骤顺序。",
+  "x11.macroStorage": "无法更新此浏览器中的宏库。",
+  "x11.loadSettings": "读取 X11 设置",
+  "x11.deepSleep": "深度休眠",
   "receiver.assign": "分配操作",
   "receiver.search": "搜索操作",
   "receiver.all": "全部",

@@ -3,6 +3,13 @@ import { WOOTING_UI_STRINGS } from "./wooting-ui.ts";
 import { VENDOR_KEYBOARD_UI_STRINGS } from "./vendor-keyboard-ui.ts";
 
 export const de: Record<I18nKey, string> = {
+  "x11.macroAssign": "Taste zuweisen",
+  "x11.macroRecording": "Drücke Tasten oder Maustasten. Drücke Esc zum Beenden.",
+  "x11.macroCapacity": "{n} von {max} Aktionseinheiten belegt. Verzögerungen über 1270 ms belegen zwei.",
+  "x11.macroBalance": "Für jeden Tastendruck muss es ein Loslassen geben. Prüfe die Reihenfolge der Schritte.",
+  "x11.macroStorage": "Die Makrobibliothek konnte in diesem Browser nicht aktualisiert werden.",
+  "x11.loadSettings": "X11-Einstellungen laden",
+  "x11.deepSleep": "Tiefschlaf",
   "receiver.assign": "Aktion zuweisen",
   "receiver.search": "Aktionen suchen",
   "receiver.all": "Alle",

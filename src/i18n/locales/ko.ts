@@ -3,6 +3,13 @@ import { WOOTING_UI_STRINGS } from "./wooting-ui.ts";
 import { VENDOR_KEYBOARD_UI_STRINGS } from "./vendor-keyboard-ui.ts";
 
 export const ko: Record<I18nKey, string> = {
+  "x11.macroAssign": "버튼에 할당",
+  "x11.macroRecording": "키나 마우스 버튼을 누르세요. Esc 키를 누르면 중지됩니다.",
+  "x11.macroCapacity": "동작 단위 {max}개 중 {n}개 사용 중입니다. 1,270ms를 초과하는 지연은 두 단위를 사용합니다.",
+  "x11.macroBalance": "누름마다 짝이 맞는 뗌 동작이 필요합니다. 단계 순서를 확인하세요.",
+  "x11.macroStorage": "이 브라우저의 매크로 라이브러리를 업데이트하지 못했습니다.",
+  "x11.loadSettings": "X11 설정 불러오기",
+  "x11.deepSleep": "깊은 절전",
   "receiver.assign": "동작 지정",
   "receiver.search": "동작 검색",
   "receiver.all": "전체",

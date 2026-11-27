@@ -329,12 +329,12 @@ export function verdictFor(run: { results: HardwareTestResult[]; incomplete: boo
  * smallest available value. Returns null when there is nothing to write.
  */
 export function pickFlashDpiTarget(current: number | null, options: readonly number[]): number | null {
-  if (current === null || options.length === 0) return null;
+  if (!isFlashBaseline(current) || !options.includes(current)) return null;
   const candidates = [800, 1600, 2400, 3200, current * 2, Math.round(current / 2)];
   for (const candidate of candidates) {
     if (candidate !== current && candidate > 0 && candidate <= MAX_PLAUSIBLE_DPI && options.includes(candidate)) return candidate;
   }
-  const alternate = options.find((option) => option !== current);
+  const alternate = options.find((option) => option !== current && isFlashBaseline(option) && option <= MAX_PLAUSIBLE_DPI);
   return alternate ?? null;
 }
 
@@ -345,13 +345,17 @@ export function pickFlashDpiTarget(current: number | null, options: readonly num
  * value. Returns null when there is nothing to write.
  */
 export function pickFlashPollRateTarget(current: number | null, options: readonly number[]): number | null {
-  if (current === null || options.length === 0) return null;
+  if (!isFlashBaseline(current) || !options.includes(current)) return null;
   const candidates = [current * 2, Math.round(current / 2), 125, 250, 500, 1000, 2000, 4000, 8000];
   for (const candidate of candidates) {
     if (candidate !== current && candidate > 0 && options.includes(candidate)) return candidate;
   }
-  const alternate = options.find((option) => option !== current);
+  const alternate = options.find((option) => option !== current && isFlashBaseline(option));
   return alternate ?? null;
+}
+
+export function isFlashBaseline(value: number | null): value is number {
+  return value !== null && Number.isInteger(value) && value > 0;
 }
 
 /**

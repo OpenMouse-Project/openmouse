@@ -3,6 +3,13 @@ import { WOOTING_UI_STRINGS } from "./wooting-ui.ts";
 import { VENDOR_KEYBOARD_UI_STRINGS } from "./vendor-keyboard-ui.ts";
 
 export const fr: Record<I18nKey, string> = {
+  "x11.macroAssign": "Attribuer au bouton",
+  "x11.macroRecording": "Appuyez sur des touches ou des boutons de souris. Appuyez sur Échap pour arrêter.",
+  "x11.macroCapacity": "{n} unités d’action utilisées sur {max}. Les délais de plus de 1 270 ms en utilisent deux.",
+  "x11.macroBalance": "Chaque pression doit avoir un relâchement correspondant. Vérifiez l’ordre des étapes.",
+  "x11.macroStorage": "Impossible de mettre à jour la bibliothèque de macros dans ce navigateur.",
+  "x11.loadSettings": "Charger les réglages de la X11",
+  "x11.deepSleep": "Veille profonde",
   "receiver.assign": "Attribuer une action",
   "receiver.search": "Rechercher des actions",
   "receiver.all": "Tout",

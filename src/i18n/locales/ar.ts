@@ -3,6 +3,13 @@ import { WOOTING_UI_STRINGS } from "./wooting-ui.ts";
 import { VENDOR_KEYBOARD_UI_STRINGS } from "./vendor-keyboard-ui.ts";
 
 export const ar: Record<I18nKey, string> = {
+  "x11.macroAssign": "تعيين للزر",
+  "x11.macroRecording": "اضغط مفاتيح أو أزرار الماوس. اضغط Esc للإيقاف.",
+  "x11.macroCapacity": "تم استخدام {n} من {max} وحدات إجراء. التأخير الذي يتجاوز 1270 مللي ثانية يستخدم وحدتين.",
+  "x11.macroBalance": "تحتاج كل ضغطة إلى إفلات مطابق. تحقق من ترتيب الخطوات.",
+  "x11.macroStorage": "تعذر تحديث مكتبة وحدات الماكرو في هذا المتصفح.",
+  "x11.loadSettings": "تحميل إعدادات X11",
+  "x11.deepSleep": "السكون العميق",
   "receiver.assign": "تعيين إجراء",
   "receiver.search": "البحث عن إجراءات",
   "receiver.all": "الكل",

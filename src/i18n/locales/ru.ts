@@ -3,6 +3,13 @@ import { WOOTING_UI_STRINGS } from "./wooting-ui.ts";
 import { VENDOR_KEYBOARD_UI_STRINGS } from "./vendor-keyboard-ui.ts";
 
 export const ru: Record<I18nKey, string> = {
+  "x11.macroAssign": "Назначить кнопке",
+  "x11.macroRecording": "Нажимайте клавиши или кнопки мыши. Нажмите Esc для остановки.",
+  "x11.macroCapacity": "Использовано {n} из {max} единиц действия. Задержки более 1270 мс занимают две единицы.",
+  "x11.macroBalance": "Каждому нажатию должно соответствовать отпускание. Проверьте порядок шагов.",
+  "x11.macroStorage": "Не удалось обновить библиотеку макросов в этом браузере.",
+  "x11.loadSettings": "Загрузить настройки X11",
+  "x11.deepSleep": "Глубокий сон",
   "receiver.assign": "Назначить действие",
   "receiver.search": "Поиск действий",
   "receiver.all": "Все",

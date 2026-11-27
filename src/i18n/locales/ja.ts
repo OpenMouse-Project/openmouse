@@ -3,6 +3,13 @@ import { WOOTING_UI_STRINGS } from "./wooting-ui.ts";
 import { VENDOR_KEYBOARD_UI_STRINGS } from "./vendor-keyboard-ui.ts";
 
 export const ja: Record<I18nKey, string> = {
+  "x11.macroAssign": "ボタンに割り当てる",
+  "x11.macroRecording": "キーやマウスボタンを押します。Esc キーで終了します。",
+  "x11.macroCapacity": "{max} アクション単位のうち {n} を使用中です。1,270 ms を超える遅延は 2 単位を使います。",
+  "x11.macroBalance": "押す操作ごとに対応する解放操作が必要です。手順の順序を確認してください。",
+  "x11.macroStorage": "このブラウザーのマクロライブラリを更新できませんでした。",
+  "x11.loadSettings": "X11 の設定を読み込む",
+  "x11.deepSleep": "ディープスリープ",
   "receiver.assign": "操作を割り当て",
   "receiver.search": "操作を検索",
   "receiver.all": "すべて",

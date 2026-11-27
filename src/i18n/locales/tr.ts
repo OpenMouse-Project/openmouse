@@ -3,6 +3,13 @@ import { WOOTING_UI_STRINGS } from "./wooting-ui.ts";
 import { VENDOR_KEYBOARD_UI_STRINGS } from "./vendor-keyboard-ui.ts";
 
 export const tr: Record<I18nKey, string> = {
+  "x11.macroAssign": "Düğmeye ata",
+  "x11.macroRecording": "Klavye tuşlarına veya fare düğmelerine basın. Durdurmak için Esc tuşuna basın.",
+  "x11.macroCapacity": "{max} işlem biriminin {n} tanesi kullanıldı. 1270 ms üzerindeki gecikmeler iki birim kullanır.",
+  "x11.macroBalance": "Her basışın karşılık gelen bir bırakma adımı olmalıdır. Adımların sırasını kontrol edin.",
+  "x11.macroStorage": "Bu tarayıcıdaki makro kitaplığı güncellenemedi.",
+  "x11.loadSettings": "X11 ayarlarını yükle",
+  "x11.deepSleep": "Derin uyku",
   "receiver.assign": "Bir eylem ata",
   "receiver.search": "Eylem ara",
   "receiver.all": "Tümü",

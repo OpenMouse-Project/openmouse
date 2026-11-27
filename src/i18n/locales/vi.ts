@@ -3,6 +3,13 @@ import { WOOTING_UI_STRINGS } from "./wooting-ui.ts";
 import { VENDOR_KEYBOARD_UI_STRINGS } from "./vendor-keyboard-ui.ts";
 
 export const vi: Record<I18nKey, string> = {
+  "x11.macroAssign": "Gán cho nút",
+  "x11.macroRecording": "Nhấn phím hoặc nút chuột. Nhấn Esc để dừng.",
+  "x11.macroCapacity": "Đã dùng {n} trên {max} đơn vị thao tác. Độ trễ trên 1270 ms dùng hai đơn vị.",
+  "x11.macroBalance": "Mỗi lần nhấn phải có thao tác nhả tương ứng. Hãy kiểm tra thứ tự các bước.",
+  "x11.macroStorage": "Không thể cập nhật thư viện macro trong trình duyệt này.",
+  "x11.loadSettings": "Tải cài đặt X11",
+  "x11.deepSleep": "Ngủ sâu",
   "receiver.assign": "Gán thao tác",
   "receiver.search": "Tìm thao tác",
   "receiver.all": "Tất cả",

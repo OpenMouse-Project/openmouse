@@ -11,6 +11,7 @@ import {
   deviceInfoFromSnapshot,
   flashWriteResult,
   formatHexId,
+  isFlashBaseline,
   pickFlashDpiTarget,
   pickFlashLiftOffTarget,
   pickFlashPollRateTarget,
@@ -110,21 +111,40 @@ export function HardwareTestPage({ snapshot }: { snapshot: ControlSnapshot }): R
     track("hardware_test_started");
 
     void (async () => {
-      let info = deviceInfoFromSnapshot(control.getSnapshot());
+      const startSnapshot = control.getSnapshot();
+      const device = control.getActiveDevice();
+      const sameDevice = (): boolean => control.getActiveDevice() === device;
+      const needsX11Read = startSnapshot.status?.ui?.x11ConfigurationAvailable === true;
+      let x11SettingsRead = false;
+      let info = deviceInfoFromSnapshot(startSnapshot);
       const results: HardwareTestResult[] = [];
       let aborted = false;
       const startedAt = performance.now();
-
-      // Background descriptor lookup (feed the control-interface check detail)
-      // — no stage of its own, it is not user-visible work.
-      const interfaces = await hidInterfacesSummary(info.vendorId, info.productId);
-      if (interfaces) info = { ...info, collectionsSummary: interfaces };
 
       // "Test started" — the opening beat of the run.
       const startedStage = addStage({ kind: "start", label: t(locale, "hw.testStarted") });
       await sleep(340);
       updateStage(startedStage, { state: "pass" });
       await sleep(140);
+
+      if (needsX11Read && !cancelRef.current && sameDevice()) {
+        const label = t(locale, "x11.loadSettings");
+        const id = addStage({ kind: "check", label });
+        x11SettingsRead = await control.loadX11Settings();
+        if (sameDevice()) info = deviceInfoFromSnapshot(control.getSnapshot());
+        const check: HardwareTestResult = {
+          key: "x11Configuration",
+          label,
+          status: x11SettingsRead ? "pass" : "fail",
+          detail: x11SettingsRead ? null : "Could not finish reading the X11 settings.",
+        };
+        results.push(check);
+        updateStage(id, { state: check.status, detail: check.detail });
+      }
+
+      // Include the control-interface descriptor in the report.
+      const interfaces = await hidInterfacesSummary(info.vendorId, info.productId);
+      if (interfaces) info = { ...info, collectionsSummary: interfaces };
 
       const runCheckStage = async (check: HardwareTestResult): Promise<void> => {
         if (cancelRef.current) {
@@ -231,7 +251,6 @@ export function HardwareTestPage({ snapshot }: { snapshot: ControlSnapshot }): R
           setting: string;
           current: string;
           target: string;
-          note: string;
           currentRaw: unknown;
           targetRaw: unknown;
           stageTarget: () => boolean;
@@ -243,30 +262,29 @@ export function HardwareTestPage({ snapshot }: { snapshot: ControlSnapshot }): R
             aborted = true;
             return { setting: leg.setting, current: leg.current, target: leg.target, status: "skip", detail: "stopped by user." };
           }
+          const live = control.getSnapshot();
+          if (!sameDevice() || live.settingsPending || live.gameProfileDraft || live.settingInProgress) {
+            return { setting: leg.setting, current: leg.current, target: leg.target, status: "skip", detail: "The device or its pending settings changed during the test." };
+          }
+          if (leg.read() !== leg.currentRaw) {
+            return { setting: leg.setting, current: leg.current, target: leg.target, status: "skip", detail: "The original value changed during the test." };
+          }
           if (!leg.stageTarget()) {
             return { setting: leg.setting, current: leg.current, target: leg.target, status: "fail", detail: "the write was rejected by the driver." };
           }
-          let written = false;
-          try {
-            await control.flashPendingChanges();
-            written = true;
-          } catch {
-            written = false;
+          const written = await control.flashPendingChanges().catch(() => "failed" as const);
+          if (written !== "written") {
+            return { setting: leg.setting, current: leg.current, target: leg.target, status: "fail", detail: "The test could not confirm the flash write." };
           }
-          if (!written) {
-            return { setting: leg.setting, current: leg.current, target: leg.target, status: "fail", detail: "the flash write was not executed." };
+          const targetRead = sameDevice() && leg.read() === leg.targetRaw;
+          const restore = sameDevice() && !control.getSnapshot().settingsPending && leg.stageRestore()
+            ? await control.flashPendingChanges().catch(() => "failed" as const)
+            : "stale";
+          if ((restore !== "written" && restore !== "unchanged") || !sameDevice() || leg.read() !== leg.currentRaw) {
+            return { setting: leg.setting, current: leg.current, target: leg.target, status: "fail", detail: `Could not confirm the restore to ${leg.current}.` };
           }
-          if (leg.read() !== leg.targetRaw) {
-            return { setting: leg.setting, current: leg.current, target: leg.target, status: "fail", detail: `wrote ${leg.target} but read back something else — the write did not stick.` };
-          }
-          try {
-            leg.stageRestore();
-            await control.flashPendingChanges();
-            if (leg.read() !== leg.currentRaw) {
-              return { setting: leg.setting, current: leg.current, target: leg.target, status: "fail", detail: `restore to ${leg.current} failed after reading back ${leg.target} — device settings may have changed.` };
-            }
-          } catch {
-            return { setting: leg.setting, current: leg.current, target: leg.target, status: "fail", detail: `restore to ${leg.current} failed after reading back ${leg.target} — device settings may have changed.` };
+          if (!targetRead) {
+            return { setting: leg.setting, current: leg.current, target: leg.target, status: "fail", detail: `The test did not read back ${leg.target}. The original value was restored.` };
           }
           return { setting: leg.setting, current: leg.current, target: leg.target, status: "pass", detail: `wrote ${leg.target} → read back → restored ${leg.current}` };
         };
@@ -276,30 +294,31 @@ export function HardwareTestPage({ snapshot }: { snapshot: ControlSnapshot }): R
           aborted = true;
           flashResult = flashWriteResult({ skipped: true, skippedReason: "stopped by user." });
         } else {
-          const legLive = control.getSnapshot();
-          const legInfo = deviceInfoFromSnapshot(legLive);
-          const live = legInfo.present ? legLive : control.getSnapshot();
-          if (!live.status) {
+          const live = control.getSnapshot();
+          if (!sameDevice()) {
+            flashResult = flashWriteResult({ skipped: true, skippedReason: "the selected device changed during the test." });
+          } else if (needsX11Read && !x11SettingsRead) {
+            flashResult = flashWriteResult({ skipped: true, skippedReason: "could not read the original X11 settings." });
+          } else if (!live.status) {
             flashResult = flashWriteResult({ skipped: true, skippedReason: "no live device status — cannot round-trip a write." });
-          } else if (live.settingsPending) {
+          } else if (live.settingsPending || live.gameProfileDraft) {
             flashResult = flashWriteResult({ skipped: true, skippedReason: "you have staged, unapplied changes — apply or revert them first." });
           } else {
             const legs: FlashSettingRoundTrip[] = [];
 
             // Setting 1: DPI — round-trip (write → read-back → restore).
             const dpiCurrent = live.status.dpi;
-            if (dpiCurrent === null) {
+            if (!isFlashBaseline(dpiCurrent)) {
               legs.push({ setting: "DPI", current: "—", target: "—", status: "skip", detail: "no DPI value is reported on this device." });
             } else {
               const dpiTarget = pickFlashDpiTarget(dpiCurrent, live.dpiOptions);
               if (dpiTarget === null) {
-                legs.push({ setting: "DPI", current: `${dpiCurrent.toLocaleString()} DPI`, target: "—", status: "skip", detail: "no alternate DPI value is writable on this device." });
+                legs.push({ setting: "DPI", current: `${dpiCurrent.toLocaleString()} DPI`, target: "—", status: "skip", detail: "no alternate DPI can be written and safely restored." });
               } else {
                 legs.push(await runFlashLeg({
                   setting: "DPI",
                   current: `${dpiCurrent.toLocaleString()} DPI`,
                   target: `${dpiTarget.toLocaleString()} DPI`,
-                  note: "your pointer speed changes briefly",
                   currentRaw: dpiCurrent,
                   targetRaw: dpiTarget,
                   stageTarget: () => control.applyDpiValue(dpiTarget),
@@ -311,18 +330,17 @@ export function HardwareTestPage({ snapshot }: { snapshot: ControlSnapshot }): R
 
             // Setting 2: Polling rate — round-trip.
             const rateCurrent = live.status.pollingRateHz;
-            if (rateCurrent === null) {
+            if (!isFlashBaseline(rateCurrent)) {
               legs.push({ setting: "Poll rate", current: "—", target: "—", status: "skip", detail: "no polling rate is reported on this device." });
             } else {
               const rateTarget = pickFlashPollRateTarget(rateCurrent, live.status.supportedPollingRates ?? control.RATE_STEPS_HZ);
               if (rateTarget === null) {
-                legs.push({ setting: "Poll rate", current: `${rateCurrent.toLocaleString()} Hz`, target: "—", status: "skip", detail: "no alternate polling rate is writable on this device." });
+                legs.push({ setting: "Poll rate", current: `${rateCurrent.toLocaleString()} Hz`, target: "—", status: "skip", detail: "no alternate polling rate can be written and safely restored." });
               } else {
                 legs.push(await runFlashLeg({
                   setting: "Poll rate",
                   current: `${rateCurrent.toLocaleString()} Hz`,
                   target: `${rateTarget.toLocaleString()} Hz`,
-                  note: "the reporting rate changes briefly",
                   currentRaw: rateCurrent,
                   targetRaw: rateTarget,
                   stageTarget: () => { control.applyPollingRate(rateTarget); return true; },
@@ -345,7 +363,6 @@ export function HardwareTestPage({ snapshot }: { snapshot: ControlSnapshot }): R
                   setting: "Lift-off",
                   current: lodCurrent,
                   target: lodTarget,
-                  note: "the sensor lift height changes briefly",
                   currentRaw: lodCurrent,
                   targetRaw: lodTarget,
                   stageTarget: () => { control.applyLiftOffDistance(lodTarget); return true; },
