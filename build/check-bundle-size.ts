@@ -81,7 +81,7 @@ export const BUDGET_BYTES: Record<string, number> = {
   // MAIN_CHUNK_BUDGET_BYTES.
   ".css": 188_000,
   // LIGHTSYNC zone editing, inactivity controls and their translations bring
-  // the integrated build with shared LIGHTSPEED support to 4,608,797 bytes.
+  // the integrated build with shared LIGHTSPEED support to 4,609,301 bytes.
   ".js": 4_610_000,
 };
 
