@@ -1666,7 +1666,7 @@ export const ar: Record<I18nKey, string> = {
   "kb.logitechEffectActive": "الاستخدام النشط",
   "kb.logitechInactivity": "الإضاءة عند الخمول",
   "kb.logitechDimAfter": "التعتيم بعد الخمول (ثوانٍ)",
-  "kb.logitechLightsOffAfter": "إطفاء الإضاءة بعد التعتيم (ثوانٍ)",
+  "kb.logitechLightsOffAfter": "إطفاء الإضاءة عند الخمول (ثوانٍ)",
   "kb.logitechNever": "أبدًا",
   "kb.logitechTimerHint": "اترك خانة المؤقت فارغة لتعطيله.",
   "kb.logitechPerformanceReadFailed": "تعذّرت قراءة بعض إعدادات الأداء. حدّث البيانات من لوحة المفاتيح للمحاولة مجددًا.",

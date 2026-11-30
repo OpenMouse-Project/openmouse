@@ -1668,7 +1668,7 @@ export const ja: Record<I18nKey, string> = {
   "kb.logitechEffectActive": "使用中",
   "kb.logitechInactivity": "待機中の照明",
   "kb.logitechDimAfter": "操作がないときに暗くするまで（秒）",
-  "kb.logitechLightsOffAfter": "暗くしてから消灯するまで（秒）",
+  "kb.logitechLightsOffAfter": "無操作時に消灯するまで（秒）",
   "kb.logitechNever": "なし",
   "kb.logitechTimerHint": "タイマーを無効にするには空欄にします。",
   "kb.logitechPerformanceReadFailed": "一部のパフォーマンス設定を読み取れませんでした。キーボードから再取得して、もう一度お試しください。",

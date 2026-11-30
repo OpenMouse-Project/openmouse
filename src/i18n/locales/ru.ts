@@ -1668,7 +1668,7 @@ export const ru: Record<I18nKey, string> = {
   "kb.logitechEffectActive": "Активном использовании",
   "kb.logitechInactivity": "Подсветка в простое",
   "kb.logitechDimAfter": "Приглушить после простоя (секунды)",
-  "kb.logitechLightsOffAfter": "Выключить после приглушения (секунды)",
+  "kb.logitechLightsOffAfter": "Выключить подсветку при бездействии (секунды)",
   "kb.logitechNever": "Никогда",
   "kb.logitechTimerHint": "Оставьте поле таймера пустым, чтобы отключить его.",
   "kb.logitechPerformanceReadFailed": "Не удалось прочитать некоторые настройки производительности. Обновите данные с клавиатуры и повторите попытку.",

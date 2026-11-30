@@ -1668,7 +1668,7 @@ export const pt: Record<I18nKey, string> = {
   "kb.logitechEffectActive": "Utilização ativa",
   "kb.logitechInactivity": "Iluminação em repouso",
   "kb.logitechDimAfter": "Reduzir após inatividade (segundos)",
-  "kb.logitechLightsOffAfter": "Apagar após reduzir o brilho (segundos)",
+  "kb.logitechLightsOffAfter": "Apagar as luzes por inatividade (segundos)",
   "kb.logitechNever": "Nunca",
   "kb.logitechTimerHint": "Deixe um temporizador em branco para o desativar.",
   "kb.logitechPerformanceReadFailed": "Não foi possível ler algumas definições de desempenho. Atualize os dados do teclado para tentar novamente.",

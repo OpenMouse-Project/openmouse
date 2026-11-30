@@ -1696,7 +1696,7 @@ export const de: Record<I18nKey, string> = {
   "kb.logitechEffectActive": "Aktiver Nutzung",
   "kb.logitechInactivity": "Beleuchtung bei Inaktivität",
   "kb.logitechDimAfter": "Nach Inaktivität dimmen (Sekunden)",
-  "kb.logitechLightsOffAfter": "Nach dem Dimmen ausschalten (Sekunden)",
+  "kb.logitechLightsOffAfter": "Bei Inaktivität ausschalten (Sekunden)",
   "kb.logitechNever": "Nie",
   "kb.logitechTimerHint": "Lass einen Timer leer, um ihn zu deaktivieren.",
   "kb.logitechPerformanceReadFailed": "Einige Leistungseinstellungen konnten nicht gelesen werden. Lade die Daten erneut von der Tastatur.",

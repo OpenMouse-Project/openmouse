@@ -1668,7 +1668,7 @@ export const ko: Record<I18nKey, string> = {
   "kb.logitechEffectActive": "사용 중",
   "kb.logitechInactivity": "대기 상태 조명",
   "kb.logitechDimAfter": "입력이 없을 때 밝기를 낮추기까지(초)",
-  "kb.logitechLightsOffAfter": "밝기를 낮춘 뒤 끄기까지(초)",
+  "kb.logitechLightsOffAfter": "입력이 없을 때 조명을 끄기까지(초)",
   "kb.logitechNever": "사용 안 함",
   "kb.logitechTimerHint": "타이머를 끄려면 값을 비워 두세요.",
   "kb.logitechPerformanceReadFailed": "일부 성능 설정을 읽지 못했습니다. 키보드에서 새로 고쳐 다시 시도하세요.",

@@ -1668,7 +1668,7 @@ export const fr: Record<I18nKey, string> = {
   "kb.logitechEffectActive": "Utilisation active",
   "kb.logitechInactivity": "Éclairage en veille",
   "kb.logitechDimAfter": "Atténuer après inactivité (secondes)",
-  "kb.logitechLightsOffAfter": "Éteindre après l’atténuation (secondes)",
+  "kb.logitechLightsOffAfter": "Éteindre les lumières en cas d’inactivité (secondes)",
   "kb.logitechNever": "Jamais",
   "kb.logitechTimerHint": "Laissez une durée vide pour la désactiver.",
   "kb.logitechPerformanceReadFailed": "Certains réglages de performances n’ont pas pu être lus. Actualisez les données du clavier pour réessayer.",

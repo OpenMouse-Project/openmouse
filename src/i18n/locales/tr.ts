@@ -1645,7 +1645,7 @@ export const tr: Record<I18nKey, string> = {
   "kb.logitechEffectActive": "Etkin kullanım",
   "kb.logitechInactivity": "Boşta aydınlatma",
   "kb.logitechDimAfter": "Hareketsizlik sonrası kısma (saniye)",
-  "kb.logitechLightsOffAfter": "Kıstıktan sonra ışıkları kapatma (saniye)",
+  "kb.logitechLightsOffAfter": "Boştayken ışıkları kapatma (saniye)",
   "kb.logitechNever": "Asla",
   "kb.logitechTimerHint": "Zamanlayıcıyı kapatmak için alanı boş bırakın.",
   "kb.logitechPerformanceReadFailed": "Bazı performans ayarları okunamadı. Tekrar denemek için klavyeden yenileyin.",

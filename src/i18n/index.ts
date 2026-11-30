@@ -1797,7 +1797,7 @@ const en = {
   "kb.logitechEffectActive": "Active use",
   "kb.logitechInactivity": "Inactivity lighting",
   "kb.logitechDimAfter": "Dim after inactivity (seconds)",
-  "kb.logitechLightsOffAfter": "Turn lights off after dimming (seconds)",
+  "kb.logitechLightsOffAfter": "Turn lights off on inactivity (seconds)",
   "kb.logitechNever": "Never",
   "kb.logitechTimerHint": "Leave a timer blank to disable it.",
   "kb.logitechPerformanceReadFailed": "Some performance settings could not be read. Refresh from the keyboard to try again.",

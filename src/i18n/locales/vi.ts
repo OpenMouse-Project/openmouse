@@ -1673,7 +1673,7 @@ export const vi: Record<I18nKey, string> = {
   "kb.logitechEffectActive": "Đang sử dụng",
   "kb.logitechInactivity": "Đèn khi không hoạt động",
   "kb.logitechDimAfter": "Giảm sáng sau thời gian chờ (giây)",
-  "kb.logitechLightsOffAfter": "Tắt đèn sau khi giảm sáng (giây)",
+  "kb.logitechLightsOffAfter": "Tắt đèn khi không hoạt động (giây)",
   "kb.logitechNever": "Không bao giờ",
   "kb.logitechTimerHint": "Để trống bộ hẹn giờ để tắt tính năng.",
   "kb.logitechPerformanceReadFailed": "Không thể đọc một số cài đặt hiệu suất. Hãy làm mới dữ liệu từ bàn phím để thử lại.",

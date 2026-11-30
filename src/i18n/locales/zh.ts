@@ -1668,7 +1668,7 @@ export const zh: Record<I18nKey, string> = {
   "kb.logitechEffectActive": "使用中",
   "kb.logitechInactivity": "空闲灯光",
   "kb.logitechDimAfter": "空闲后调暗（秒）",
-  "kb.logitechLightsOffAfter": "调暗后关闭灯光（秒）",
+  "kb.logitechLightsOffAfter": "无操作时关闭灯光（秒）",
   "kb.logitechNever": "从不",
   "kb.logitechTimerHint": "将计时器留空以停用。",
   "kb.logitechPerformanceReadFailed": "无法读取部分性能设置。请从键盘刷新数据后重试。",
