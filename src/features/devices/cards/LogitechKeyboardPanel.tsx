@@ -5,6 +5,7 @@ import * as control from "../../../device/controller";
 import { displayText, t } from "../../../i18n/index";
 import { Segmented, StepperSlider, SwitchRow } from "../../../shared/ui";
 import { logitechPerformanceControls } from "../workspace-tabs";
+import { LogitechClusterEffects, LogitechInactivity, LogitechZoneEditor } from "./LogitechLightingEditor";
 
 const MODES: readonly LogitechRgbMode[] = ["Off", "Static", "Cycling", "Wave", "Breathing single"];
 
@@ -94,5 +95,9 @@ export function LogitechKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot 
         <p className="setting-note">{t(locale, "kb.logitechColorNoReadback")}</p>
       </form> : null}
     </article> : null}
+    {tab === "lighting" && lighting?.zones.length && status ? <LogitechZoneEditor locale={locale} busy={busy} lighting={lighting}
+      mapped={[status.productId, ...status.modelIds].some(id => id === 0x40b6 || id === 0xc357 || id === 0xb38b)} /> : null}
+    {tab === "lighting" && lighting?.rgbZones.length ? <LogitechClusterEffects locale={locale} busy={busy} lighting={lighting} /> : null}
+    {tab === "lighting" && lighting?.timers ? <LogitechInactivity locale={locale} busy={busy} timers={lighting.timers} /> : null}
   </section>;
 }

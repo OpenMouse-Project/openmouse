@@ -457,3 +457,9 @@ aside.testing-note strong { display: none; }
 .receiver-assignment input { width: 100%; }
 :is(.receiver-button, .receiver-action-grid button, .receiver-key-grid button, .receiver-categories button)[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent); }
 :is(.receiver-button, .receiver-action-grid button, .receiver-key-grid button, .receiver-categories button):hover:not(:disabled) { border-color: var(--accent-line); color: var(--text-1); }
+
+.logitech-lighting-deck { display: grid; gap: 8px; }
+.logitech-lighting-row, .logitech-lighting-controls {
+  display: flex; flex-wrap: wrap; gap: 4px; align-items: center;
+}
+.logitech-lighting-row .keyboard-key { min-inline-size: 32px; min-block-size: 32px; }

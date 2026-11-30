@@ -87,3 +87,31 @@ test("Unadvertised RGB modes and unavailable analog state never write", async ()
   await assert.rejects(client.command({ kind: "logitechRapidTrigger", enabled: true }), /not available/);
   await assert.rejects(client.command({ kind: "logitechRgbEffect", mode: "Cycling" }), /not advertised/);
 });
+
+test("Lighting writes target the advertised cluster, addressable keys and firmware timers", async () => {
+  const client = new LogitechKeyboardClient(device);
+  const current = status();
+  const lighting = current.logitech?.lighting;
+  assert.ok(lighting);
+  const calls: unknown[][] = [];
+  const inner = driverOf(client);
+  inner.readStatus = async () => current;
+  for (const method of ["setRgbEffect", "setRgbTimers", "setZoneColors"]) {
+    inner[method] = async (...args: unknown[]) => { calls.push([method, ...args]); };
+  }
+  const effect = { kind: "logitechRgbEffect", mode: "Wave", cluster: 0, target: "idle" } as const;
+  const timers = { dimAfterSeconds: 30, offAfterDimSeconds: null };
+  await assert.rejects(client.command(effect), /did not report inactivity settings/);
+  await assert.rejects(client.command({ kind: "logitechRgbTimers", timers }), /did not report inactivity settings/);
+  lighting.timers = { dimAfterSeconds: 60, offAfterDimSeconds: 300 };
+  await assert.rejects(client.command({ ...effect, cluster: 1 }), /not advertised/);
+  await client.command(effect);
+  const colors = [{ zone: 2, red: 5, green: 10, blue: 20 }];
+  await client.command({ kind: "logitechZoneColors", colors });
+  await client.command({ kind: "logitechRgbTimers", timers });
+  assert.deepEqual(calls, [
+    ["setRgbEffect", "Wave", undefined, undefined, { cluster: 0, target: "idle" }],
+    ["setZoneColors", colors],
+    ["setRgbTimers", timers],
+  ]);
+});
