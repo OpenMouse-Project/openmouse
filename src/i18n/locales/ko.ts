@@ -1658,6 +1658,7 @@ export const ko: Record<I18nKey, string> = {
   "kb.readingTrigger": "키별 트리거 읽는 중…",
   "kb.applying": "적용 중…",
   "kb.readFailed": "키보드를 읽을 수 없습니다.",
+  "kb.logitechPerformanceReadFailed": "일부 성능 설정을 읽지 못했습니다. 키보드에서 새로 고쳐 다시 시도하세요.",
   "kb.connFailed": "키보드 연결 실패",
   "kb.connectedTo": "{name}에 연결됨",
   "kb.identityFirmware": "펌웨어",

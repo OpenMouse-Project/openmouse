@@ -1658,6 +1658,7 @@ export const pt: Record<I18nKey, string> = {
   "kb.readingTrigger": "Lendo gatilhos por tecla…",
   "kb.applying": "Aplicando…",
   "kb.readFailed": "Não foi possível ler o teclado.",
+  "kb.logitechPerformanceReadFailed": "Não foi possível ler algumas definições de desempenho. Atualize os dados do teclado para tentar novamente.",
   "kb.connFailed": "Falha ao conectar o teclado",
   "kb.connectedTo": "Conectado a {name}",
   "kb.identityFirmware": "Firmware",

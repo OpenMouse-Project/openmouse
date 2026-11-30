@@ -1787,6 +1787,7 @@ const en = {
   "kb.readingTrigger": "Reading per-key triggers…",
   "kb.applying": "Applying…",
   "kb.readFailed": "Unable to read the keyboard.",
+  "kb.logitechPerformanceReadFailed": "Some performance settings could not be read. Refresh from the keyboard to try again.",
   "kb.connFailed": "Keyboard connection failed",
   "kb.connectedTo": "Connected to {name}",
   "kb.identityFirmware": "Firmware",

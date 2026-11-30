@@ -1658,6 +1658,7 @@ export const ru: Record<I18nKey, string> = {
   "kb.readingTrigger": "Чтение срабатываний по клавишам…",
   "kb.applying": "Применение…",
   "kb.readFailed": "Не удалось прочитать клавиатуру.",
+  "kb.logitechPerformanceReadFailed": "Не удалось прочитать некоторые настройки производительности. Обновите данные с клавиатуры и повторите попытку.",
   "kb.connFailed": "Не удалось подключить клавиатуру",
   "kb.connectedTo": "Подключено к {name}",
   "kb.identityFirmware": "Прошивка",

@@ -1635,6 +1635,7 @@ export const tr: Record<I18nKey, string> = {
   "kb.readingTrigger": "Tuş tetikleme ayarları okunuyor…",
   "kb.applying": "Uygulanıyor…",
   "kb.readFailed": "Klavye okunamadı.",
+  "kb.logitechPerformanceReadFailed": "Bazı performans ayarları okunamadı. Tekrar denemek için klavyeden yenileyin.",
   "kb.connFailed": "Klavye bağlantısı başarısız",
   "kb.connectedTo": "{name} bağlandı",
   "kb.identityFirmware": "Aygıt yazılımı",

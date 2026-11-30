@@ -1658,6 +1658,7 @@ export const fr: Record<I18nKey, string> = {
   "kb.readingTrigger": "Lecture des déclenchements par touche…",
   "kb.applying": "Application…",
   "kb.readFailed": "Impossible de lire le clavier.",
+  "kb.logitechPerformanceReadFailed": "Certains réglages de performances n’ont pas pu être lus. Actualisez les données du clavier pour réessayer.",
   "kb.connFailed": "Échec de la connexion du clavier",
   "kb.connectedTo": "Connecté à {name}",
   "kb.identityFirmware": "Firmware",

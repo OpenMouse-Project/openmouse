@@ -1658,6 +1658,7 @@ export const ja: Record<I18nKey, string> = {
   "kb.readingTrigger": "キーごとのトリガーを読み取り中…",
   "kb.applying": "適用中…",
   "kb.readFailed": "キーボードを読み取れませんでした。",
+  "kb.logitechPerformanceReadFailed": "一部のパフォーマンス設定を読み取れませんでした。キーボードから再取得して、もう一度お試しください。",
   "kb.connFailed": "キーボードの接続に失敗しました",
   "kb.connectedTo": "{name} に接続しました",
   "kb.identityFirmware": "ファームウェア",

@@ -1658,6 +1658,7 @@ export const zh: Record<I18nKey, string> = {
   "kb.readingTrigger": "正在读取逐键触发行程…",
   "kb.applying": "正在应用…",
   "kb.readFailed": "无法读取键盘。",
+  "kb.logitechPerformanceReadFailed": "无法读取部分性能设置。请从键盘刷新数据后重试。",
   "kb.connFailed": "键盘连接失败",
   "kb.connectedTo": "已连接到 {name}",
   "kb.identityFirmware": "固件",

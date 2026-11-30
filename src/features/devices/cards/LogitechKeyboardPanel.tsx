@@ -4,6 +4,7 @@ import type { ControlSnapshot } from "../../../device/types";
 import * as control from "../../../device/controller";
 import { displayText, t } from "../../../i18n/index";
 import { Segmented, StepperSlider, SwitchRow } from "../../../shared/ui";
+import { logitechPerformanceControls } from "../workspace-tabs";
 
 const MODES: readonly LogitechRgbMode[] = ["Off", "Static", "Cycling", "Wave", "Breathing single"];
 
@@ -16,7 +17,10 @@ export function LogitechKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot 
   const tab = snapshot.workspaceTab;
   const identity = keyboard.identity;
   const brightness = status?.brightness;
-  const analog = status?.analog;
+  const { polling, rapidTrigger, keyPriority } = logitechPerformanceControls(status);
+  // Protocol versions before performance reporting still expose the individual values.
+  const performanceStatus = status && "performanceStatus" in status ? status.performanceStatus : null;
+  const performanceReadFailed = performanceStatus === "unavailable" || performanceStatus === "partial";
   const lighting = status?.lighting;
   // 0x8071 applies a mode only where supported. Offer only modes shared by all clusters.
   const modes = lighting?.rgbZones.length
@@ -33,6 +37,11 @@ export function LogitechKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot 
     }
   };
 
+  const refresh = <button type="button" className="om-btn" disabled={busy}
+    onClick={() => void control.applyKeyboardCommand({ kind: "logitechRefresh" })}>{t(locale, "kb.refresh")}</button>;
+  const performanceNotice = performanceReadFailed
+    ? <p className="setting-note">{t(locale, "kb.logitechPerformanceReadFailed")}</p>
+    : null;
   return <section className="keyboard-panel" data-workspace-host role="tabpanel" aria-labelledby={`workspace-tab-${tab}`}>
     {keyboard.trigger.statusText ? <output className="keyboard-status" role="status">{displayText(locale, keyboard.trigger.statusText)}</output> : null}
     {tab === "overview" ? <article className="setting-card keyboard-identity-card keyboard-workspace-card">
@@ -43,20 +52,23 @@ export function LogitechKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot 
         {status?.battery?.percent != null ? <div><dt>{t(locale, "kb.logitechBattery")}</dt><dd>{status.battery.percent}%</dd></div>
           : status?.battery?.level ? <div><dt>{t(locale, "kb.logitechBattery")}</dt><dd>{t(locale, `kb.logitechBattery${status.battery.level}`)}</dd></div> : null}
       </dl>
-      <button type="button" className="om-btn" disabled={busy} onClick={() => void control.applyKeyboardCommand({ kind: "logitechRefresh" })}>{t(locale, "kb.refresh")}</button>
+      {performanceNotice}
+      {refresh}
     </article> : null}
-    {tab === "performance" && (status?.pollingRateHz != null && status.supportedPollingRates.length > 0 || analog?.rapidTrigger != null || analog?.keyPriority != null) ? <article className="setting-card keyboard-workspace-card">
+    {tab === "performance" ? <article className="setting-card keyboard-workspace-card">
       <div className="setting-heading"><div><h2>{t(locale, "kb.performance")}</h2></div></div>
-      {status?.pollingRateHz != null && status.supportedPollingRates.length > 0 ? <div className="keyboard-fields">
+      {polling ? <div className="keyboard-fields">
         <span>{t(locale, "kb.pollingRate")}</span>
-        <Segmented id="logitech-polling" ariaLabel={t(locale, "kb.pollingRate")} disabled={busy} value={status.pollingRateHz}
-          options={status.supportedPollingRates.map(hz => ({ value: hz, label: `${hz} Hz` }))}
+        <Segmented id="logitech-polling" ariaLabel={t(locale, "kb.pollingRate")} disabled={busy} value={polling.hz}
+          options={polling.rates.map(hz => ({ value: hz, label: `${hz} Hz` }))}
           onChange={hz => void control.applyKeyboardCommand({ kind: "logitechPolling", hz })} />
       </div> : null}
-      {analog?.rapidTrigger != null ? <SwitchRow label={t(locale, "kb.rapidGroup")} disabled={busy} value={analog.rapidTrigger}
+      {rapidTrigger !== null ? <SwitchRow label={t(locale, "kb.rapidGroup")} disabled={busy} value={rapidTrigger}
         onChange={enabled => void control.applyKeyboardCommand({ kind: "logitechRapidTrigger", enabled })} /> : null}
-      {analog?.keyPriority != null ? <SwitchRow label={t(locale, "kb.logitechKeyPriority")} disabled={busy} value={analog.keyPriority}
+      {keyPriority !== null ? <SwitchRow label={t(locale, "kb.logitechKeyPriority")} disabled={busy} value={keyPriority}
         onChange={enabled => void control.applyKeyboardCommand({ kind: "logitechKeyPriority", enabled })} /> : null}
+      {performanceNotice}
+      {performanceReadFailed ? refresh : null}
     </article> : null}
     {tab === "lighting" && (brightness || modes.length || lighting?.zones.length) ? <article className="setting-card keyboard-workspace-card">
       <div className="setting-heading"><div><h2>{t(locale, "kb.lighting")}</h2></div></div>

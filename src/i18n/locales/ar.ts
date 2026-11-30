@@ -1656,6 +1656,7 @@ export const ar: Record<I18nKey, string> = {
   "kb.readingTrigger": "جارٍ قراءة نقط التفعيل لكل مفتاح…",
   "kb.applying": "جارٍ التطبيق…",
   "kb.readFailed": "تعذّرت قراءة لوحة المفاتيح.",
+  "kb.logitechPerformanceReadFailed": "تعذّرت قراءة بعض إعدادات الأداء. حدّث البيانات من لوحة المفاتيح للمحاولة مجددًا.",
   "kb.connFailed": "فشل الاتصال بلوحة المفاتيح",
   "kb.connectedTo": "متصل بـ {name}",
   "kb.identityFirmware": "البرنامج الثابت",

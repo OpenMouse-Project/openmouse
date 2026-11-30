@@ -1686,6 +1686,7 @@ export const de: Record<I18nKey, string> = {
   "kb.readingTrigger": "Auslösepunkte pro Taste werden gelesen…",
   "kb.applying": "Wird angewendet…",
   "kb.readFailed": "Die Tastatur konnte nicht gelesen werden.",
+  "kb.logitechPerformanceReadFailed": "Einige Leistungseinstellungen konnten nicht gelesen werden. Lade die Daten erneut von der Tastatur.",
   "kb.connFailed": "Tastaturverbindung fehlgeschlagen",
   "kb.connectedTo": "Verbunden mit {name}",
   "kb.identityFirmware": "Firmware",

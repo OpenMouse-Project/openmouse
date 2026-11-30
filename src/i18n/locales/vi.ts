@@ -1663,6 +1663,7 @@ export const vi: Record<I18nKey, string> = {
   "kb.readingTrigger": "Đang đọc điểm kích hoạt từng phím…",
   "kb.applying": "Đang áp dụng…",
   "kb.readFailed": "Không thể đọc bàn phím.",
+  "kb.logitechPerformanceReadFailed": "Không thể đọc một số cài đặt hiệu suất. Hãy làm mới dữ liệu từ bàn phím để thử lại.",
   "kb.connFailed": "Kết nối bàn phím thất bại",
   "kb.connectedTo": "Đã kết nối với {name}",
   "kb.identityFirmware": "Phần sụn",
