@@ -90,7 +90,7 @@ export function LogitechZoneEditor({ locale, busy, lighting, mapped }: Props & {
       <label className="keyboard-field"><span>{t(locale, "kb.logitechSolidColor")}</span>
         <input type="color" name="color" disabled={busy} />
       </label>
-      <button type="submit" className="om-btn" disabled={busy || !active.length}>{t(locale, "kb.apply")}</button>
+      <button type="submit" className="om-btn" disabled={busy || !active.length}>{t(locale, "common.apply")}</button>
     </form>
     <p className="setting-note">{t(locale, "kb.logitechColorNoReadback")}</p>
   </article>;
@@ -139,7 +139,7 @@ export function LogitechClusterEffects({ locale, busy, lighting }: Props): React
       {usesColor ? <label className="keyboard-field"><span>{t(locale, "kb.logitechSolidColor")}</span>
         <input type="color" name="color" disabled={busy} />
       </label> : null}
-      <button type="submit" className="om-btn" disabled={busy || !selectedMode}>{t(locale, "kb.apply")}</button>
+      <button type="submit" className="om-btn" disabled={busy || !selectedMode}>{t(locale, "common.apply")}</button>
     </form>
     <p className="setting-note">{t(locale, "kb.logitechRgbNoReadback")}</p>
   </article>;
@@ -170,7 +170,7 @@ export function LogitechInactivity({ locale, busy, timers }: { locale: Interface
         <input type="number" name="off" min={0} max={65534} step={1} placeholder={t(locale, "kb.logitechNever")} defaultValue={timers.offAfterDimSeconds ?? ""} disabled={busy} />
       </label>
       <p className="setting-note">{t(locale, "kb.logitechTimerHint")}</p>
-      <button type="submit" className="om-btn" disabled={busy}>{t(locale, "kb.apply")}</button>
+      <button type="submit" className="om-btn" disabled={busy}>{t(locale, "common.apply")}</button>
     </form>
   </article>;
 }
