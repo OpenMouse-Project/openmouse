@@ -16,7 +16,7 @@ export function availableWorkspaceTabs(
     if (tab === "receiver") return has.keychronReceiver;
     if (tab === "lighting") return !options.hideLighting && (has.lighting || has.teevolutionDpiLighting);
     if (tab === "buttons") return hasButtons;
-    if (tab === "macro") return has.ksnakeMacros || has.wallhackMacros || has.incottMacros;
+    if (tab === "macro") return has.ksnakeMacros || has.wallhackMacros || has.incottMacros || has.xiaomiMacros || has.leobogMacros || has.atkMacros;
     if (tab === "profiles") return hasProfiles;
     return true;
   });
@@ -37,6 +37,8 @@ export function availableKeyboardWorkspaceTabs(family?: string): readonly Worksp
   if (family === "logitech") return ["overview", "performance", "lighting"];
   if (family === "steelseries") return ["overview", "performance", "lighting", "profiles"];
   if (family === "arbiter") return ["overview", "performance", "buttons", "lighting"];
+  if (family === "glorious") return ["overview", "performance", "buttons", "macro"];
+  if (family === "mchose") return ["overview", "performance", "buttons", "macro", "lighting", "advanced"];
   if (family === "via") return ["overview", "buttons", "macro", "lighting", "advanced"];
   return WORKSPACE_TAB_ORDER;
 }
