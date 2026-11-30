@@ -80,7 +80,9 @@ export const BUDGET_BYTES: Record<string, number> = {
   // (4,505,286 -> 4,566,177) and 23 bytes of CSS; main grew past its cap, see
   // MAIN_CHUNK_BUDGET_BYTES.
   ".css": 188_000,
-  ".js": 4_600_000,
+  // LIGHTSYNC zone editing, inactivity controls and their translations bring
+  // the integrated build with shared LIGHTSPEED support to 4,608,797 bytes.
+  ".js": 4_610_000,
 };
 
 // main-*.js measured 1,511,619 bytes right after the split (posthog ~377 kB
