@@ -99,7 +99,7 @@ test("Lighting writes target the advertised cluster, addressable keys and firmwa
   for (const method of ["setRgbEffect", "setRgbTimers", "setZoneColors"]) {
     inner[method] = async (...args: unknown[]) => { calls.push([method, ...args]); };
   }
-  const effect = { kind: "logitechRgbEffect", mode: "Wave", cluster: 0, target: "idle" } as const;
+  const effect = { kind: "logitechRgbEffect", mode: "Wave", cluster: 0, target: "idle", periodMs: 3120 } as const;
   const timers = { dimAfterSeconds: 30, offAfterDimSeconds: null };
   await assert.rejects(client.command(effect), /did not report inactivity settings/);
   await assert.rejects(client.command({ kind: "logitechRgbTimers", timers }), /did not report inactivity settings/);
@@ -110,7 +110,7 @@ test("Lighting writes target the advertised cluster, addressable keys and firmwa
   await client.command({ kind: "logitechZoneColors", colors });
   await client.command({ kind: "logitechRgbTimers", timers });
   assert.deepEqual(calls, [
-    ["setRgbEffect", "Wave", undefined, undefined, { cluster: 0, target: "idle" }],
+    ["setRgbEffect", "Wave", undefined, 3120, { cluster: 0, target: "idle" }],
     ["setZoneColors", colors],
     ["setRgbTimers", timers],
   ]);

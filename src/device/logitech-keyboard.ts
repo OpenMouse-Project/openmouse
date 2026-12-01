@@ -11,7 +11,7 @@ export type LogitechKeyboardCommand =
   | { kind: "logitechBrightness"; value: number }
   | { kind: "logitechRapidTrigger"; enabled: boolean }
   | { kind: "logitechKeyPriority"; enabled: boolean }
-  | { kind: "logitechRgbEffect"; mode: LogitechRgbMode; cluster?: number; target?: LogitechRgbTarget; color?: LogitechRgbColor; intensity?: number }
+  | { kind: "logitechRgbEffect"; mode: LogitechRgbMode; cluster?: number; target?: LogitechRgbTarget; color?: LogitechRgbColor; intensity?: number; periodMs?: number }
   | { kind: "logitechZoneColors"; colors: readonly (LogitechRgbColor & { zone: number })[] }
   | { kind: "logitechRgbTimers"; timers: LogitechRgbTimers }
   | { kind: "logitechStartupLighting"; settings: LogitechStartupLighting }
@@ -105,10 +105,10 @@ export class LogitechKeyboardClient implements KeyboardClient {
           throw new Error("The RGB effect is not advertised by every selected keyboard cluster.");
         }
         if (action.target === "idle" && !state.lighting?.timers) throw new Error("The keyboard did not report inactivity settings.");
-        if (action.cluster === undefined && action.target === undefined && action.color === undefined && action.intensity === undefined) {
+        if (action.cluster === undefined && action.target === undefined && action.color === undefined && action.intensity === undefined && action.periodMs === undefined) {
           await this.client.setRgbEffect(action.mode);
         } else {
-          await this.client.setRgbEffect(action.mode, action.color, undefined, { cluster: action.cluster, target: action.target, ...(action.intensity === undefined ? {} : { intensity: action.intensity }) });
+          await this.client.setRgbEffect(action.mode, action.color, action.periodMs, { cluster: action.cluster, target: action.target, ...(action.intensity === undefined ? {} : { intensity: action.intensity }) });
         }
         break;
       }

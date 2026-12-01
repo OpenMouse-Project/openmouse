@@ -97,7 +97,7 @@ export function LogitechKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot 
         <div className="keyboard-inline-form" role="group" aria-label={t(locale, "kb.logitechRgbEffect")}>
           {modes.map(mode => <button type="button" className="om-btn" key={mode} disabled={busy}
             onClick={() => void control.applyKeyboardCommand({ kind: "logitechRgbEffect", mode })}>
-            {t(locale, mode === "Off" ? "common.off" : mode === "Static" ? "kb.logitechStaticBlack" : mode === "Cycling" ? "rgb.effect.cycle" : mode === "Wave" ? "rgb.effect.wave" : "rgb.effect.breath")}
+            {t(locale, mode === "Off" ? "common.off" : mode === "Static" ? "kb.logitechStaticBlack" : mode === "Cycling" ? "kb.logitechColorCycle" : mode === "Wave" ? "kb.logitechRainbowWave" : "adv.ledBreathing")}
           </button>)}
         </div><p className="setting-note">{t(locale, "kb.logitechRgbNoReadback")}</p>
       </div> : null}

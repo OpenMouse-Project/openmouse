@@ -6,8 +6,8 @@ import { t, tp, type I18nKey } from "../../../i18n/index";
 import type { InterfaceLocale } from "../../settings/interface-preferences";
 
 const MODES: Readonly<Record<LogitechRgbMode, I18nKey>> = {
-  Off: "common.off", Static: "kb.logitechSolidColor", Cycling: "rgb.effect.cycle",
-  Wave: "rgb.effect.wave", "Breathing single": "rgb.effect.breath",
+  Off: "common.off", Static: "kb.logitechSolidColor", Cycling: "kb.logitechColorCycle",
+  Wave: "kb.logitechRainbowWave", "Breathing single": "adv.ledBreathing", Ripple: "kb.logitechKeyRipple",
 };
 
 type Props = { locale: InterfaceLocale; busy: boolean; lighting: LogitechLightingState };
@@ -66,6 +66,10 @@ const hardwareKeys: readonly { zone: number; label: I18nKey }[] = [
   { zone: 0x9d, label: "prof.nextTrack" },
   { zone: 0x9c, label: "prof.mute" },
 ];
+const spaceZone = 0x2c - 3;
+// USB HID usages 0x53–0x63 are the numeric keypad. The TKL firmware
+// advertises their LED IDs even though the chassis has no number pad.
+const numpadLedKeys = ["Num", "/", "*", "−", "+", "↵", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "."];
 
 export function LogitechZoneEditor({ locale, busy, lighting, mapped }: Props & { mapped: boolean }): ReactNode {
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
@@ -85,10 +89,10 @@ export function LogitechZoneEditor({ locale, busy, lighting, mapped }: Props & {
     });
   }
 
-  function button(zone: number, label: string): ReactNode {
+  function button(zone: number, label: string, isSpace = false): ReactNode {
     const chosen = selected.has(zone);
-    return <button key={zone} className={`keyboard-key${chosen ? " is-selected" : ""}`} type="button" disabled={busy}
-      aria-pressed={chosen} title={tp(locale, "kb.logitechZoneNumber", { n: zone })} onClick={() => toggle(zone)}>{label}</button>;
+    return <button key={zone} className={`keyboard-key${isSpace ? " logitech-spacebar" : ""}${chosen ? " is-selected" : ""}`} type="button" disabled={busy}
+      aria-pressed={chosen} aria-label={isSpace ? t(locale, "key.space") : undefined} onClick={() => toggle(zone)}>{label}</button>;
   }
 
   function applyColor(color: LogitechRgbColor): void {
@@ -103,13 +107,19 @@ export function LogitechZoneEditor({ locale, busy, lighting, mapped }: Props & {
         {auxiliary.map(entry => button(entry.zone, t(locale, entry.label)))}
       </div> : null}
       {rows.map((row, index) => <div key={index} className="logitech-lighting-row">
-        {row.filter(entry => present.has(entry.zone)).map(entry => button(entry.zone, entry.label))}
+        {row.filter(entry => present.has(entry.zone)).map(entry => button(entry.zone, entry.label, entry.zone === spaceZone))}
       </div>)}
     </div> : null}
     {extra.length ? <details open={!mapped}>
       <summary>{t(locale, "kb.logitechOtherZones")}</summary>
+      {mapped ? <p className="setting-note">{t(locale, "kb.logitechFirmwareLedsHint")}</p> : null}
       <div className="logitech-lighting-row">
-        {extra.map(zone => button(zone, tp(locale, "kb.logitechZoneNumber", { n: zone })))}
+        {extra.map(zone => {
+          const keypadKey = mapped ? numpadLedKeys[zone - 80] : undefined;
+          return button(zone, keypadKey
+            ? tp(locale, "kb.logitechNumpad", { key: keypadKey })
+            : tp(locale, "kb.logitechLedId", { id: `0x${zone.toString(16).toUpperCase().padStart(2, "0")}` }));
+        })}
       </div>
     </details> : null}
     <form className="logitech-lighting-controls" onSubmit={event => {
@@ -136,28 +146,57 @@ export function LogitechClusterEffects({ locale, busy, lighting, target, idleBri
   const [mode, setMode] = useState<LogitechRgbMode>("Static");
   const [color, setColor] = useState(colorHex({ red: 0, green: 255, blue: 255 }));
   const [intensity, setIntensity] = useState(String(lighting.idleBrightness ?? ""));
-  const clusters = cluster === "" ? lighting.rgbZones : lighting.rgbZones.filter(zone => zone.index === Number(cluster));
-  const modes = (Object.keys(MODES) as LogitechRgbMode[]).filter(effect =>
-    clusters.length && clusters.every(zone => zone.effects.some(info => logitechRgbMode(info.id) === effect)));
+  const [periods, setPeriods] = useState<Partial<Record<LogitechRgbMode, string>>>({});
+  const allClusters = lighting.rgbZones;
+  const clusters = cluster === "" ? allClusters : allClusters.filter(zone => zone.index === Number(cluster));
+  const supports = (zone: (typeof allClusters)[number], effect: LogitechRgbMode): boolean =>
+    zone.effects.some(info => logitechRgbMode(info.id) === effect);
+  const modes = (Object.keys(MODES) as LogitechRgbMode[]).filter(effect => {
+    if (effect === "Ripple" && target === "idle") return false;
+    const count = clusters.filter(zone => supports(zone, effect)).length;
+    return count > 0 && (count === 1 || count === clusters.length);
+  });
   const selectedMode = modes.includes(mode) ? mode : modes[0];
-  const usesColor = selectedMode === "Static" || selectedMode === "Breathing single";
+  const usesColor = selectedMode === "Static" || selectedMode === "Breathing single" || selectedMode === "Ripple";
+  const usesPeriod = selectedMode !== undefined && selectedMode !== "Off" && selectedMode !== "Static";
+  const minPeriod = selectedMode === "Ripple" ? 2 : 1;
+  const maxPeriod = selectedMode === "Ripple" ? 200 : 65535;
+  const period = selectedMode ? periods[selectedMode] ?? "" : "";
+  const validPeriod = !usesPeriod || period === "" || (Number.isInteger(Number(period)) && Number(period) >= minPeriod && Number(period) <= maxPeriod);
   const validIntensity = !idleBrightness || intensity === "" || (Number.isInteger(Number(intensity)) && Number(intensity) >= 0 && Number(intensity) <= 100);
 
-  function apply(effect: LogitechRgbMode, rgb?: LogitechRgbColor): void {
+  function chooseMode(effect: LogitechRgbMode): void {
+    setMode(effect);
+    if (cluster !== "") return;
+    const matching = allClusters.filter(zone => supports(zone, effect));
+    if (matching.length === 1 && allClusters.length > 1) setCluster(String(matching[0]!.index));
+  }
+
+  function apply(effect: LogitechRgbMode, rgb?: LogitechRgbColor, periodMs?: number): void {
     if (!validIntensity) return;
+    const matching = clusters.filter(zone => supports(zone, effect));
+    // At most one explicit target is needed when a mode is unavailable on the logo.
+    const destination = cluster !== "" ? Number(cluster)
+      : matching.length === 1 && clusters.length > 1 ? matching[0]!.index : undefined;
     void control.applyKeyboardCommand({
-      kind: "logitechRgbEffect", mode: effect, cluster: cluster === "" ? undefined : Number(cluster),
-      target, color: rgb, intensity: idleBrightness && intensity !== "" ? Number(intensity) : undefined,
+      kind: "logitechRgbEffect", mode: effect, cluster: destination,
+      target, color: rgb, periodMs, intensity: idleBrightness && intensity !== "" ? Number(intensity) : undefined,
     });
   }
 
   return <>
     <form className="logitech-lighting-fields" onSubmit={event => {
       event.preventDefault();
-      if (selectedMode) apply(selectedMode, usesColor ? colorFromHex(color) : undefined);
+      if (selectedMode && validPeriod) {
+        apply(selectedMode, usesColor ? colorFromHex(color) : undefined, usesPeriod && period !== "" ? Number(period) : undefined);
+      }
     }}>
       <label className="keyboard-field"><span>{t(locale, "kb.logitechTargetZone")}</span>
-        <select value={cluster} disabled={busy} onChange={event => setCluster(event.currentTarget.value)}>
+        <select value={cluster} disabled={busy} onChange={event => {
+          const value = event.currentTarget.value;
+          if (value === "" && !allClusters.every(zone => supports(zone, mode))) setMode("Static");
+          setCluster(value);
+        }}>
           <option value="">{t(locale, "kb.logitechAllZones")}</option>
           {lighting.rgbZones.map(zone =>
             <option key={zone.index} value={String(zone.index)}>{zone.location === 1 ? t(locale, "map.keysSection")
@@ -165,17 +204,24 @@ export function LogitechClusterEffects({ locale, busy, lighting, target, idleBri
         </select>
       </label>
       <label className="keyboard-field"><span>{t(locale, "kb.logitechRgbEffect")}</span>
-        <select value={selectedMode ?? ""} disabled={busy || !modes.length} onChange={event => setMode(event.currentTarget.value as LogitechRgbMode)}>
+        <select value={selectedMode ?? ""} disabled={busy || !modes.length} onChange={event => chooseMode(event.currentTarget.value as LogitechRgbMode)}>
           {modes.map(effect => <option key={effect} value={effect}>{t(locale, MODES[effect])}</option>)}
         </select>
       </label>
       <label className="keyboard-field"><span>{t(locale, "dpi.color")}</span>
         <input type="color" value={color} disabled={busy || !usesColor} onChange={event => setColor(event.currentTarget.value)} />
       </label>
+      {usesPeriod ? <label className="keyboard-field"><span>{t(locale, "kb.logitechEffectPeriod")}</span>
+        <input type="number" min={minPeriod} max={maxPeriod} step={1} placeholder="–" value={period} disabled={busy}
+          onChange={event => {
+            const value = event.currentTarget.value;
+            setPeriods(current => ({ ...current, [selectedMode]: value }));
+          }} />
+      </label> : null}
       {idleBrightness ? <label className="keyboard-field"><span>{t(locale, "kb.logitechIdleBrightness")}</span>
         <input type="number" min={0} max={100} step={1} placeholder="–" value={intensity} disabled={busy} onChange={event => setIntensity(event.currentTarget.value)} />
       </label> : null}
-      <button type="submit" className="om-btn" disabled={busy || !selectedMode || !validIntensity}>{t(locale, "common.apply")}</button>
+      <button type="submit" className="om-btn" disabled={busy || !selectedMode || !validIntensity || !validPeriod}>{t(locale, "common.apply")}</button>
     </form>
     <LogitechPalette locale={locale} disabled={busy || !modes.includes("Static") || !validIntensity} onApply={rgb => {
       setMode("Static");

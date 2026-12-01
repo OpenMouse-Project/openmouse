@@ -85,7 +85,8 @@ export const BUDGET_BYTES: Record<string, number> = {
   // the integrated build with shared LIGHTSPEED support to 4,609,301 bytes.
   // Host RGB power handling, startup colors and their controls bring that build to 4,622,972 bytes.
   // Verified LIGHTSYNC mode changes, retries and the named G915 zones measured 4,626,450 bytes.
-  ".js": 4_628_000,
+  // LIGHTSYNC effect periods, ripple and translated LED labels measured 4,633,479 bytes with shared LIGHTSPEED.
+  ".js": 4_634_000,
 };
 
 // main-*.js measured 1,511,619 bytes right after the split (posthog ~377 kB

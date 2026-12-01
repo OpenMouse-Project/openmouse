@@ -463,6 +463,7 @@ aside.testing-note strong { display: none; }
   display: flex; flex-wrap: wrap; gap: 4px; align-items: center;
 }
 .logitech-lighting-row .keyboard-key { min-inline-size: 32px; min-block-size: 32px; }
+.logitech-lighting-row .logitech-spacebar { min-inline-size: 128px; }
 
 .logitech-lighting-panel { grid-template-columns: minmax(0, 1fr); }
 .logitech-lighting-panel .keyboard-status { min-block-size: 40px; padding-block: 8px; }
