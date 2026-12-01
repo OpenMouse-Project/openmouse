@@ -200,6 +200,11 @@ extracted from Attack Shark's official product gallery
 out of its white backdrop and downscaled. Confirm redistribution terms before
 including it in a public release package.
 
+`attackshark-rs3-ultra.png` is reserved for the Attack Shark RS3 Ultra name
+fallback. The mapping is in place, but the image must be supplied and uploaded
+to the `openmouse-devices` bucket by a maintainer after its redistribution
+rights are confirmed; until then the panel falls back to the placeholder.
+
 `razer-viper.webp` was supplied from a Best Buy shopping page for the device. Confirm redistribution
 terms before including it in a public release package.
 
