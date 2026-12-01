@@ -3779,10 +3779,10 @@ export function keyboardSession(): unknown {
   return activeKeyboard;
 }
 
-export async function paintLogitechTrail(session: unknown, colors: Extract<KeyboardCommand, { kind: "logitechTrailFrame" }>["colors"]): Promise<void> {
+export async function paintLogitechZones(session: unknown, colors: Extract<KeyboardCommand, { kind: "logitechLiveZones" }>["colors"], wake = true): Promise<void> {
   const client = activeKeyboard;
-  if (client?.family !== "logitech" || client !== session) return;
-  await client.command({ kind: "logitechTrailFrame", colors });
+  if (client?.family !== "logitech" || client !== session) throw new Error("The Logitech keyboard is no longer active.");
+  await client.command({ kind: "logitechLiveZones", colors, wake });
 }
 
 /** Runs a command on the active keyboard; with `session`, only while that keyboard is still the active one. */

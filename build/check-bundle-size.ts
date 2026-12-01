@@ -87,7 +87,8 @@ export const BUDGET_BYTES: Record<string, number> = {
   // Verified LIGHTSYNC mode changes, retries and the named G915 zones measured 4,626,450 bytes.
   // LIGHTSYNC effect periods, ripple and translated LED labels measured 4,633,479 bytes with shared LIGHTSPEED.
   // Wave directions, Aurora and the key trail brought the integrated bundle to 4,646,980 bytes.
-  ".js": 4_648_000,
+  // The lazy per-key effects panel, circular animation and translations measured 4,653,778 bytes.
+  ".js": 4_655_000,
 };
 
 // main-*.js measured 1,511,619 bytes right after the split (posthog ~377 kB

@@ -13,7 +13,7 @@ export type LogitechKeyboardCommand =
   | { kind: "logitechKeyPriority"; enabled: boolean }
   | { kind: "logitechRgbEffect"; mode: LogitechRgbMode; cluster?: number; target?: LogitechRgbTarget; color?: LogitechRgbColor; intensity?: number; periodMs?: number; direction?: LogitechRgbWaveDirection }
   | { kind: "logitechZoneColors"; colors: readonly (LogitechRgbColor & { zone: number })[] }
-  | { kind: "logitechTrailFrame"; colors: readonly (LogitechRgbColor & { zone: number })[] }
+  | { kind: "logitechLiveZones"; colors: readonly (LogitechRgbColor & { zone: number })[]; wake: boolean }
   | { kind: "logitechRgbTimers"; timers: LogitechRgbTimers }
   | { kind: "logitechStartupLighting"; settings: LogitechStartupLighting }
   | { kind: "logitechSolidColor"; red: number; green: number; blue: number };
@@ -81,8 +81,8 @@ export class LogitechKeyboardClient implements KeyboardClient {
     if (!command.kind.startsWith("logitech")) throw new Error("Unsupported Logitech keyboard command.");
     // The workspace command union narrows to LogitechKeyboardCommand after the brand guard.
     const action = command as LogitechKeyboardCommand;
-    if (action.kind === "logitechTrailFrame") {
-      await this.client.updateZoneColors(action.colors);
+    if (action.kind === "logitechLiveZones") {
+      await this.client.updateZoneColors(action.colors, action.wake);
       return {};
     }
     const state = (this.initialStatus ?? await this.client.readStatus()).logitech;

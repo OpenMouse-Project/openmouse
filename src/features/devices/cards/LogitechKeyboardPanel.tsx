@@ -90,7 +90,7 @@ export function LogitechKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot 
         value={brightness.value} min={brightness.min} max={brightness.max} step={1} scale={[String(brightness.min), "", String(brightness.max)]}
         formatValue={value => String(value)} disabled={busy}
         onCommit={value => control.applyKeyboardCommand({ kind: "logitechBrightness", value })} /> : null}
-      {lighting && clusters.length ? <LogitechClusterEffects locale={locale} busy={busy} lighting={lighting} target="active" /> : null}
+      {lighting && (clusters.length || (g915XTkl && hasZones)) ? <LogitechClusterEffects locale={locale} busy={busy} lighting={lighting} target="active" perKey={g915XTkl} /> : null}
       {modes.length || hasZones ? <details>
         <summary>{t(locale, "kb.logitechMoreControls")}</summary>
         {modes.length ? <div className="keyboard-fields"><span>{t(locale, "kb.logitechClusterEffects")}</span>

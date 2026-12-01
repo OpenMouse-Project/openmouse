@@ -1,16 +1,20 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { LogitechRgbColor } from "@openmouse/keyboard-protocol/logitech";
-import { keyboardSession, paintLogitechTrail, runKeyboardCommand } from "../../../device/controller";
+import { keyboardSession, paintLogitechZones, runKeyboardCommand } from "../../../device/controller";
 import { t } from "../../../i18n/index";
 import { hidKeyForCode } from "../../profiles/hid-keys";
 import type { InterfaceLocale } from "../../settings/interface-preferences";
 
-const unlit = { red: 0, green: 0, blue: 0 };
+function readColor(value: FormDataEntryValue | null): LogitechRgbColor {
+  const rgb = Number.parseInt(String(value).slice(1), 16);
+  return { red: rgb >> 16, green: (rgb >> 8) & 255, blue: rgb & 255 };
+}
 
 interface Trail {
   session: unknown;
   zones: ReadonlySet<number>;
   duration: number;
+  base: LogitechRgbColor;
   color: LogitechRgbColor;
   deadlines: Map<number, ReturnType<typeof setTimeout>>;
   pending: Map<number, LogitechRgbColor>;
@@ -25,7 +29,7 @@ async function writeTrail(trail: Trail): Promise<void> {
     while (trail.pending.size) {
       const frame = Array.from(trail.pending, ([zone, color]) => ({ zone, ...color }));
       trail.pending.clear();
-      await paintLogitechTrail(trail.session, frame);
+      await paintLogitechZones(trail.session, frame);
     }
   } catch {
     queueMicrotask(trail.onError);
@@ -37,14 +41,14 @@ async function writeTrail(trail: Trail): Promise<void> {
 function stopTrail(trail: Trail): void {
   for (const [zone, timer] of trail.deadlines) {
     clearTimeout(timer);
-    trail.pending.set(zone, unlit);
+    trail.pending.set(zone, trail.base);
   }
   trail.deadlines.clear();
   void writeTrail(trail);
 }
 
-export function LogitechKeyTrail({ locale, busy, zones }: {
-  locale: InterfaceLocale; busy: boolean; zones: readonly number[];
+export function LogitechKeyTrail({ locale, busy, zones, initialBase }: {
+  locale: InterfaceLocale; busy: boolean; zones: readonly number[]; initialBase: string;
 }): ReactNode {
   const capture = useRef<HTMLInputElement>(null);
   const active = useRef<Trail | null>(null);
@@ -71,19 +75,20 @@ export function LogitechKeyTrail({ locale, busy, zones }: {
     const values = new FormData(form);
     const duration = Number(values.get("duration"));
     if (!Number.isInteger(duration) || duration < 50 || duration > 2000) return;
-    const rgb = Number.parseInt(String(values.get("color")).slice(1), 16);
+    const base = readColor(values.get("base"));
+    const color = readColor(values.get("color"));
     const session = keyboardSession();
     const token = ++generation.current;
     setStarting(true);
     setFailed(false);
     const prepared = await runKeyboardCommand({
-      kind: "logitechZoneColors", colors: zones.map(zone => ({ zone, ...unlit })),
+      kind: "logitechZoneColors", colors: zones.map(zone => ({ zone, ...base })),
     }, session);
     if (generation.current !== token) return;
     setStarting(false);
     if (!prepared) return;
     const trail: Trail = {
-      session, zones: new Set(zones), duration, color: { red: rgb >> 16, green: (rgb >> 8) & 255, blue: rgb & 255 },
+      session, zones: new Set(zones), duration, base, color,
       deadlines: new Map(), pending: new Map(), writing: false,
       onError: () => {
         if (active.current !== trail) return;
@@ -101,8 +106,11 @@ export function LogitechKeyTrail({ locale, busy, zones }: {
     if (!running && !starting) void start(event.currentTarget);
   }}>
     <p className="setting-note">{t(locale, "kb.logitechTrailHint")}</p>
-    <label className="keyboard-field"><span>{t(locale, "dpi.color")}</span>
-      <input type="color" name="color" defaultValue={`#${0x22ddff.toString(16)}`} disabled={running || starting} />
+    <label className="keyboard-field"><span>{t(locale, "kb.logitechTrailBase")}</span>
+      <input type="color" name="base" defaultValue={initialBase} disabled={running || starting} />
+    </label>
+    <label className="keyboard-field"><span>{t(locale, "kb.logitechTrailColor")}</span>
+      <input type="color" name="color" defaultValue={`#${0xff3299.toString(16)}`} disabled={running || starting} />
     </label>
     <label className="keyboard-field"><span>{t(locale, "kb.logitechTrailDuration")}</span>
       <input type="number" name="duration" min={50} max={2000} step={1} defaultValue={250} required disabled={running || starting} />
@@ -125,7 +133,7 @@ export function LogitechKeyTrail({ locale, busy, zones }: {
         trail.pending.set(zone, trail.color);
         trail.deadlines.set(zone, setTimeout(() => {
           trail.deadlines.delete(zone);
-          trail.pending.set(zone, unlit);
+          trail.pending.set(zone, trail.base);
           void writeTrail(trail);
         }, trail.duration));
         void writeTrail(trail);
