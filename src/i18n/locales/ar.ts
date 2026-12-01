@@ -1664,6 +1664,7 @@ export const ar: Record<I18nKey, string> = {
   "kb.logitechPrimaryColor": "اللون الأول",
   "kb.logitechSecondaryColor": "اللون الثاني",
   "kb.logitechMoreControls": "مزيد من إعدادات الإضاءة",
+  "kb.logitechLightingUnavailable": "تعذّرت قراءة إعدادات الإضاءة. أعد القراءة من لوحة المفاتيح للمحاولة مجددًا.",
   "kb.logitechZoneEditor": "إضاءة كل مفتاح",
   "kb.logitechOtherZones": "مناطق أخرى",
   "kb.logitechZoneNumber": "المنطقة {n}",

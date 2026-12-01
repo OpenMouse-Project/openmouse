@@ -1795,6 +1795,7 @@ const en = {
   "kb.logitechPrimaryColor": "First color",
   "kb.logitechSecondaryColor": "Second color",
   "kb.logitechMoreControls": "More lighting controls",
+  "kb.logitechLightingUnavailable": "No lighting settings were read. Refresh from the keyboard to try again.",
   "kb.logitechZoneEditor": "Per-key lighting",
   "kb.logitechOtherZones": "Other zones",
   "kb.logitechZoneNumber": "Zone {n}",

@@ -1671,6 +1671,7 @@ export const vi: Record<I18nKey, string> = {
   "kb.logitechPrimaryColor": "Màu thứ nhất",
   "kb.logitechSecondaryColor": "Màu thứ hai",
   "kb.logitechMoreControls": "Thêm điều khiển đèn",
+  "kb.logitechLightingUnavailable": "Không đọc được thiết lập đèn. Hãy đọc lại từ bàn phím để thử lại.",
   "kb.logitechZoneEditor": "Đèn theo từng phím",
   "kb.logitechOtherZones": "Vùng khác",
   "kb.logitechZoneNumber": "Vùng {n}",

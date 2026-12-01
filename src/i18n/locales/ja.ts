@@ -1666,6 +1666,7 @@ export const ja: Record<I18nKey, string> = {
   "kb.logitechPrimaryColor": "1 色目",
   "kb.logitechSecondaryColor": "2 色目",
   "kb.logitechMoreControls": "その他の照明設定",
+  "kb.logitechLightingUnavailable": "照明設定を読み取れませんでした。キーボードからもう一度読み取ってください。",
   "kb.logitechZoneEditor": "キーごとの照明",
   "kb.logitechOtherZones": "その他のゾーン",
   "kb.logitechZoneNumber": "ゾーン {n}",

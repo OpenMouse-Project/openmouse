@@ -1,5 +1,5 @@
 import type { FormEvent, ReactNode } from "react";
-import { isLogitechG915XTkl, logitechRgbMode, type LogitechRgbMode } from "@openmouse/keyboard-protocol/logitech";
+import { logitechRgbMode, type LogitechRgbMode } from "@openmouse/keyboard-protocol/logitech";
 import type { ControlSnapshot } from "../../../device/types";
 import * as control from "../../../device/controller";
 import { displayText, t } from "../../../i18n/index";
@@ -24,10 +24,15 @@ export function LogitechKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot 
   const performanceStatus = status && "performanceStatus" in status ? status.performanceStatus : null;
   const performanceReadFailed = performanceStatus === "unavailable" || performanceStatus === "partial";
   const lighting = status?.lighting;
-  const g915XTkl = status && [status.productId, ...status.modelIds].some(isLogitechG915XTkl);
+  const g915XTkl = /\bg915\s*x\b.*\btkl\b/i.test(keyboard.name);
+  const hasBrightness = !!brightness && brightness.max > brightness.min;
+  const hasZones = !!lighting?.zones?.length;
+  const clusters = lighting?.rgbZones ?? [];
+  const hasActiveLighting = hasBrightness || hasZones || clusters.length > 0;
+  const hasLighting = hasActiveLighting || !!lighting?.timers || !!lighting?.startup;
   // 0x8071 applies a mode only where supported. Offer only modes shared by all clusters.
-  const modes = lighting?.rgbZones.length
-    ? MODES.filter(mode => lighting.rgbZones.every(zone => zone.effects.some(effect => logitechRgbMode(effect.id) === mode)))
+  const modes = clusters.length
+    ? MODES.filter(mode => clusters.every(zone => zone.effects.some(effect => logitechRgbMode(effect.id) === mode)))
     : [];
   const sendColor = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
@@ -73,14 +78,19 @@ export function LogitechKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot 
       {performanceNotice}
       {performanceReadFailed ? refresh : null}
     </article> : null}
-    {tab === "lighting" && (brightness || lighting?.rgbZones.length || lighting?.zones.length) ? <article className="setting-card keyboard-workspace-card">
+    {tab === "lighting" && !hasLighting ? <article className="setting-card keyboard-workspace-card" aria-busy={busy}>
+      <div className="setting-heading"><Palette aria-hidden /><h2>{t(locale, "kb.lighting")}</h2></div>
+      {busy ? null : <p className="setting-note">{t(locale, "kb.logitechLightingUnavailable")}</p>}
+      {refresh}
+    </article> : null}
+    {tab === "lighting" && hasActiveLighting ? <article className="setting-card keyboard-workspace-card">
       <div className="setting-heading"><Palette aria-hidden /><h2>{t(locale, "kb.logitechEffectActive")}</h2></div>
-      {brightness && brightness.max > brightness.min ? <StepperSlider id="logitech-brightness" label={t(locale, "kb.brightness")}
+      {hasBrightness ? <StepperSlider id="logitech-brightness" label={t(locale, "kb.brightness")}
         value={brightness.value} min={brightness.min} max={brightness.max} step={1} scale={[String(brightness.min), "", String(brightness.max)]}
         formatValue={value => String(value)} disabled={busy}
         onCommit={value => control.applyKeyboardCommand({ kind: "logitechBrightness", value })} /> : null}
-      {lighting?.rgbZones.length ? <LogitechClusterEffects locale={locale} busy={busy} lighting={lighting} target="active" /> : null}
-      {modes.length || lighting?.zones.length ? <details>
+      {lighting && clusters.length ? <LogitechClusterEffects locale={locale} busy={busy} lighting={lighting} target="active" /> : null}
+      {modes.length || hasZones ? <details>
         <summary>{t(locale, "kb.logitechMoreControls")}</summary>
         {modes.length ? <div className="keyboard-fields"><span>{t(locale, "kb.logitechClusterEffects")}</span>
         <div className="keyboard-inline-form" role="group" aria-label={t(locale, "kb.logitechRgbEffect")}>
@@ -90,7 +100,7 @@ export function LogitechKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot 
           </button>)}
         </div><p className="setting-note">{t(locale, "kb.logitechRgbNoReadback")}</p>
       </div> : null}
-      {lighting?.zones.length ? <form className="keyboard-inline-form" onSubmit={sendColor}>
+      {hasZones ? <form className="keyboard-inline-form" onSubmit={sendColor}>
         <fieldset className="keyboard-fields" disabled={busy}><legend>{t(locale, "kb.logitechSolidColor")}</legend>
           {(["red", "green", "blue"] as const).map(channel => <label className="keyboard-field" key={channel}>
             <span>{t(locale, `kb.logitech${channel}`)}</span><input type="number" name={channel} min={0} max={255} step={1} required autoComplete="off" />
@@ -103,10 +113,10 @@ export function LogitechKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot 
     </article> : null}
     {tab === "lighting" && lighting?.timers ? <article className="setting-card keyboard-workspace-card">
       <div className="setting-heading"><Timer aria-hidden /><h2>{t(locale, "kb.logitechInactivity")}</h2></div>
-      {lighting.rgbZones.length ? <LogitechClusterEffects locale={locale} busy={busy} lighting={lighting} target="idle" idleBrightness={!!g915XTkl} /> : null}
+      {clusters.length ? <LogitechClusterEffects locale={locale} busy={busy} lighting={lighting} target="idle" idleBrightness={g915XTkl} /> : null}
       <LogitechInactivity locale={locale} busy={busy} timers={lighting.timers} />
     </article> : null}
-    {tab === "lighting" && lighting?.zones.length ? <LogitechZoneEditor locale={locale} busy={busy} lighting={lighting} mapped={!!g915XTkl} /> : null}
+    {tab === "lighting" && lighting && hasZones ? <LogitechZoneEditor locale={locale} busy={busy} lighting={lighting} mapped={g915XTkl} /> : null}
     {tab === "lighting" && lighting?.startup ? <LogitechStartupEditor locale={locale} busy={busy} startup={lighting.startup} /> : null}
   </section>;
 }

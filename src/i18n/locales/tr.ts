@@ -1643,6 +1643,7 @@ export const tr: Record<I18nKey, string> = {
   "kb.logitechPrimaryColor": "İlk renk",
   "kb.logitechSecondaryColor": "İkinci renk",
   "kb.logitechMoreControls": "Diğer aydınlatma ayarları",
+  "kb.logitechLightingUnavailable": "Aydınlatma ayarları okunamadı. Yeniden denemek için klavyeden okuyun.",
   "kb.logitechZoneEditor": "Tuş başına aydınlatma",
   "kb.logitechOtherZones": "Diğer bölgeler",
   "kb.logitechZoneNumber": "Bölge {n}",

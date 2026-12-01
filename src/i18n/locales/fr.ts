@@ -1666,6 +1666,7 @@ export const fr: Record<I18nKey, string> = {
   "kb.logitechPrimaryColor": "Première couleur",
   "kb.logitechSecondaryColor": "Deuxième couleur",
   "kb.logitechMoreControls": "Autres réglages d’éclairage",
+  "kb.logitechLightingUnavailable": "Impossible de lire les réglages d’éclairage. Relisez le clavier pour réessayer.",
   "kb.logitechZoneEditor": "Éclairage par touche",
   "kb.logitechOtherZones": "Autres zones",
   "kb.logitechZoneNumber": "Zone {n}",

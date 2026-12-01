@@ -1694,6 +1694,7 @@ export const de: Record<I18nKey, string> = {
   "kb.logitechPrimaryColor": "Erste Farbe",
   "kb.logitechSecondaryColor": "Zweite Farbe",
   "kb.logitechMoreControls": "Weitere Beleuchtungseinstellungen",
+  "kb.logitechLightingUnavailable": "Die Beleuchtungseinstellungen konnten nicht gelesen werden. Lies die Tastatur erneut aus.",
   "kb.logitechZoneEditor": "Einzeltastenbeleuchtung",
   "kb.logitechOtherZones": "Weitere Zonen",
   "kb.logitechZoneNumber": "Zone {n}",

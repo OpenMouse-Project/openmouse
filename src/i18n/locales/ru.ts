@@ -1666,6 +1666,7 @@ export const ru: Record<I18nKey, string> = {
   "kb.logitechPrimaryColor": "Первый цвет",
   "kb.logitechSecondaryColor": "Второй цвет",
   "kb.logitechMoreControls": "Другие настройки подсветки",
+  "kb.logitechLightingUnavailable": "Не удалось прочитать настройки подсветки. Повторите считывание с клавиатуры.",
   "kb.logitechZoneEditor": "Подсветка отдельных клавиш",
   "kb.logitechOtherZones": "Другие зоны",
   "kb.logitechZoneNumber": "Зона {n}",

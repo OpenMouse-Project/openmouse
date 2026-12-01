@@ -1666,6 +1666,7 @@ export const zh: Record<I18nKey, string> = {
   "kb.logitechPrimaryColor": "第一种颜色",
   "kb.logitechSecondaryColor": "第二种颜色",
   "kb.logitechMoreControls": "更多灯光设置",
+  "kb.logitechLightingUnavailable": "无法读取灯光设置。请重新读取键盘后再试。",
   "kb.logitechZoneEditor": "逐键灯光",
   "kb.logitechOtherZones": "其他区域",
   "kb.logitechZoneNumber": "区域 {n}",
