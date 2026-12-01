@@ -466,15 +466,16 @@ aside.testing-note strong { display: none; }
 
 .logitech-lighting-panel { grid-template-columns: minmax(0, 1fr); }
 .logitech-lighting-panel .keyboard-status { min-block-size: 40px; padding-block: 8px; }
+.logitech-lighting-panel .setting-heading { justify-content: flex-start; gap: 8px; }
 .logitech-lighting-panel .setting-heading svg { inline-size: 16px; block-size: 16px; color: var(--text-3); }
 .logitech-lighting-panel details > summary { cursor: pointer; color: var(--text-2); }
 .logitech-lighting-panel details[open] > summary { margin-block-end: 8px; }
 .logitech-lighting-fields {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 112px), 1fr));
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 104px), 1fr));
   align-items: end; gap: 8px; min-inline-size: 0;
 }
-.logitech-lighting-fields .keyboard-field { min-inline-size: 0; align-self: stretch; justify-content: space-between; }
-.logitech-lighting-fields .keyboard-field > :is(input, select) { inline-size: 100%; }
+.logitech-lighting-fields .keyboard-field { display: grid; align-content: space-between; align-self: stretch; gap: 4px; }
+.logitech-lighting-fields .keyboard-field > :is(input, select):not([type="checkbox"]) { inline-size: 100%; min-block-size: 32px; }
 .logitech-lighting-fields .keyboard-field > input[type="checkbox"] { inline-size: auto; align-self: start; }
 .logitech-lighting-fields .om-btn { justify-self: end; }
 .logitech-lighting-fields > .setting-note { grid-column: 1 / -1; }
