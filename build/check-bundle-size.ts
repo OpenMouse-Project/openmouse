@@ -79,10 +79,12 @@ export const BUDGET_BYTES: Record<string, number> = {
   // 2026-11-26: LEOBOG GM3 and VXE R1 SE controls add 60,891 bytes of JS
   // (4,505,286 -> 4,566,177) and 23 bytes of CSS; main grew past its cap, see
   // MAIN_CHUNK_BUDGET_BYTES.
-  ".css": 188_000,
+  // G915 X LIGHTSYNC rows and palette measured 189,225 bytes of CSS.
+  ".css": 190_000,
   // LIGHTSYNC zone editing, inactivity controls and their translations bring
   // the integrated build with shared LIGHTSPEED support to 4,609,301 bytes.
-  ".js": 4_610_000,
+  // Host RGB power handling, startup colors and their controls bring that build to 4,622,521 bytes.
+  ".js": 4_625_000,
 };
 
 // main-*.js measured 1,511,619 bytes right after the split (posthog ~377 kB
