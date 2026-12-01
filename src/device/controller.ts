@@ -3779,6 +3779,12 @@ export function keyboardSession(): unknown {
   return activeKeyboard;
 }
 
+export async function paintLogitechTrail(session: unknown, colors: Extract<KeyboardCommand, { kind: "logitechTrailFrame" }>["colors"]): Promise<void> {
+  const client = activeKeyboard;
+  if (client?.family !== "logitech" || client !== session) return;
+  await client.command({ kind: "logitechTrailFrame", colors });
+}
+
 /** Runs a command on the active keyboard; with `session`, only while that keyboard is still the active one. */
 export async function runKeyboardCommand(command: KeyboardCommand, session?: unknown): Promise<boolean> {
   const client = activeKeyboard;

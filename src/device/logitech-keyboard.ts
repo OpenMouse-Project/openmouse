@@ -1,6 +1,6 @@
 import { LogitechKeyboardHidClient } from "@openmouse/keyboard-protocol/drivers/logitech/hid";
 import type { KeyboardStatus } from "@openmouse/keyboard-protocol/drivers";
-import { logitechRgbMode, type LogitechRgbColor, type LogitechStartupLighting, type LogitechRgbMode, type LogitechRgbTarget, type LogitechRgbTimers } from "@openmouse/keyboard-protocol/logitech";
+import { logitechRgbMode, type LogitechRgbColor, type LogitechStartupLighting, type LogitechRgbMode, type LogitechRgbTarget, type LogitechRgbTimers, type LogitechRgbWaveDirection } from "@openmouse/keyboard-protocol/logitech";
 import type { KeyboardClient } from "./keyboard-client.ts";
 import type { KeyboardCommand, KeyboardWorkspace } from "./keyboard-workspace.ts";
 import type { KeyboardIdentityView, KeyboardPollingView } from "./types.ts";
@@ -11,8 +11,9 @@ export type LogitechKeyboardCommand =
   | { kind: "logitechBrightness"; value: number }
   | { kind: "logitechRapidTrigger"; enabled: boolean }
   | { kind: "logitechKeyPriority"; enabled: boolean }
-  | { kind: "logitechRgbEffect"; mode: LogitechRgbMode; cluster?: number; target?: LogitechRgbTarget; color?: LogitechRgbColor; intensity?: number; periodMs?: number }
+  | { kind: "logitechRgbEffect"; mode: LogitechRgbMode; cluster?: number; target?: LogitechRgbTarget; color?: LogitechRgbColor; intensity?: number; periodMs?: number; direction?: LogitechRgbWaveDirection }
   | { kind: "logitechZoneColors"; colors: readonly (LogitechRgbColor & { zone: number })[] }
+  | { kind: "logitechTrailFrame"; colors: readonly (LogitechRgbColor & { zone: number })[] }
   | { kind: "logitechRgbTimers"; timers: LogitechRgbTimers }
   | { kind: "logitechStartupLighting"; settings: LogitechStartupLighting }
   | { kind: "logitechSolidColor"; red: number; green: number; blue: number };
@@ -80,6 +81,10 @@ export class LogitechKeyboardClient implements KeyboardClient {
     if (!command.kind.startsWith("logitech")) throw new Error("Unsupported Logitech keyboard command.");
     // The workspace command union narrows to LogitechKeyboardCommand after the brand guard.
     const action = command as LogitechKeyboardCommand;
+    if (action.kind === "logitechTrailFrame") {
+      await this.client.updateZoneColors(action.colors);
+      return {};
+    }
     const state = (this.initialStatus ?? await this.client.readStatus()).logitech;
     if (!state) throw new Error("The Logitech keyboard did not report its capabilities.");
     switch (action.kind) {
@@ -105,10 +110,14 @@ export class LogitechKeyboardClient implements KeyboardClient {
           throw new Error("The RGB effect is not advertised by every selected keyboard cluster.");
         }
         if (action.target === "idle" && !state.lighting?.timers) throw new Error("The keyboard did not report inactivity settings.");
-        if (action.cluster === undefined && action.target === undefined && action.color === undefined && action.intensity === undefined && action.periodMs === undefined) {
+        if (action.cluster === undefined && action.target === undefined && action.color === undefined && action.intensity === undefined && action.periodMs === undefined && action.direction === undefined) {
           await this.client.setRgbEffect(action.mode);
         } else {
-          await this.client.setRgbEffect(action.mode, action.color, action.periodMs, { cluster: action.cluster, target: action.target, ...(action.intensity === undefined ? {} : { intensity: action.intensity }) });
+          await this.client.setRgbEffect(action.mode, action.color, action.periodMs, {
+            cluster: action.cluster, target: action.target,
+            ...(action.intensity === undefined ? {} : { intensity: action.intensity }),
+            ...(action.direction === undefined ? {} : { direction: action.direction }),
+          });
         }
         break;
       }

@@ -1,14 +1,16 @@
 import { useState, type FormEvent, type ReactNode } from "react";
-import { logitechRgbMode, type LogitechLightingState, type LogitechRgbColor, type LogitechRgbMode, type LogitechStartupLighting, type LogitechRgbTarget, type LogitechRgbTimers } from "@openmouse/keyboard-protocol/logitech";
+import { logitechRgbMode, logitechSupportsWaveDirection, type LogitechLightingState, type LogitechRgbColor, type LogitechRgbMode, type LogitechStartupLighting, type LogitechRgbTarget, type LogitechRgbTimers, type LogitechRgbWaveDirection } from "@openmouse/keyboard-protocol/logitech";
 import { Keyboard, Power } from "lucide-react";
 import * as control from "../../../device/controller";
 import { t, tp, type I18nKey } from "../../../i18n/index";
 import type { InterfaceLocale } from "../../settings/interface-preferences";
+import { LogitechKeyTrail } from "./LogitechKeyTrail";
 
 const MODES: Readonly<Record<LogitechRgbMode, I18nKey>> = {
   Off: "common.off", Static: "kb.logitechSolidColor", Cycling: "kb.logitechColorCycle",
   Wave: "kb.logitechRainbowWave", "Breathing single": "adv.ledBreathing", Ripple: "kb.logitechKeyRipple",
 };
+const WAVE_DIRECTIONS = [[1, "kb.logitechWaveRight"], [3, "kb.logitechWaveCenterOut"], [8, "kb.logitechWaveCenterIn"], [2, "kb.logitechWaveDown"]] as const;
 
 type Props = { locale: InterfaceLocale; busy: boolean; lighting: LogitechLightingState };
 const colorFromHex = (hex: string) => ({
@@ -76,6 +78,7 @@ export function LogitechZoneEditor({ locale, busy, lighting, mapped }: Props & {
   const present = new Set(lighting.zones.filter(zone => zone > 0 && zone < 255));
   const auxiliary = mapped ? hardwareKeys.filter(entry => present.has(entry.zone)) : [];
   const rows = mapped ? keyboardRows() : [];
+  const mappedZones = rows.flatMap(row => row.filter(key => present.has(key.zone)).map(key => key.zone));
   const visible = new Set([...rows.flat(), ...auxiliary].map(entry => entry.zone));
   const extra = [...present].filter(zone => !visible.has(zone));
   const active = [...selected].filter(zone => present.has(zone));
@@ -136,6 +139,30 @@ export function LogitechZoneEditor({ locale, busy, lighting, mapped }: Props & {
     </form>
     <LogitechPalette locale={locale} disabled={busy || !active.length} onApply={applyColor} />
     <p className="setting-note">{t(locale, "kb.logitechColorNoReadback")}</p>
+    {mappedZones.length ? <>
+      <form className="logitech-lighting-fields" onSubmit={event => {
+        event.preventDefault();
+        const values = new FormData(event.currentTarget);
+        const start = colorFromHex(String(values.get("primary")));
+        const end = colorFromHex(String(values.get("secondary")));
+        const colors = rows.flatMap(row => row.flatMap(({ zone }, index) => {
+          if (!present.has(zone)) return [];
+          const mix = (first: number, last: number) => Math.round(first + (last - first) * index / Math.max(1, row.length - 1));
+          return [{ zone, red: mix(start.red, end.red), green: mix(start.green, end.green), blue: mix(start.blue, end.blue) }];
+        }));
+        void control.applyKeyboardCommand({ kind: "logitechZoneColors", colors });
+      }}>
+        <p className="setting-note">{t(locale, "kb.logitechAurora")}</p>
+        <label className="keyboard-field"><span>{t(locale, "kb.logitechPrimaryColor")}</span>
+          <input type="color" name="primary" disabled={busy} defaultValue={colorHex({ red: 0, green: 238, blue: 220 })} />
+        </label>
+        <label className="keyboard-field"><span>{t(locale, "kb.logitechSecondaryColor")}</span>
+          <input type="color" name="secondary" disabled={busy} defaultValue={colorHex({ red: 180, green: 50, blue: 255 })} />
+        </label>
+        <button type="submit" className="om-btn" disabled={busy}>{t(locale, "common.apply")}</button>
+      </form>
+      <LogitechKeyTrail locale={locale} busy={busy} zones={mappedZones} />
+    </> : null}
   </article>;
 }
 
@@ -147,6 +174,7 @@ export function LogitechClusterEffects({ locale, busy, lighting, target, idleBri
   const [color, setColor] = useState(colorHex({ red: 0, green: 255, blue: 255 }));
   const [intensity, setIntensity] = useState(String(lighting.idleBrightness ?? ""));
   const [periods, setPeriods] = useState<Partial<Record<LogitechRgbMode, string>>>({});
+  const [direction, setDirection] = useState<LogitechRgbWaveDirection>(1);
   const allClusters = lighting.rgbZones;
   const clusters = cluster === "" ? allClusters : allClusters.filter(zone => zone.index === Number(cluster));
   const supports = (zone: (typeof allClusters)[number], effect: LogitechRgbMode): boolean =>
@@ -157,6 +185,10 @@ export function LogitechClusterEffects({ locale, busy, lighting, target, idleBri
     return count > 0 && (count === 1 || count === clusters.length);
   });
   const selectedMode = modes.includes(mode) ? mode : modes[0];
+  const waveClusters = clusters.filter(zone => supports(zone, "Wave"));
+  const directions = selectedMode === "Wave" ? WAVE_DIRECTIONS.filter(([value]) =>
+    waveClusters.every(zone => zone.effects.some(effect => logitechSupportsWaveDirection(effect, value)))) : [];
+  const selectedDirection = directions.some(([value]) => value === direction) ? direction : directions[0]?.[0];
   const usesColor = selectedMode === "Static" || selectedMode === "Breathing single" || selectedMode === "Ripple";
   const usesPeriod = selectedMode !== undefined && selectedMode !== "Off" && selectedMode !== "Static";
   const minPeriod = selectedMode === "Ripple" ? 2 : 1;
@@ -180,7 +212,8 @@ export function LogitechClusterEffects({ locale, busy, lighting, target, idleBri
       : matching.length === 1 && clusters.length > 1 ? matching[0]!.index : undefined;
     void control.applyKeyboardCommand({
       kind: "logitechRgbEffect", mode: effect, cluster: destination,
-      target, color: rgb, periodMs, intensity: idleBrightness && intensity !== "" ? Number(intensity) : undefined,
+      target, color: rgb, periodMs, direction: effect === "Wave" ? selectedDirection : undefined,
+      intensity: idleBrightness && intensity !== "" ? Number(intensity) : undefined,
     });
   }
 
@@ -217,6 +250,11 @@ export function LogitechClusterEffects({ locale, busy, lighting, target, idleBri
             const value = event.currentTarget.value;
             setPeriods(current => ({ ...current, [selectedMode]: value }));
           }} />
+      </label> : null}
+      {directions.length > 1 ? <label className="keyboard-field"><span>{t(locale, "kb.logitechWaveDirection")}</span>
+        <select value={selectedDirection} disabled={busy} onChange={event => setDirection(Number(event.currentTarget.value) as LogitechRgbWaveDirection)}>
+          {directions.map(([value, name]) => <option key={value} value={value}>{t(locale, name)}</option>)}
+        </select>
       </label> : null}
       {idleBrightness ? <label className="keyboard-field"><span>{t(locale, "kb.logitechIdleBrightness")}</span>
         <input type="number" min={0} max={100} step={1} placeholder="–" value={intensity} disabled={busy} onChange={event => setIntensity(event.currentTarget.value)} />
