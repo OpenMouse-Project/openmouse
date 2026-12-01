@@ -146,6 +146,7 @@ export function createKeyboardClient(device: HIDDevice): KeyboardClient | null {
     return device.kind === "keyboard" ? new LogitechKeyboardClient(device, {
       slot: device.slot, productId: device.modelProductId!,
       longReports: device.receiver.supportsReport(0x11), request: device.request,
+      open: () => device.open(), close: () => device.close(),
     }) : null;
   }
   if (WootingKeyboardClient.isSupported(device)) return new WootingKeyboardClient(device);

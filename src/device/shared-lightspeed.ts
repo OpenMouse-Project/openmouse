@@ -36,7 +36,8 @@ function trace(device: HIDDevice, event: object): void {
 
 let nextIndex = 0;
 const sessions = new Map<HIDDevice, ReceiverSession>();
-let onChange: (device: SharedLightspeedDevice) => void = () => undefined;
+let expansion: Promise<unknown> = Promise.resolve();
+let onChange: (device: SharedLightspeedDevice, removed?: boolean) => void = () => undefined;
 
 export function onSharedLightspeedChange(listener: typeof onChange): void {
   onChange = listener;
@@ -126,7 +127,7 @@ class ReceiverSession {
 
       // Prefer the receiver's radio WPID, which remains available in sleep and
       // does not change when the device reports additional transport IDs.
-      const wpid = this.links.get(index)?.wpid || pairing?.wpid;
+      const wpid = pairing?.wpid || this.links.get(index)?.wpid;
       const modelIds = [...new Set([...(identity?.modelIds ?? []), ...(wpid ? [wpid] : [])])];
       const keyboardId = wpid && LOGITECH_KEYBOARD_PRODUCTS.has(wpid)
         ? wpid : modelIds.find(id => LOGITECH_KEYBOARD_PRODUCTS.has(id));
@@ -134,7 +135,16 @@ class ReceiverSession {
       const kind = keyboardId !== undefined ? "keyboard" : identity?.hasDpi || knownMouse ? "mouse" : null;
       const online = kind === "mouse" ? identity?.hasDpi === true : identity !== null;
       trace(this.primary, { slot: index, wpid, driver: kind, outcome: online ? "online" : pairing ? "paired" : identity ? "unsupported" : "no-answer" });
-      if (!kind || modelIds.length === 0) return;
+      if (!kind || modelIds.length === 0) {
+        const previous = this.devices.get(index);
+        if (previous && identity) {
+          this.devices.delete(index);
+          previous.setOnline(false);
+          await previous.close();
+          onChange(previous, true);
+        }
+        return;
+      }
 
       const model = wpid ?? keyboardId ?? identity?.modelIds[0];
       const key = `${this.id}:slot:${index}:${kind}:${model}`;
@@ -221,7 +231,13 @@ function sessionId(primary: HIDDevice): string {
   return `lightspeed:${key}:${instance}`;
 }
 
-export async function expandSharedLightspeed(devices: HIDDevice[], retry = false): Promise<HIDDevice[]> {
+export function expandSharedLightspeed(devices: HIDDevice[], retry = false): Promise<HIDDevice[]> {
+  const next = expansion.then(() => scanSharedLightspeed(devices, retry));
+  expansion = next.catch(() => undefined);
+  return next;
+}
+
+async function scanSharedLightspeed(devices: HIDDevice[], retry: boolean): Promise<HIDDevice[]> {
   const buckets = new Map<string, HIDDevice[]>();
   for (const device of devices.filter(isSharedLightspeedReceiver)) {
     const key = receiverKey(device);
@@ -237,19 +253,31 @@ export async function expandSharedLightspeed(devices: HIDDevice[], retry = false
     for (const { primary, interfaces } of receivers) {
       // A late-authorized long interface can turn an earlier short handle
       // into a companion. Release its previous lease before the new scan.
+      const retired: ReceiverSession[] = [];
       for (const member of interfaces) {
         const previous = sessions.get(member);
         if (!previous) continue;
         sessions.delete(member);
         await previous.close();
+        retired.push(previous);
       }
       let session = sessions.get(primary);
+      const currentInterfaces = session?.interfaces;
+      if (session && currentInterfaces && (currentInterfaces.length !== interfaces.length || interfaces.some(device => !currentInterfaces.includes(device)))) {
+        sessions.delete(primary);
+        await session.close();
+        retired.push(session);
+        session = undefined;
+      }
       if (!session) {
-        session = new ReceiverSession(primary, interfaces, sessionId(primary));
+        session = new ReceiverSession(primary, interfaces, retired[0]?.id ?? sessionId(primary));
         sessions.set(primary, session);
       }
       const current = session;
-      scans.push(current.discover(retry).then(() => [...current.devices.values()].sort((a, b) => a.slot - b.slot)));
+      scans.push(current.discover(retry).then(() => {
+        for (const previous of retired) for (const device of previous.devices.values()) onChange(device, true);
+        return [...current.devices.values()].sort((a, b) => a.slot - b.slot);
+      }));
     }
   }
   return [...devices.filter(device => !managed.has(device)), ...(await Promise.all(scans)).flat()];

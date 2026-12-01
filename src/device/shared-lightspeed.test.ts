@@ -246,3 +246,35 @@ test("C547 shares split short and long interfaces and leaves the direct USB keyb
   await wireless?.close();
   await wired?.close();
 });
+
+test("C547 retires the old logical slot when the short interface is authorized later", async (t) => {
+  t.after(closeSharedLightspeedReceivers);
+  const slots = { 2: { ...keyboard } };
+  const short = new FakeLightspeed(slots);
+  const long = new FakeLightspeed(slots);
+  short.collections[0].outputReports = [{ reportId: 0x10, items: [] }];
+  long.collections[0].usage = 2;
+  long.collections[0].outputReports = [{ reportId: 0x11, items: [] }];
+  const [before] = await logical([long]);
+  assert.ok(before?.isOnline);
+  const removed: SharedLightspeedDevice[] = [];
+  onSharedLightspeedChange((device, retired) => { if (retired) removed.push(device); });
+  t.after(() => { onSharedLightspeedChange(() => undefined); });
+  short.reportTarget = (id, header, params) => { if (id === 0x11) long.emitReport(id, header, params); };
+  const [after] = await logical([long, short]);
+  assert.ok(after?.isOnline);
+  assert.notEqual(after, before);
+  assert.equal(after.storageKey, before.storageKey);
+  assert.deepEqual(removed, [before]);
+  assert.equal(forgetSharedLightspeedInterface(short), true);
+});
+
+test("C547 removes a previously listed keyboard after an unsupported device replaces it", async (t) => {
+  t.after(closeSharedLightspeedReceivers);
+  const receiver = new FakeLightspeed({ 2: { ...keyboard } });
+  const [before] = await logical([receiver]);
+  assert.ok(before?.isOnline);
+  receiver.slots[2] = { ...unknown };
+  assert.equal(await retrySharedLightspeedDevice(before), false);
+  assert.deepEqual(await logical([receiver]), []);
+});

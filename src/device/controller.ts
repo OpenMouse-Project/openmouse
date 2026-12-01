@@ -4660,15 +4660,15 @@ function handleHidDisconnect(event: HIDConnectionEvent): void {
   });
 }
 
-function handleSharedLightspeedChange(device: SharedLightspeedDevice): void {
+function handleSharedLightspeedChange(device: SharedLightspeedDevice, removed = false): void {
   void refreshSidebar();
-  if (activeDevice instanceof SharedLightspeedDevice
-    && activeDevice.receiver === device.receiver && activeDevice.slot === device.slot && activeDevice !== device) {
+  if ((removed && activeDevice === device) || (activeDevice instanceof SharedLightspeedDevice
+    && activeDevice.receiver === device.receiver && activeDevice.slot === device.slot && activeDevice !== device)) {
     const previous = active;
     showDisconnectedState();
     void previous?.close().catch(() => undefined);
   }
-  if (!active && !activeKeyboard && device.isOnline) {
+  if (!active && !activeKeyboard && (removed || device.isOnline)) {
     void reconnectAuthorizedDevice();
   } else if (activeDevice === device && activeKeyboard) {
     if (device.isOnline) void runKeyboardCommand({ kind: "refresh" }, activeKeyboard);
