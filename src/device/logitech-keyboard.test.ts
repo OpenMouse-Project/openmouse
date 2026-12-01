@@ -115,3 +115,19 @@ test("Lighting writes target the advertised cluster, addressable keys and firmwa
     ["setRgbTimers", timers],
   ]);
 });
+
+test("Logitech startup settings require readable device colors and preserve both values", async () => {
+  const client = new LogitechKeyboardClient(device);
+  const current = status();
+  const lighting = current.logitech?.lighting;
+  assert.ok(lighting);
+  const inner = driverOf(client);
+  inner.readStatus = async () => current;
+  const settings = { enabled: true, primary: { red: 0, green: 255, blue: 255 }, secondary: { red: 128, green: 0, blue: 255 } };
+  const writes: unknown[] = [];
+  inner.setStartupLighting = async (value: unknown) => { writes.push(value); };
+  await assert.rejects(client.command({ kind: "logitechStartupLighting", settings }), /did not report two-color/);
+  lighting.startup = settings;
+  await client.command({ kind: "logitechStartupLighting", settings });
+  assert.deepEqual(writes, [settings]);
+});

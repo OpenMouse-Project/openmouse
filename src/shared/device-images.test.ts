@@ -401,3 +401,8 @@ test("Rival 650 diagram does not replace the generic product artwork", () => {
     assert.equal(isUnknownDevice(device, "SteelSeries Rival 650 Wireless"), true);
   }
 });
+
+test("the G915 X TKL has its own contained render, including behind a shared receiver", () => {
+  assert.equal(deviceImage(undefined, "G915 X LIGHTSPEED TKL", "keyboard"), "/devices/logitech-g915-x-tkl.png");
+  assert.notEqual(deviceImage(undefined, "G915 X LIGHTSPEED", "keyboard"), "/devices/logitech-g915-x-tkl.png");
+});

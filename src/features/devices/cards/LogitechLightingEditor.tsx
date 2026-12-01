@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from "react";
-import { logitechRgbMode, type LogitechLightingState, type LogitechRgbMode, type LogitechRgbTarget, type LogitechRgbTimers } from "@openmouse/keyboard-protocol/logitech";
+import { logitechRgbMode, type LogitechLightingState, type LogitechRgbColor, type LogitechRgbMode, type LogitechStartupLighting, type LogitechRgbTarget, type LogitechRgbTimers } from "@openmouse/keyboard-protocol/logitech";
+import { Keyboard, Power } from "lucide-react";
 import * as control from "../../../device/controller";
 import { t, tp, type I18nKey } from "../../../i18n/index";
 import type { InterfaceLocale } from "../../settings/interface-preferences";
@@ -16,6 +17,29 @@ const colorFromHex = (hex: string) => ({
   blue: Number.parseInt(hex.slice(5, 7), 16),
 });
 
+const PRESETS = [
+  [0, 255, 255], [39, 114, 255], [160, 91, 255], [255, 48, 132],
+  [255, 72, 48], [255, 183, 41], [30, 218, 112], [255, 255, 255], [0, 0, 0],
+] as const;
+
+function colorHex({ red, green, blue }: LogitechRgbColor): string {
+  return `#${[red, green, blue].map(value => value.toString(16).padStart(2, "0")).join("")}`;
+}
+
+function LogitechPalette({ locale, disabled, onApply }: {
+  locale: InterfaceLocale; disabled: boolean; onApply: (color: LogitechRgbColor) => void;
+}): ReactNode {
+  return <div className="logitech-palette" role="group" aria-label={t(locale, "kb.logitechPresets")}>
+    <span>{t(locale, "kb.logitechPresets")}</span>
+    {PRESETS.map(([red, green, blue]) => {
+      const color = { red, green, blue };
+      const hex = colorHex(color);
+      return <button key={hex} type="button" className="om-btn is-icon" title={hex} aria-label={hex} disabled={disabled}
+        onClick={() => onApply(color)}><span aria-hidden style={{ backgroundColor: hex }} /></button>;
+    })}
+  </div>;
+}
+
 // G915 X TKL maps standard USB HID usages to LED IDs. Draw physical positions
 // and only render keys that the device included in its presence bitmap.
 type Key = { zone: number; label: string };
@@ -26,8 +50,8 @@ const modifier = (index: number, label: string): Key => ({ zone: 0x68 + index, l
 function keyboardRows(): Key[][] {
   return [
     [key(0x29, "Esc"), ...Array.from({ length: 12 }, (_, index) => key(0x3a + index, `F${index + 1}`)), key(0x46, "PrtSc"), key(0x47, "ScrLk"), key(0x48, "Pause")],
-    [...Array.from({ length: 10 }, (_, index) => key(0x1e + index, String((index + 1) % 10))), key(0x2d, "−"), key(0x2e, "+"), key(0x2a, "⌫"), key(0x49, "Ins"), key(0x4a, "Home"), key(0x4b, "PgUp")],
-    [key(0x2b, "Tab"), ...letters("QWERTYUIOP"), key(0x2f, "["), key(0x30, "]"), key(0x4c, "Del"), key(0x4d, "End"), key(0x4e, "PgDn")],
+    [key(0x35, "`"), ...Array.from({ length: 10 }, (_, index) => key(0x1e + index, String((index + 1) % 10))), key(0x2d, "−"), key(0x2e, "+"), key(0x2a, "⌫"), key(0x49, "Ins"), key(0x4a, "Home"), key(0x4b, "PgUp")],
+    [key(0x2b, "Tab"), ...letters("QWERTYUIOP"), key(0x2f, "["), key(0x30, "]"), key(0x31, "\\"), key(0x4c, "Del"), key(0x4d, "End"), key(0x4e, "PgDn")],
     [key(0x39, "Caps"), ...letters("ASDFGHJKL"), key(0x33, ";"), key(0x34, "'"), key(0x32, "#"), key(0x28, "↵")],
     [modifier(1, "Shift"), key(0x64, "<"), ...letters("ZXCVBNM"), key(0x36, ","), key(0x37, "."), key(0x38, "/"), modifier(5, "Shift"), key(0x52, "↑")],
     [modifier(0, "Ctrl"), modifier(3, "Win"), modifier(2, "Alt"), key(0x2c, "␣"), modifier(6, "Alt"), modifier(7, "Win"), modifier(4, "Ctrl"), key(0x50, "←"), key(0x51, "↓"), key(0x4f, "→")],
@@ -62,15 +86,12 @@ export function LogitechZoneEditor({ locale, busy, lighting, mapped }: Props & {
       aria-pressed={chosen} title={tp(locale, "kb.logitechZoneNumber", { n: zone })} onClick={() => toggle(zone)}>{label}</button>;
   }
 
-  function apply(event: FormEvent<HTMLFormElement>): void {
-    event.preventDefault();
-    if (!active.length) return;
-    const rgb = colorFromHex(String(new FormData(event.currentTarget).get("color")));
-    void control.applyKeyboardCommand({ kind: "logitechZoneColors", colors: active.map(zone => ({ ...rgb, zone })) });
+  function applyColor(color: LogitechRgbColor): void {
+    if (active.length) void control.applyKeyboardCommand({ kind: "logitechZoneColors", colors: active.map(zone => ({ ...color, zone })) });
   }
 
-  return <article className="setting-card keyboard-workspace-card is-wide">
-    <div className="setting-heading"><h2>{t(locale, "kb.logitechZoneEditor")}</h2></div>
+  return <article className="setting-card keyboard-workspace-card">
+    <div className="setting-heading"><Keyboard aria-hidden /><h2>{t(locale, "kb.logitechZoneEditor")}</h2></div>
     <p className="setting-note">{t(locale, "kb.selectionHint")}</p>
     {rows.length ? <div className="keyboard-key-deck logitech-lighting-deck" dir="ltr">
       {rows.map((row, index) => <div key={index} className="logitech-lighting-row">
@@ -83,7 +104,10 @@ export function LogitechZoneEditor({ locale, busy, lighting, mapped }: Props & {
         {extra.map(zone => button(zone, tp(locale, "kb.logitechZoneNumber", { n: zone })))}
       </div>
     </details> : null}
-    <form className="logitech-lighting-controls" onSubmit={apply}>
+    <form className="logitech-lighting-controls" onSubmit={event => {
+      event.preventDefault();
+      applyColor(colorFromHex(String(new FormData(event.currentTarget).get("color"))));
+    }}>
       <button type="button" className="om-btn" disabled={busy} onClick={() => setSelected(present)}>{t(locale, "kb.selectAll")}</button>
       <button type="button" className="om-btn" disabled={busy || !active.length} onClick={() => setSelected(new Set())}>{t(locale, "kb.clearSelection")}</button>
       <output>{tp(locale, "kb.selectedCount", { n: active.length })}</output>
@@ -92,84 +116,120 @@ export function LogitechZoneEditor({ locale, busy, lighting, mapped }: Props & {
       </label>
       <button type="submit" className="om-btn" disabled={busy || !active.length}>{t(locale, "common.apply")}</button>
     </form>
+    <LogitechPalette locale={locale} disabled={busy || !active.length} onApply={applyColor} />
     <p className="setting-note">{t(locale, "kb.logitechColorNoReadback")}</p>
   </article>;
 }
 
-export function LogitechClusterEffects({ locale, busy, lighting }: Props): ReactNode {
+export function LogitechClusterEffects({ locale, busy, lighting, target, idleBrightness }: Props & {
+  target: LogitechRgbTarget; idleBrightness?: boolean;
+}): ReactNode {
   const [cluster, setCluster] = useState("");
-  const [mode, setMode] = useState<LogitechRgbMode>("Off");
-  const [target, setTarget] = useState<LogitechRgbTarget>("active");
+  const [mode, setMode] = useState<LogitechRgbMode>("Static");
+  const [color, setColor] = useState(colorHex({ red: 0, green: 255, blue: 255 }));
+  const [intensity, setIntensity] = useState(String(lighting.idleBrightness ?? ""));
   const clusters = cluster === "" ? lighting.rgbZones : lighting.rgbZones.filter(zone => zone.index === Number(cluster));
   const modes = (Object.keys(MODES) as LogitechRgbMode[]).filter(effect =>
     clusters.length && clusters.every(zone => zone.effects.some(info => logitechRgbMode(info.id) === effect)));
   const selectedMode = modes.includes(mode) ? mode : modes[0];
   const usesColor = selectedMode === "Static" || selectedMode === "Breathing single";
+  const validIntensity = !idleBrightness || intensity === "" || (Number.isInteger(Number(intensity)) && Number(intensity) >= 0 && Number(intensity) <= 100);
 
-  function apply(event: FormEvent<HTMLFormElement>): void {
-    event.preventDefault();
-    if (!selectedMode) return;
+  function apply(effect: LogitechRgbMode, rgb?: LogitechRgbColor): void {
+    if (!validIntensity) return;
     void control.applyKeyboardCommand({
-      kind: "logitechRgbEffect", mode: selectedMode, cluster: cluster === "" ? undefined : Number(cluster),
-      target: lighting.timers ? target : "active", color: usesColor ? colorFromHex(String(new FormData(event.currentTarget).get("color"))) : undefined,
+      kind: "logitechRgbEffect", mode: effect, cluster: cluster === "" ? undefined : Number(cluster),
+      target, color: rgb, intensity: idleBrightness && intensity !== "" ? Number(intensity) : undefined,
     });
   }
 
-  return <article className="setting-card keyboard-workspace-card">
-    <div className="setting-heading"><h2>{t(locale, "kb.logitechClusterEffects")}</h2></div>
-    <form className="keyboard-fields" onSubmit={apply}>
+  return <>
+    <form className="logitech-lighting-fields" onSubmit={event => {
+      event.preventDefault();
+      if (selectedMode) apply(selectedMode, usesColor ? colorFromHex(color) : undefined);
+    }}>
       <label className="keyboard-field"><span>{t(locale, "kb.logitechTargetZone")}</span>
         <select value={cluster} disabled={busy} onChange={event => setCluster(event.currentTarget.value)}>
           <option value="">{t(locale, "kb.logitechAllZones")}</option>
           {lighting.rgbZones.map(zone =>
-            <option key={zone.index} value={String(zone.index)}>{tp(locale, "kb.logitechZoneNumber", { n: zone.index + 1 })}</option>)}
+            <option key={zone.index} value={String(zone.index)}>{zone.location === 1 ? t(locale, "map.keysSection")
+              : zone.location === 2 ? t(locale, "kb.logitechLogo") : tp(locale, "kb.logitechZoneNumber", { n: zone.index + 1 })}</option>)}
         </select>
       </label>
-      {lighting.timers ? <label className="keyboard-field"><span>{t(locale, "kb.logitechEffectWhen")}</span>
-        <select value={target} disabled={busy} onChange={event => setTarget(event.currentTarget.value as LogitechRgbTarget)}>
-          <option value="active">{t(locale, "kb.logitechEffectActive")}</option>
-          <option value="idle">{t(locale, "kb.logitechInactivity")}</option>
-        </select>
-      </label> : null}
       <label className="keyboard-field"><span>{t(locale, "kb.logitechRgbEffect")}</span>
         <select value={selectedMode ?? ""} disabled={busy || !modes.length} onChange={event => setMode(event.currentTarget.value as LogitechRgbMode)}>
           {modes.map(effect => <option key={effect} value={effect}>{t(locale, MODES[effect])}</option>)}
         </select>
       </label>
-      {usesColor ? <label className="keyboard-field"><span>{t(locale, "kb.logitechSolidColor")}</span>
-        <input type="color" name="color" disabled={busy} />
+      <label className="keyboard-field"><span>{t(locale, "dpi.color")}</span>
+        <input type="color" value={color} disabled={busy || !usesColor} onChange={event => setColor(event.currentTarget.value)} />
+      </label>
+      {idleBrightness ? <label className="keyboard-field"><span>{t(locale, "kb.logitechIdleBrightness")}</span>
+        <input type="number" min={0} max={100} step={1} placeholder="–" value={intensity} disabled={busy} onChange={event => setIntensity(event.currentTarget.value)} />
       </label> : null}
-      <button type="submit" className="om-btn" disabled={busy || !selectedMode}>{t(locale, "common.apply")}</button>
+      <button type="submit" className="om-btn" disabled={busy || !selectedMode || !validIntensity}>{t(locale, "common.apply")}</button>
     </form>
-    <p className="setting-note">{t(locale, "kb.logitechRgbNoReadback")}</p>
-  </article>;
+    <LogitechPalette locale={locale} disabled={busy || !modes.includes("Static") || !validIntensity} onApply={rgb => {
+      setMode("Static");
+      setColor(colorHex(rgb));
+      apply("Static", rgb);
+    }} />
+  </>;
 }
 
 export function LogitechInactivity({ locale, busy, timers }: { locale: InterfaceLocale; busy: boolean; timers: LogitechRgbTimers }): ReactNode {
-  const readSeconds = (data: FormData, name: string) => {
-    const value = String(data.get(name) ?? "");
-    return value === "" ? null : Number(value);
-  };
+  function apply(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const dim = String(data.get("dim") ?? "");
+    const off = String(data.get("off") ?? "");
+    void control.applyKeyboardCommand({
+      kind: "logitechRgbTimers",
+      timers: { dimAfterSeconds: dim === "" ? null : Number(dim), offAfterDimSeconds: off === "" ? null : Number(off) },
+    });
+  }
+
+  return <form key={`${timers.dimAfterSeconds}:${timers.offAfterDimSeconds}`} className="logitech-lighting-fields" onSubmit={apply}>
+    <label className="keyboard-field"><span>{t(locale, "kb.logitechIdleAfter")}</span>
+      <input type="number" name="dim" min={0} max={65534} step={1} placeholder={t(locale, "kb.logitechNever")} defaultValue={timers.dimAfterSeconds ?? ""} disabled={busy} />
+    </label>
+    <label className="keyboard-field"><span>{t(locale, "kb.logitechLightsOffAfter")}</span>
+      <input type="number" name="off" min={0} max={65534} step={1} placeholder={t(locale, "kb.logitechNever")} defaultValue={timers.offAfterDimSeconds ?? ""} disabled={busy} />
+    </label>
+    <button type="submit" className="om-btn" disabled={busy}>{t(locale, "common.apply")}</button>
+    <p className="setting-note">{t(locale, "kb.logitechTimerHint")}</p>
+  </form>;
+}
+
+export function LogitechStartupEditor({ locale, busy, startup }: { locale: InterfaceLocale; busy: boolean; startup: LogitechStartupLighting }): ReactNode {
+  const primary = colorHex(startup.primary);
+  const secondary = colorHex(startup.secondary);
 
   function apply(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     void control.applyKeyboardCommand({
-      kind: "logitechRgbTimers",
-      timers: { dimAfterSeconds: readSeconds(data, "dim"), offAfterDimSeconds: readSeconds(data, "off") },
+      kind: "logitechStartupLighting",
+      settings: {
+        enabled: data.has("enabled"),
+        primary: colorFromHex(String(data.get("primary"))),
+        secondary: colorFromHex(String(data.get("secondary"))),
+      },
     });
   }
 
   return <article className="setting-card keyboard-workspace-card">
-    <div className="setting-heading"><h2>{t(locale, "kb.logitechInactivity")}</h2></div>
-    <form key={`${timers.dimAfterSeconds}:${timers.offAfterDimSeconds}`} className="keyboard-fields" onSubmit={apply}>
-      <label className="keyboard-field"><span>{t(locale, "kb.logitechDimAfter")}</span>
-        <input type="number" name="dim" min={0} max={65534} step={1} placeholder={t(locale, "kb.logitechNever")} defaultValue={timers.dimAfterSeconds ?? ""} disabled={busy} />
+    <div className="setting-heading"><Power aria-hidden /><h2>{t(locale, "kb.logitechStartup")}</h2></div>
+    <form key={`${startup.enabled}:${primary}:${secondary}`} className="logitech-lighting-fields" onSubmit={apply}>
+      <label className="keyboard-field"><span>{t(locale, "prof.enable")}</span>
+        <input name="enabled" type="checkbox" defaultChecked={startup.enabled} disabled={busy} />
       </label>
-      <label className="keyboard-field"><span>{t(locale, "kb.logitechLightsOffAfter")}</span>
-        <input type="number" name="off" min={0} max={65534} step={1} placeholder={t(locale, "kb.logitechNever")} defaultValue={timers.offAfterDimSeconds ?? ""} disabled={busy} />
+      <label className="keyboard-field"><span>{t(locale, "kb.logitechPrimaryColor")}</span>
+        <input name="primary" type="color" defaultValue={primary} disabled={busy} />
       </label>
-      <p className="setting-note">{t(locale, "kb.logitechTimerHint")}</p>
+      <label className="keyboard-field"><span>{t(locale, "kb.logitechSecondaryColor")}</span>
+        <input name="secondary" type="color" defaultValue={secondary} disabled={busy} />
+      </label>
       <button type="submit" className="om-btn" disabled={busy}>{t(locale, "common.apply")}</button>
     </form>
   </article>;

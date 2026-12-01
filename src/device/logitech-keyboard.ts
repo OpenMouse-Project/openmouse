@@ -1,6 +1,6 @@
 import { LogitechKeyboardHidClient } from "@openmouse/keyboard-protocol/drivers/logitech/hid";
 import type { KeyboardStatus } from "@openmouse/keyboard-protocol/drivers";
-import { logitechRgbMode, type LogitechRgbMode, type LogitechRgbTarget, type LogitechRgbTimers } from "@openmouse/keyboard-protocol/logitech";
+import { logitechRgbMode, type LogitechRgbColor, type LogitechStartupLighting, type LogitechRgbMode, type LogitechRgbTarget, type LogitechRgbTimers } from "@openmouse/keyboard-protocol/logitech";
 import type { KeyboardClient } from "./keyboard-client.ts";
 import type { KeyboardCommand, KeyboardWorkspace } from "./keyboard-workspace.ts";
 import type { KeyboardIdentityView, KeyboardPollingView } from "./types.ts";
@@ -11,12 +11,12 @@ export type LogitechKeyboardCommand =
   | { kind: "logitechBrightness"; value: number }
   | { kind: "logitechRapidTrigger"; enabled: boolean }
   | { kind: "logitechKeyPriority"; enabled: boolean }
-  | { kind: "logitechRgbEffect"; mode: LogitechRgbMode; cluster?: number; target?: LogitechRgbTarget; color?: LogitechRgbColor }
+  | { kind: "logitechRgbEffect"; mode: LogitechRgbMode; cluster?: number; target?: LogitechRgbTarget; color?: LogitechRgbColor; intensity?: number }
   | { kind: "logitechZoneColors"; colors: readonly (LogitechRgbColor & { zone: number })[] }
   | { kind: "logitechRgbTimers"; timers: LogitechRgbTimers }
+  | { kind: "logitechStartupLighting"; settings: LogitechStartupLighting }
   | { kind: "logitechSolidColor"; red: number; green: number; blue: number };
 
-type LogitechRgbColor = { red: number; green: number; blue: number };
 
 /** Keyboard-only HID++ adapter. Unreadable and unadvertised controls remain unavailable. */
 export class LogitechKeyboardClient implements KeyboardClient {
@@ -101,13 +101,17 @@ export class LogitechKeyboardClient implements KeyboardClient {
           throw new Error("The RGB effect is not advertised by every selected keyboard cluster.");
         }
         if (action.target === "idle" && !state.lighting?.timers) throw new Error("The keyboard did not report inactivity settings.");
-        if (action.cluster === undefined && action.target === undefined && action.color === undefined) {
+        if (action.cluster === undefined && action.target === undefined && action.color === undefined && action.intensity === undefined) {
           await this.client.setRgbEffect(action.mode);
         } else {
-          await this.client.setRgbEffect(action.mode, action.color, undefined, { cluster: action.cluster, target: action.target });
+          await this.client.setRgbEffect(action.mode, action.color, undefined, { cluster: action.cluster, target: action.target, ...(action.intensity === undefined ? {} : { intensity: action.intensity }) });
         }
         break;
       }
+      case "logitechStartupLighting":
+        if (!state.lighting?.startup) throw new Error("The keyboard did not report two-color startup lighting.");
+        await this.client.setStartupLighting(action.settings);
+        break;
       case "logitechZoneColors":
         if (!state.lighting?.zones.length) throw new Error("Per-key lighting is not available on this keyboard.");
         await this.client.setZoneColors(action.colors);
