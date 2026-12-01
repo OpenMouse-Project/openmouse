@@ -41,17 +41,17 @@ test("Logitech adapter accepts keyboard HID++ only, never mouse product IDs", ()
 test("Initial refresh exposes actual Logitech status and identity without extra read", async () => {
   const client = new LogitechKeyboardClient(device);
   const current = status();
-  let reads = 0;
-  driverOf(client).readStatus = async () => { reads += 1; return current; };
+  const reads: unknown[] = [];
+  driverOf(client).readStatus = async (options?: unknown) => { reads.push(options); return current; };
   assert.deepEqual(await client.readIdentity(), {
     brand: "Logitech", name: "PRO X 60", firmwareVersion: "1.2", serial: "ABC",
     boardId: null, capabilities: null, appVersion: null, pcbVersion: null,
   });
   assert.deepEqual(await client.readPolling(), { currentHz: 1000, supportedHz: [125, 1000] });
   assert.equal((await client.command({ kind: "refresh" })).vendorStatus, current);
-  assert.equal(reads, 1);
+  assert.deepEqual(reads, [undefined]);
   assert.equal((await client.command({ kind: "logitechRefresh" })).vendorStatus, current);
-  assert.equal(reads, 2);
+  assert.deepEqual(reads, [undefined, { refreshFeatures: true }]);
 });
 
 test("Status-gated writes use the protocol's verified methods then reread status", async () => {

@@ -68,7 +68,11 @@ export class LogitechKeyboardClient implements KeyboardClient {
   }
 
   async command(command: KeyboardCommand): Promise<Partial<KeyboardWorkspace>> {
-    if (command.kind === "logitechRefresh" || command.kind === "refresh") {
+    if (command.kind === "logitechRefresh") {
+      this.initialStatus = null;
+      return { vendorStatus: await this.client.readStatus({ refreshFeatures: true }) };
+    }
+    if (command.kind === "refresh") {
       const status = this.initialStatus ?? await this.client.readStatus();
       this.initialStatus = null;
       return { vendorStatus: status };
