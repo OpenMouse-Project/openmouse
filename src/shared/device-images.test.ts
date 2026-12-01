@@ -232,6 +232,8 @@ test("WLMouse Beast X / Beast Mini / Beast X Pro have no render and fall back to
 test("VGN Dragonfly F2 Master+, Lamzu Maya X, ATK F1 V2, Orbital and moddo resolve", () => {
   assert.equal(deviceImage(null, "Dragonfly F2 Master+"), CDN + "vgn-dragonfly-f2.png");
   assert.equal(deviceImage(null, "Lamzu Maya X"), CDN + "lamzu-maya-x.png");
+  assert.equal(deviceImage(null, "Lamzu Maya"), CDN + "lamzu-maya.png");
+  assert.equal(deviceImage(null, "Lamzu Atlantis"), CDN + "unknown-device.png");
   assert.equal(deviceImage(null, "ATK F1 V2 Ultra Max"), CDN + "atk-f1-v2-ultra-max.png");
   assert.equal(deviceImage(null, "Orbital Ghost"), CDN + "unknown-device.png");
   assert.equal(deviceImage(null, "moddoMOUSE"), CDN + "unknown-device.png");
