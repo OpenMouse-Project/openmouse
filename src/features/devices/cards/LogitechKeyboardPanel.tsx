@@ -3,7 +3,7 @@ import { logitechRgbMode, type LogitechRgbMode } from "@openmouse/keyboard-proto
 import type { ControlSnapshot } from "../../../device/types";
 import * as control from "../../../device/controller";
 import { displayText, t } from "../../../i18n/index";
-import { Palette, Timer } from "lucide-react";
+import { Palette, Power, Timer } from "lucide-react";
 import { Segmented, StepperSlider, SwitchRow } from "../../../shared/ui";
 import { logitechPerformanceControls } from "../workspace-tabs";
 import { LogitechClusterEffects, LogitechInactivity, LogitechStartupEditor, LogitechZoneEditor } from "./LogitechLightingEditor";
@@ -29,7 +29,8 @@ export function LogitechKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot 
   const hasZones = !!lighting?.zones?.length;
   const clusters = lighting?.rgbZones ?? [];
   const hasActiveLighting = hasBrightness || hasZones || clusters.length > 0;
-  const hasLighting = hasActiveLighting || !!lighting?.timers || !!lighting?.startup;
+  const needsLightingRead = (!hasActiveLighting && !lighting?.timers && !lighting?.startup)
+    || (g915XTkl && (!clusters.length || !lighting?.timers || !lighting?.startup));
   // 0x8071 applies a mode only where supported. Offer only modes shared by all clusters.
   const modes = clusters.length
     ? MODES.filter(mode => clusters.every(zone => zone.effects.some(effect => logitechRgbMode(effect.id) === mode)))
@@ -78,7 +79,7 @@ export function LogitechKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot 
       {performanceNotice}
       {performanceReadFailed ? refresh : null}
     </article> : null}
-    {tab === "lighting" && !hasLighting ? <article className="setting-card keyboard-workspace-card" aria-busy={busy}>
+    {tab === "lighting" && needsLightingRead ? <article className="setting-card keyboard-workspace-card" aria-busy={busy}>
       <div className="setting-heading"><Palette aria-hidden /><h2>{t(locale, "kb.lighting")}</h2></div>
       {busy ? null : <p className="setting-note">{t(locale, "kb.logitechLightingUnavailable")}</p>}
       {refresh}
@@ -111,12 +112,19 @@ export function LogitechKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot 
       </form> : null}
       </details> : null}
     </article> : null}
-    {tab === "lighting" && lighting?.timers ? <article className="setting-card keyboard-workspace-card">
+    {tab === "lighting" && (lighting?.timers || g915XTkl) ? <article className="setting-card keyboard-workspace-card">
       <div className="setting-heading"><Timer aria-hidden /><h2>{t(locale, "kb.logitechInactivity")}</h2></div>
-      {clusters.length ? <LogitechClusterEffects locale={locale} busy={busy} lighting={lighting} target="idle" idleBrightness={g915XTkl} /> : null}
-      <LogitechInactivity locale={locale} busy={busy} timers={lighting.timers} />
+      {lighting?.timers ? <>
+        {clusters.length ? <LogitechClusterEffects locale={locale} busy={busy} lighting={lighting} target="idle" idleBrightness={g915XTkl} /> : null}
+        <LogitechInactivity locale={locale} busy={busy} timers={lighting.timers} />
+      </> : <p className="setting-note">{t(locale, "kb.notReported")}</p>}
     </article> : null}
     {tab === "lighting" && lighting && hasZones ? <LogitechZoneEditor locale={locale} busy={busy} lighting={lighting} mapped={g915XTkl} /> : null}
-    {tab === "lighting" && lighting?.startup ? <LogitechStartupEditor locale={locale} busy={busy} startup={lighting.startup} /> : null}
+    {tab === "lighting" && lighting?.startup
+      ? <LogitechStartupEditor locale={locale} busy={busy} startup={lighting.startup} />
+      : tab === "lighting" && g915XTkl ? <article className="setting-card keyboard-workspace-card">
+        <div className="setting-heading"><Power aria-hidden /><h2>{t(locale, "kb.logitechStartup")}</h2></div>
+        <p className="setting-note">{t(locale, "kb.notReported")}</p>
+      </article> : null}
   </section>;
 }

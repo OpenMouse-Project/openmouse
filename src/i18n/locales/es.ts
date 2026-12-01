@@ -1676,7 +1676,7 @@ export const es: Record<I18nKey, string> = {
   "kb.logitechMoreControls": "Más controles de iluminación",
   "kb.logitechLightingUnavailable": "No se pudieron leer los ajustes de iluminación. Vuelve a leer el teclado para intentarlo.",
   "kb.logitechZoneEditor": "Iluminación por tecla",
-  "kb.logitechOtherZones": "Otras zonas",
+  "kb.logitechOtherZones": "Zonas sin identificar",
   "kb.logitechZoneNumber": "Zona {n}",
   "kb.logitechClusterEffects": "Efectos por zona",
   "kb.logitechTargetZone": "Zona de iluminación",

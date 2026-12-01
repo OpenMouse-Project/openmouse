@@ -1668,7 +1668,7 @@ export const ko: Record<I18nKey, string> = {
   "kb.logitechMoreControls": "조명 설정 더 보기",
   "kb.logitechLightingUnavailable": "조명 설정을 읽지 못했습니다. 키보드에서 다시 읽어 보세요.",
   "kb.logitechZoneEditor": "키별 조명",
-  "kb.logitechOtherZones": "기타 영역",
+  "kb.logitechOtherZones": "확인되지 않은 영역",
   "kb.logitechZoneNumber": "영역 {n}",
   "kb.logitechClusterEffects": "영역별 효과",
   "kb.logitechTargetZone": "조명 영역",

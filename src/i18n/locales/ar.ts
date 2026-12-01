@@ -1666,7 +1666,7 @@ export const ar: Record<I18nKey, string> = {
   "kb.logitechMoreControls": "مزيد من إعدادات الإضاءة",
   "kb.logitechLightingUnavailable": "تعذّرت قراءة إعدادات الإضاءة. أعد القراءة من لوحة المفاتيح للمحاولة مجددًا.",
   "kb.logitechZoneEditor": "إضاءة كل مفتاح",
-  "kb.logitechOtherZones": "مناطق أخرى",
+  "kb.logitechOtherZones": "مناطق غير محددة",
   "kb.logitechZoneNumber": "المنطقة {n}",
   "kb.logitechClusterEffects": "تأثيرات حسب المنطقة",
   "kb.logitechTargetZone": "منطقة الإضاءة",

@@ -1668,7 +1668,7 @@ export const zh: Record<I18nKey, string> = {
   "kb.logitechMoreControls": "更多灯光设置",
   "kb.logitechLightingUnavailable": "无法读取灯光设置。请重新读取键盘后再试。",
   "kb.logitechZoneEditor": "逐键灯光",
-  "kb.logitechOtherZones": "其他区域",
+  "kb.logitechOtherZones": "未识别的区域",
   "kb.logitechZoneNumber": "区域 {n}",
   "kb.logitechClusterEffects": "分区效果",
   "kb.logitechTargetZone": "灯光区域",

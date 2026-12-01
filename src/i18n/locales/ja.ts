@@ -1668,7 +1668,7 @@ export const ja: Record<I18nKey, string> = {
   "kb.logitechMoreControls": "その他の照明設定",
   "kb.logitechLightingUnavailable": "照明設定を読み取れませんでした。キーボードからもう一度読み取ってください。",
   "kb.logitechZoneEditor": "キーごとの照明",
-  "kb.logitechOtherZones": "その他のゾーン",
+  "kb.logitechOtherZones": "未識別のゾーン",
   "kb.logitechZoneNumber": "ゾーン {n}",
   "kb.logitechClusterEffects": "ゾーンごとの効果",
   "kb.logitechTargetZone": "照明ゾーン",

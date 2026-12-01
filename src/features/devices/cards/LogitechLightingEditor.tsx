@@ -58,16 +58,21 @@ function keyboardRows(): Key[][] {
   ];
 }
 
-const hardwareKeys: readonly Key[] = [
-  { zone: 0x99, label: "☀" }, { zone: 0x9b, label: "▶" }, { zone: 0x9c, label: "🔇" },
-  { zone: 0x9d, label: "⏭" }, { zone: 0x9e, label: "⏮" },
+const hardwareKeys: readonly { zone: number; label: I18nKey }[] = [
+  { zone: 0xd2, label: "kb.logitechLogo" },
+  { zone: 0x99, label: "kb.brightness" },
+  { zone: 0x9e, label: "prof.prevTrack" },
+  { zone: 0x9b, label: "map.playPause" },
+  { zone: 0x9d, label: "prof.nextTrack" },
+  { zone: 0x9c, label: "prof.mute" },
 ];
 
 export function LogitechZoneEditor({ locale, busy, lighting, mapped }: Props & { mapped: boolean }): ReactNode {
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
   const present = new Set(lighting.zones.filter(zone => zone > 0 && zone < 255));
-  const rows = mapped ? [...keyboardRows(), hardwareKeys] : [];
-  const visible = new Set(rows.flat().map(entry => entry.zone));
+  const auxiliary = mapped ? hardwareKeys.filter(entry => present.has(entry.zone)) : [];
+  const rows = mapped ? keyboardRows() : [];
+  const visible = new Set([...rows.flat(), ...auxiliary].map(entry => entry.zone));
   const extra = [...present].filter(zone => !visible.has(zone));
   const active = [...selected].filter(zone => present.has(zone));
 
@@ -94,6 +99,9 @@ export function LogitechZoneEditor({ locale, busy, lighting, mapped }: Props & {
     <div className="setting-heading"><Keyboard aria-hidden /><h2>{t(locale, "kb.logitechZoneEditor")}</h2></div>
     <p className="setting-note">{t(locale, "kb.selectionHint")}</p>
     {rows.length ? <div className="keyboard-key-deck logitech-lighting-deck" dir="ltr">
+      {auxiliary.length ? <div className="logitech-lighting-row">
+        {auxiliary.map(entry => button(entry.zone, t(locale, entry.label)))}
+      </div> : null}
       {rows.map((row, index) => <div key={index} className="logitech-lighting-row">
         {row.filter(entry => present.has(entry.zone)).map(entry => button(entry.zone, entry.label))}
       </div>)}

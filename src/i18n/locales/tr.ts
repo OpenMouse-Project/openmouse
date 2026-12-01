@@ -1645,7 +1645,7 @@ export const tr: Record<I18nKey, string> = {
   "kb.logitechMoreControls": "Diğer aydınlatma ayarları",
   "kb.logitechLightingUnavailable": "Aydınlatma ayarları okunamadı. Yeniden denemek için klavyeden okuyun.",
   "kb.logitechZoneEditor": "Tuş başına aydınlatma",
-  "kb.logitechOtherZones": "Diğer bölgeler",
+  "kb.logitechOtherZones": "Tanımlanamayan bölgeler",
   "kb.logitechZoneNumber": "Bölge {n}",
   "kb.logitechClusterEffects": "Bölgeye göre efektler",
   "kb.logitechTargetZone": "Aydınlatma bölgesi",

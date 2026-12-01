@@ -1797,7 +1797,7 @@ const en = {
   "kb.logitechMoreControls": "More lighting controls",
   "kb.logitechLightingUnavailable": "No lighting settings were read. Refresh from the keyboard to try again.",
   "kb.logitechZoneEditor": "Per-key lighting",
-  "kb.logitechOtherZones": "Other zones",
+  "kb.logitechOtherZones": "Unidentified zones",
   "kb.logitechZoneNumber": "Zone {n}",
   "kb.logitechClusterEffects": "Effects by zone",
   "kb.logitechTargetZone": "Lighting zone",

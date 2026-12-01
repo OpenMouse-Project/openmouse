@@ -1673,7 +1673,7 @@ export const vi: Record<I18nKey, string> = {
   "kb.logitechMoreControls": "Thêm điều khiển đèn",
   "kb.logitechLightingUnavailable": "Không đọc được thiết lập đèn. Hãy đọc lại từ bàn phím để thử lại.",
   "kb.logitechZoneEditor": "Đèn theo từng phím",
-  "kb.logitechOtherZones": "Vùng khác",
+  "kb.logitechOtherZones": "Vùng chưa xác định",
   "kb.logitechZoneNumber": "Vùng {n}",
   "kb.logitechClusterEffects": "Hiệu ứng theo vùng",
   "kb.logitechTargetZone": "Vùng đèn",
