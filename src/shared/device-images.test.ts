@@ -69,6 +69,10 @@ test("Pulsar 4K receiver artwork follows the reported mouse name", () => {
   assert.equal(deviceImage(null, "Pulsar X2 V2 Pro"), CDN + "pulsar-x2-v2.png");
 });
 
+test("MCHOSE Mix 87 III resolves to its own keyboard render", () => {
+  assert.equal(deviceImage(null, "Mix 87 III", "keyboard"), CDN + "mchose-mix87-iii.png");
+});
+
 test("VXE R1 family resolves by name across every generation", () => {
   // The series render was never uploaded to the bucket, so every R1
   // generation falls back to the locally committed R1 SE art until it is.
