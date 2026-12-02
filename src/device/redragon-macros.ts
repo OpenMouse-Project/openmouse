@@ -160,11 +160,17 @@ export function toHardwareEvents(events: readonly RedragonMacroEvent[]): Redrago
     .map((event) => ({ ...event, delayMs: Math.max(REDRAGON_MACRO_MIN_DELAY_MS, event.delayMs) }));
 }
 
+function checkedHardwareEvents(events: readonly RedragonMacroEvent[]): RedragonM913MacroEvent[] {
+  const out = toHardwareEvents(events);
+  if (out.length > REDRAGON_MACRO_MAX_EVENTS) throw new RangeError(`Macro has ${out.length} events; max ${REDRAGON_MACRO_MAX_EVENTS}.`);
+  return out;
+}
+
 export function toHardwareMacro(macro: RedragonStoredMacro): RedragonM913Macro {
   return {
     name: macro.name.trim().slice(0, REDRAGON_MACRO_NAME_MAX) || "Macro",
     repeat: clampRepeat(macro.repeat),
-    events: toHardwareEvents(macro.events).slice(0, REDRAGON_MACRO_MAX_EVENTS),
+    events: checkedHardwareEvents(macro.events),
   };
 }
 

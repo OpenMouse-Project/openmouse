@@ -198,10 +198,12 @@ export function RedragonMacroCard({ snapshot }: { snapshot: ControlSnapshot }): 
       appendEvent({ kind: "key", code: usage, press: false, delayMs: 0 });
     };
     const onMouseDown = (event: MouseEvent): void => {
+      if (event.target instanceof Element && event.target.closest("[data-macro-recorder-control]")) return;
       const code = MOUSE_BUTTON_BITS[event.button]; if (code === undefined) return;
       event.preventDefault(); event.stopPropagation(); appendEvent({ kind: "mouse", code, press: true, delayMs: 0 });
     };
     const onMouseUp = (event: MouseEvent): void => {
+      if (event.target instanceof Element && event.target.closest("[data-macro-recorder-control]")) return;
       const code = MOUSE_BUTTON_BITS[event.button]; if (code === undefined) return;
       event.preventDefault(); event.stopPropagation(); appendEvent({ kind: "mouse", code, press: false, delayMs: 0 });
     };
@@ -337,7 +339,7 @@ export function RedragonMacroCard({ snapshot }: { snapshot: ControlSnapshot }): 
                 {/* Запись | Записывать задержку */}
                 <button
                   type="button" className={`om-btn is-sm redragon-macro-addbtn${recording ? " is-primary" : ""}`}
-                  disabled={disabled} aria-pressed={recording}
+                  disabled={disabled} aria-pressed={recording} data-macro-recorder-control
                   onClick={() => {
                     if (recording) { setRecording(false); return; }
                     recorded.current = [];
