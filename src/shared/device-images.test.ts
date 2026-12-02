@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { deviceImage, isUnknownDevice, placeholderImage } from "./device-images.ts";
+import { deviceImage, deviceImageFilename, isUnknownDevice, placeholderImage } from "./device-images.ts";
 
 const CDN = "https://img.openmouse.app/";
 
@@ -133,6 +133,12 @@ test("Delux M800 Mini and M800 family resolve by name", () => {
 test("ROG Harpe Ace Aim Lab Edition resolves by name on every connection", () => {
   assert.equal(deviceImage(null, "ROG Harpe Ace Aim Lab Edition"), "/devices/asus-rog-harpe-ace-aim-lab.png");
   assert.equal(deviceImage(null, "ROG Omni receiver"), CDN + "unknown-device.png");
+});
+
+test("Angry Miao Infinity resolves by the name the gearhub driver reads back", () => {
+  assert.equal(deviceImageFilename("Angry Miao Infinity"), "angry-miao-infinity.png");
+  assert.equal(deviceImageFilename("AM Infinity 8K Mouse"), "angry-miao-infinity.png");
+  assert.equal(deviceImageFilename("GearHub V5 mouse"), "unknown-device.png");
 });
 
 test("Attack Shark R2 resolves by name (PID 0x402D is shared with the M5 Pro)", () => {
