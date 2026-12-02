@@ -7558,6 +7558,7 @@ export function applyDeviceButtonMapping(button: string, action: string): void {
   // remap to anything else supersedes it, and must do so even when stageChange
   // drops the remap as "already matches", or Apply would still bind Macro.
   if (action !== "Macro") dropPendingChange(`incott-macro-${button}`);
+  if (action !== "Macro") dropPendingChange(`redragon-macro-${button}`);
   // A staged Xiaomi combo/macro write is superseded by any preset remap. The
   // combo/macro keys use the wire button index, not the display name.
   const xiaomiButtonIndex = XIAOMI_BUTTON_NAMES.indexOf(button as (typeof XIAOMI_BUTTON_NAMES)[number]);

@@ -384,4 +384,4 @@
 
 /* Equal-width editor grid + narrower macro-list column. */
 .redragon-macro-card .redragon-macro-grid { grid-template-columns: 1fr 1fr; }
-.redragon-macro-card .redragon-macro-layout { grid-template-columns: minmax(108px, 144px) 1fr; }
+@media (min-width: 721px) { .redragon-macro-card .redragon-macro-layout { grid-template-columns: minmax(108px, 144px) 1fr; } }

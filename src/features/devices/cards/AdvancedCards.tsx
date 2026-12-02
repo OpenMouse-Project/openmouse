@@ -3635,8 +3635,9 @@ function redragonComboModifiers(action: string): string[] {
 }
 
 function redragonComboKey(action: string): string | null {
-  const body = action.startsWith("Keys ") ? action.slice(5) : "";
-  const key = body.split("+").find((part) => !["Ctrl", "Shift", "Alt", "Win"].includes(part));
+  const body = action.startsWith("Keys ") ? action.slice(5) : action.startsWith("Key ") ? action.slice(4) : "";
+  // `Num+` is a key, not a separator; don't split a trailing `+`.
+  const key = body.split(/\+(?!$)/).find((part) => !["Ctrl", "Shift", "Alt", "Win"].includes(part));
   return key || null;
 }
 
@@ -3730,6 +3731,15 @@ export function ButtonMappingCard({ snapshot }: { snapshot: ControlSnapshot }): 
                     !/^Macro( |$)/.test(option) && !/^(Key |Keys |Combo:)/.test(option));
                   const applyM913 = (value: string): void => {
                     control.applyDeviceButtonMapping(button, value);
+                    // Remapping to a non-macro action drops any library-macro assignment.
+                    if (value !== "Macro") {
+                      const current = loadRedragonMacroStore();
+                      if (current.assignments[button] !== undefined) {
+                        const assignments = { ...current.assignments };
+                        delete assignments[button];
+                        saveRedragonMacroStore({ ...current, assignments });
+                      }
+                    }
                   };
                   return (
                     <div className="m913-action-editor">
@@ -3850,7 +3860,7 @@ export function ButtonMappingCard({ snapshot }: { snapshot: ControlSnapshot }): 
                               const key = redragonCapturedKey(event);
                               if (!key) return;
                               event.preventDefault();
-                              const selected = m913ComboModifiers[button] ?? [];
+                              const selected = m913ComboModifiers[button] ?? redragonComboModifiers(assigned);
                               applyM913(`Keys ${[
                                 ...selected,
                                 event.ctrlKey ? "Ctrl" : "",

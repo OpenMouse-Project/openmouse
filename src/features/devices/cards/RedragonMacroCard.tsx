@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import * as control from "../../../device/controller";
 import {
@@ -327,7 +327,7 @@ export function RedragonMacroCard({ snapshot }: { snapshot: ControlSnapshot }): 
                   </select>
                   {choice === "count" ? (
                     <input
-                      type="number" min={2} max={253} value={count} disabled={disabled || recording}
+                      type="number" min={2} max={253} value={typeof selected.repeat === "number" ? selected.repeat : count} disabled={disabled || recording}
                       aria-label={t(locale, "macro.incottTimes")}
                       onChange={(event) => { const next = Math.min(253, Math.max(2, Number(event.currentTarget.value) || 2)); setCount(next); updateSelected({ repeat: next }); }}
                     />

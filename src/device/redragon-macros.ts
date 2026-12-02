@@ -72,9 +72,12 @@ export function keyNameForUsage(usage: number): string {
 
 export function usageForKeyName(name: string): number | null {
   const trimmed = name.trim();
+  // Explicit `#N` raw usage.
   if (/^#\d+$/.test(trimmed)) return Number(trimmed.slice(1));
-  if (/^\d+$/.test(trimmed)) return Number(trimmed);
-  return USAGE_BY_NAME.get(trimmed.toLowerCase()) ?? null;
+  // Resolve known names (digits, letters, named keys) BEFORE bare numbers.
+  const named = USAGE_BY_NAME.get(trimmed.toLowerCase());
+  if (named !== undefined) return named;
+  return null;
 }
 
 const MODIFIER_NAMES: ReadonlyArray<readonly [string, number]> = [
