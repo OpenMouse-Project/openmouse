@@ -3794,8 +3794,11 @@ export function ButtonMappingCard({ snapshot }: { snapshot: ControlSnapshot }): 
                             }
                             const macro = current.macros.find((entry) => entry.id === value);
                             if (!macro) return;
-                            control.assignRedragonMacro(button, toHardwareMacro(macro));
-                            saveRedragonMacroStore({ ...current, assignments: { ...current.assignments, [button]: macro.id } });
+                            // Commit the assignment only after the hardware write succeeds.
+                            control.assignRedragonMacro(button, toHardwareMacro(macro), () => {
+                              const latest = loadRedragonMacroStore();
+                              saveRedragonMacroStore({ ...latest, assignments: { ...latest.assignments, [button]: macro.id } });
+                            });
                           };
                           return (
                             <select

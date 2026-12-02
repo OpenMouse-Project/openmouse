@@ -1610,7 +1610,7 @@ export function loadRedragonMacros(): void {
 }
 
 /** Stage one Redragon Impact Elite macro write; saving also binds its button. */
-export function applyRedragonMacro(button: string, macro: RedragonM913Macro): void {
+export function applyRedragonMacro(button: string, macro: RedragonM913Macro, onApplied?: () => void): void {
   const client = redragonMacroClient();
   if (!client) {
     setReadStatus(st("macro.notReady"));
@@ -1639,6 +1639,7 @@ export function applyRedragonMacro(button: string, macro: RedragonM913Macro): vo
         }
         emit();
       }
+      onApplied?.();
     },
   });
 }
@@ -1649,12 +1650,12 @@ export function applyRedragonMacro(button: string, macro: RedragonM913Macro): vo
  * separate macro pool, so assignment uploads a copy. Pointer-move steps have
  * no hardware encoding and are dropped (see `toHardwareMacro`).
  */
-export function assignRedragonMacro(button: string, macro: RedragonM913Macro): void {
-  applyRedragonMacro(button, macro);
+export function assignRedragonMacro(button: string, macro: RedragonM913Macro, onApplied?: () => void): void {
+  applyRedragonMacro(button, macro, onApplied);
 }
 
 /** Stage clearing one Redragon Impact Elite macro region. */
-export function clearRedragonMacro(button: string): void {
+export function clearRedragonMacro(button: string, onApplied?: () => void): void {
   const client = redragonMacroClient();
   if (!client) {
     setReadStatus(st("macro.notReady"));
@@ -1679,6 +1680,7 @@ export function clearRedragonMacro(button: string): void {
         }
         emit();
       }
+      onApplied?.();
     },
   });
 }
