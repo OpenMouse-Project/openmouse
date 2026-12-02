@@ -324,5 +324,5 @@ export const VENDOR_KEYBOARD_UI_STRINGS = {
   "kb.glSave": "Save",
   "kb.glEdit": "Edit",
   "kb.glDelete": "Delete",
-  "kb.glSteps": "{n} steps",
+  "kb.glSteps": "{n} steps"
 } as const;

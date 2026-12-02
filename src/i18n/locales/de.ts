@@ -1,8 +1,15 @@
-import type { I18nKey } from "../index.ts";
+﻿import type { I18nKey } from "../index.ts";
 import { WOOTING_UI_STRINGS } from "./wooting-ui.ts";
 import { VENDOR_KEYBOARD_UI_STRINGS } from "./vendor-keyboard-ui.ts";
 
 export const de: Record<I18nKey, string> = {
+  "map.actionDefault": "Default",
+  "map.actionCategory": "Button action type",
+  "map.actionDisabled": "Disable",
+  "map.actionStandard": "Standard commands",
+  "map.actionCombo": "Keyboard combination",
+  "map.actionMacro": "Macros",
+  "map.actionCapture": "Press a key or combination",
   "receiver.assign": "Aktion zuweisen",
   "receiver.search": "Aktionen suchen",
   "receiver.all": "Alle",
@@ -1205,6 +1212,7 @@ export const de: Record<I18nKey, string> = {
   "macro.build": "Build a macro",
   "macro.lead": "Choose a slot, add actions, then Save. Press Apply to send it to the mouse; assign it in Buttons.",
   "macro.loading": "Preparing the 32 macro slots…",
+  "macro.m913Loading": "Die Makros der 16 Tasten werden gelesen…",
   "macro.slotLabel": "Macro slot",
   "macro.option": "Macro",
   "macro.steps": "{n} steps",
@@ -1893,4 +1901,19 @@ export const de: Record<I18nKey, string> = {
   "atk.button.bottom": "Bottom button",
   "macro.atkNotice": "Der aktuelle Slot kann eingelesen werden. Speichern schreibt die Schritte auf die ausgewählte Taste.",
   "map.buttonBackward": "Rückwärts",
+  "macro.create": "Create",
+  "macro.rename": "Rename",
+  "macro.more": "More",
+  "macro.addButton": "Add button",
+  "macro.addDelay": "Add delay",
+  "macro.movePointer": "Move pointer to coordinates",
+  "macro.moveUnsupported": "Pointer-move steps are kept here but are not written to the mouse.",
+  "macro.m913Lead": "Create a named macro, edit its commands, then assign it to a button in Buttons. Assigning writes it into that button on the mouse.",
+  "macro.add": "Add",
+  "macro.x": "X",
+  "macro.y": "Y",
+  "macro.recordDelay": "Record delay",
+  "macro.addPress": "Add press",
+  "macro.pressAKey": "Press a key or button",
+  "macro.m913Help": "Commands, one per line: key <name> down|up, modifier <Ctrl|Shift|Alt|Win> down|up, mouse <left|right|middle|back|forward> down|up, delay <ms>."
 }

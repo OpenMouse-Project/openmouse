@@ -67,6 +67,7 @@ import {
   TmrDsCard,
 } from "./cards/AdvancedCards";
 import { IncottMacroCard } from "./cards/IncottMacroCard";
+import { RedragonMacroCard } from "./cards/RedragonMacroCard";
 import { cardAvailability } from "./cards/availability";
 import { TeevolutionProfileCard } from "./cards/teevolution/ProfileCard";
 import { deviceImage } from "../../shared/device-images";
@@ -414,6 +415,7 @@ export function Workspace({
 
   const macro = [
     show(has.ksnakeMacros, ["macro"]) ? <KsnakeMacroCard key="ksnake-macros" snapshot={snapshot} /> : null,
+    show(has.redragonMacros, ["macro"]) ? <RedragonMacroCard key="redragon-macros" snapshot={snapshot} /> : null,
     show(has.wallhackMacros, ["macro"]) ? <WallhackMacroCard key="wallhack-macros" snapshot={snapshot} /> : null,
     show(has.incottMacros, ["macro"]) ? <IncottMacroCard key="incott-macros" snapshot={snapshot} /> : null,
     show(has.xiaomiMacros, ["macro"]) ? <XiaomiMacroCard key="xiaomi-macros" snapshot={snapshot} /> : null,
@@ -444,7 +446,10 @@ export function Workspace({
     show(has.pulsarPro, ["profiles"]) ? <PulsarProCard key="pulsarpro" snapshot={snapshot} /> : null,
   ].filter((node) => node !== null);
 
-  const lightingZones = status.lightingZones?.length ? status.lightingZones : status.lighting ? [status.lighting] : [];
+  const allLightingZones = status.lightingZones?.length ? status.lightingZones : status.lighting ? [status.lighting] : [];
+  const lightingZones = status.name === "Redragon Impact Elite"
+    ? allLightingZones.filter(zone => zone.zone !== "DPI indicator")
+    : allLightingZones;
   const lighting = [
     show(has.lighting, ["lighting"])
       ? <LightingCard key="lighting-tab" snapshot={snapshot} variant="tab" zones={lightingZones} /> : null,

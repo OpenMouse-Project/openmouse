@@ -1,8 +1,15 @@
-import type { I18nKey } from "../index.ts";
+﻿import type { I18nKey } from "../index.ts";
 import { WOOTING_UI_STRINGS } from "./wooting-ui.ts";
 import { VENDOR_KEYBOARD_UI_STRINGS } from "./vendor-keyboard-ui.ts";
 
 export const ru: Record<I18nKey, string> = {
+  "map.actionDefault": "По умолчанию",
+  "map.actionCategory": "Тип действия кнопки",
+  "map.actionDisabled": "Отключить",
+  "map.actionStandard": "Стандартные команды",
+  "map.actionCombo": "Комбинация клавиш",
+  "map.actionMacro": "Макросы",
+  "map.actionCapture": "Нажмите клавишу или сочетание",
   "receiver.assign": "Назначить действие",
   "receiver.search": "Поиск действий",
   "receiver.all": "Все",
@@ -1205,6 +1212,7 @@ export const ru: Record<I18nKey, string> = {
   "macro.build": "Build a macro",
   "macro.lead": "Choose a slot, add actions, then Save. Press Apply to send it to the mouse; assign it in Buttons.",
   "macro.loading": "Preparing the 32 macro slots…",
+  "macro.m913Loading": "Чтение макросов 16 кнопок…",
   "macro.slotLabel": "Macro slot",
   "macro.option": "Macro",
   "macro.steps": "{n} steps",
@@ -1319,8 +1327,8 @@ export const ru: Record<I18nKey, string> = {
   "macro.eventsHint": "{n} events · Press Esc to stop",
   "macro.timing": "Timing",
   "macro.timingFast": "Fast · no delay",
-  "macro.stopRecording": "Stop recording",
-  "macro.recordInput": "Record input",
+  "macro.stopRecording": "Остановить запись",
+  "macro.recordInput": "Запись",
   "macro.liveEvents": "Live event list",
   "macro.noActions": "No actions in this slot",
   "macro.removeStep": "Remove macro step {n}",
@@ -1865,4 +1873,19 @@ export const ru: Record<I18nKey, string> = {
   "atk.button.bottom": "Bottom button",
   "macro.atkNotice": "Текущий слот можно прочитать. Сохранение записывает шаги на выбранную кнопку.",
   "map.buttonBackward": "Назад",
+  "macro.create": "Создать",
+  "macro.rename": "Переименовать",
+  "macro.more": "Ещё",
+  "macro.addButton": "Добавить кнопку",
+  "macro.addDelay": "Добавить задержку",
+  "macro.movePointer": "Переместить указатель в координаты",
+  "macro.moveUnsupported": "Шаги перемещения указателя сохраняются здесь, но не записываются в мышь.",
+  "macro.m913Lead": "Создайте макрос с именем, отредактируйте команды и назначьте его кнопке на вкладке «Кнопки». Назначение записывает макрос в кнопку мыши.",
+  "macro.add": "Добавить",
+  "macro.x": "X",
+  "macro.y": "Y",
+  "macro.recordDelay": "Записывать задержку",
+  "macro.addPress": "Добавить нажатие",
+  "macro.pressAKey": "Нажмите клавишу или кнопку",
+  "macro.m913Help": "Команды по одной на строку: key <имя> down|up, modifier <Ctrl|Shift|Alt|Win> down|up, mouse <left|right|middle|back|forward> down|up, delay <мс>."
 }

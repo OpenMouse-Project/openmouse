@@ -21,6 +21,113 @@
 .button-map-connector { display: none; }
 .button-map-select-wrap { min-width: 0; }
 .button-map-select-wrap select { width: 100%; }
+/* Keep the M913's main, thumb-grid and upper controls visually grouped. */
+#button-mapping-settings .button-map-list-m913 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(4, auto);
+  gap: 0 12px;
+}
+#button-mapping-settings .button-map-list-m913 .button-map-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+  align-content: start;
+  min-height: 76px;
+  padding: 10px 4px;
+  margin: 4px 0;
+  border: 1px solid var(--line-1);
+  border-radius: var(--r-sm);
+  background: var(--surface-1);
+}
+#button-mapping-settings .button-map-list-m913 .button-map-control {
+  justify-content: center;
+}
+#button-mapping-settings .button-map-list-m913 .button-map-name {
+  text-align: center;
+}
+#button-mapping-settings .m913-action-editor {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+#button-mapping-settings .m913-action-editor select,
+#button-mapping-settings .m913-key-capture {
+  width: 100%;
+  min-width: 0;
+}
+#button-mapping-settings .m913-key-capture {
+  box-sizing: border-box;
+  min-height: 36px;
+  padding: 8px 10px;
+  color: var(--text-1);
+  background: var(--surface-2);
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+}
+#button-mapping-settings .m913-modifier-buttons {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+#button-mapping-settings .m913-modifier-buttons button {
+  min-width: 0;
+  padding: 5px 2px;
+  color: var(--text-2);
+  background: var(--surface-2);
+  border: 1px solid var(--line-2);
+  border-radius: 5px;
+  font-size: 0.72rem;
+}
+#button-mapping-settings .m913-modifier-buttons button.is-selected {
+  color: var(--text-1);
+  background: rgb(var(--accent-rgb) / 0.18);
+  border-color: var(--accent);
+}
+#button-mapping-settings .button-map-list-m913 .button-map-row[data-m913-slot="16"] { grid-column: 1; grid-row: 1; }
+#button-mapping-settings .button-map-list-m913 .button-map-row[data-m913-slot="13"] { grid-column: 2; grid-row: 1; }
+#button-mapping-settings .button-map-list-m913 .button-map-row[data-m913-slot="15"] { grid-column: 3; grid-row: 1; }
+#button-mapping-settings .button-map-list-m913 .button-map-row[data-m913-slot="14"] { grid-column: 4; grid-row: 1; }
+#button-mapping-settings .button-map-list-m913 .button-map-row[data-m913-slot="3"] { grid-column: 1; grid-row: 2; }
+#button-mapping-settings .button-map-list-m913 .button-map-row[data-m913-slot="6"] { grid-column: 2; grid-row: 2; }
+#button-mapping-settings .button-map-list-m913 .button-map-row[data-m913-slot="9"] { grid-column: 3; grid-row: 2; }
+#button-mapping-settings .button-map-list-m913 .button-map-row[data-m913-slot="12"] { grid-column: 4; grid-row: 2; }
+#button-mapping-settings .button-map-list-m913 .button-map-row[data-m913-slot="2"] { grid-column: 1; grid-row: 3; }
+#button-mapping-settings .button-map-list-m913 .button-map-row[data-m913-slot="5"] { grid-column: 2; grid-row: 3; }
+#button-mapping-settings .button-map-list-m913 .button-map-row[data-m913-slot="8"] { grid-column: 3; grid-row: 3; }
+#button-mapping-settings .button-map-list-m913 .button-map-row[data-m913-slot="11"] { grid-column: 4; grid-row: 3; }
+#button-mapping-settings .button-map-list-m913 .button-map-row[data-m913-slot="1"] { grid-column: 1; grid-row: 4; }
+#button-mapping-settings .button-map-list-m913 .button-map-row[data-m913-slot="4"] { grid-column: 2; grid-row: 4; }
+#button-mapping-settings .button-map-list-m913 .button-map-row[data-m913-slot="7"] { grid-column: 3; grid-row: 4; }
+#button-mapping-settings .button-map-list-m913 .button-map-row[data-m913-slot="10"] { grid-column: 4; grid-row: 4; }
+#button-mapping-settings .button-map-list-m913 .button-map-row[data-m913-slot="16"],
+#button-mapping-settings .button-map-list-m913 .button-map-row[data-m913-slot="13"],
+#button-mapping-settings .button-map-list-m913 .button-map-row[data-m913-slot="15"],
+#button-mapping-settings .button-map-list-m913 .button-map-row[data-m913-slot="14"] {
+  border-top-color: var(--line-3);
+}
+#button-mapping-settings .button-map-list-m913 .button-map-row[data-m913-slot="16"],
+#button-mapping-settings .button-map-list-m913 .button-map-row[data-m913-slot="13"],
+#button-mapping-settings .button-map-list-m913 .button-map-row[data-m913-slot="15"],
+#button-mapping-settings .button-map-list-m913 .button-map-row[data-m913-slot="14"] {
+  margin-bottom: 14px;
+  border-bottom: 2px solid var(--line-3);
+}
+#button-mapping-settings .button-map-list-m913 .button-map-row[data-m913-slot="3"],
+#button-mapping-settings .button-map-list-m913 .button-map-row[data-m913-slot="6"],
+#button-mapping-settings .button-map-list-m913 .button-map-row[data-m913-slot="9"],
+#button-mapping-settings .button-map-list-m913 .button-map-row[data-m913-slot="12"] {
+  border-top-color: var(--line-3);
+}
+@media (max-width: 480px) {
+  #button-mapping-settings .button-map-list-m913 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: none;
+  }
+  #button-mapping-settings .button-map-list-m913 .button-map-row {
+    grid-column: auto !important;
+    grid-row: auto !important;
+  }
+}
 #egg-spdt-settings .field-label { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 44px; margin: 0; border-top: 1px solid var(--line-1); }
 #egg-spdt-settings .option-menu { width: 42%; min-width: 160px; }
 #egg-button-settings .setting-card { padding: 0; background: none; box-shadow: none; }
@@ -218,3 +325,63 @@
 @media (pointer: coarse) {
   .superstrike-steps button, .superstrike-tabs button, .button-map-layers button, .button-map-command, .button-map-record, .button-map-reset button { min-height: 44px; }
 }
+
+/* Redragon Impact Elite macro library + editor */
+.redragon-macro-card .redragon-macro-layout { display: grid; grid-template-columns: minmax(180px, 240px) 1fr; gap: 16px; align-items: start; }
+.redragon-macro-list { display: grid; gap: 8px; min-width: 0; }
+.redragon-macro-create { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 34px; border-radius: var(--r-sm); background: var(--btn); box-shadow: var(--btn-shadow); color: var(--text-1); font-size: 12px; font-weight: 600; }
+.redragon-macro-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.redragon-macro-item { display: flex; align-items: center; gap: 4px; border-radius: var(--r-sm); }
+.redragon-macro-item.is-selected { background: rgb(var(--accent-rgb) / 0.12); }
+.redragon-macro-open { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; text-align: left; padding: 8px 10px; color: var(--text-1); }
+.redragon-macro-open small { color: var(--text-3); }
+.redragon-macro-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.redragon-macro-rename { flex: 1 1 auto; min-width: 0; }
+.redragon-macro-more-wrap { position: relative; }
+.redragon-macro-more { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--r-sm); color: var(--text-3); }
+.redragon-macro-more:hover:not(:disabled) { color: var(--text-1); background: var(--glint); }
+.redragon-macro-menu { position: absolute; right: 0; top: 100%; z-index: 5; display: grid; gap: 2px; min-width: 120px; padding: 4px; border-radius: var(--r-sm); background: var(--panel-1, var(--btn)); box-shadow: var(--btn-shadow); border: 1px solid var(--line-1); }
+.redragon-macro-menu button { text-align: left; padding: 6px 8px; border-radius: var(--r-sm); color: var(--text-1); }
+.redragon-macro-menu button:hover { background: var(--glint); }
+.redragon-macro-menu button.is-danger { color: var(--bad); }
+.redragon-macro-editor { display: grid; gap: 10px; min-width: 0; }
+.redragon-macro-commands { gap: 6px; }
+.redragon-macro-text { width: 100%; min-width: 0; font-family: ui-monospace, monospace; font-size: 12px; line-height: 1.5; resize: vertical; white-space: pre; }
+.redragon-move-coords { align-items: end; }
+@media (max-width: 720px) { .redragon-macro-card .redragon-macro-layout { grid-template-columns: 1fr; } }
+
+.redragon-macro-delete { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--r-sm); color: var(--text-3); }
+.redragon-macro-delete:hover:not(:disabled) { color: var(--bad); background: var(--glint); }
+.redragon-macro-delete:disabled { opacity: .4; }
+.redragon-macro-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.redragon-macro-check { display: inline-flex; align-items: center; gap: 8px; color: var(--text-2); font-size: var(--fs-meta); }
+.redragon-macro-addpress { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.redragon-macro-adddelay { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.redragon-macro-addlabel { color: var(--text-3); font-size: var(--fs-meta); }
+.redragon-macro-capture { flex: 1 1 160px; min-width: 0; }
+.redragon-macro-keylist { max-width: 160px; }
+.redragon-macro-adddelay input { width: 100px; }
+
+/* Uniform grid rows; controls share height with the dropdown. */
+.redragon-macro-addpress { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; align-items: stretch; }
+.redragon-macro-adddelay { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: stretch; }
+.redragon-macro-keylist { max-width: none; }
+.redragon-macro-addpress > *, .redragon-macro-adddelay > * { min-height: 32px; min-width: 0; }
+.redragon-macro-addbtn { width: 100%; min-height: 32px; }
+.redragon-macro-adddelay input { width: 100%; }
+
+/* Two-column editor grid; controls share 32px height. */
+.redragon-macro-grid { display: grid; grid-template-columns: max-content 1fr; gap: 8px; align-items: center; }
+.redragon-macro-gridlabel { color: var(--text-3); font-size: var(--fs-meta); }
+.redragon-macro-cell { display: flex; gap: 8px; align-items: stretch; min-width: 0; }
+.redragon-macro-cell > * { min-width: 0; flex: 1 1 0; }
+.redragon-macro-cell2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.redragon-macro-adddelayfield { width: 100%; }
+.redragon-macro-grid input, .redragon-macro-grid select, .redragon-macro-grid button, .redragon-macro-check { min-height: 32px; }
+.redragon-macro-grid .redragon-macro-addbtn { width: 100%; min-height: 32px; }
+.redragon-macro-check { display: inline-flex; align-items: center; gap: 8px; color: var(--text-2); font-size: var(--fs-meta); }
+.redragon-macro-check input { min-height: auto; }
+
+/* Equal-width editor grid + narrower macro-list column. */
+.redragon-macro-card .redragon-macro-grid { grid-template-columns: 1fr 1fr; }
+.redragon-macro-card .redragon-macro-layout { grid-template-columns: minmax(108px, 144px) 1fr; }

@@ -5,6 +5,7 @@ import type { KsnakeMacroProfile } from "@openmouse/protocol/ksnake";
 import type { KeychronNapeLayerKeymap } from "@openmouse/protocol/keychron";
 import type { LogitechReprogrammableControl } from "@openmouse/protocol/logitech";
 import type { WallhackCurvePoint, WallhackMacroStep } from "@openmouse/protocol/wallhack";
+import type { RedragonM913Macro } from "@openmouse/protocol/redragon";
 import type { XiaomiBinding, XiaomiMacroEvent } from "@openmouse/protocol/xiaomi";
 import type { DpiStageCapabilities, DpiStagePlan, OnboardProfile } from "@openmouse/protocol/drivers/logitech/onboard-profiles";
 import type { InterfacePreferences } from "../features/settings/interface-preferences";
@@ -321,6 +322,14 @@ export interface ControlSnapshot {
   wallhackMacros: (WallhackMacroStep[] | null)[] | null;
   wallhackMacrosLoading: boolean;
   wallhackMacrosError: string | null;
+  /**
+   * Redragon Impact Elite per-button macros (16, in physical button order).
+   * Each button owns one 384-byte region, so a macro is bound by saving it to
+   * its button; empty regions are null.
+   */
+  redragonMacros: (RedragonM913Macro | null)[] | null;
+  redragonMacrosLoading: boolean;
+  redragonMacrosError: string | null;
   /**
    * Xiaomi Mi Gaming Mouse per-button macro slots (8), read from the device.
    * A slot is null when the button is not bound to a macro mode. Macros are

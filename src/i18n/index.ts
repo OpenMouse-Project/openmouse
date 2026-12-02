@@ -1,4 +1,4 @@
-import type { InterfaceLocale } from "../features/settings/interface-preferences";
+﻿import type { InterfaceLocale } from "../features/settings/interface-preferences";
 
 const en = {
   "receiver.assign": "Assign an action",
@@ -721,6 +721,13 @@ const en = {
   "prof.activeProfile": "Active profile",
   "prof.profileStores": "Each profile stores its own DPI stages and polling rate, so those values change with the profile.",
   "map.remap": "Remap",
+  "map.actionCategory": "Button action type",
+  "map.actionDefault": "Default",
+  "map.actionDisabled": "Disable",
+  "map.actionStandard": "Standard commands",
+  "map.actionCombo": "Keyboard combination",
+  "map.actionMacro": "Macros",
+  "map.actionCapture": "Press a key or combination",
   "map.rival650Note": "Assignments are read from the mouse when available. Applying a draft based on factory defaults replaces all seven assignments. On 2.4 GHz, the buttons may return to factory actions after reconnecting or restarting while the reported assignments stay the same.",
   "map.rival650Defaults": "Load factory defaults",
   "map.rival650KeepLeftClick": "Keep at least one left click assignment.",
@@ -1264,6 +1271,7 @@ const en = {
   "macro.build": "Build a macro",
   "macro.lead": "Choose a slot, add actions, then Save. Press Apply to send it to the mouse; assign it in Buttons.",
   "macro.loading": "Preparing the 32 macro slots…",
+  "macro.m913Loading": "Reading the 16 button macros…",
   "macro.slotLabel": "Macro slot",
   "macro.option": "Macro",
   "macro.steps": "{n} steps",
@@ -2242,6 +2250,21 @@ const en = {
   "kb.glEdit": "Edit",
   "kb.glDelete": "Delete",
   "kb.glSteps": "{n} steps",
+  "macro.create": "Create",
+  "macro.rename": "Rename",
+  "macro.more": "More",
+  "macro.addButton": "Add button",
+  "macro.addDelay": "Add delay",
+  "macro.movePointer": "Move pointer to coordinates",
+  "macro.moveUnsupported": "Pointer-move steps are kept here but are not written to the mouse.",
+  "macro.m913Lead": "Create a named macro, edit its commands, then assign it to a button in Buttons. Assigning writes it into that button on the mouse.",
+  "macro.add": "Add",
+  "macro.x": "X",
+  "macro.y": "Y",
+  "macro.recordDelay": "Record delay",
+  "macro.addPress": "Add press",
+  "macro.pressAKey": "Press a key or button",
+  "macro.m913Help": "Commands, one per line: key <name> down|up, modifier <Ctrl|Shift|Alt|Win> down|up, mouse <left|right|middle|back|forward> down|up, delay <ms>."
 } as const;
 
 export type I18nKey = keyof typeof en;
@@ -2258,7 +2281,7 @@ export const LOCALE_NAME_KEYS: ReadonlyArray<[InterfaceLocale, I18nKey]> = [
   ["ru", "set.russian"],
   ["vi", "set.vietnamese"],
   ["ar", "set.arabic"],
-  ["tr", "set.turkish"],
+  ["tr", "set.turkish"]
 ];
 
 /** Non-English tables load on demand so the initial bundle ships English
@@ -2343,7 +2366,7 @@ const LOCALE_LOADERS: Record<Exclude<InterfaceLocale, "en">, () => Promise<Local
     displayPatterns = buildDisplayPatterns();
     displayMemo.clear();
     return main.tr;
-  }),
+  })
 };
 
 export function ensureLocale(locale: InterfaceLocale): Promise<void> {
@@ -2459,7 +2482,7 @@ const BATTERY_STATES: Readonly<Record<string, I18nKey>> = {
   "Almost full": "bat.almostFull",
   Full: "bat.fullState",
   Discharging: "bat.discharging",
-  Unknown: "bat.unknown",
+  Unknown: "bat.unknown"
 };
 
 export function batteryStateText(locale: InterfaceLocale, state: string): string {
@@ -2471,7 +2494,7 @@ export function batteryStateText(locale: InterfaceLocale, state: string): string
 const CONNECT_LABELS: Readonly<Record<string, I18nKey>> = {
   "Add device": "conn.add",
   "Connecting…": "conn.connecting",
-  "Preview mode": "conn.preview",
+  "Preview mode": "conn.preview"
 };
 
 export function connectLabelText(locale: InterfaceLocale, label: string): string {
@@ -2481,7 +2504,7 @@ export function connectLabelText(locale: InterfaceLocale, label: string): string
 /** Display name for a device connection type; unknown values pass through. */
 const CONNECTIONS: Readonly<Record<string, I18nKey>> = {
   Wired: "conn.wired",
-  Wireless: "conn.wireless",
+  Wireless: "conn.wireless"
 };
 
 export function connectionText(

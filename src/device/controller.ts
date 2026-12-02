@@ -109,6 +109,7 @@ import { hasCapturedFactoryProfiles } from "./logitech-factory";
 import { ensureDriverModules, driverModules, type DriverModules } from "./driver-classes";
 import type { MagneticButtonStatus, MouseLighting, MouseStatus } from "@openmouse/protocol/drivers/mouse-types";
 import type { KsnakeMacroProfile } from "@openmouse/protocol/ksnake";
+import type { RedragonM913Macro } from "@openmouse/protocol/redragon";
 import type { WallhackCurvePoint, WallhackMacroStep } from "@openmouse/protocol/wallhack";
 import type { XiaomiBinding, XiaomiMacroEvent } from "@openmouse/protocol/xiaomi";
 import { XIAOMI_BUTTON_NAMES, XIAOMI_KEY_COMBOS, XIAOMI_MACRO_EVENT_SIZE } from "@openmouse/protocol/xiaomi";
@@ -346,6 +347,10 @@ let ksnakeMacrosError: string | null = null;
 let wallhackMacros: (WallhackMacroStep[] | null)[] | null = null;
 let wallhackMacrosLoading = false;
 let wallhackMacrosError: string | null = null;
+/** Redragon Impact Elite per-button macros, in the driver's physical order. */
+let redragonMacros: (RedragonM913Macro | null)[] | null = null;
+let redragonMacrosLoading = false;
+let redragonMacrosError: string | null = null;
 let xiaomiMacros: (XiaomiMacroEvent[] | null)[] | null = null;
 let xiaomiBindings: (XiaomiBinding | null)[] | null = null;
 let xiaomiMacrosLoading = false;
@@ -734,6 +739,11 @@ function buildSnapshot(): ControlSnapshot {
     wallhackMacros: cachedSnapshotClone(wallhackMacrosCache, wallhackMacros, cloneWallhackMacrosSnapshot),
     wallhackMacrosLoading,
     wallhackMacrosError,
+    redragonMacros: redragonMacros?.map((macro) => macro
+      ? { ...macro, events: macro.events.map((event) => ({ ...event })) }
+      : null) ?? null,
+    redragonMacrosLoading,
+    redragonMacrosError,
     xiaomiMacros: cachedSnapshotClone(xiaomiMacrosCache, xiaomiMacros, cloneXiaomiMacrosSnapshot),
     xiaomiBindings: cachedSnapshotClone(xiaomiBindingsCache, xiaomiBindings, cloneXiaomiBindingsSnapshot),
     xiaomiMacrosLoading,
@@ -1546,6 +1556,127 @@ export function clearWallhackMacroSlot(slot: number): void {
         wallhackMacros = (wallhackMacros ?? [null, null, null, null]).map((entry, index) =>
           index === slot ? null : entry,
         );
+        emit();
+      }
+    },
+  });
+}
+
+type RedragonMacroClient = {
+  getM913Macros(): Promise<(RedragonM913Macro | null)[]>;
+  setM913Macro(button: string, macro: RedragonM913Macro): Promise<void>;
+  clearM913Macro(button: string): Promise<void>;
+};
+
+function redragonMacroClient(): RedragonMacroClient | null {
+  return clientHasMethod("getM913Macros") && clientHasMethod("setM913Macro") && clientHasMethod("clearM913Macro")
+    ? active as unknown as RedragonMacroClient
+    : null;
+}
+
+/** Index of a button label in the snapshot's button order, or -1. */
+function redragonMacroIndex(button: string): number {
+  const labels = Object.keys(latestDeviceStatus?.buttonMappings ?? {});
+  return labels.indexOf(button);
+}
+
+/** Read the Redragon Impact Elite per-button macro regions. */
+export function loadRedragonMacros(): void {
+  if (redragonMacrosLoading || redragonMacros !== null) return;
+  const client = redragonMacroClient();
+  if (!client) {
+    redragonMacrosError = st("macro.notReady");
+    emit();
+    return;
+  }
+  redragonMacrosLoading = true;
+  redragonMacrosError = null;
+  emit();
+  void (async () => {
+    try {
+      const macros = await client.getM913Macros();
+      if (redragonMacroClient() !== client) return;
+      redragonMacros = macros.map((macro) => macro
+        ? { ...macro, events: macro.events.map((event) => ({ ...event })) }
+        : null);
+      redragonMacrosError = null;
+    } catch (error) {
+      redragonMacrosError = error instanceof Error ? error.message : String(error);
+    } finally {
+      redragonMacrosLoading = false;
+      emit();
+    }
+  })();
+}
+
+/** Stage one Redragon Impact Elite macro write; saving also binds its button. */
+export function applyRedragonMacro(button: string, macro: RedragonM913Macro): void {
+  const client = redragonMacroClient();
+  if (!client) {
+    setReadStatus(st("macro.notReady"));
+    emit();
+    return;
+  }
+  const snapshot: RedragonM913Macro = {
+    ...macro,
+    events: macro.events.map((event) => ({ ...event })),
+  };
+  stageChange({
+    key: `redragon-macro-${button}`,
+    label: `${button} macro`,
+    command: `Save ${button} macro`,
+    progress: `Saving ${button.toLowerCase()} macro…`,
+    apply: async () => {
+      const live = redragonMacroClient();
+      if (!live) throw new Error(st("ctl.gone"));
+      await live.setM913Macro(button, snapshot);
+      if (redragonMacroClient() === live) {
+        const index = redragonMacroIndex(button);
+        if (index >= 0) {
+          redragonMacros = (redragonMacros ?? Array.from({ length: 16 }, () => null)).map((entry, at) =>
+            at === index ? { ...snapshot, events: snapshot.events.map((event) => ({ ...event })) } : entry,
+          );
+        }
+        emit();
+      }
+    },
+  });
+}
+
+/**
+ * Assign an app-library Redragon Impact Elite macro to a button: write its
+ * steps into that button's region and bind the button to it. The M913 has no
+ * separate macro pool, so assignment uploads a copy. Pointer-move steps have
+ * no hardware encoding and are dropped (see `toHardwareMacro`).
+ */
+export function assignRedragonMacro(button: string, macro: RedragonM913Macro): void {
+  applyRedragonMacro(button, macro);
+}
+
+/** Stage clearing one Redragon Impact Elite macro region. */
+export function clearRedragonMacro(button: string): void {
+  const client = redragonMacroClient();
+  if (!client) {
+    setReadStatus(st("macro.notReady"));
+    emit();
+    return;
+  }
+  stageChange({
+    key: `redragon-macro-${button}`,
+    label: `Clear ${button} macro`,
+    command: `Clear ${button} macro`,
+    progress: `Clearing ${button.toLowerCase()} macro…`,
+    apply: async () => {
+      const live = redragonMacroClient();
+      if (!live) throw new Error(st("ctl.gone"));
+      await live.clearM913Macro(button);
+      if (redragonMacroClient() === live) {
+        const index = redragonMacroIndex(button);
+        if (index >= 0) {
+          redragonMacros = (redragonMacros ?? Array.from({ length: 16 }, () => null)).map((entry, at) =>
+            at === index ? null : entry,
+          );
+        }
         emit();
       }
     },
@@ -4210,6 +4341,9 @@ async function activateClientNow(
     wallhackMacros = null;
     wallhackMacrosLoading = false;
     wallhackMacrosError = null;
+    redragonMacros = null;
+    redragonMacrosLoading = false;
+    redragonMacrosError = null;
     wallhackCurves = null;
     wallhackCurvesLoading = false;
     wallhackCurvesError = null;
@@ -4495,6 +4629,9 @@ function showDisconnectedState(): void {
   wallhackMacros = null;
   wallhackMacrosLoading = false;
   wallhackMacrosError = null;
+  redragonMacros = null;
+  redragonMacrosLoading = false;
+  redragonMacrosError = null;
   wallhackCurves = null;
   wallhackCurvesLoading = false;
   wallhackCurvesError = null;
