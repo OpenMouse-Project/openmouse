@@ -3683,6 +3683,11 @@ export function ButtonMappingCard({ snapshot }: { snapshot: ControlSnapshot }): 
   // fixedButtons lands with mouse-protocol#68; read defensively so this
   // builds against the published protocol until then.
   const fixed = new Set((status as unknown as { fixedButtons?: readonly string[] }).fixedButtons ?? []);
+  const m913Pending = snapshot.pending.keys.filter(k => k.startsWith("button-") || k.startsWith("redragon-macro-")).join(" ");
+  // Reset transient M913 category/modifier drafts when pending changes are discarded or device changes.
+  useEffect(() => {
+    if (!m913Pending) { setM913Categories({}); setM913ComboModifiers({}); }
+  }, [m913Pending, status?.name]);
   return (
     <article id="button-mapping-settings" className="setting-card">
       <div className="setting-heading compact"><div><h2>{t(locale, "map.remap")}</h2></div></div>

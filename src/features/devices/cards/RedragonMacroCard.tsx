@@ -91,6 +91,7 @@ export function RedragonMacroCard({ snapshot }: { snapshot: ControlSnapshot }): 
   const storeRef = useRef(store); storeRef.current = store;
   const selectedIdRef = useRef(selectedId); selectedIdRef.current = selectedId;
   const recordDelayRef = useRef(recordDelay); recordDelayRef.current = recordDelay;
+  const recordingRef = useRef(recording); recordingRef.current = recording;
   // Commands field.
   const cmdRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -112,7 +113,7 @@ export function RedragonMacroCard({ snapshot }: { snapshot: ControlSnapshot }): 
     if (!target) return;
     const updated = { ...target, ...patch };
     persist({ ...current, macros: current.macros.map((macro) => (macro.id === target.id ? updated : macro)) });
-    restageAssigned(updated);
+    if (!recordingRef.current) restageAssigned(updated);
   };
 
   /**
@@ -125,6 +126,14 @@ export function RedragonMacroCard({ snapshot }: { snapshot: ControlSnapshot }): 
       if (assignments[button] !== macro.id) continue;
       control.assignRedragonMacro(button, toHardwareMacro(macro));
     }
+  };
+
+  // Stop recording: re-stage the completed macro once (not per event).
+  const stopRecording = (): void => {
+    recordingRef.current = false;
+    setRecording(false);
+    const m = storeRef.current.macros.find((macro) => macro.id === selectedIdRef.current);
+    if (m) restageAssigned(m);
   };
 
   const setTextAndEvents = (value: string): void => {
@@ -168,6 +177,7 @@ export function RedragonMacroCard({ snapshot }: { snapshot: ControlSnapshot }): 
   useEffect(() => {
     if (!recording) return undefined;
     const appendEvent = (event: RedragonMacroEvent): void => {
+      if (recorded.current.length >= REDRAGON_MACRO_MAX_EVENTS) return;
       const now = performance.now();
       const previous = lastRecordedAt.current;
       const next = [...recorded.current];
@@ -181,7 +191,7 @@ export function RedragonMacroCard({ snapshot }: { snapshot: ControlSnapshot }): 
       setEvents(next);
     };
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.code === "Escape") { event.preventDefault(); event.stopPropagation(); setRecording(false); return; }
+      if (event.code === "Escape") { event.preventDefault(); event.stopPropagation(); stopRecording(); return; }
       if (event.repeat) return;
       const modifier = MODIFIER_BITS[event.code];
       event.preventDefault(); event.stopPropagation();
@@ -341,9 +351,10 @@ export function RedragonMacroCard({ snapshot }: { snapshot: ControlSnapshot }): 
                   type="button" className={`om-btn is-sm redragon-macro-addbtn${recording ? " is-primary" : ""}`}
                   disabled={disabled} aria-pressed={recording} data-macro-recorder-control
                   onClick={() => {
-                    if (recording) { setRecording(false); return; }
+                    if (recording) { stopRecording(); return; }
                     recorded.current = [];
                     lastRecordedAt.current = null;
+                    recordingRef.current = true;
                     setEvents([]);
                     setRecording(true);
                   }}
