@@ -355,6 +355,7 @@ export interface ControlSnapshot {
   diagnostics: DiagnosticsView;
   diagnosticsOpen: boolean;
   captureAvailable: boolean;
+  onboardSaveAvailable: boolean;
   resetProfilesAvailable: boolean;
   setupProfilesAvailable: boolean;
 

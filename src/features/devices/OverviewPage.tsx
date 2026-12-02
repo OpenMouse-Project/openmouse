@@ -426,6 +426,20 @@ export function Workspace({
   ].filter((node) => node !== null);
 
   const advanced = [
+    device && show(snapshot.onboardSaveAvailable, ["advanced"]) ? (
+      <article key="onboard-profile" className="setting-card">
+        <div className="setting-heading"><div><h2>{t(locale, "adv.onboardProfile")}</h2></div></div>
+        <p className="setting-note">{t(locale, "adv.onboardSaveHint")}</p>
+        <button
+          type="button"
+          className="om-btn"
+          disabled={snapshot.settingInProgress || snapshot.pending.keys.length > 0}
+          onClick={() => void control.saveOnboardSettings()}
+        >
+          {t(locale, "adv.onboardSave")}
+        </button>
+      </article>
+    ) : null,
     device && show(has.signal, ["advanced"]) ? <SignalCard key="signal" snapshot={snapshot} /> : null,
     !powerOverview && show(has.sleep, ["advanced"]) ? <SleepCard key="sleep" snapshot={snapshot} /> : null,
     show(has.lightingAdvanced, ["advanced"])
