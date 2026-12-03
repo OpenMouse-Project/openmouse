@@ -4,11 +4,39 @@ import test from "node:test";
 import type { CardAvailability } from "./cards/availability.ts";
 import { availableKeyboardWorkspaceTabs, availableWorkspaceTab, availableWorkspaceTabs } from "./workspace-tabs.ts";
 
-test("HB68 exposes only system mode; existing keyboard tabs remain available", () => {
+test("HB68 exposes only system mode; Wooting exposes key tuning and global settings", () => {
   assert.deepEqual(availableKeyboardWorkspaceTabs("kochi"), ["overview"]);
+  assert.deepEqual(availableKeyboardWorkspaceTabs("arbiter"), ["overview", "performance", "buttons", "lighting"]);
   assert.equal(availableWorkspaceTab("performance", availableKeyboardWorkspaceTabs("kochi")), "overview");
+  assert.deepEqual(availableKeyboardWorkspaceTabs("keychron"), ["overview", "performance", "buttons", "profiles", "advanced"]);
+  assert.equal(availableWorkspaceTab("lighting", availableKeyboardWorkspaceTabs("keychron")), "overview");
+  assert.equal(availableWorkspaceTab("advanced", availableKeyboardWorkspaceTabs("keychron")), "advanced");
+  assert.deepEqual(availableKeyboardWorkspaceTabs("wooting"), ["overview", "performance", "lighting", "profiles", "advanced"]);
+  assert.equal(availableWorkspaceTab("buttons", availableKeyboardWorkspaceTabs("wooting")), "overview");
+  assert.equal(availableWorkspaceTab("performance", availableKeyboardWorkspaceTabs("wooting")), "performance");
   assert.ok(availableKeyboardWorkspaceTabs("wuque").includes("performance"));
   assert.ok(availableKeyboardWorkspaceTabs().includes("lighting"));
+});
+
+test("Logitech performance tabs follow the controls read from the keyboard", () => {
+  const noPerformance = { pollingRateHz: null, supportedPollingRates: [], analog: null };
+  assert.deepEqual(availableKeyboardWorkspaceTabs("logitech"), ["overview", "lighting"]);
+  const unavailableTabs = availableKeyboardWorkspaceTabs("logitech", noPerformance);
+  assert.deepEqual(unavailableTabs, ["overview", "lighting"]);
+  assert.equal(availableWorkspaceTab("performance", unavailableTabs), "overview");
+
+  const rates = { ...noPerformance, supportedPollingRates: [125, 1000] };
+  assert.ok(!availableKeyboardWorkspaceTabs("logitech", { ...rates, pollingRateHz: 500 }).includes("performance"));
+  assert.deepEqual(availableKeyboardWorkspaceTabs("logitech", { ...rates, pollingRateHz: 1000 }), [
+    "overview", "performance", "lighting",
+  ]);
+
+  for (const analog of [
+    { rapidTrigger: false, keyPriority: null, capabilities: null },
+    { rapidTrigger: null, keyPriority: false, capabilities: null },
+  ]) {
+    assert.ok(availableKeyboardWorkspaceTabs("logitech", { ...noPerformance, analog }).includes("performance"));
+  }
 });
 
 function availability(enabled: Partial<CardAvailability>): CardAvailability {
@@ -28,6 +56,12 @@ test("a connected mouse exposes only tabs backed by available controls", () => {
   assert.deepEqual(availableWorkspaceTabs(true, availability({ debounce: true })), [
     "overview", "performance", "buttons", "advanced",
   ]);
+});
+
+test("receiver controls get a tab inside the mouse without requiring mouse lighting", () => {
+  assert.ok(availableWorkspaceTabs(true, availability({ keychronReceiver: true })).includes("receiver"));
+  assert.ok(!availableWorkspaceTabs(true, availability({})).includes("receiver"));
+  assert.equal(availableWorkspaceTab("receiver", availableWorkspaceTabs(true, availability({}))), "overview");
 });
 
 test("Games omits device-only bottom-button controls without hiding editable button settings", () => {
@@ -75,6 +109,11 @@ test("the macro tab also follows the WALLHACK macro capability", () => {
   assert.deepEqual(tabs, ["overview", "performance", "macro", "advanced"]);
 });
 
+test("VXE R1 macro support adds the macro tab", () => {
+  const tabs = availableWorkspaceTabs(true, availability({ atkButtons: true, atkMacros: true }));
+  assert.deepEqual(tabs, ["overview", "performance", "buttons", "macro", "advanced"]);
+});
+
 test("M2-NEX can hide the lighting tab without changing other capabilities", () => {
   const tabs = availableWorkspaceTabs(true, availability({
     lighting: true,
@@ -87,4 +126,14 @@ test("M2-NEX can hide the lighting tab without changing other capabilities", () 
 test("a K-snake scroll control is placed behind the Buttons tab", () => {
   const tabs = availableWorkspaceTabs(true, availability({ ksnakeScroll: true }));
   assert.deepEqual(tabs, ["overview", "performance", "buttons", "advanced"]);
+});
+
+test("the macro tab also follows the Incott macro capability", () => {
+  const tabs = availableWorkspaceTabs(true, availability({ incottMacros: true }));
+  assert.deepEqual(tabs, ["overview", "performance", "macro", "advanced"]);
+});
+
+test("the macro tab also follows the Xiaomi macro capability", () => {
+  const tabs = availableWorkspaceTabs(true, availability({ xiaomiMacros: true }));
+  assert.deepEqual(tabs, ["overview", "performance", "macro", "advanced"]);
 });

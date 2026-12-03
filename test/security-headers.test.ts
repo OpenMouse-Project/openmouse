@@ -6,7 +6,8 @@ import {
   PERMISSIONS_POLICY,
   SECURITY_HEADERS,
 } from "../functions/_lib/security-headers.js";
-import { TRUSTED_TYPES_POLICY, setSanitizedHtml } from "../src/platform/trusted-types.ts";
+import { TRUSTED_TYPES_POLICY, setTrustedHtml } from "../src/platform/trusted-types.ts";
+import { batteryIconMarkup } from "../src/shared/battery-icon.ts";
 
 const headersFile = readFileSync(new URL("../public/_headers", import.meta.url), "utf8");
 const indexHtml = readFileSync(new URL("../index.html", import.meta.url), "utf8");
@@ -61,6 +62,8 @@ test("the deployed CSP enforces Trusted Types with the app policy", () => {
 test("the deployed CSP allows every origin the app talks to", () => {
   const connect = directive("connect-src");
   for (const origin of [
+    "https://us.i.posthog.com",
+    "https://us-assets.i.posthog.com",
     "https://api.github.com",
     "https://cdn.jsdelivr.net",
     "http://127.0.0.1:17846",
@@ -68,6 +71,7 @@ test("the deployed CSP allows every origin the app talks to", () => {
   ]) {
     assert.ok(connect.includes(origin), `connect-src must include ${origin}`);
   }
+  assert.equal(directive("worker-src"), "worker-src 'self'");
   assert.ok(directive("style-src").includes("https://fonts.googleapis.com"));
   assert.ok(directive("font-src").includes("https://fonts.gstatic.com"));
   assert.ok(directive("img-src").includes("https://img.openmouse.app"));
@@ -108,10 +112,26 @@ test("the permissions policy keeps clipboard writes but drops sensors", () => {
   }
 });
 
-test("setSanitizedHtml writes markup when Trusted Types is unavailable", () => {
+test("setTrustedHtml writes markup when Trusted Types is unavailable", () => {
   const target = { innerHTML: "" };
-  setSanitizedHtml(target, '<svg class="battery-icon"></svg>');
+  setTrustedHtml(target, '<svg class="battery-icon"></svg>');
   assert.equal(target.innerHTML, '<svg class="battery-icon"></svg>');
+});
+
+test("battery-icon passes static-only markup to setTrustedHtml", () => {
+  const STATIC_ATTRS: Record<string, true> = { class: true, viewBox: true, "aria-hidden": true, focusable: true, mask: true, id: true, fill: true, d: true, "stroke-width": true, "stroke-linejoin": true };
+  for (const [percent, state] of [[87, "Discharging"], [null, "Charging"], [0, "Discharging"]] as const) {
+    const markup = batteryIconMarkup(percent, state as never);
+    // Fixed tokens (class names, mask id) are static source text; every other
+    // interpolated attribute value must be numeric — no device names or text.
+    for (const match of markup.matchAll(/([\w-]+)="([^"]*)"/g)) {
+      if (STATIC_ATTRS[match[1]]) continue;
+      assert.doesNotMatch(match[2], /[A-Za-z]/, `attribute value must be numeric: ${match[0]}`);
+    }
+    const target = { innerHTML: "" };
+    setTrustedHtml(target, markup);
+    assert.equal(target.innerHTML, markup);
+  }
 });
 
 test("the page ships no inline scripts for the CSP to block", () => {

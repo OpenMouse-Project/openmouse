@@ -1,25 +1,37 @@
 import { displayText } from "../i18n/index";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as control from "../device/controller";
 import { ensureDisplayLocale } from "../i18n/index";
 import { interfaceThemeSlug } from "../features/settings/interface-preferences";
 import { AppSidebar, type DesktopPage } from "./AppSidebar";
 import { OverviewPage } from "../features/devices/OverviewPage";
-import { CaptureDialog } from "../features/capture/CaptureDialog";
-import { GamesPage } from "../features/games/GamesPage";
-import { HardwareTestPage } from "../features/hardware-test/HardwareTestPage";
-import { InterfaceSettings } from "../features/settings/InterfaceSettings";
 import { NewsBanner } from "../features/news/NewsBanner";
+import { BridgeManualUpdate } from "../features/bridge/BridgeManualUpdate";
 import { PendingBar } from "./PendingBar";
 import { HelpPanel } from "./HelpPanel";
-import { ShareProfileDialog } from "../features/profiles/ShareProfileDialog";
-import { WhatsNewDialog } from "../features/news/WhatsNewDialog";
 import { ToastHost } from "./Toasts";
 import { useBridgeBatteryReporter } from "../features/bridge/useBridgeBatteryReporter";
 import { useBridgeProfileApplier } from "../features/bridge/useBridgeProfileApplier";
 import { useControl } from "./useControl";
 import { setSoundsEnabled } from "../platform/sound-manager";
 import { UiLocaleContext } from "../shared/ui-locale";
+import { AsciiField } from "../shared/AsciiField";
+
+// Secondary pages and dialogs load on demand: the control panel's first paint
+// is the device view, so nothing behind a tab or a button belongs in the
+// initial bundle. Each boundary below removed its module from main.js.
+const InterfaceSettings = lazy(() =>
+  import("../features/settings/InterfaceSettings").then((m) => ({ default: m.InterfaceSettings })));
+const HardwareTestPage = lazy(() =>
+  import("../features/hardware-test/HardwareTestPage").then((m) => ({ default: m.HardwareTestPage })));
+const GamesPage = lazy(() =>
+  import("../features/games/GamesPage").then((m) => ({ default: m.GamesPage })));
+const CaptureDialog = lazy(() =>
+  import("../features/capture/CaptureDialog").then((m) => ({ default: m.CaptureDialog })));
+const ShareProfileDialog = lazy(() =>
+  import("../features/profiles/ShareProfileDialog").then((m) => ({ default: m.ShareProfileDialog })));
+const WhatsNewDialog = lazy(() =>
+  import("../features/news/WhatsNewDialog").then((m) => ({ default: m.WhatsNewDialog })));
 
 const SIDEBAR_KEY = "openmouse-sidebar-collapsed-v1";
 
@@ -43,10 +55,9 @@ export function App(): ReactNode {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(initialSidebarCollapsed);
   const { preferences, status } = snapshot;
   const locale = preferences.locale;
+  const themeSlug = useMemo(() => interfaceThemeSlug(preferences.theme), [preferences.theme]);
   const showingGames = page === "games";
-
   const showingSettings = page === "settings" || snapshot.interfaceSettingsOpen;
-
   const resolvedPage: DesktopPage = showingSettings
     ? "settings"
     : page === "hardware-test"
@@ -93,12 +104,15 @@ export function App(): ReactNode {
 
   useEffect(() => {
     try {
-      document.documentElement.dataset.interfaceTheme = interfaceThemeSlug(preferences.theme);
+      document.documentElement.dataset.interfaceTheme = themeSlug;
     } catch {
     }
-  }, [preferences.theme]);
+  }, [themeSlug]);
 
+  const lastTab = useRef({ page, workspaceTab: snapshot.workspaceTab });
   useEffect(() => {
+    if (lastTab.current.page === page && lastTab.current.workspaceTab === snapshot.workspaceTab) return;
+    lastTab.current = { page, workspaceTab: snapshot.workspaceTab };
     panel.current?.scrollTo({ top: 0, behavior: preferences.reducedMotion ? "auto" : "smooth" });
   }, [page, snapshot.workspaceTab, preferences.reducedMotion]);
 
@@ -106,7 +120,7 @@ export function App(): ReactNode {
     setSoundsEnabled(preferences.enabledSounds);
   }, [preferences.enabledSounds]);
 
-  const toggleSidebar = (): void => {
+  const toggleSidebar = useCallback((): void => {
     setSidebarCollapsed((current) => {
       const next = !current;
       try {
@@ -115,9 +129,9 @@ export function App(): ReactNode {
       }
       return next;
     });
-  };
+  }, []);
 
-  function navigate(next: DesktopPage): void {
+  const navigate = useCallback((next: DesktopPage): void => {
     if (next === "settings") {
       control.openInterfaceSettings();
       setPage("settings");
@@ -137,14 +151,17 @@ export function App(): ReactNode {
       control.showDeviceList();
       setPage("home");
     }
-  }
+  }, []);
 
-  const openDevice = (index: number): void => {
+  const openDevice = useCallback((index: number): void => {
     control.closeInterfaceSettings();
     setPage("home");
     void control.openDeviceOverview(index);
-  };
+  }, []);
 
+  const openWhatsNew = useCallback((): void => {
+    setWhatsNewOpen(true);
+  }, []);
 
   return (
     <UiLocaleContext.Provider value={locale}>
@@ -157,46 +174,62 @@ export function App(): ReactNode {
         preferences.reducedMotion ? "reduce-interface-motion" : "",
         snapshot.pending.count > 0 ? "has-pending-changes" : "",
       ].filter(Boolean).join(" ")}
-      data-interface-theme={interfaceThemeSlug(preferences.theme)}
+      data-interface-theme={themeSlug}
     >
+      <AsciiField theme={themeSlug} reducedMotion={preferences.reducedMotion} />
       <AppSidebar
         snapshot={snapshot}
         page={resolvedPage}
         collapsed={sidebarCollapsed}
         onToggleCollapsed={toggleSidebar}
         onNavigate={navigate}
-        onOpenWhatsNew={() => setWhatsNewOpen(true)}
+        onOpenWhatsNew={openWhatsNew}
         onOpenDevice={openDevice}
       />
 
       <main className="om-main full-desktop-main">
+        <BridgeManualUpdate locale={locale} />
         <NewsBanner locale={locale} />
         <div className="om-content full-desktop-content" ref={panel}>
-          {showingSettings ? (
-            <InterfaceSettings snapshot={snapshot} />
-          ) : page === "hardware-test" ? (
-            <HardwareTestPage snapshot={snapshot} />
-          ) : showingGames ? (
-            <GamesPage snapshot={snapshot} />
-          ) : (
-            <OverviewPage
-              snapshot={snapshot}
-              onOpenCapture={() => setCaptureOpen(true)}
-              onShareProfile={() => setShareProfileOpen(true)}
-            />
-          )}
+          <Suspense fallback={null}>
+            {showingSettings ? (
+              <InterfaceSettings snapshot={snapshot} />
+            ) : page === "hardware-test" ? (
+              <HardwareTestPage snapshot={snapshot} />
+            ) : showingGames ? (
+              <GamesPage snapshot={snapshot} />
+            ) : (
+              <OverviewPage
+                snapshot={snapshot}
+                onOpenCapture={() => setCaptureOpen(true)}
+                onShareProfile={() => setShareProfileOpen(true)}
+              />
+            )}
+          </Suspense>
           <p className="app-live-region" role="status" aria-live="polite">
             {displayText(locale, snapshot.readStatus)}
           </p>
         </div>
-        <PendingBar snapshot={snapshot} />
+        <PendingBar />
       </main>
 
-      <CaptureDialog open={captureOpen} onClose={() => setCaptureOpen(false)} locale={locale} />
-      <WhatsNewDialog open={whatsNewOpen} onClose={() => setWhatsNewOpen(false)} locale={locale} />
-      <ShareProfileDialog open={shareProfileOpen} onClose={() => setShareProfileOpen(false)} snapshot={snapshot} />
+      {captureOpen ? (
+        <Suspense fallback={null}>
+          <CaptureDialog open onClose={() => setCaptureOpen(false)} locale={locale} />
+        </Suspense>
+      ) : null}
+      {whatsNewOpen ? (
+        <Suspense fallback={null}>
+          <WhatsNewDialog open onClose={() => setWhatsNewOpen(false)} locale={locale} />
+        </Suspense>
+      ) : null}
+      {shareProfileOpen ? (
+        <Suspense fallback={null}>
+          <ShareProfileDialog open onClose={() => setShareProfileOpen(false)} snapshot={snapshot} />
+        </Suspense>
+      ) : null}
       <HelpPanel locale={locale} />
-      <ToastHost toasts={snapshot.toasts} locale={locale} />
+      <ToastHost />
     </div>
     </UiLocaleContext.Provider>
   );

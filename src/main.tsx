@@ -1,12 +1,19 @@
 import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
+import "./platform/analytics";
 import "./styles/index.css";
 import { App } from "./app/App";
 import { UnsupportedNotice } from "./app/UnsupportedNotice";
-import { installBridgeHid } from "./features/bridge/bridge-hid";
+import { installBridgeHid, isBridgeHidActive } from "./features/bridge/bridge-hid";
+import {
+  onLocalNetworkPermissionGranted,
+  refreshLocalNetworkPermission,
+  reloadOnceForBridge,
+} from "./features/bridge/local-network-permission";
 import { unsupportedNotice } from "./platform/browser-support";
 import { start } from "./device/controller";
 import { mountOfflineBanner } from "./platform/offline-banner";
+import { installPreloadRecovery } from "./platform/preload-recovery";
 import { registerServiceWorker } from "./platform/register-sw";
 import { startSelfXssGuard } from "./platform/self-xss-guard";
 import { MIN_HEIGHT, MIN_WIDTH, useViewportTooSmall } from "./app/useViewportTooSmall";
@@ -27,6 +34,7 @@ function isChromium(): boolean {
   return /Chrom(e|ium)\/|Edg\//.test(navigator.userAgent);
 }
 
+installPreloadRecovery();
 registerServiceWorker();
 mountOfflineBanner();
 if (import.meta.env.PROD) startSelfXssGuard();
@@ -50,6 +58,12 @@ const root = createRoot(controlApp);
 // Prefer Bridge when it is installed: native HID can reach protected mouse
 // collections that Chrome 153+ correctly withholds from WebHID. If Bridge is
 // absent, installation falls back to the browser's own WebHID implementation.
+onLocalNetworkPermissionGranted(() => {
+  setTimeout(() => {
+    if (!isBridgeHidActive()) reloadOnceForBridge();
+  }, 2000);
+});
+void refreshLocalNetworkPermission();
 void installBridgeHid({ force: true }).then(async (hasHid) => {
   await ensureDisplayLocale(initialUiLocale());
   const notice = unsupportedNotice({
@@ -61,6 +75,14 @@ void installBridgeHid({ force: true }).then(async (hasHid) => {
   if (notice) {
     root.render(<UnsupportedNotice notice={notice} />);
     return;
+  }
+  if (import.meta.env.DEV) {
+    try {
+      const { installKeychronPreview } = await import("./device/preview/keychron-preview");
+      if (!installKeychronPreview(location.search)) return;
+    } catch (error) {
+      console.error("Keychron preview unavailable:", error);
+    }
   }
   start();
   root.render(<Root />);

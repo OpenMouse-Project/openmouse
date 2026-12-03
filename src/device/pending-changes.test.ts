@@ -7,6 +7,7 @@ import {
   pendingChangeBatches,
   pendingChanges,
   restorePendingChanges,
+  setStatusOverlay,
   stagePendingChange,
   stashPendingChanges,
   withPendingChanges,
@@ -52,7 +53,7 @@ test("a change with no preview still stages", () => {
   clearPendingChanges();
 });
 
-test("changes sharing a group collapse into one write", () => {
+test("changes sharing a group collapse into one write", async () => {
   clearPendingChanges();
   const written: string[] = [];
   const stage = (key: string, group?: string) => stagePendingChange({
@@ -71,8 +72,11 @@ test("changes sharing a group collapse into one write", () => {
   assert.deepEqual(batches[0]?.map((change) => change.key), ["gaming-surface", "lightforce"]);
   assert.deepEqual(batches[1]?.map((change) => change.key), ["dpi"]);
 
-  // A batch is written by its last member, which carries the combined value.
+  // A batch is written by its last member, which carries the combined value:
+  // staging two same-group keys must cost one HID write, not two.
   assert.equal(batches[0]?.at(-1)?.key, "lightforce");
+  for (const batch of batches) await batch.at(-1)?.apply();
+  assert.deepEqual(written, ["lightforce", "dpi"]);
   clearPendingChanges();
 });
 
@@ -144,4 +148,21 @@ test("stashed changes come back in their original order after another set was st
   restorePendingChanges(stashed);
   assert.deepEqual(pendingChanges().map((entry) => entry.key), ["a", "b"]);
   clearPendingChanges();
+});
+
+test("an overlay shows on top of the status and of the staged changes, and outlives them", () => {
+  clearPendingChanges();
+  const deviceStatus = status();
+  stagePendingChange({ key: "dpi", label: "DPI 1600", command: "", progress: "", preview: (value) => { value.dpi = 1600; }, apply: async () => {} });
+  setStatusOverlay((value) => { value.hostBunnyHopMs = 40; });
+
+  const shown = withPendingChanges(deviceStatus);
+  assert.equal(shown.dpi, 1600);
+  assert.equal(shown.hostBunnyHopMs, 40);
+  assert.equal(deviceStatus.hostBunnyHopMs, undefined, "the status itself is left alone");
+
+  clearPendingChanges();
+  assert.equal(withPendingChanges(deviceStatus).hostBunnyHopMs, 40, "nothing is staged, the overlay still shows");
+  setStatusOverlay(null);
+  assert.equal(withPendingChanges(deviceStatus), deviceStatus);
 });

@@ -1,4 +1,5 @@
 import { displayText } from "../../i18n/index";
+import { track } from "../../platform/analytics";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import * as control from "../../device/controller";
 import type { ControlSnapshot } from "../../device/types";
@@ -106,9 +107,10 @@ export function HardwareTestPage({ snapshot }: { snapshot: ControlSnapshot }): R
     setStages([]);
     setLiveSample(null);
     setSamplingElapsedMs(0);
+    track("hardware_test_started");
 
     void (async () => {
-      let info = deviceInfoFromSnapshot(snapshot);
+      let info = deviceInfoFromSnapshot(control.getSnapshot());
       const results: HardwareTestResult[] = [];
       let aborted = false;
       const startedAt = performance.now();
@@ -173,7 +175,10 @@ export function HardwareTestPage({ snapshot }: { snapshot: ControlSnapshot }): R
           for (const ev of subs) {
             if (lastT > 0) {
               const delta = ev.timeStamp - lastT;
-              if (delta >= 0.05 && delta <= 1000) intervals.push(delta);
+              if (delta >= 0.05 && delta <= 1000) {
+                intervals.push(delta);
+                if (intervals.length > 20000) intervals.splice(0, intervals.length - 20000);
+              }
             }
             lastT = ev.timeStamp;
           }
@@ -271,7 +276,9 @@ export function HardwareTestPage({ snapshot }: { snapshot: ControlSnapshot }): R
           aborted = true;
           flashResult = flashWriteResult({ skipped: true, skippedReason: "stopped by user." });
         } else {
-          const live = control.getSnapshot();
+          const legLive = control.getSnapshot();
+          const legInfo = deviceInfoFromSnapshot(legLive);
+          const live = legInfo.present ? legLive : control.getSnapshot();
           if (!live.status) {
             flashResult = flashWriteResult({ skipped: true, skippedReason: "no live device status — cannot round-trip a write." });
           } else if (live.settingsPending) {
@@ -372,6 +379,7 @@ export function HardwareTestPage({ snapshot }: { snapshot: ControlSnapshot }): R
         build: snapshot.buildLabel,
         supportedPage: crosscheckSupportedDevices(info, verdict),
       });
+      track("hardware_test_completed", { verdict });
     })().catch(() => {
       addStage({ kind: "check", label: "The suite crashed — restart the test", state: "fail" });
       setReport(null);
@@ -393,6 +401,7 @@ export function HardwareTestPage({ snapshot }: { snapshot: ControlSnapshot }): R
     anchor.click();
     anchor.remove();
     URL.revokeObjectURL(url);
+    track("hardware_test_report_downloaded");
   }, [report, running]);
 
   // Opens the WebHID/Bridge device picker and connects the chosen mouse.

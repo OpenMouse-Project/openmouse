@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { deviceImage, isUnknownDevice } from "./device-images.ts";
+import { deviceImage, isUnknownDevice, placeholderImage } from "./device-images.ts";
 
 const CDN = "https://img.openmouse.app/";
 
@@ -38,6 +38,7 @@ test("PRO X3 SUPERSTRIKE gets its own render, not the X2's", () => {
   assert.equal(deviceImage(null, "PRO X 3 Superstrike"), CDN + "logitech-pro-x3-superstrike.png");
   assert.equal(deviceImage(null, "PRO X 2 Superstrike"), CDN + "logitech-pro-x2-superstrike.png");
   assert.equal(deviceImage(null, "Attack Shark X3"), CDN + "attackshark-x3.png");
+  assert.equal(deviceImage(null, "Attack Shark RS3 Ultra"), CDN + "attackshark-rs3-ultra.png");
 });
 
 test("Razer Orochi V2 resolves by name", () => {
@@ -69,12 +70,23 @@ test("Pulsar 4K receiver artwork follows the reported mouse name", () => {
   assert.equal(deviceImage(null, "Pulsar X2 V2 Pro"), CDN + "pulsar-x2-v2.png");
 });
 
+test("Pulsar X2A resolves to its own render", () => {
+  assert.equal(deviceImage(null, "Pulsar X2A Wireless"), CDN + "pulsar-x2a.png");
+  assert.equal(deviceImage(null, "Pulsar X2A Mini Wireless"), CDN + "pulsar-x2a.png");
+});
+
+test("MCHOSE Mix 87 III resolves to its own keyboard render", () => {
+  assert.equal(deviceImage(null, "Mix 87 III", "keyboard"), CDN + "mchose-mix87-iii.png");
+});
+
 test("VXE R1 family resolves by name across every generation", () => {
-  assert.equal(deviceImage(null, "VXE R1"), CDN + "vxe-r1-series.png");
-  assert.equal(deviceImage(null, "VXE R1 SE"), CDN + "vxe-r1-series.png");
-  assert.equal(deviceImage(null, "VXE R1 SE+"), CDN + "vxe-r1-series.png");
-  assert.equal(deviceImage(null, "VXE R1 Pro"), CDN + "vxe-r1-series.png");
-  assert.equal(deviceImage(null, "VXE R1 Pro Max"), CDN + "vxe-r1-series.png");
+  // The series render was never uploaded to the bucket, so every R1
+  // generation falls back to the locally committed R1 SE art until it is.
+  assert.equal(deviceImage(null, "VXE R1"), "/devices/vxe-r1-se.png");
+  assert.equal(deviceImage(null, "VXE R1 SE"), "/devices/vxe-r1-se.png");
+  assert.equal(deviceImage(null, "VXE R1 SE+"), "/devices/vxe-r1-se.png");
+  assert.equal(deviceImage(null, "VXE R1 Pro"), "/devices/vxe-r1-se.png");
+  assert.equal(deviceImage(null, "VXE R1 Pro Max"), "/devices/vxe-r1-se.png");
 });
 
 test("Attack Shark R5 Ultra resolves by name", () => {
@@ -90,6 +102,14 @@ test("ATK ZERO resolves by name", () => {
   assert.equal(deviceImage(null, "ATK ZERO"), CDN + "atk-zero.png");
 });
 
+test("Xiaomi Mi Gaming Mouse resolves by name (wired and wireless PIDs)", () => {
+  // TEMPORARY: served from the repo override (see LOCAL_OVERRIDES in
+  // device-images.ts) until the render is uploaded to R2.
+  assert.equal(deviceImage(null, "Mi Gaming Mouse"), "/devices/xiaomi-mi-gaming-mouse.png");
+  assert.equal(deviceImage(dev(0x2717, 0x5009), "Mi Gaming Mouse"), "/devices/xiaomi-mi-gaming-mouse.png");
+  assert.equal(deviceImage(dev(0x2717, 0x500b), "Mi Gaming Mouse"), "/devices/xiaomi-mi-gaming-mouse.png");
+});
+
 test("Dareu A950 PRO Mg resolves by name", () => {
   assert.equal(deviceImage(null, "Dareu A950 PRO Mg"), CDN + "dareu-a950-pro-mg.png");
 });
@@ -97,6 +117,11 @@ test("Dareu A950 PRO Mg resolves by name", () => {
 test("Cooler Master MM711 resolves by name", () => {
   assert.equal(deviceImage(null, "Cooler Master MM711"), CDN + "coolermaster-mm711.png");
   assert.equal(deviceImage(null, "MM711"), CDN + "coolermaster-mm711.png");
+});
+
+test("Redragon M991 resolves by name to its checked-in render", () => {
+  assert.equal(deviceImage(null, "Redragon M991"), "/devices/redragon-m991.png");
+  assert.notEqual(deviceImage(null, "Redragon M719RGB-PRO"), "/devices/redragon-m991.png");
 });
 
 test("Delux M800 Mini and M800 family resolve by name", () => {
@@ -120,6 +145,14 @@ test("Attack Shark R2 resolves by name (PID 0x402D is shared with the M5 Pro)", 
     deviceImage(dev(0x3151, 0x402d), "Lingbao M5 Pro"),
     CDN + "unknown-device.png",
   );
+});
+
+test("LEOBOG GM3 resolves by name on the wired and receiver connections", () => {
+  // The mapping is ready, but the vendor render remains unpublished until its
+  // redistribution terms are cleared.
+  assert.equal(deviceImage(null, "LEOBOG GM3"), "https://img.openmouse.app/leobog-gm3.png");
+  assert.equal(deviceImage(dev(0x258a, 0x0138), "LEOBOG GM3"), "https://img.openmouse.app/leobog-gm3.png");
+  assert.equal(deviceImage(dev(0x258a, 0x0136), "LEOBOG GM3"), "https://img.openmouse.app/leobog-gm3.png");
 });
 
 test("OP1we and OP1 8K resolve to distinct renders by name", () => {
@@ -214,6 +247,8 @@ test("WLMouse Beast X / Beast Mini / Beast X Pro have no render and fall back to
 test("VGN Dragonfly F2 Master+, Lamzu Maya X, ATK F1 V2, Orbital and moddo resolve", () => {
   assert.equal(deviceImage(null, "Dragonfly F2 Master+"), CDN + "vgn-dragonfly-f2.png");
   assert.equal(deviceImage(null, "Lamzu Maya X"), CDN + "lamzu-maya-x.png");
+  assert.equal(deviceImage(null, "Lamzu Maya"), CDN + "lamzu-maya.png");
+  assert.equal(deviceImage(null, "Lamzu Atlantis"), CDN + "unknown-device.png");
   assert.equal(deviceImage(null, "ATK F1 V2 Ultra Max"), CDN + "atk-f1-v2-ultra-max.png");
   assert.equal(deviceImage(null, "Orbital Ghost"), CDN + "unknown-device.png");
   assert.equal(deviceImage(null, "moddoMOUSE"), CDN + "unknown-device.png");
@@ -346,4 +381,51 @@ test("Incott names do not collide with other brands' renders", () => {
   assert.equal(deviceImage(null, "G PRO WIRELESS"), CDN + "logitech-gpro-wireless.png");
   assert.equal(deviceImage(null, "G203 LIGHTSYNC"), CDN + "logitech-g203.png");
   assert.equal(deviceImage(null, "G303 SHROUD"), CDN + "logitech-g303.png");
+});
+
+test("Keychron Hall-effect keyboards get the keyboard placeholder, not the mouse one", () => {
+  assert.equal(deviceImage(null, "Keychron G6 HE 8K"), CDN + "keychron-g6-he.png");
+  assert.equal(deviceImage(null, "Keychron TurboLink 8K"), CDN + "keychron-turbolink-8k.png");
+  for (const name of ["Keychron J3 HE ANSI", "Keychron Carbon 60 HE 8K", "Keychron J2 TMR", "Keychron J3 HE ANSI (preview)"]) {
+    assert.equal(deviceImage(null, name), "/devices/unknown-keyboard.png", name);
+  }
+  assert.equal(deviceImage(null, "Keychron M6"), CDN + "keychron-m6.png");
+});
+
+test("anything labelled a keyboard falls back to the keyboard placeholder", () => {
+  assert.equal(deviceImage(null, "Arbiter Polar 65", "keyboard"), "/devices/unknown-keyboard.png");
+  assert.equal(deviceImage(null, "Some Unknown Board", "keyboard"), "/devices/unknown-keyboard.png");
+  assert.equal(deviceImage(null, "Generic Gaming Keyboard"), "/devices/unknown-keyboard.png");
+  // A mouse with no art keeps the mouse placeholder.
+  assert.equal(deviceImage(null, "Razer Basilisk V3"), CDN + "unknown-device.png");
+  assert.equal(deviceImage(null, "Razer Basilisk V3", "mouse"), CDN + "unknown-device.png");
+});
+
+test("a keyboard with its own art keeps it", () => {
+  assert.equal(deviceImage(null, "Keychron M6", "keyboard"), CDN + "keychron-m6.png");
+});
+
+test("the load-error placeholder follows the device kind", () => {
+  assert.equal(placeholderImage(), CDN + "unknown-device.png");
+  assert.equal(placeholderImage("mouse"), CDN + "unknown-device.png");
+  assert.equal(placeholderImage("keyboard"), "/devices/unknown-keyboard.png");
+});
+
+test("Rival 650 diagram does not replace the generic product artwork", () => {
+  for (const productId of [0x172b, 0x1726]) {
+    const device = dev(0x1038, productId);
+    assert.equal(deviceImage(device, "SteelSeries Rival 650 Wireless"), placeholderImage());
+    assert.equal(isUnknownDevice(device, "SteelSeries Rival 650 Wireless"), true);
+  }
+});
+
+test("the G915 X TKL has its own contained render, including behind a shared receiver", () => {
+  assert.equal(deviceImage(undefined, "G915 X LIGHTSPEED TKL", "keyboard"), "/devices/logitech-g915-x-tkl.png");
+  assert.notEqual(deviceImage(undefined, "G915 X LIGHTSPEED", "keyboard"), "/devices/logitech-g915-x-tkl.png");
+});
+
+test("AULA SC380 Pro resolves its own artwork by name", () => {
+  assert.equal(deviceImage(null, "AULA SC380 Pro"), CDN + "aula-sc380-pro.png");
+  assert.equal(deviceImage(null, "Aula SC380Pro"), CDN + "aula-sc380-pro.png");
+  assert.equal(isUnknownDevice(null, "AULA SC380"), true);
 });
