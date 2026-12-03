@@ -2,6 +2,7 @@ import { displayText } from "../../i18n/index";
 import { track } from "../../platform/analytics";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import * as control from "../../device/controller";
+import { dpiOptionsForStage } from "../../device/dpi-presets";
 import type { ControlSnapshot } from "../../device/types";
 import { t, tp } from "../../i18n/index";
 import { computeResults, formatHz, rollingLiveHz } from "./polling-stats";
@@ -291,7 +292,8 @@ export function HardwareTestPage({ snapshot }: { snapshot: ControlSnapshot }): R
             if (dpiCurrent === null) {
               legs.push({ setting: "DPI", current: "—", target: "—", status: "skip", detail: "no DPI value is reported on this device." });
             } else {
-              const dpiTarget = pickFlashDpiTarget(dpiCurrent, live.dpiOptions);
+              const dpiOptions = dpiOptionsForStage(live.dpiOptions, live.deviceStatus, live.deviceStatus?.activeDpiStage);
+              const dpiTarget = pickFlashDpiTarget(dpiCurrent, dpiOptions);
               if (dpiTarget === null) {
                 legs.push({ setting: "DPI", current: `${dpiCurrent.toLocaleString()} DPI`, target: "—", status: "skip", detail: "no alternate DPI value is writable on this device." });
               } else {
