@@ -86,6 +86,11 @@ export const BUDGET_BYTES: Record<string, number> = {
   // add 119,659 bytes of JS (4,571,082 -> 4,690,741 measured); CSS unchanged,
   // main grew 38,256 bytes to 1,683,408, below its cap. 4.8 MB leaves room for
   // one more protocol release.
+<<<<<<< HEAD
+  // Redragon M913 macro library adds ~8 kB CSS on top; measured 196,211.
+  ".css": 198_000,
+  ".js": 4_800_000,
+=======
   // G915 X LIGHTSYNC rows and palette measured 189,344 bytes of CSS.
   // LIGHTSYNC zone editing, inactivity controls and their translations bring
   // the integrated build with shared LIGHTSPEED support to 4,609,301 bytes.
@@ -104,6 +109,7 @@ export const BUDGET_BYTES: Record<string, number> = {
   // 2026-12-03: shared LIGHTSPEED (#1651) plus the G915 X TKL editor (#1724)
   // measured 4,805,489 bytes of JS together; main 1,726,831 bytes.
   ".js": 4_900_000,
+>>>>>>> 59811274f69126a072922c9a74f7d518f3deb0a7
 };
 
 // main-*.js measured 1,511,619 bytes right after the split (posthog ~377 kB

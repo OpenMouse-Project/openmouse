@@ -3,6 +3,13 @@ import { WOOTING_UI_STRINGS } from "./wooting-ui.ts";
 import { VENDOR_KEYBOARD_UI_STRINGS } from "./vendor-keyboard-ui.ts";
 
 export const tr: Record<I18nKey, string> = {
+  "map.actionDefault": "Default",
+  "map.actionCategory": "Button action type",
+  "map.actionDisabled": "Disable",
+  "map.actionStandard": "Standard commands",
+  "map.actionCombo": "Keyboard combination",
+  "map.actionMacro": "Macros",
+  "map.actionCapture": "Press a key or combination",
   "receiver.assign": "Bir eylem ata",
   "receiver.search": "Eylem ara",
   "receiver.all": "Tümü",
@@ -1228,6 +1235,7 @@ export const tr: Record<I18nKey, string> = {
   "macro.build": "Makro oluştur",
   "macro.lead": "Bir yuva seçin, eylemler ekleyin ve Kaydet'e basın. Fareye göndermek için Uygula'ya basın; Düğmeler bölümünde atayın.",
   "macro.loading": "32 makro yuvası hazırlanıyor…",
+  "macro.m913Loading": "16 düğmenin makroları okunuyor…",
   "macro.slotLabel": "Makro yuvası",
   "macro.option": "Makro",
   "macro.steps": "{n} adım",
@@ -1951,4 +1959,20 @@ export const tr: Record<I18nKey, string> = {
   "atk.button.bottom": "Bottom button",
   "macro.atkNotice": "Geçerli yuva okunabilir. Kaydetme adımları seçilen düğmeye yazar.",
   "map.buttonBackward": "Geri",
+  "macro.create": "Create",
+  "macro.rename": "Rename",
+  "macro.more": "More",
+  "macro.addButton": "Add button",
+  "macro.addDelay": "Add delay",
+  "macro.movePointer": "Move pointer to coordinates",
+  "macro.moveUnsupported": "Pointer-move steps are kept here but are not written to the mouse.",
+  "macro.m913Lead": "Create a named macro, edit its commands, then assign it to a button in Buttons. Assigning writes it into that button on the mouse.",
+  "macro.add": "Add",
+  "macro.x": "X",
+  "macro.y": "Y",
+  "macro.recordDelay": "Record delay",
+  "macro.addPress": "Add press",
+  "macro.pressAKey": "Press a key or button",
+  "macro.m913Help": "Commands, one per line: key <name> down|up, modifier <Ctrl|Shift|Alt|Win> down|up, mouse <left|right|middle|back|forward> down|up, delay <ms>.",
+  "macro.tooLong": "Macro has more than 70 events; reduce it before saving. Not written to the mouse."
 };
