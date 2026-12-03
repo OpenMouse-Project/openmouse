@@ -88,7 +88,10 @@ export const BUDGET_BYTES: Record<string, number> = {
   // LIGHTSYNC effect periods, ripple and translated LED labels measured 4,633,479 bytes with shared LIGHTSPEED.
   // Wave directions, Aurora and the key trail brought the integrated bundle to 4,646,980 bytes.
   // The lazy per-key effects panel, circular animation and translations measured 4,653,778 bytes.
-  ".js": 4_655_000,
+  // The G915 X TKL Game Mode editor, HID++ commands and translations add about 12 kB.
+  // The G915 X TKL onboard editor, filesystem and translations measure about 19 kB more.
+  // Onboard lighting targets, key assignments and animation editing measure 4,717,327 bytes in the integrated build.
+  ".js": 4_720_000,
 };
 
 // main-*.js measured 1,511,619 bytes right after the split (posthog ~377 kB
@@ -102,7 +105,9 @@ export const BUDGET_BYTES: Record<string, number> = {
 // recorder, R1 SE button assignment and macro editor, their strings) grow main
 // by 45,521 bytes to 1,642,508, past 1.6 MB: the cards and strings load with
 // the main chunk. 1.7 MB until the panels move behind dynamic import().
-export const MAIN_CHUNK_BUDGET_BYTES = 1_700_000;
+// The G915 X TKL onboard entry points and English strings bring main to about 1,703,507 bytes.
+// The extended G915 X TKL onboard entry points and strings bring main to 1,707,098 bytes.
+export const MAIN_CHUNK_BUDGET_BYTES = 1_709_000;
 
 export const ASSETS = join("dist", "assets");
 

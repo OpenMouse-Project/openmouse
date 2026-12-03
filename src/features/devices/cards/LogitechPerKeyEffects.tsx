@@ -1,37 +1,20 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { LogitechRgbColor } from "@openmouse/keyboard-protocol/logitech";
 import { applyKeyboardCommand, keyboardSession, paintLogitechZones, runKeyboardCommand } from "../../../device/controller";
 import { t } from "../../../i18n/index";
 import type { InterfaceLocale } from "../../settings/interface-preferences";
 import { LogitechKeyTrail } from "./LogitechKeyTrail";
+import { auroraColors, circularFrames, LOGITECH_RAINBOW_STEPS, logitechFormColor, logitechLedPositions } from "./logitech-lighting-frames";
 
 export type LogitechPerKeyEffect = "trail" | "aurora" | "circle";
 
-interface LedPosition { zone: number; x: number; y: number }
-interface EffectProps { locale: InterfaceLocale; busy: boolean; positions: readonly LedPosition[] }
+interface EffectProps { locale: InterfaceLocale; busy: boolean; positions: ReturnType<typeof logitechLedPositions> }
 interface Animation { timer?: ReturnType<typeof setTimeout> }
-
-const rainbow = [
-  [255, 0, 0], [255, 128, 0], [255, 255, 0], [128, 255, 0],
-  [0, 255, 0], [0, 255, 128], [0, 255, 255], [0, 128, 255],
-  [0, 0, 255], [128, 0, 255], [255, 0, 255], [255, 0, 128],
-] as const;
-
-function formColor(value: FormDataEntryValue | null): LogitechRgbColor {
-  const rgb = Number.parseInt(String(value).slice(1), 16);
-  return { red: rgb >> 16, green: (rgb >> 8) & 255, blue: rgb & 255 };
-}
 
 function Aurora({ locale, busy, positions }: EffectProps): ReactNode {
   return <form className="logitech-lighting-fields" onSubmit={event => {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
-    const start = formColor(values.get("primary"));
-    const end = formColor(values.get("secondary"));
-    const colors = positions.map(({ zone, x }) => {
-      const mix = (first: number, last: number) => Math.round(first + (last - first) * x);
-      return { zone, red: mix(start.red, end.red), green: mix(start.green, end.green), blue: mix(start.blue, end.blue) };
-    });
+    const colors = auroraColors(positions, logitechFormColor(values.get("primary")), logitechFormColor(values.get("secondary")));
     void applyKeyboardCommand({ kind: "logitechZoneColors", colors });
   }}>
     <label className="keyboard-field"><span>{t(locale, "kb.logitechPrimaryColor")}</span>
@@ -67,14 +50,7 @@ function CircularRainbow({ locale, busy, positions }: EffectProps): ReactNode {
     setRunning(true);
     setFailed(false);
     const session = keyboardSession();
-    const bands = positions.map(({ zone, x, y }) => {
-      const turns = Math.atan2(y - 0.5, (x - 0.5) * 2.4) / (2 * Math.PI);
-      return { zone, band: Math.round(turns * rainbow.length) + rainbow.length };
-    });
-    const frame = (phase: number) => bands.map(({ zone, band }) => {
-      const [red, green, blue] = rainbow[(band + rainbow.length - phase) % rainbow.length]!;
-      return { zone, red, green, blue };
-    });
+    const frame = circularFrames(positions);
     const ready = await runKeyboardCommand({ kind: "logitechZoneColors", colors: frame(0) }, session);
     if (animation.current !== run) return;
     if (!ready) {
@@ -82,11 +58,11 @@ function CircularRainbow({ locale, busy, positions }: EffectProps): ReactNode {
       return;
     }
     const started = performance.now();
-    const delay = Math.max(100, period / rainbow.length);
+    const delay = Math.max(100, period / LOGITECH_RAINBOW_STEPS);
     let previousPhase = 0;
     async function tick(): Promise<void> {
       if (animation.current !== run) return;
-      const phase = Math.floor((performance.now() - started) * rainbow.length / period) % rainbow.length;
+      const phase = Math.floor((performance.now() - started) * LOGITECH_RAINBOW_STEPS / period) % LOGITECH_RAINBOW_STEPS;
       try {
         if (phase !== previousPhase) {
           await paintLogitechZones(session, frame(phase), false);
@@ -122,9 +98,7 @@ export default function LogitechPerKeyEffects({ effect, locale, busy, rows, avai
   effect: LogitechPerKeyEffect; locale: InterfaceLocale; busy: boolean;
   rows: readonly (readonly { zone: number }[])[]; available: readonly number[]; initialBase: string;
 }): ReactNode {
-  const present = new Set(available);
-  const positions = rows.flatMap((row, y) => row.flatMap(({ zone }, x) => present.has(zone)
-    ? [{ zone, x: x / Math.max(1, row.length - 1), y: y / Math.max(1, rows.length - 1) }] : []));
+  const positions = logitechLedPositions(rows, available);
   if (effect === "trail") return <LogitechKeyTrail locale={locale} busy={busy} zones={positions.map(({ zone }) => zone)} initialBase={initialBase} />;
   if (effect === "aurora") return <Aurora locale={locale} busy={busy} positions={positions} />;
   return <CircularRainbow locale={locale} busy={busy} positions={positions} />;

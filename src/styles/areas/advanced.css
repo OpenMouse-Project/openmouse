@@ -464,6 +464,13 @@ aside.testing-note strong { display: none; }
 }
 .logitech-lighting-row .keyboard-key { min-inline-size: 32px; min-block-size: 32px; }
 .logitech-lighting-row .logitech-spacebar { min-inline-size: 128px; }
+.logitech-game-mode-deck { overflow-x: auto; }
+.logitech-game-mode-deck .logitech-lighting-row:not(:first-child) { flex-wrap: nowrap; gap: 2px; }
+.logitech-game-mode-deck .keyboard-key { min-inline-size: 26px; flex-shrink: 0; }
+.logitech-game-mode-deck .logitech-spacebar { min-inline-size: 112px; }
+.logitech-game-mode-deck .keyboard-key[aria-pressed="true"]:disabled { opacity: .8; }
+.logitech-onboard-panel fieldset { grid-template-columns: repeat(2, minmax(0, 1fr)); min-width: 0; border: 0; margin: 0; padding: 0; }
+.logitech-onboard-panel .setting-heading { justify-content: flex-start; gap: 8px; }
 
 .logitech-lighting-panel { grid-template-columns: minmax(0, 1fr); }
 .logitech-lighting-panel .keyboard-status { min-block-size: 40px; padding-block: 8px; }

@@ -42,16 +42,19 @@ export function logitechPerformanceControls(status?: LogitechPerformanceValues |
   };
 }
 
-export function availableKeyboardWorkspaceTabs(family?: string, logitech?: LogitechPerformanceValues | null): readonly WorkspaceTab[] {
+export function availableKeyboardWorkspaceTabs(family?: string, logitech?: LogitechPerformanceValues & Pick<LogitechKeyboardState, "gameMode" | "onboardMemory"> | null): readonly WorkspaceTab[] {
   if (family === "kochi") return ["overview"];
   if (family === "keychron") return ["overview", "performance", "buttons", "profiles", "advanced"];
   if (family === "wooting") return ["overview", "performance", "lighting", "profiles", "advanced"];
   if (family === "razer") return ["overview", "performance", "lighting"];
   if (family === "logitech") {
     const { polling, rapidTrigger, keyPriority } = logitechPerformanceControls(logitech);
-    return polling || rapidTrigger !== null || keyPriority !== null
-      ? ["overview", "performance", "lighting"]
-      : ["overview", "lighting"];
+    const tabs: WorkspaceTab[] = ["overview"];
+    if (polling || rapidTrigger !== null || keyPriority !== null) tabs.push("performance");
+    tabs.push("lighting");
+    if (logitech?.gameMode) tabs.push("gameMode");
+    if (logitech?.onboardMemory) tabs.push("profiles");
+    return tabs;
   }
   if (family === "steelseries") return ["overview", "performance", "lighting", "profiles"];
   if (family === "arbiter") return ["overview", "performance", "buttons", "lighting"];

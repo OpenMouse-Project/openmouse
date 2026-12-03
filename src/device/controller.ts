@@ -3007,7 +3007,7 @@ export function closeInterfaceSettings(): void {
 export function setWorkspaceTab(tab: WorkspaceTab): void {
   activeWorkspaceTab = tab;
   // A command confirmation belongs to the tab it was made on; an error stays until the next command.
-  if (keyboardStatusText && [st("kb.updated"), st("kb.sent"), st("kb.writeOnly")].includes(keyboardStatusText)) keyboardStatusText = null;
+  if (keyboardStatusText && [st("kb.updated"), st("kb.sent"), st("kb.writeOnly"), st("common.done")].includes(keyboardStatusText)) keyboardStatusText = null;
   emit();
 }
 
@@ -3818,7 +3818,7 @@ export async function runKeyboardCommand(command: KeyboardCommand, session?: unk
       : command.kind === "razerEffect" || command.kind === "logitechRgbEffect" || command.kind === "logitechSolidColor" || command.kind === "logitechZoneColors"
         || (command.kind.startsWith("glorious") && command.kind !== "gloriousUnlock")
         ? st("kb.writeOnly")
-        : st("kb.updated");
+        : st(command.kind.startsWith("logitechOnboard") || command.kind === "logitechGameModeKeys" ? "common.done" : "kb.updated");
     return true;
   } catch (error) {
     if (activeKeyboard !== client) return false;

@@ -83,6 +83,7 @@ const TAB_ICON: Record<WorkspaceTab, LucideIcon> = {
   overview: Gauge,
   performance: BarChart3,
   lighting: Lightbulb,
+  gameMode: Keyboard,
   buttons: MousePointerClick,
   macro: Keyboard,
   profiles: Layers,

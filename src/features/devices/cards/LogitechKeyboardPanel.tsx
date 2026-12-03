@@ -1,4 +1,4 @@
-import type { FormEvent, ReactNode } from "react";
+import { lazy, Suspense, type FormEvent, type ReactNode } from "react";
 import { logitechRgbMode, type LogitechRgbMode } from "@openmouse/keyboard-protocol/logitech";
 import type { ControlSnapshot } from "../../../device/types";
 import * as control from "../../../device/controller";
@@ -9,6 +9,8 @@ import { logitechPerformanceControls } from "../workspace-tabs";
 import { LogitechClusterEffects, LogitechInactivity, LogitechStartupEditor, LogitechZoneEditor } from "./LogitechLightingEditor";
 
 const MODES: readonly LogitechRgbMode[] = ["Off", "Static", "Cycling", "Wave", "Breathing single"];
+const LogitechGameModePanel = lazy(() => import("./LogitechGameModePanel"));
+const LogitechOnboardPanel = lazy(() => import("./LogitechOnboardPanel"));
 
 export function LogitechKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): ReactNode {
   const keyboard = snapshot.keyboard;
@@ -24,6 +26,8 @@ export function LogitechKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot 
   const performanceStatus = status && "performanceStatus" in status ? status.performanceStatus : null;
   const performanceReadFailed = performanceStatus === "unavailable" || performanceStatus === "partial";
   const lighting = status?.lighting;
+  const gameMode = status?.gameMode;
+  const gameModeDevice = status?.unitId ?? status?.serial ?? null;
   const g915XTkl = /\bg915\s*x\b.*\btkl\b/i.test(keyboard.name);
   const hasBrightness = !!brightness && brightness.max > brightness.min;
   const hasZones = !!lighting?.zones?.length;
@@ -53,6 +57,13 @@ export function LogitechKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot 
     : null;
   return <section className={tab === "lighting" ? "keyboard-panel logitech-lighting-panel" : "keyboard-panel"} data-workspace-host role="tabpanel" aria-labelledby={`workspace-tab-${tab}`}>
     {tab === "lighting" || keyboard.trigger.statusText ? <output className="keyboard-status" role="status">{keyboard.trigger.statusText && displayText(locale, keyboard.trigger.statusText)}</output> : null}
+    {tab === "gameMode" && gameMode ? <Suspense fallback={null}>
+      <LogitechGameModePanel key={gameModeDevice} locale={locale} busy={busy} state={gameMode} deviceId={gameModeDevice} />
+    </Suspense> : null}
+    {tab === "profiles" && status?.onboardMemory ? <Suspense fallback={null}>
+      <LogitechOnboardPanel locale={locale} busy={busy} memory={keyboard.workspace.logitechOnboard}
+        deviceId={gameModeDevice} state={status} />
+    </Suspense> : null}
     {tab === "overview" ? <article className="setting-card keyboard-identity-card keyboard-workspace-card">
       <div className="setting-heading"><div><h2>{keyboard.name}</h2></div></div>
       <dl className="keyboard-identity">

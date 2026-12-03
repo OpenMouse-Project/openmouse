@@ -1,6 +1,6 @@
 import { LogitechKeyboardHidClient } from "@openmouse/keyboard-protocol/drivers/logitech/hid";
 import type { KeyboardStatus } from "@openmouse/keyboard-protocol/drivers";
-import { logitechRgbMode, type LogitechRgbColor, type LogitechStartupLighting, type LogitechRgbMode, type LogitechRgbTarget, type LogitechRgbTimers, type LogitechRgbWaveDirection } from "@openmouse/keyboard-protocol/logitech";
+import { logitechRgbMode, type LogitechAnimation, type LogitechOnboardMemory, type LogitechOnboardProfileChanges, type LogitechRgbColor, type LogitechStartupLighting, type LogitechRgbMode, type LogitechRgbTarget, type LogitechRgbTimers, type LogitechRgbWaveDirection } from "@openmouse/keyboard-protocol/logitech";
 import type { KeyboardClient } from "./keyboard-client.ts";
 import type { KeyboardCommand, KeyboardWorkspace } from "./keyboard-workspace.ts";
 import type { KeyboardIdentityView, KeyboardPollingView } from "./types.ts";
@@ -16,6 +16,12 @@ export type LogitechKeyboardCommand =
   | { kind: "logitechLiveZones"; colors: readonly (LogitechRgbColor & { zone: number })[]; wake: boolean }
   | { kind: "logitechRgbTimers"; timers: LogitechRgbTimers }
   | { kind: "logitechStartupLighting"; settings: LogitechStartupLighting }
+  | { kind: "logitechGameModeKeys"; disabled: readonly number[] }
+  | { kind: "logitechOnboardRead" }
+  | { kind: "logitechOnboardAnimationSave"; slot: 0 | 1; expectedName: string | null; animation: LogitechAnimation }
+  | { kind: "logitechOnboardActivate"; slot: number }
+  | { kind: "logitechOnboardLeave" }
+  | { kind: "logitechOnboardSave"; slot: number; revision: number; changes: LogitechOnboardProfileChanges }
   | { kind: "logitechSolidColor"; red: number; green: number; blue: number };
 
 
@@ -26,6 +32,7 @@ export class LogitechKeyboardClient implements KeyboardClient {
   readonly device: HIDDevice;
   private readonly client: LogitechKeyboardHidClient;
   private initialStatus: KeyboardStatus | null = null;
+  private onboard: LogitechOnboardMemory | null = null;
 
   constructor(device: HIDDevice) {
     this.device = device;
@@ -68,6 +75,10 @@ export class LogitechKeyboardClient implements KeyboardClient {
     return this.readPolling();
   }
 
+  recoveredWorkspace(): Partial<KeyboardWorkspace> | null {
+    return this.onboard ? { logitechOnboard: this.onboard } : null;
+  }
+
   async command(command: KeyboardCommand): Promise<Partial<KeyboardWorkspace>> {
     if (command.kind === "logitechRefresh") {
       this.initialStatus = null;
@@ -85,9 +96,49 @@ export class LogitechKeyboardClient implements KeyboardClient {
       await this.client.updateZoneColors(action.colors, action.wake);
       return {};
     }
-    const state = (this.initialStatus ?? await this.client.readStatus()).logitech;
+    if (action.kind === "logitechOnboardRead") {
+      this.onboard = await this.client.readOnboardMemory();
+      return { logitechOnboard: this.onboard };
+    }
+    if (action.kind === "logitechOnboardAnimationSave") {
+      const current = this.onboard ?? await this.client.readOnboardMemory();
+      const animations = await this.client.saveOnboardAnimation(action.slot, action.expectedName, action.animation);
+      this.onboard = { ...current, animations };
+      return { logitechOnboard: this.onboard };
+    }
+    if (action.kind === "logitechOnboardSave" || action.kind === "logitechOnboardActivate" || action.kind === "logitechOnboardLeave") {
+      const current = this.onboard ?? await this.client.readOnboardMemory();
+      if (action.kind === "logitechOnboardSave") {
+        const saved = await this.client.saveOnboardProfile(action.slot, action.revision, action.changes);
+        this.onboard = { ...current, profiles: current.profiles.map(profile => profile.slot === saved.slot ? saved : profile) };
+        const verified = await this.client.readOnboardMemory();
+        this.onboard = verified;
+        if (verified.profiles.find(profile => profile.slot === saved.slot)?.revision !== saved.revision) {
+          throw new Error("The keyboard did not retain the saved profile.");
+        }
+        if (verified.enabled && verified.activeSlot === saved.slot) {
+          try {
+            const mode = await this.client.activateOnboardProfile(saved.slot);
+            this.onboard = { ...verified, ...mode };
+          } catch (error) {
+            throw new Error("The profile was saved to the keyboard. Activate the slot again to apply the changes.", { cause: error });
+          }
+        }
+      } else {
+        const mode = action.kind === "logitechOnboardActivate" ? await this.client.activateOnboardProfile(action.slot) : await this.client.leaveOnboardMemory();
+        this.onboard = { ...current, ...mode };
+      }
+      return { logitechOnboard: this.onboard };
+    }
+    const vendorStatus = this.initialStatus ?? await this.client.readStatus();
+    const state = vendorStatus.logitech;
     if (!state) throw new Error("The Logitech keyboard did not report its capabilities.");
     switch (action.kind) {
+      case "logitechGameModeKeys": {
+        const gameMode = await this.client.setGameModeDisabledKeys(action.disabled);
+        this.initialStatus = null;
+        return { vendorStatus: { ...vendorStatus, logitech: { ...state, gameMode } } };
+      }
       case "logitechPolling":
         if (state.pollingRateHz === null || !state.supportedPollingRates.includes(action.hz)) throw new Error("Polling rate is not available on this keyboard.");
         await this.client.setPollingRate(action.hz);
