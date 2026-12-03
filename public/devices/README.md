@@ -334,3 +334,9 @@ no colour, keycaps, legends or shading carried over. It is committed at
 `public/devices/unknown-keyboard.png` and served from the repo until a
 maintainer uploads it to the bucket; then drop its `LOCAL_OVERRIDES` entry in
 `src/shared/device-images.ts` and point the tests at `CDN + "unknown-keyboard.png"`.
+
+
+`logitech-g915-x-tkl.png` is the [black G915 X LIGHTSPEED TKL product render](https://resource.logitechg.com/content/dam/gaming/en/products/g915-x-lightspeed-tkl/gallery/g915-x-tkl-wireless-keyboard-gallery-1-us.png)
+from Logitech G. The local preview uses the official CDN's transparent trim
+at 900 pixels wide. Use the existing artwork upload workflow when preparing
+the upstream contribution.

@@ -1,5 +1,6 @@
 import { displayText } from "../../../i18n/index";
 import { ArbiterKeyboardPanel } from "./ArbiterKeyboardPanel";
+import { LogitechKeyboardPanel } from "./LogitechKeyboardPanel";
 import { KochiKeyboardPanel } from "./KochiKeyboardPanel";
 import { WootingKeyboardPanel } from "./WootingKeyboardPanel";
 import { KeyboardWorkspaceCards } from "./KeyboardWorkspaceCards";
@@ -10,7 +11,6 @@ import { t, tp } from "../../../i18n/index";
 import { RateSlider, StepperSlider } from "../../../shared/ui";
 const KeychronKeyboardPanel = lazy(() => import("./KeychronKeyboardPanel").then(({ KeychronKeyboardPanel }) => ({ default: KeychronKeyboardPanel })));
 const RazerKeyboardPanel = lazy(() => import("./RazerKeyboardPanel").then(({ RazerKeyboardPanel }) => ({ default: RazerKeyboardPanel })));
-const LogitechKeyboardPanel = lazy(() => import("./LogitechKeyboardPanel").then(({ LogitechKeyboardPanel }) => ({ default: LogitechKeyboardPanel })));
 const MchoseKeyboardPanel = lazy(() => import("./MchoseKeyboardPanel").then(({ MchoseKeyboardPanel }) => ({ default: MchoseKeyboardPanel })));
 const ViaKeyboardPanel = lazy(() => import("./ViaKeyboardPanel").then(({ ViaKeyboardPanel }) => ({ default: ViaKeyboardPanel })));
 const GloriousKeyboardPanel = lazy(() => import("./GloriousKeyboardPanel").then(({ GloriousKeyboardPanel }) => ({ default: GloriousKeyboardPanel })));
@@ -36,7 +36,7 @@ export function KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): Reac
   if (keyboard.family === "keychron") return <Suspense fallback={null}><KeychronKeyboardPanel snapshot={snapshot} /></Suspense>;
   if (keyboard.family === "wooting") return <WootingKeyboardPanel snapshot={snapshot} />;
   if (keyboard.family === "razer") return <Suspense fallback={null}><RazerKeyboardPanel snapshot={snapshot} /></Suspense>;
-  if (keyboard.family === "logitech") return <Suspense fallback={null}><LogitechKeyboardPanel snapshot={snapshot} /></Suspense>;
+  if (keyboard.family === "logitech") return <LogitechKeyboardPanel snapshot={snapshot} />;
   if (keyboard.family === "steelseries") return <Suspense fallback={null}><SteelSeriesKeyboardPanel snapshot={snapshot} /></Suspense>;
   if (keyboard.family === "arbiter") return <ArbiterKeyboardPanel snapshot={snapshot} />;
   if (keyboard.family === "glorious") return <Suspense fallback={null}><GloriousKeyboardPanel snapshot={snapshot} /></Suspense>;

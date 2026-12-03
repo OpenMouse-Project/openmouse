@@ -457,3 +457,41 @@ aside.testing-note strong { display: none; }
 .receiver-assignment input { width: 100%; }
 :is(.receiver-button, .receiver-action-grid button, .receiver-key-grid button, .receiver-categories button)[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent); }
 :is(.receiver-button, .receiver-action-grid button, .receiver-key-grid button, .receiver-categories button):hover:not(:disabled) { border-color: var(--accent-line); color: var(--text-1); }
+
+.logitech-lighting-deck { display: grid; gap: 8px; }
+.logitech-lighting-row, .logitech-lighting-controls {
+  display: flex; flex-wrap: wrap; gap: 4px; align-items: center;
+}
+.logitech-lighting-row .keyboard-key { min-inline-size: 32px; min-block-size: 32px; }
+.logitech-lighting-row .logitech-spacebar { min-inline-size: 128px; }
+.logitech-game-mode-deck { overflow-x: auto; }
+.logitech-game-mode-deck .logitech-lighting-row:not(:first-child) { flex-wrap: nowrap; gap: 2px; }
+.logitech-game-mode-deck .keyboard-key { min-inline-size: 26px; flex-shrink: 0; }
+.logitech-game-mode-deck .logitech-spacebar { min-inline-size: 112px; }
+.logitech-game-mode-deck .keyboard-key[aria-pressed="true"]:disabled { opacity: .8; }
+.logitech-onboard-panel fieldset { grid-template-columns: repeat(2, minmax(0, 1fr)); min-width: 0; border: 0; margin: 0; padding: 0; }
+.logitech-onboard-panel .setting-heading { justify-content: flex-start; gap: 8px; }
+
+.logitech-lighting-panel { grid-template-columns: minmax(0, 1fr); }
+.logitech-lighting-panel .keyboard-status { min-block-size: 40px; padding-block: 8px; }
+.logitech-lighting-panel .setting-heading { justify-content: flex-start; gap: 8px; }
+.logitech-lighting-panel .setting-heading svg { inline-size: 16px; block-size: 16px; color: var(--text-3); }
+.logitech-lighting-panel details > summary { cursor: pointer; color: var(--text-2); }
+.logitech-lighting-panel details[open] > summary { margin-block-end: 8px; }
+.logitech-lighting-fields {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 104px), 1fr));
+  align-items: end; gap: 8px; min-inline-size: 0;
+}
+.logitech-lighting-fields .keyboard-field { display: grid; align-content: space-between; align-self: stretch; gap: 4px; }
+.logitech-lighting-fields .keyboard-field > :is(input, select):not([type="checkbox"]) { inline-size: 100%; min-block-size: 32px; }
+.logitech-lighting-fields .keyboard-field > input[type="checkbox"] { inline-size: auto; align-self: start; }
+.logitech-lighting-fields .om-btn { justify-self: end; }
+.logitech-lighting-fields > .setting-note { grid-column: 1 / -1; }
+.logitech-lighting-fields + .logitech-palette + .logitech-lighting-fields {
+  padding-block-start: 12px; border-block-start: 1px solid var(--line-1);
+}
+.logitech-palette { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.logitech-palette > span { margin-inline-end: 4px; color: var(--text-3); font-size: var(--fs-meta); }
+.logitech-palette button > span {
+  display: block; inline-size: 16px; block-size: 16px; border-radius: var(--r-sm); border: 1px solid var(--line-2);
+}

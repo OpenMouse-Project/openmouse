@@ -18,6 +18,27 @@ test("HB68 exposes only system mode; Wooting exposes key tuning and global setti
   assert.ok(availableKeyboardWorkspaceTabs().includes("lighting"));
 });
 
+test("Logitech performance tabs follow the controls read from the keyboard", () => {
+  const noPerformance = { pollingRateHz: null, supportedPollingRates: [], analog: null };
+  assert.deepEqual(availableKeyboardWorkspaceTabs("logitech"), ["overview", "lighting"]);
+  const unavailableTabs = availableKeyboardWorkspaceTabs("logitech", noPerformance);
+  assert.deepEqual(unavailableTabs, ["overview", "lighting"]);
+  assert.equal(availableWorkspaceTab("performance", unavailableTabs), "overview");
+
+  const rates = { ...noPerformance, supportedPollingRates: [125, 1000] };
+  assert.ok(!availableKeyboardWorkspaceTabs("logitech", { ...rates, pollingRateHz: 500 }).includes("performance"));
+  assert.deepEqual(availableKeyboardWorkspaceTabs("logitech", { ...rates, pollingRateHz: 1000 }), [
+    "overview", "performance", "lighting",
+  ]);
+
+  for (const analog of [
+    { rapidTrigger: false, keyPriority: null, capabilities: null },
+    { rapidTrigger: null, keyPriority: false, capabilities: null },
+  ]) {
+    assert.ok(availableKeyboardWorkspaceTabs("logitech", { ...noPerformance, analog }).includes("performance"));
+  }
+});
+
 function availability(enabled: Partial<CardAvailability>): CardAvailability {
   return new Proxy(enabled, { get: (target, property) => Reflect.get(target, property) ?? false }) as CardAvailability;
 }
