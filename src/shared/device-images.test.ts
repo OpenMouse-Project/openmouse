@@ -429,3 +429,10 @@ test("AULA SC380 Pro resolves its own artwork by name", () => {
   assert.equal(deviceImage(null, "Aula SC380Pro"), CDN + "aula-sc380-pro.png");
   assert.equal(isUnknownDevice(null, "AULA SC380"), true);
 });
+
+test("SteelSeries Aerox 3 Wireless resolves to its artwork", () => {
+  assert.equal(deviceImage(null, "SteelSeries Aerox 3 Wireless"), "/devices/steelseries-aerox-3-wireless.png");
+  assert.equal(deviceImage(null, "Aerox 3 Wireless (wired mode)"), "/devices/steelseries-aerox-3-wireless.png");
+  assert.equal(deviceImage(null, "Aerox 3 Wireless Gen 2"), "/devices/steelseries-aerox-3-wireless.png");
+  assert.equal(deviceImage(null, "Aerox 3 Wireless CS2 Dragon Lore Edition (wired mode)"), "/devices/steelseries-aerox-3-wireless.png");
+});

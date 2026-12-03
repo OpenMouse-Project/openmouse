@@ -144,6 +144,7 @@ function computeDeviceImageFilename(displayName: string): string {
   if (/\ba7\s*v3\b/i.test(displayName)) return "mchose-a7-v3.png";
   if (/\ba7\s*v2\b/i.test(displayName)) return "mchose-a7-v2.png";
   if (/\ba950\s*pro\s*mg\b/i.test(displayName)) return "dareu-a950-pro-mg.png";
+  if (/\baerox\s*3\s*wireless\b/i.test(displayName)) return "steelseries-aerox-3-wireless.png";
   if (/\bmm711\b/i.test(displayName)) return "coolermaster-mm711.png";
   if (/\baula\s+sc380\s*pro\b/i.test(displayName)) return "aula-sc380-pro.png";
   if (/\bsora\s*v3\b/i.test(displayName)) return "ninjutso-sora-v3.png";
@@ -245,6 +246,7 @@ const LOCAL_OVERRIDES: Readonly<Record<string, string>> = {
   "vxe-r1-se.png": "/devices/vxe-r1-se.png",
   "redragon-m991.png": "/devices/redragon-m991.png",
   "logitech-g915-x-tkl.png": "/devices/logitech-g915-x-tkl.png",
+  "steelseries-aerox-3-wireless.png": "/devices/steelseries-aerox-3-wireless.png",
 };
 
 export type DeviceImageKind = "mouse" | "keyboard";
