@@ -1,4 +1,4 @@
-﻿import type { InterfaceLocale } from "../features/settings/interface-preferences";
+import type { InterfaceLocale } from "../features/settings/interface-preferences";
 
 const en = {
   "receiver.assign": "Assign an action",
@@ -2264,7 +2264,8 @@ const en = {
   "macro.recordDelay": "Record delay",
   "macro.addPress": "Add press",
   "macro.pressAKey": "Press a key or button",
-  "macro.m913Help": "Commands, one per line: key <name> down|up, modifier <Ctrl|Shift|Alt|Win> down|up, mouse <left|right|middle|back|forward> down|up, delay <ms>."
+  "macro.m913Help": "Commands, one per line: key <name> down|up, modifier <Ctrl|Shift|Alt|Win> down|up, mouse <left|right|middle|back|forward> down|up, delay <ms>.",
+  "macro.tooLong": "Macro has more than 70 events; reduce it before saving. Not written to the mouse."
 } as const;
 
 export type I18nKey = keyof typeof en;

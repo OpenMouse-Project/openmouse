@@ -80,6 +80,7 @@ export function RedragonMacroCard({ snapshot }: { snapshot: ControlSnapshot }): 
   const [recordDelay, setRecordDelay] = useState(true);
   const [count, setCount] = useState(2);
   const [storageFailed, setStorageFailed] = useState(false);
+  const [macroTooLong, setMacroTooLong] = useState(false);
   const [addName, setAddName] = useState("");
   const [addDelay, setAddDelay] = useState(100);
 
@@ -121,6 +122,9 @@ export function RedragonMacroCard({ snapshot }: { snapshot: ControlSnapshot }): 
    * so the standard pending-change dialog can write the new macro to the mouse.
    */
   const restageAssigned = (macro: { id: string; name: string; repeat: RedragonMacroRepeat; events: RedragonMacroEvent[] }): void => {
+    // Reject oversized macros; never stage a truncated prefix.
+    if (toHardwareEvents(macro.events).length > REDRAGON_MACRO_MAX_EVENTS) { setMacroTooLong(true); return; }
+    setMacroTooLong(false);
     const assignments = storeRef.current.assignments;
     for (const button of Object.keys(assignments)) {
       if (assignments[button] !== macro.id) continue;
@@ -282,6 +286,7 @@ export function RedragonMacroCard({ snapshot }: { snapshot: ControlSnapshot }): 
         </div>
       </div>
       {storageFailed ? <p className="ksnake-macro-notice" role="alert">{t(locale, "macro.incottStoreFailed")}</p> : null}
+      {macroTooLong ? <p className="ksnake-macro-notice" role="alert">{t(locale, "macro.tooLong")}</p> : null}
 
       <div className="redragon-macro-layout">
         <aside className="redragon-macro-list" aria-label={t(locale, "macro.option")}>

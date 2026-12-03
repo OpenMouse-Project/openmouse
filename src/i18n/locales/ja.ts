@@ -1,4 +1,4 @@
-﻿import type { I18nKey } from "../index.ts";
+import type { I18nKey } from "../index.ts";
 import { WOOTING_UI_STRINGS } from "./wooting-ui.ts";
 import { VENDOR_KEYBOARD_UI_STRINGS } from "./vendor-keyboard-ui.ts";
 
@@ -1887,5 +1887,6 @@ export const ja: Record<I18nKey, string> = {
   "macro.recordDelay": "Record delay",
   "macro.addPress": "Add press",
   "macro.pressAKey": "Press a key or button",
-  "macro.m913Help": "Commands, one per line: key <name> down|up, modifier <Ctrl|Shift|Alt|Win> down|up, mouse <left|right|middle|back|forward> down|up, delay <ms>."
+  "macro.m913Help": "Commands, one per line: key <name> down|up, modifier <Ctrl|Shift|Alt|Win> down|up, mouse <left|right|middle|back|forward> down|up, delay <ms>.",
+  "macro.tooLong": "Macro has more than 70 events; reduce it before saving. Not written to the mouse."
 }

@@ -1,4 +1,4 @@
-﻿import type { I18nKey } from "../index.ts";
+import type { I18nKey } from "../index.ts";
 import { WOOTING_UI_STRINGS } from "./wooting-ui.ts";
 import { VENDOR_KEYBOARD_UI_STRINGS } from "./vendor-keyboard-ui.ts";
 
@@ -1887,5 +1887,6 @@ export const ru: Record<I18nKey, string> = {
   "macro.recordDelay": "Записывать задержку",
   "macro.addPress": "Добавить нажатие",
   "macro.pressAKey": "Нажмите клавишу или кнопку",
-  "macro.m913Help": "Команды по одной на строку: key <имя> down|up, modifier <Ctrl|Shift|Alt|Win> down|up, mouse <left|right|middle|back|forward> down|up, delay <мс>."
+  "macro.m913Help": "Команды по одной на строку: key <имя> down|up, modifier <Ctrl|Shift|Alt|Win> down|up, mouse <left|right|middle|back|forward> down|up, delay <мс>.",
+  "macro.tooLong": "Макрос содержит более 70 событий; уменьшите его перед сохранением. Не записано в мышь."
 }
