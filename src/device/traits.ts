@@ -83,6 +83,9 @@ const BY_FAMILY: Readonly<Record<string, Partial<DriverTraits>>> = {
   // CompX direct-mode driver — it publishes its own debounce/sleep option
   // lists, so it takes the plain flags.
   gearhub: { advancedSection: true, sleep: true, debounce: true },
+  // Angry Miao's own Yichip driver: the same option block cards, read and
+  // written with its own layout.
+  "angry-miao": { advancedSection: true, sleep: true, debounce: true },
   // MCHOSE reads debounce and sleep from its config blob and writes both, but
   // it is not a direct-mode (CompX) driver, so it takes the plain flags.
   mchose: { advancedSection: true, sleep: true, debounce: true },
