@@ -1,4 +1,4 @@
-import { LogitechKeyboardHidClient } from "@openmouse/keyboard-protocol/drivers/logitech/hid";
+import { LogitechKeyboardHidClient, type LogitechKeyboardReceiverEndpoint } from "@openmouse/keyboard-protocol/drivers/logitech/hid";
 import type { KeyboardStatus } from "@openmouse/keyboard-protocol/drivers";
 import { logitechRgbMode, type LogitechRgbMode } from "@openmouse/keyboard-protocol/logitech";
 import type { KeyboardClient } from "./keyboard-client.ts";
@@ -22,15 +22,21 @@ export class LogitechKeyboardClient implements KeyboardClient {
   private readonly client: LogitechKeyboardHidClient;
   private initialStatus: KeyboardStatus | null = null;
 
-  constructor(device: HIDDevice) {
+  constructor(device: HIDDevice, endpoint?: LogitechKeyboardReceiverEndpoint) {
     this.device = device;
-    this.client = new LogitechKeyboardHidClient(device);
+    this.client = new LogitechKeyboardHidClient(device, endpoint);
   }
 
   get name(): string { return this.device.productName || "Logitech keyboard"; }
   static isSupported(device: HIDDevice): boolean { return LogitechKeyboardHidClient.isSupported(device); }
   open(): Promise<void> { return this.client.open(); }
-  close(): Promise<void> { return this.client.close(); }
+  close(): Promise<void> {
+    this.initialStatus = null;
+    return this.client.close();
+  }
+  watchBrightness(listener: (value: number) => void): () => void {
+    return this.client.watchBrightness(listener);
+  }
 
   async readIdentity(): Promise<KeyboardIdentityView> {
     const status = await this.client.readStatus();

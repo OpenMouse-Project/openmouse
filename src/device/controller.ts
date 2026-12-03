@@ -26,6 +26,15 @@ import {
   type PulsarClient,
   type SupportedClient,
 } from "./device-clients";
+import {
+  closeSharedLightspeedReceivers,
+  expandSharedLightspeed,
+  forgetSharedLightspeedInterface,
+  isSharedLightspeedReceiver,
+  onSharedLightspeedChange,
+  retrySharedLightspeedDevice,
+  SharedLightspeedDevice,
+} from "./shared-lightspeed.ts";
 import { closestDpiOption } from "./dpi-presets";
 import {
   RIVAL650_FACTORY_MAPPING,
@@ -228,6 +237,7 @@ let active: SupportedClient | null = null;
 
 /** The active keyboard, when the selected device is one. Mutually exclusive with `active`. */
 let activeKeyboard: KeyboardClient | null = null;
+let stopKeyboardBrightness: (() => void) | undefined;
 let keyboardIdentity: KeyboardIdentityView | null = null;
 let keyboardPolling: KeyboardPollingView | null = null;
 let keyboardMatrix: readonly (readonly number[])[] = [];
@@ -3446,18 +3456,20 @@ function sidebarEntryForm(client: SupportedClient): "mouse" | "keyboard" {
   return "mouse";
 }
 
-/** One sidebar card per physical device, marking the active one. */
+/** One sidebar card per configurable device, marking the active one. */
 async function sidebarEntries(devices: HIDDevice[]): Promise<SidebarDevice[]> {
   const groups = await logicalDeviceGroups(devices);
   const entries: SidebarDevice[] = [];
-  for (let index = 0; index < groups.length; index += 1) {
-    const group = groups[index];
+  for (let position = 0; position < groups.length; position += 1) {
+    const group = groups[position];
     const activeMember = group.find((member) => member === activeDevice);
     const device = activeMember ?? await pickLogicalDevice(group);
+    const slot = device instanceof SharedLightspeedDevice ? device : null;
+    const index = slot?.listIndex ?? position;
     const transport = (device as HIDDevice & { openMouseTransport?: string }).openMouseTransport === "bridge"
       ? "bridge"
       : "webhid";
-    const selected = group.some((member) => member === activeDevice);
+    const selected = !!activeMember && slot?.isOnline !== false;
     const client = await listingClient(device, selected ? active : null);
     if (!client) {
       const keyboard = createKeyboardClient(device);
@@ -3468,12 +3480,13 @@ async function sidebarEntries(devices: HIDDevice[]): Promise<SidebarDevice[]> {
         name: connected && keyboardIdentity
           ? keyboardIdentity.name
           : (device.productName || keyboard.name),
-        detail: `${keyboard.brand} · ${connected ? st("ctl.connected") : st("kb.available")}`,
+        detail: `${keyboard.brand} · ${slot?.isOnline === false ? st("ctl.notConnected") : connected ? st("ctl.connected") : st("kb.available")}`,
         selected,
         vendorId: device.vendorId,
         productId: device.productId,
         kind: "keyboard",
         transport,
+        canForget: slot === null,
       });
       continue;
     }
@@ -3488,8 +3501,8 @@ async function sidebarEntries(devices: HIDDevice[]): Promise<SidebarDevice[]> {
         : isA(client, CM()?.FinalmouseHidClient)
           ? client.displayName()
           : (device.productName ?? `${await deviceBrand(client)} mouse`));
-    const detail = status
-      ? `${status.brand} · ${connectionText(interfacePreferences.locale, status.connectionType, "ctl.connected")}`
+    const detail = slot?.isOnline === false ? `Logitech · ${st("ctl.notConnected")}`
+      : status ? `${status.brand} · ${connectionText(interfacePreferences.locale, status.connectionType, "ctl.connected")}`
       : `${await deviceBrand(client)} · Available`;
     entries.push({
       index,
@@ -3500,12 +3513,16 @@ async function sidebarEntries(devices: HIDDevice[]): Promise<SidebarDevice[]> {
       productId: device.productId,
       kind: sidebarEntryForm(client),
       transport,
+      canForget: slot === null,
     });
   }
   return entries;
 }
 
+let sidebarRefresh = 0;
+
 async function refreshSidebar(devices?: HIDDevice[]): Promise<void> {
+  const request = ++sidebarRefresh;
   // Sidebar entries name and classify devices through the lazy driver modules;
   // make sure they are here before reading them.
   await ensureDriverModules();
@@ -3521,11 +3538,14 @@ async function refreshSidebar(devices?: HIDDevice[]): Promise<void> {
       return;
     }
   }
-  sidebarDevices = await sidebarEntries(all);
+  const entries = await sidebarEntries(all);
+  if (request !== sidebarRefresh) return;
+  sidebarDevices = entries;
   emit();
 }
 
 function deviceStorageKey(device: HIDDevice): string {
+  if (device instanceof SharedLightspeedDevice) return device.storageKey;
   return [device.vendorId, device.productId, device.productName || "unknown"].join(":");
 }
 
@@ -3589,14 +3609,27 @@ async function authorizedDeviceGroups(): Promise<HIDDevice[][] | null> {
   }
 }
 
+function groupBySidebarIndex(groups: HIDDevice[][], index: number): HIDDevice[] | undefined {
+  if (index >= 0) {
+    const group = groups[index];
+    return group?.[0] instanceof SharedLightspeedDevice ? undefined : group;
+  }
+  return groups.find(([device]) => device instanceof SharedLightspeedDevice && device.listIndex === index);
+}
+
 /** Activate the authorized device group the user picked in the device list. */
 export async function selectAuthorizedDevice(index: number): Promise<void> {
   await ensureDriverModules();
   await waitForControllerIdle();
   const groups = await authorizedDeviceGroups();
   if (!groups) return;
-  const group = groups[index];
+  const group = groupBySidebarIndex(groups, index);
   if (!group) return;
+  if (group[0] instanceof SharedLightspeedDevice && !group[0].isOnline
+    && !await retrySharedLightspeedDevice(group[0])) {
+    pushToast("info", st("ctl.notConnected"), st("ctl.receiverSilent"));
+    return;
+  }
   if (group.some((device) => device === activeDevice) && (latestDeviceStatus !== null || activeKeyboard !== null)) return;
   const candidates = (await Promise.all(group.map(async (device) => ({
     client: await createSupportedClient(device),
@@ -3661,19 +3694,20 @@ export async function openDeviceOverview(index: number): Promise<void> {
   await waitForControllerIdle();
   const groups = await authorizedDeviceGroups();
   if (!groups) return;
-  const group = groups[index];
+  const group = groupBySidebarIndex(groups, index);
   if (!group) {
-    await connect();
+    if (index >= 0) await connect();
     return;
   }
-  if (group.some((device) => device === activeDevice) && (latestDeviceStatus !== null || activeKeyboard !== null)) {
+  if (group.some((device) => device === activeDevice) && (latestDeviceStatus !== null || activeKeyboard !== null)
+    && (!(activeDevice instanceof SharedLightspeedDevice) || activeDevice.isOnline)) {
     deviceListView = "device";
     activeWorkspaceTab = "overview";
     emit();
     return;
   }
   await selectAuthorizedDevice(index);
-  if (latestDeviceStatus !== null || activeKeyboard !== null) {
+  if (group.some(device => device === activeDevice) && (latestDeviceStatus !== null || activeKeyboard !== null)) {
     deviceListView = "device";
     activeWorkspaceTab = "overview";
     emit();
@@ -3692,8 +3726,8 @@ export async function removeAuthorizedDevice(index: number): Promise<void> {
   }
   await waitForControllerIdle();
   const groups = await authorizedDeviceGroups();
-  const group = groups?.[index];
-  if (!group) return;
+  const group = groups ? groupBySidebarIndex(groups, index) : undefined;
+  if (!group || group[0] instanceof SharedLightspeedDevice) return;
   const name = sidebarDevices[index]?.name ?? group[0]?.productName ?? "";
   const isOpen = group.some((device) => device === activeDevice || C().eggWeOwnsDevice(eggWeClient(), device))
     || (activeKeyboard !== null && group.some((device) => device === activeDevice));
@@ -3978,6 +4012,8 @@ function clearActiveClients(): void {
 
 /** Close and reset the keyboard view so no stale trigger data survives a switch. */
 function clearActiveKeyboard(): void {
+  stopKeyboardBrightness?.();
+  stopKeyboardBrightness = undefined;
   const keyboard = activeKeyboard;
   activeKeyboard = null;
   if (keyboard) void keyboard.close().catch(() => undefined);
@@ -4000,6 +4036,7 @@ function clearActiveKeyboard(): void {
  */
 async function probeReceiverFirmware(client: SupportedClient, connectionType: string | undefined): Promise<void> {
   latestReceiverFirmware = null;
+  if (client.device instanceof SharedLightspeedDevice) return;
   if (!isA(client, CM()?.LogitechHidppClient)) {
     if (import.meta.env?.DEV === true) console.log('[firmware] receiver probe skipped: not a Logitech client');
     return;
@@ -4087,7 +4124,8 @@ async function readReceiverFromSiblings(
   const seen = new Set<HIDDevice>([active]);
   try {
     for (const candidate of await navigator.hid?.getDevices() ?? []) {
-      if (candidate === active || candidate.vendorId !== active.vendorId || seen.has(candidate)) continue;
+      if (candidate === active || candidate.vendorId !== active.vendorId || seen.has(candidate)
+        || isSharedLightspeedReceiver(candidate)) continue;
       seen.add(candidate);
       targets.push(candidate);
     }
@@ -4309,7 +4347,7 @@ async function activateClientNow(
     pushToast("success", st("ctl.connectedTo", { name: statusNameForClient(client) }));
   } catch (error) {
     // The receiver may carry a keyboard now; let the next connect probe that first.
-    forgetMouseReceiver(client.device);
+    if (!(client.device instanceof SharedLightspeedDevice)) forgetMouseReceiver(client.device);
     // A failed activation must not leave the closed client as the active one:
     // that hides the empty state and blocks reconnectAuthorizedDevice.
     if (active === client) {
@@ -4382,6 +4420,19 @@ async function activateKeyboardClientNow(client: KeyboardClient): Promise<void> 
   }
   keyboardBusy = false;
   keyboardStatusText = null;
+  if (client.device instanceof SharedLightspeedDevice) {
+    stopKeyboardBrightness = client.watchBrightness?.((value) => {
+      const status = keyboardWorkspace.vendorStatus;
+      const brightness = status?.logitech?.brightness;
+      if (activeKeyboard !== client || keyboardBusy || !status?.logitech || !brightness
+        || value < brightness.min || value > brightness.max) return;
+      keyboardWorkspace = {
+        ...keyboardWorkspace,
+        vendorStatus: { ...status, logitech: { ...status.logitech, brightness: { ...brightness, value } } },
+      };
+      emit();
+    });
+  }
   readStatus = keyboardIdentity.name;
   await refreshSidebar();
   rememberActiveDevice(client.device);
@@ -4518,6 +4569,11 @@ function showDisconnectedState(): void {
 
 /** Refresh the sidebar when an already-active device reconnects. */
 function handleHidConnect(event: HIDConnectionEvent): void {
+  if (isSharedLightspeedReceiver(event.device)) {
+    void refreshSidebar();
+    if (!active && !activeKeyboard) void reconnectAuthorizedDevice();
+    return;
+  }
   if (activeDevice === event.device) {
     void refreshSidebar();
     return;
@@ -4566,6 +4622,18 @@ function handleHidConnect(event: HIDConnectionEvent): void {
 /** Drop a removed device and switch to a replacement when one is still authorized. */
 function handleHidDisconnect(event: HIDConnectionEvent): void {
   deviceStatuses.delete(event.device);
+  if (isSharedLightspeedReceiver(event.device)) {
+    const detached = activeDevice instanceof SharedLightspeedDevice && activeDevice.receiver.ownsInterface(event.device);
+    forgetSharedLightspeedInterface(event.device);
+    if (detached) {
+      const client = active;
+      showDisconnectedState();
+      void client?.close().catch(() => undefined);
+      void reconnectAuthorizedDevice();
+    }
+    void refreshSidebar();
+    return;
+  }
   // Multi-collection drivers (cmd + notify) treat either handle as the active mouse.
   if (event.device !== activeDevice && !C().eggWeOwnsDevice(eggWeClient(), event.device)) {
     void refreshSidebar();
@@ -4577,7 +4645,9 @@ function handleHidDisconnect(event: HIDConnectionEvent): void {
     const devices = (await navigator.hid?.getDevices() ?? [])
       .filter((device) => device !== event.device);
     const logical = await listLogicalDevices(devices);
-    const replacement = (await Promise.all(logical.map((device) => createSupportedClient(device))))
+    const replacement = (await Promise.all(logical.filter(
+      device => !(device instanceof SharedLightspeedDevice) || device.isOnline,
+    ).map((device) => createSupportedClient(device))))
       .find((client): client is SupportedClient => client !== null);
     if (replacement) {
       await activateClient(replacement);
@@ -4588,6 +4658,27 @@ function handleHidDisconnect(event: HIDConnectionEvent): void {
     readStatus = error instanceof Error ? error.message : st("ctl.unableSwitchMouse");
     void refreshSidebar();
   });
+}
+
+function handleSharedLightspeedChange(device: SharedLightspeedDevice, removed = false): void {
+  void refreshSidebar();
+  if ((removed && activeDevice === device) || (activeDevice instanceof SharedLightspeedDevice
+    && activeDevice.receiver === device.receiver && activeDevice.slot === device.slot && activeDevice !== device)) {
+    const previous = active;
+    showDisconnectedState();
+    void previous?.close().catch(() => undefined);
+  }
+  if (!active && !activeKeyboard && (removed || device.isOnline)) {
+    void reconnectAuthorizedDevice();
+  } else if (activeDevice === device && activeKeyboard) {
+    if (device.isOnline) void runKeyboardCommand({ kind: "refresh" }, activeKeyboard);
+    else {
+      keyboardStatusText = st("ctl.notConnected");
+      emit();
+    }
+  } else if (activeDevice === device && device.isOnline) {
+    void refreshStatus();
+  }
 }
 
 /** Ask the browser for a device, then pick the best keyboard or mouse client. */
@@ -4621,23 +4712,31 @@ async function requestSupportedClient(
     if (weClient) return weClient;
   }
 
-  const ranked = (await Promise.all(devices.map(async (device) => ({
+  const expanded = await expandSharedLightspeed(devices, true);
+  const preferred = storedActiveDeviceKey();
+  const ranked = (await Promise.all(expanded.filter(device =>
+    !(device instanceof SharedLightspeedDevice) || device.isOnline,
+  ).map(async (device) => ({
     device,
-    client: await createSupportedClient(device),
+    client: await createSupportedClient(device) ?? (device instanceof SharedLightspeedDevice ? createKeyboardClient(device) : null),
     score: await clientSupportScore(device),
+    preferred: Number(device instanceof SharedLightspeedDevice && device.storageKey === preferred),
+    keyboard: Number(device instanceof SharedLightspeedDevice && device.kind === "keyboard"),
   }))))
     .filter((entry) => entry.client !== null)
-    .sort((left, right) => right.score - left.score);
+    .sort((left, right) => right.preferred - left.preferred || right.score - left.score || left.keyboard - right.keyboard);
   const best = ranked[0];
   if (best?.client) {
-    if (C().isEggWeClient(best.client)) await C().eggWePrepare(best.client);
+    if (!isKeyboardClient(best.client) && C().isEggWeClient(best.client)) await C().eggWePrepare(best.client);
     return best.client;
   }
 
-  const keyboard = devices
+  const keyboard = expanded
+    .filter(device => !(device instanceof SharedLightspeedDevice))
     .map(createKeyboardClient)
     .find((client): client is KeyboardClient => client !== null);
   if (keyboard) return keyboard;
+  if (devices.some(isSharedLightspeedReceiver)) throw new Error(st("ctl.receiverSilent"));
 
   if (devices.some((device) => device.vendorId === BASILISK_V3_PRO_BLUETOOTH.vendorId
     && device.productId === BASILISK_V3_PRO_BLUETOOTH.productId)) {
@@ -4756,7 +4855,7 @@ export async function connect(): Promise<void> {
 
 /** Restore the active device after a reload, honouring the saved preference. */
 async function reconnectAuthorizedDevice(): Promise<void> {
-  if (hasActiveClient() || reconnectInFlight) return;
+  if ((hasActiveClient() || activeKeyboard !== null) || reconnectInFlight) return;
   reconnectInFlight = true;
 
   let lastError: Error | null = null;
@@ -4766,9 +4865,9 @@ async function reconnectAuthorizedDevice(): Promise<void> {
     // keep a few wider retries for slower USB enumeration.
     const retryDelays = [0, 40, 60, 75, 100, 150, 225, 350, 500, 750];
     for (const delay of retryDelays) {
-      if (hasActiveClient()) return;
+      if ((hasActiveClient() || activeKeyboard !== null)) return;
       if (delay) await waitForHidChange(delay);
-      if (hasActiveClient()) return;
+      if ((hasActiveClient() || activeKeyboard !== null)) return;
 
       const devices = await navigator.hid?.getDevices() ?? [];
       const preferredKey = storedActiveDeviceKey();
@@ -4778,6 +4877,7 @@ async function reconnectAuthorizedDevice(): Promise<void> {
       // too. Mice keep the first slot when nothing is preferred, which was the
       // behavior before keyboards joined the reconnect path.
       const candidates = (await Promise.all((await listLogicalDevices(devices)).map(async (device) => {
+        if (device instanceof SharedLightspeedDevice && !device.isOnline) return null;
         const client = await createSupportedClient(device) ?? createKeyboardClient(device);
         return client === null ? null : {
           client,
@@ -4795,7 +4895,7 @@ async function reconnectAuthorizedDevice(): Promise<void> {
       if (candidates.length === 0) continue;
 
       for (const client of candidates) {
-        if (hasActiveClient()) return;
+        if ((hasActiveClient() || activeKeyboard !== null)) return;
         try {
           deviceStatusText = st("ctl.reconnecting");
           readStatus = isKeyboardClient(client) ? st("kb.reading") : st("ctl.readingPrev");
@@ -4808,7 +4908,7 @@ async function reconnectAuthorizedDevice(): Promise<void> {
         }
       }
     }
-    if (!hasActiveClient()) {
+    if (!(hasActiveClient() || activeKeyboard !== null)) {
       deviceStatusText = st("ctl.notConnected");
       readStatus = lastError?.message ?? st("ctl.useAdd");
       if (lastError) pushToast("error", st("ctl.couldNotReconnect"), lastError.message);
@@ -5571,7 +5671,8 @@ function storedRecord(storageKey: string): Record<string, unknown> {
 export function dpiUnlinkKey(): string | null {
   if (!activeDevice || editedProfile === null) return null;
   const bridge = activeDevice as HIDDevice & { openMouseTransport?: string; key?: string };
-  const device = bridge.openMouseTransport === "bridge" ? `bridge:${bridge.key ?? ""}` : deviceStorageKey(activeDevice);
+  const device = bridge.openMouseTransport === "bridge" && !(activeDevice instanceof SharedLightspeedDevice)
+    ? `bridge:${bridge.key ?? ""}` : deviceStorageKey(activeDevice);
   return `${device}#${editedProfile}`;
 }
 
@@ -8526,6 +8627,7 @@ export function start(): void {
   }
 
   if (!isAnyPreview) {
+    onSharedLightspeedChange(handleSharedLightspeedChange);
     navigator.hid?.addEventListener("connect", handleHidConnect);
     navigator.hid?.addEventListener("disconnect", handleHidDisconnect);
     void reconnectAuthorizedDevice();
@@ -8537,5 +8639,8 @@ export function start(): void {
     navigator.hid?.removeEventListener("connect", handleHidConnect);
     navigator.hid?.removeEventListener("disconnect", handleHidDisconnect);
     void active?.close();
+  });
+  window.addEventListener("pagehide", (event) => {
+    if (!event.persisted) void closeSharedLightspeedReceivers();
   });
 }
