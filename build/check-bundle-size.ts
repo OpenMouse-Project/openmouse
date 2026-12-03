@@ -91,7 +91,8 @@ export const BUDGET_BYTES: Record<string, number> = {
   // The G915 X TKL Game Mode editor, HID++ commands and translations add about 12 kB.
   // The G915 X TKL onboard editor, filesystem and translations measure about 19 kB more.
   // Onboard lighting targets, key assignments and animation editing measure 4,717,327 bytes in the integrated build.
-  ".js": 4_720_000,
+  // The G915 C547 wake and endpoint fixes bring the integrated bundle to 4,720,034 bytes.
+  ".js": 4_721_000,
 };
 
 // main-*.js measured 1,511,619 bytes right after the split (posthog ~377 kB
