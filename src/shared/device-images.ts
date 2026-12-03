@@ -186,6 +186,9 @@ function computeDeviceImageFilename(displayName: string): string {
   if (/\bpro\s*intellimouse\b/i.test(displayName)) return "microsoft-pro-intellimouse.png";
   if (/\bintellimouse\b/i.test(displayName)) return "microsoft-classic-intellimouse.png";
   if (/\bpulsefire\s*haste\b/i.test(displayName)) return "hyperx-pulsefire-haste.png";
+  // The X2A shell is its own render; the generic Pulsar fallback below still
+  // covers the shared 4K receiver until a model name is known.
+  if (/\bpulsar\s*x2a\b/i.test(displayName)) return "pulsar-x2a.png";
   // Pulsar 4K Wireless Receiver ships with the X2 V2 4K dongle kit; the receiver
   // product id is not yet published, so match the name reported by WebHID.
   if (/pulsar/i.test(displayName)) return "pulsar-x2-v2.png";
