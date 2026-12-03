@@ -74,6 +74,7 @@ export interface SidebarDevice {
   productId: number;
   kind: "mouse" | "keyboard";
   transport: "bridge" | "webhid";
+  canForget?: boolean;
 }
 
 export interface DiagnosticsView {
