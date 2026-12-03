@@ -86,7 +86,8 @@ export const BUDGET_BYTES: Record<string, number> = {
   // add 119,659 bytes of JS (4,571,082 -> 4,690,741 measured); CSS unchanged,
   // main grew 38,256 bytes to 1,683,408, below its cap. 4.8 MB leaves room for
   // one more protocol release.
-  ".css": 188_000,
+  // Redragon M913 macro library adds ~8 kB CSS on top; measured 196,211.
+  ".css": 198_000,
   ".js": 4_800_000,
 };
 
