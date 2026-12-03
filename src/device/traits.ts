@@ -35,12 +35,21 @@ const BY_FAMILY: Readonly<Record<string, Partial<DriverTraits>>> = {
   "logitech-hidpp": { logitech: true },
   "egg-op1": { advancedSection: true, eggControls: true, eggFamily: true },
   "egg-we": { eggFamily: true },
-  "finalmouse-ulx": { advancedSection: true, finalmouse: true },
+  // OT platform (XM1r/OP1/OP1 RGB): profile/CPI/polling/LOD/macros/LED live
+  // in ot* status fields until dedicated cards land, so only the family flag.
+  "egg-ot": { eggFamily: true },
+  "finalmouse-ulx": { advancedSection: true, finalmouse: true, signal: true },
+  "finalmouse-slx": { advancedSection: true, finalmouse: true, signal: true },
   pulsar: SHARED_ADVANCED,
   teevolution: { ...SHARED_ADVANCED, teevolution: true },
   vgn: SHARED_ADVANCED,
   wlmouse: DIRECT_MODE,
   lamzu: DIRECT_MODE,
+  // The Atlantis client (Lamzu Atlantis, Scyrox V8S) stores debounce and sleep
+  // in flash and publishes its own debounce ceiling (15 ms), which only the
+  // direct-mode path reads. Without the entry the sleep card still appeared
+  // through its option list, but the debounce card never did.
+  "lamzu-atlantis": DIRECT_MODE,
   lunafury: DIRECT_MODE,
   "attack-shark": DIRECT_MODE,
   bytech: DIRECT_MODE,
@@ -79,9 +88,15 @@ const BY_FAMILY: Readonly<Record<string, Partial<DriverTraits>>> = {
   // it publishes its own sleep and debounce option lists.
   "mchose-v3": { advancedSection: true, sleep: true, debounce: true },
   dareu: { advancedSection: true, sleep: true },
+  // Amkette's XS firmware stores auto sleep as whole minutes and publishes its
+  // own list through getSleepOptions.
+  "amkette-xs": { advancedSection: true, sleep: true },
   // The Model O2 Pro 4K/8K writes a debounce block and a motion sync flag; it
   // has no sleep command wired in, so no sleep flag.
   "glorious-core2": { advancedSection: true, debounce: true },
+  // Model O/D Wireless: the protocol driver already implements MXW's
+  // per-profile debounce command through setDebounceTime.
+  "glorious-classic": { advancedSection: true, debounce: true },
   // Incott supports a 0-30 ms debounce and a 1-900 s sleep timer over its own
   // vendor protocol, not the CompX direct-mode transport, so it takes the
   // plain flags rather than DIRECT_MODE (its advancedSection already comes
@@ -91,15 +106,26 @@ const BY_FAMILY: Readonly<Record<string, Partial<DriverTraits>>> = {
   // The G-Wolves XVI generation (HTX Mini 8K) publishes its own sleep list
   // and reads its before-press debounce; no signal-strength command exists.
   "gwolves-xvi": { advancedSection: true, sleep: true, debounce: true },
-  // HyperX publishes DPI, polling rate and lift-off in the settings grid only;
-  // no signal, sleep or debounce card exists, and the processing card is
-  // deliberately hidden, so no advanced-section flags are needed.
   hyperx: {},
   "cooler master": { advancedSection: true, debounce: true },
   "coolermaster-mm711": { advancedSection: true, debounce: true },
   // The NJ07/NJ08 family keeps the sleep timer in its config block and has no
   // debounce setting in the vendor panel, so only the sleep card.
   ajazz: { advancedSection: true, sleep: true },
+  // Hitscan stores a 0-8 ms debounce in flash and publishes its own ceiling.
+  // Its sleep units are unresolved, so the driver hides the sleep card.
+  hitscan: { advancedSection: true, debounce: true },
+  // LEOBOG GM3 keeps both in its vendor configuration block: a six-step button
+  // debounce and a 1-20 minute auto-sleep timer (plus an off switch). Its
+  // advancedSection already comes from ui.showAdvancedSection, but the cards
+  // never render without these flags, exactly like incott above.
+  "leobog-gm3": { advancedSection: true, sleep: true, debounce: true },
+  // Delux M800 Pro (XCTECH M802, 248a:5b2f) exposes write-only 0-30 ms
+  // debounce and 3-10 minute auto-sleep controls via its own option lists.
+  "delux-m800-pro": { advancedSection: true, sleep: true, debounce: true },
+  // The Iris stores an 8-32 ms button response in each onboard profile and
+  // publishes that list; it has no sleep timer.
+  thermaltake: { advancedSection: true, debounce: true },
 };
 
 const BY_BRAND: Readonly<Record<string, string>> = {
@@ -122,13 +148,22 @@ export function traitsFor(status: MouseStatus | null): DriverTraits {
   const family = familyOf(status);
   const ui = status.ui;
   const traits = { ...NONE, ...BY_FAMILY[family] };
+  // The OP1-8K driver is the only Endgame Gear driver reporting `eggCpiStages`
+  // (egg-we deliberately leaves it out — see egg-we-hid.ts), so the field is
+  // the family tag this brand actually gets from hardware: no EGG driver
+  // publishes a `ui.family`. Everything the "egg-op1" BY_FAMILY entry turns on
+  // has to hang off this flag, or the whole advanced section — filters, GX
+  // switch, CPI, per-button multiclick and mapping — stays off, because
+  // availability.ts gates those cards on `advancedSection`.
+  const egg = traits.eggControls
+    || (status.brand === "Endgame Gear" && Array.isArray(status.eggCpiStages));
   return {
     ...traits,
-    advancedSection: traits.advancedSection || ui?.showAdvancedSection === true,
+    advancedSection: traits.advancedSection || egg || ui?.showAdvancedSection === true,
     signal: traits.signal && ui?.hideSignalCard !== true,
     sleep: traits.sleep && ui?.hideSleepCard !== true,
-    eggControls: traits.eggControls
-      || (status.brand === "Endgame Gear" && Array.isArray(status.eggCpiStages)),
+    eggControls: egg,
+    eggFamily: traits.eggFamily || egg,
   };
 }
 

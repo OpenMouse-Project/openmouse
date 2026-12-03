@@ -7,13 +7,21 @@ restricted to maintainers) and served from
 `DEVICE_IMAGE_BASE_URL` in `src/ui/device-images.ts`. This file stays as
 the provenance/licensing record for every image that's been uploaded.
 
+## Button layout diagrams
+
+`steelseries-rival-650-button-layout.svg` is used in the Buttons editor, not as a
+product render. It comes from the [Rivalcfg Rival 650 documentation](https://flozz.github.io/rivalcfg/devices/rival650.html#buttons),
+under the Rivalcfg project's [WTFPL v2 license](https://github.com/flozz/rivalcfg/blob/master/LICENSE).
+OpenMouse adds a high-contrast background and uses number-only labels to match
+the localized button rows.
+
 ## Contributing artwork (no bucket access needed)
 
 Only a maintainer can upload to the bucket, so don't open a PR with a binary
 image file — it has nowhere to go. Instead:
 
-1. Open a [Device artwork request](../../.github/ISSUE_TEMPLATE/device-artwork.yml)
-   issue with a direct link to a source image (a transparent PNG/WebP is
+1. Open a [Device artwork request](https://github.com/OpenMouse-Project/openmouse/discussions/categories/artwork-request)
+   discussion with a direct link to a source image (a transparent PNG/WebP is
    ideal; a photo on a plain background is fine too) and what you know about
    its licensing.
 2. Optionally, open a PR alongside it that adds the device's
@@ -27,6 +35,11 @@ image file — it has nowhere to go. Instead:
    source/licensing note below.
 
 ## Maintainer upload steps
+
+For the G6 HE use `keychron-g6-he.png`; for a separate TurboLink receiver render
+use `keychron-turbolink-8k.png`. Upload at the bucket root. Both name mappings are
+in `src/shared/device-images.ts`; the G6 mapping precedes the generic HE keyboard
+fallback. These mappings are ready for upload and do not imply the files exist.
 
 1. Save a **transparent** PNG or WebP named after the model in kebab-case,
    e.g. `razer-viper-v3-pro.png`. The panel sits on a dark background, so an
@@ -166,6 +179,10 @@ previews, but it is deliberately not committed here. Before publishing the
 asset, Noir Gear must confirm redistribution rights or OpenMouse should use a
 maintainer-created silhouette instead.
 
+`leobog-gm3.png` is reserved for the LEOBOG GM3 name-fallback mapping. The
+render must not be committed or uploaded to R2 until LEOBOG confirms
+redistribution rights or OpenMouse uses a maintainer-created replacement.
+
 `noir-s1.png` is reserved for the NOIR S1 name-fallback mapping. The code PR
 does not include a vendor configurator render; request artwork separately via
 the Device artwork request template and confirm redistribution rights before
@@ -177,11 +194,25 @@ is in place (keyed on reported names like "Delux M800 Mini", "Delux M800 Pro",
 product portal (`deluxworld.com`, `/uploads/admin/image/20251226/M800mini黑.png`),
 centered on a transparent 700×700 canvas.
 
+`redragon-m991.png` is the top-down render of the original 2.4 GHz Redragon
+M991 (2022 listing, `25a7:fa07`), from Redragon's own Shopify product gallery
+(`cdn.shopify.com/s/files/1/0012/4957/4961/products/WirelessGamingMouse_2.png`,
+already transparent). Trimmed and centered at 644 px tall on a transparent
+700×700 canvas to match the other mice. It is committed at
+`public/devices/redragon-m991.png` and served through `LOCAL_OVERRIDES` until a
+maintainer uploads it to the bucket. Vendor product art: confirm redistribution
+terms before including it in a public release package.
+
 `attackshark-r5-ultra.png` is the top-down render of the Attack Shark R5 Ultra
 extracted from Attack Shark's official product gallery
 (`cdn.shopify.com/s/files/1/0823/5050/6282/files/R5ULTRA_C06_3.png`), keyed
 out of its white backdrop and downscaled. Confirm redistribution terms before
 including it in a public release package.
+
+`attackshark-rs3-ultra.png` is reserved for the Attack Shark RS3 Ultra name
+fallback. The mapping is in place, but the image must be supplied and uploaded
+to the `openmouse-devices` bucket by a maintainer after its redistribution
+rights are confirmed; until then the panel falls back to the placeholder.
 
 `razer-viper.webp` was supplied from a Best Buy shopping page for the device. Confirm redistribution
 terms before including it in a public release package.
@@ -194,6 +225,24 @@ including it in a public release package.
 render for the X2 v2 [Red Edition] Gaming Mouse (top-down view of the Medium
 shell), cropped to the mouse, resized, and centered on a transparent canvas.
 Confirm redistribution terms before including it in a public release package.
+
+`pulsar-x2a.png` is the top-down X2A render from Pulsar Gaming Gears' Shopify
+product gallery
+(`cdn.shopify.com/s/files/1/0455/0914/8840/products/X2AgamingMouse_top-234273.png`),
+cropped to the mouse and centered on an 800×800 transparent canvas to match
+`pulsar-x2-v2.png`. **Needs a maintainer upload** — the name mapping in
+`src/shared/device-images.ts` is in place, so the panel falls back to its
+placeholder until the file is in the bucket. Confirm redistribution terms
+before including it in a public release package.
+
+`mchose-mix87-iii.png` is the white colourway from MCHOSE's official Shopify
+product gallery
+(`cdn.shopify.com/s/files/1/0846/5727/5175/files/mchose-official-keyboard-mchose-mix-87-hall-effect-magnetic-switch-gaming-keyboard-1249282013.jpg`),
+white background removed, cropped to the board and centered on an 1800×900
+transparent canvas. **Needs a maintainer upload** — the name mapping in
+`src/shared/device-images.ts` is in place, so the panel falls back to its
+placeholder until the file is in the bucket. Confirm redistribution terms
+before including it in a public release package.
 
 `wlmouse-beast-max.png` is the black colorway, extracted from WL Mouse Hub
 (`gm.wlmouse.gg`, the official WLMouse configurator) after pairing a Beast Max
@@ -230,6 +279,11 @@ package:
 - `lamzu-maya-x.png` — Lamzu Maya X render
 - `atk-f1-v2-ultra-max.png` — ATK F1 V2 Ultra Max render
 - `finalmouse-ulx.png` — Finalmouse Starlight-12 / ULX low-profile shape render
+- `finalmouse-slx.png` — Finalmouse Starlight X (SLX) render. The name-fallback
+  mapping in `src/ui/device-images.ts` is in place (keyed on "Starlight X" /
+  "SLX", before the ULX catch-all). **Needs a maintainer upload**; until the
+  file is in the bucket the panel falls back to the placeholder. Vendor product
+  art — request licensing review before publishing it in R2.
 - `mchose-a7-v2.png` — MCHOSE A7 V2 render, from MCHOSE's own M HUB configurator
   (`https://cdn.mchose.com.cn/configCenter/assets/img/mouse/A7V2Pro_white.png`).
   MCHOSE only publishes `A7V2Pro_*` renders and the Pro / Pro+ / Ultra / Ultra+
@@ -269,7 +323,28 @@ package:
   **Needs a maintainer upload** to the `openmouse-devices` R2 bucket; the mapping in
   `src/ui/device-images.ts` is in place and falls back cleanly to the placeholder until then.
 
-- `steelseries-aerox-3-wireless.png` — SteelSeries Aerox 3 Wireless (wired `0x1038:0x183a`, 2.4 GHz `0x1038:0x1838`).
-  Normalized from official product render on transparent 700×700 canvas. Temporarily served from
-  `public/devices/steelseries-aerox-3-wireless.png` via `LOCAL_OVERRIDES`. Needs a maintainer upload to R2 bucket.
+
+`unknown-keyboard.png` is the keyboard placeholder, the keyboard twin of
+`unknown-device.png`: a flat black silhouette with a white Arial Bold question
+mark, on a transparent 1428×716 canvas. Every device labelled a keyboard that
+has no art of its own resolves to it, and keyboard images fall back to it on a
+load error. Only the outline derives from a source image, a transparent pngtree
+stock render of a 60% keyboard (`pngtree-compact-60-mechanical-gaming-keyboard-with-retro-carbon-pbt-keycaps-png-image_18714675.webp`);
+no colour, keycaps, legends or shading carried over. It is committed at
+`public/devices/unknown-keyboard.png` and served from the repo until a
+maintainer uploads it to the bucket; then drop its `LOCAL_OVERRIDES` entry in
+`src/shared/device-images.ts` and point the tests at `CDN + "unknown-keyboard.png"`.
+
+
+`logitech-g915-x-tkl.png` is the [black G915 X LIGHTSPEED TKL product render](https://resource.logitechg.com/content/dam/gaming/en/products/g915-x-lightspeed-tkl/gallery/g915-x-tkl-wireless-keyboard-gallery-1-us.png)
+from Logitech G. The local preview uses the official CDN's transparent trim
+at 900 pixels wide. Use the existing artwork upload workflow when preparing
+the upstream contribution.
+
+`steelseries-aerox-3-wireless.png` is the SteelSeries Aerox 3 Wireless (wired `0x1038:0x183a`,
+2.4 GHz `0x1038:0x1838`; the CS2 Dragon Lore Edition, wired `0x1038:0x187a` and
+2.4 GHz `0x1038:0x1878`, and the Gen 2 match the same name rule). Normalized from
+the official product render on a transparent 700×700 canvas. Served from
+`public/devices/steelseries-aerox-3-wireless.png` via `LOCAL_OVERRIDES` until a
+maintainer uploads it to the bucket.
 
