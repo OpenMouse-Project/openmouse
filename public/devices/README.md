@@ -235,6 +235,15 @@ cropped to the mouse and centered on an 800×800 transparent canvas to match
 placeholder until the file is in the bucket. Confirm redistribution terms
 before including it in a public release package.
 
+`mchose-mix87-iii.png` is the white colourway from MCHOSE's official Shopify
+product gallery
+(`cdn.shopify.com/s/files/1/0846/5727/5175/files/mchose-official-keyboard-mchose-mix-87-hall-effect-magnetic-switch-gaming-keyboard-1249282013.jpg`),
+white background removed, cropped to the board and centered on an 1800×900
+transparent canvas. **Needs a maintainer upload** — the name mapping in
+`src/shared/device-images.ts` is in place, so the panel falls back to its
+placeholder until the file is in the bucket. Confirm redistribution terms
+before including it in a public release package.
+
 `wlmouse-beast-max.png` is the black colorway, extracted from WL Mouse Hub
 (`gm.wlmouse.gg`, the official WLMouse configurator) after pairing a Beast Max
 over WebHID — the driver only serves the connected device's own product

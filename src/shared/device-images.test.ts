@@ -75,6 +75,10 @@ test("Pulsar X2A resolves to its own render", () => {
   assert.equal(deviceImage(null, "Pulsar X2A Mini Wireless"), CDN + "pulsar-x2a.png");
 });
 
+test("MCHOSE Mix 87 III resolves to its own keyboard render", () => {
+  assert.equal(deviceImage(null, "Mix 87 III", "keyboard"), CDN + "mchose-mix87-iii.png");
+});
+
 test("VXE R1 family resolves by name across every generation", () => {
   // The series render was never uploaded to the bucket, so every R1
   // generation falls back to the locally committed R1 SE art until it is.
