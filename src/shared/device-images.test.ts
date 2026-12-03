@@ -109,6 +109,11 @@ test("Cooler Master MM711 resolves by name", () => {
   assert.equal(deviceImage(null, "MM711"), CDN + "coolermaster-mm711.png");
 });
 
+test("Redragon M991 resolves by name to its checked-in render", () => {
+  assert.equal(deviceImage(null, "Redragon M991"), "/devices/redragon-m991.png");
+  assert.notEqual(deviceImage(null, "Redragon M719RGB-PRO"), "/devices/redragon-m991.png");
+});
+
 test("Delux M800 Mini and M800 family resolve by name", () => {
   assert.equal(deviceImage(null, "Delux M800 Mini"), "/devices/delux-m800-mini.png");
   assert.equal(deviceImage(null, "Delux M800 Mini (Wireless)"), "/devices/delux-m800-mini.png");

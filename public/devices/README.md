@@ -194,6 +194,15 @@ is in place (keyed on reported names like "Delux M800 Mini", "Delux M800 Pro",
 product portal (`deluxworld.com`, `/uploads/admin/image/20251226/M800mini黑.png`),
 centered on a transparent 700×700 canvas.
 
+`redragon-m991.png` is the top-down render of the original 2.4 GHz Redragon
+M991 (2022 listing, `25a7:fa07`), from Redragon's own Shopify product gallery
+(`cdn.shopify.com/s/files/1/0012/4957/4961/products/WirelessGamingMouse_2.png`,
+already transparent). Trimmed and centered at 644 px tall on a transparent
+700×700 canvas to match the other mice. It is committed at
+`public/devices/redragon-m991.png` and served through `LOCAL_OVERRIDES` until a
+maintainer uploads it to the bucket. Vendor product art: confirm redistribution
+terms before including it in a public release package.
+
 `attackshark-r5-ultra.png` is the top-down render of the Attack Shark R5 Ultra
 extracted from Attack Shark's official product gallery
 (`cdn.shopify.com/s/files/1/0823/5050/6282/files/R5ULTRA_C06_3.png`), keyed
