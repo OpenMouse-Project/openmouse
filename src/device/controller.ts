@@ -8068,6 +8068,11 @@ export function incottMacroDeviceKey(): string | null {
   return activeDevice ? receiverKey(activeDevice) : null;
 }
 
+/** Redragon M913 macro-assignment scoping key (one M913 per receiver/cable). */
+export function redragonMacroDeviceKey(): string | null {
+  return activeDevice ? receiverKey(activeDevice) : null;
+}
+
 /**
  * Incott's 2.4 GHz receiver LED (0 connect & polling rate, 1 battery status,
  * 2 battery warning). Wireless only — the driver omits the field entirely

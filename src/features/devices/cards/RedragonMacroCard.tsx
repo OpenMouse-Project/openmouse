@@ -126,9 +126,11 @@ export function RedragonMacroCard({ snapshot }: { snapshot: ControlSnapshot }): 
     if (toHardwareEvents(macro.events).length > REDRAGON_MACRO_MAX_EVENTS) { setMacroTooLong(true); return; }
     setMacroTooLong(false);
     const assignments = storeRef.current.assignments;
-    for (const button of Object.keys(assignments)) {
-      if (assignments[button] !== macro.id) continue;
-      control.assignRedragonMacro(button, toHardwareMacro(macro));
+    const device = control.redragonMacroDeviceKey();
+    const prefix = `${device ?? "unknown"}::`;
+    for (const key of Object.keys(assignments)) {
+      if (!key.startsWith(prefix) || assignments[key] !== macro.id) continue;
+      control.assignRedragonMacro(key.slice(prefix.length), toHardwareMacro(macro));
     }
   };
 
@@ -259,7 +261,9 @@ export function RedragonMacroCard({ snapshot }: { snapshot: ControlSnapshot }): 
   const deleteMacro = (id: string): void => {
     const macros = store.macros.filter((macro) => macro.id !== id);
     const assignments = { ...store.assignments };
-    const assignedButtons = Object.keys(assignments).filter((button) => assignments[button] === id);
+    const device = control.redragonMacroDeviceKey();
+    const prefix = `${device ?? "unknown"}::`;
+    const assignedKeys = Object.keys(assignments).filter((key) => key.startsWith(prefix) && assignments[key] === id);
 
     const commit = (): void => {
       persist({ macros, assignments: { ...assignments } });
@@ -271,13 +275,14 @@ export function RedragonMacroCard({ snapshot }: { snapshot: ControlSnapshot }): 
     };
 
     // Unassigned macro: pure local delete.
-    if (assignedButtons.length === 0) { commit(); return; }
+    if (assignedKeys.length === 0) { commit(); return; }
 
     // Clear assignments from the app library only after hardware clears commit;
     // on Discard nothing has been persisted and the mouse keeps the macro.
-    let remaining = assignedButtons.length;
-    for (const button of assignedButtons) {
-      delete assignments[button];
+    let remaining = assignedKeys.length;
+    for (const key of assignedKeys) {
+      const button = key.slice(prefix.length);
+      delete assignments[key];
       control.clearRedragonMacro(button, () => { remaining -= 1; if (remaining === 0) commit(); });
     }
   };

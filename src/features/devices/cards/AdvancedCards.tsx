@@ -60,7 +60,7 @@ import {
 } from "../../../device/finalmouse-slx.ts";
 import { lunafurySettingLabel, lunafuryTrackingVisible } from "../../../device/lunafury-labels.ts";
 import * as control from "../../../device/controller";
-import { loadRedragonMacroStore, saveRedragonMacroStore, toHardwareEvents, toHardwareMacro, REDRAGON_MACRO_MAX_EVENTS } from "../../../device/redragon-macros";
+import { loadRedragonMacroStore, saveRedragonMacroStore, toHardwareEvents, toHardwareMacro, REDRAGON_MACRO_MAX_EVENTS, redragonAssignedMacroId, redragonAssignmentKey } from "../../../device/redragon-macros";
 import {
   LEOBOG_MACRO_DOM_BUTTON,
   LEOBOG_MACRO_MOUSE_CHOICES,
@@ -3739,9 +3739,9 @@ export function ButtonMappingCard({ snapshot }: { snapshot: ControlSnapshot }): 
                     // Remapping to a non-macro action drops any library-macro assignment.
                     if (value !== "Macro") {
                       const current = loadRedragonMacroStore();
-                      if (current.assignments[button] !== undefined) {
+                      if (redragonAssignedMacroId(current, control.redragonMacroDeviceKey(), button) !== undefined) {
                         const assignments = { ...current.assignments };
-                        delete assignments[button];
+                        delete assignments[redragonAssignmentKey(control.redragonMacroDeviceKey(), button)];
                         saveRedragonMacroStore({ ...current, assignments });
                       }
                     }
@@ -3782,7 +3782,7 @@ export function ButtonMappingCard({ snapshot }: { snapshot: ControlSnapshot }): 
                           // Created macros (Macros tab) are assigned here; the
                           // mouse only knows "this button runs a macro".
                           const redragonStore = loadRedragonMacroStore();
-                          const assignedMacroId = redragonStore.assignments[button];
+                          const assignedMacroId = redragonAssignedMacroId(redragonStore, control.redragonMacroDeviceKey(), button);
                           const macroValue = assignedMacroId ?? "";
                           const assignMacro = (value: string): void => {
                             const current = loadRedragonMacroStore();
@@ -3792,7 +3792,7 @@ export function ButtonMappingCard({ snapshot }: { snapshot: ControlSnapshot }): 
                             // Commit the assignment only after the hardware write succeeds.
                             control.assignRedragonMacro(button, toHardwareMacro(macro), () => {
                               const latest = loadRedragonMacroStore();
-                              saveRedragonMacroStore({ ...latest, assignments: { ...latest.assignments, [button]: macro.id } });
+                              saveRedragonMacroStore({ ...latest, assignments: { ...latest.assignments, [redragonAssignmentKey(control.redragonMacroDeviceKey(), button)]: macro.id } });
                             });
                           };
                           return (

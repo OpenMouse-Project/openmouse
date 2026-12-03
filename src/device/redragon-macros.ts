@@ -31,7 +31,7 @@ export interface RedragonStoredMacro {
 
 export interface RedragonMacroStore {
   macros: RedragonStoredMacro[];
-  /** Button -> assigned macro id (app-side record; hardware only knows "Macro"). */
+  /** Assignment key `device::button` -> assigned macro id (app-side; hardware only knows "Macro"). */
   assignments: Record<string, string>;
 }
 
@@ -201,6 +201,15 @@ function readMacro(entry: unknown, index: number): RedragonStoredMacro | null {
       : 1,
     events: Array.isArray(macro.events) ? macro.events.filter(isEvent).map((event) => ({ ...event })) : [],
   };
+}
+
+/** Scoped assignment key. */
+export function redragonAssignmentKey(device: string | null, button: string): string {
+  return `${device ?? "unknown"}::${button}`;
+}
+
+export function redragonAssignedMacroId(store: RedragonMacroStore, device: string | null, button: string): string | undefined {
+  return store.assignments[redragonAssignmentKey(device, button)];
 }
 
 export function parseRedragonMacroStore(raw: string | null): RedragonMacroStore {
