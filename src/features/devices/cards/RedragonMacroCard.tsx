@@ -259,17 +259,26 @@ export function RedragonMacroCard({ snapshot }: { snapshot: ControlSnapshot }): 
   const deleteMacro = (id: string): void => {
     const macros = store.macros.filter((macro) => macro.id !== id);
     const assignments = { ...store.assignments };
-    for (const button of Object.keys(assignments)) {
-      if (assignments[button] !== id) continue;
-      delete assignments[button];
-      control.clearRedragonMacro(button);
-    }
-    persist({ macros, assignments });
-    if (selectedId === id) {
+    const assignedButtons = Object.keys(assignments).filter((button) => assignments[button] === id);
+
+    const commit = (): void => {
+      persist({ macros, assignments: { ...assignments } });
+      if (selectedId !== id) return;
       const first = macros[0];
       setSelectedId(first?.id ?? null);
       setText(normalizeText(first ? redragonEventsToText(first.events) : ""));
       setRecording(false);
+    };
+
+    // Unassigned macro: pure local delete.
+    if (assignedButtons.length === 0) { commit(); return; }
+
+    // Clear assignments from the app library only after hardware clears commit;
+    // on Discard nothing has been persisted and the mouse keeps the macro.
+    let remaining = assignedButtons.length;
+    for (const button of assignedButtons) {
+      delete assignments[button];
+      control.clearRedragonMacro(button, () => { remaining -= 1; if (remaining === 0) commit(); });
     }
   };
 
