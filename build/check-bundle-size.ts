@@ -115,7 +115,11 @@ export const BUDGET_BYTES: Record<string, number> = {
 // the main chunk. 1.7 MB until the panels move behind dynamic import().
 // The G915 X TKL onboard entry points and English strings bring main to about 1,703,507 bytes.
 // The extended G915 X TKL onboard entry points and strings bring main to 1,707,098 bytes.
-export const MAIN_CHUNK_BUDGET_BYTES = 1_709_000;
+// 2026-12-03: shared LIGHTSPEED receivers (#1651) discover each C547 pairing
+// slot at startup, so the slot devices and their retry live in main: measured
+// 1,700,309 bytes with protocol 0.64.0 and keyboard-protocol 1.9.0. 1.75 MB
+// also covers the G915 X TKL editor wiring (#1724): 1,710,641 bytes.
+export const MAIN_CHUNK_BUDGET_BYTES = 1_750_000;
 
 export const ASSETS = join("dist", "assets");
 
