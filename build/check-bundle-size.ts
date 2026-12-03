@@ -101,7 +101,11 @@ export const BUDGET_BYTES: Record<string, number> = {
 // recorder, R1 SE button assignment and macro editor, their strings) grow main
 // by 45,521 bytes to 1,642,508, past 1.6 MB: the cards and strings load with
 // the main chunk. 1.7 MB until the panels move behind dynamic import().
-export const MAIN_CHUNK_BUDGET_BYTES = 1_700_000;
+// 2026-12-03: shared LIGHTSPEED receivers (#1651) discover each C547 pairing
+// slot at startup, so the slot devices and their retry live in main: measured
+// 1,700,309 bytes with protocol 0.64.0 and keyboard-protocol 1.9.0. 1.75 MB
+// also covers the G915 X TKL editor wiring (#1724).
+export const MAIN_CHUNK_BUDGET_BYTES = 1_750_000;
 
 export const ASSETS = join("dist", "assets");
 
