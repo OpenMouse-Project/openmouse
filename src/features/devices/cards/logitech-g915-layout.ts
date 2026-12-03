@@ -1,9 +1,23 @@
+import { hidKeyForCode } from "../../profiles/hid-keys";
+
 // G915 X TKL maps standard USB HID usages to LED IDs. Draw physical positions
 // and only render keys that the device included in its presence bitmap.
 type Key = { zone: number; label: string };
 const key = (usage: number, label: string): Key => ({ zone: usage - 3, label });
 const letters = (values: string): Key[] => Array.from(values, label => key(label.charCodeAt(0) - 61, label));
-const modifier = (index: number, label: string): Key => ({ zone: 0x68 + index, label });
+const modifierZone = (index: number): number => 0x68 + index;
+const modifier = (index: number, label: string): Key => ({ zone: modifierZone(index), label });
+const modifierCodes: Readonly<Record<string, number>> = {
+  ControlLeft: 0, ShiftLeft: 1, AltLeft: 2, MetaLeft: 3,
+  ControlRight: 4, ShiftRight: 5, AltRight: 6, MetaRight: 7,
+};
+
+export function g915TrailZoneForCode(code: string, shortcutModifierHeld: boolean): number | null {
+  if (Object.hasOwn(modifierCodes, code)) return modifierZone(modifierCodes[code]!);
+  if (shortcutModifierHeld) return null;
+  const usage = code === "IntlBackslash" ? 0x64 : hidKeyForCode(code);
+  return usage === null ? null : usage - 3;
+}
 
 function keyboardRows(): Key[][] {
   return [

@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { LogitechRgbColor } from "@openmouse/keyboard-protocol/logitech";
 import { keyboardSession, paintLogitechZones, runKeyboardCommand } from "../../../device/controller";
 import { t } from "../../../i18n/index";
-import { hidKeyForCode } from "../../profiles/hid-keys";
 import type { InterfaceLocale } from "../../settings/interface-preferences";
+import { g915TrailZoneForCode } from "./logitech-g915-layout";
 
 function readColor(value: FormDataEntryValue | null): LogitechRgbColor {
   const rgb = Number.parseInt(String(value).slice(1), 16);
@@ -124,11 +124,10 @@ export function LogitechKeyTrail({ locale, busy, zones, initialBase }: {
           event.currentTarget.blur();
           return;
         }
-        if (event.repeat || event.code === "Tab" || event.ctrlKey || event.metaKey) return;
-        const usage = event.code === "IntlBackslash" ? 0x64 : hidKeyForCode(event.code);
-        if (usage === null || !trail.zones.has(usage - 3)) return;
+        if (event.repeat || event.code === "Tab") return;
+        const zone = g915TrailZoneForCode(event.code, event.ctrlKey || event.metaKey);
+        if (zone === null || !trail.zones.has(zone)) return;
         event.preventDefault();
-        const zone = usage - 3;
         clearTimeout(trail.deadlines.get(zone));
         trail.pending.set(zone, trail.color);
         trail.deadlines.set(zone, setTimeout(() => {
