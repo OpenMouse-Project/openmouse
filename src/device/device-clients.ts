@@ -1,4 +1,5 @@
 import { ArbiterKeyboardClient } from "./arbiter-keyboard.ts";
+import { GloriousKeyboardClient } from "./glorious-keyboard.ts";
 import { KochiKeyboardClient } from "./kochi-keyboard.ts";
 import type { KeyboardClient } from "./keyboard-client.ts";
 import { WuqueKeyboardClient } from "./wuque-keyboard.ts";
@@ -10,6 +11,8 @@ import { KeychronKeyboardClient } from "./keychron-keyboard.ts";
 import { keychronHallEffectEnabled } from "./keychron-flag.ts";
 import { ViaKeyboardClient } from "./via-keyboard.ts";
 import { mouseReceiverRole, receiverKey } from "./mouse-receivers.ts";
+import { expandSharedLightspeed, SharedLightspeedDevice } from "./shared-lightspeed.ts";
+import { MchoseKeyboardClient } from "./mchose-keyboard.ts";
 import type { PulsarClient, SupportedClient } from "@openmouse/protocol/drivers/registry";
 export { describeHidDevice } from "./hid-diagnostics.ts";
 export { type PulsarClient, type SupportedClient };
@@ -81,10 +84,16 @@ async function bridgeRazerClient(device: HIDDevice): Promise<SupportedClient | n
 }
 
 export async function createMouseClient(device: HIDDevice): Promise<SupportedClient | null> {
+  if (device instanceof SharedLightspeedDevice) {
+    if (device.kind !== "mouse") return null;
+    const { LogitechHidppClient } = await import("@openmouse/protocol/drivers/logitech/hidpp");
+    return new LogitechHidppClient(device, device);
+  }
   if (isBridgeRazer(device)) return bridgeRazerClient(device);
   return (await loadRegistry()).createSupportedClient(device);
 }
 export async function createSupportedClient(device: HIDDevice): Promise<SupportedClient | null> {
+  if (device instanceof SharedLightspeedDevice) return createMouseClient(device);
   // The interface of a receiver that already answered as a mouse is not a
   // keyboard guess any more.
   if (mouseReceiverRole(device) === "mouse") return createMouseClient(device);
@@ -123,8 +132,8 @@ export type { KeyboardClient };
 export function isKeyboardClient(client: SupportedClient | KeyboardClient): client is KeyboardClient {
   return client instanceof WuqueKeyboardClient || client instanceof KochiKeyboardClient || client instanceof WootingKeyboardClient
     || client instanceof RazerKeyboardClient || client instanceof LogitechKeyboardClient || client instanceof SteelSeriesKeyboardClient
-    || client instanceof KeychronKeyboardClient || client instanceof ArbiterKeyboardClient
-    || client instanceof ViaKeyboardClient;
+    || client instanceof KeychronKeyboardClient || client instanceof ArbiterKeyboardClient || client instanceof MchoseKeyboardClient
+    || client instanceof GloriousKeyboardClient || client instanceof ViaKeyboardClient;
 }
 
 /**
@@ -133,6 +142,13 @@ export function isKeyboardClient(client: SupportedClient | KeyboardClient): clie
  * `MouseStatus` would surface mouse cards for a device that has none.
  */
 export function createKeyboardClient(device: HIDDevice): KeyboardClient | null {
+  if (device instanceof SharedLightspeedDevice) {
+    return device.kind === "keyboard" ? new LogitechKeyboardClient(device, {
+      slot: device.slot, productId: device.modelProductId!,
+      longReports: device.receiver.supportsReport(0x11), request: device.request,
+      open: () => device.open(), close: () => device.close(),
+    }) : null;
+  }
   if (WootingKeyboardClient.isSupported(device)) return new WootingKeyboardClient(device);
   if (KochiKeyboardClient.isSupported(device)) return new KochiKeyboardClient(device);
   if (WuqueKeyboardClient.isSupported(device)) return new WuqueKeyboardClient(device);
@@ -140,12 +156,16 @@ export function createKeyboardClient(device: HIDDevice): KeyboardClient | null {
   if (LogitechKeyboardClient.isSupported(device)) return new LogitechKeyboardClient(device);
   if (SteelSeriesKeyboardClient.isSupported(device)) return new SteelSeriesKeyboardClient(device);
   if (ArbiterKeyboardClient.isSupported(device)) return new ArbiterKeyboardClient(device);
+  if (MchoseKeyboardClient.isSupported(device)) return new MchoseKeyboardClient(device);
   if (keychronHallEffectEnabled() && KeychronKeyboardClient.isSupported(device)) return new KeychronKeyboardClient(device);
+  // Ahead of VIA: the GMMK Eternal's stock firmware uses QMK's raw HID page.
+  if (GloriousKeyboardClient.isSupported(device)) return new GloriousKeyboardClient(device);
   if (ViaKeyboardClient.isSupported(device)) return new ViaKeyboardClient(device);
   return null;
 }
 
 export async function clientSupportScore(device: HIDDevice): Promise<number> {
+  if (device instanceof SharedLightspeedDevice) return device.isOnline ? 900 : 0;
   // Keyboard command interfaces win over generic mouse HID++/Razer registries.
   // A remembered mouse receiver lists and connects through the interface that
   // answered as a mouse; its keyboard-claimed siblings step aside.
@@ -159,15 +179,16 @@ export async function clientSupportScore(device: HIDDevice): Promise<number> {
 }
 
 export async function logicalDeviceGroups(devices: HIDDevice[] = []): Promise<HIDDevice[][]> {
-  const [registry, razer, { collapseBoltPeers }, { eggWeMergeLogicalDevices }] = await Promise.all([
+  const [registry, razer, { collapseBoltPeers }, { eggWeMergeLogicalDevices }, expanded] = await Promise.all([
     loadRegistry(),
     loadRazerBridge(),
     import("@openmouse/protocol/drivers/logitech/bolt"),
     import("@openmouse/protocol/drivers/endgame/egg-we-control"),
+    expandSharedLightspeed(devices),
   ]);
   const merged = collapseBoltPeers(
     eggWeMergeLogicalDevices(
-      devices,
+      expanded,
       (device) => registry.createSupportedClient(device) !== null
         || (isBridgeRazer(device) && bridgeRazerClientFrom(device, razer) !== null)
         || createKeyboardClient(device) !== null,
@@ -196,6 +217,7 @@ export async function logicalDeviceGroups(devices: HIDDevice[] = []): Promise<HI
  * identity either platform offers.
  */
 function physicalDeviceKey(device: HIDDevice): string {
+  if (device instanceof SharedLightspeedDevice) return `lightspeed-entry:${device.listIndex}`;
   if ((device as { openMouseTransport?: string }).openMouseTransport === "bridge") {
     return `bridge:${(device as { key?: string }).key ?? ""}`;
   }
@@ -217,6 +239,7 @@ export async function pickLogicalDevice(group: HIDDevice[]): Promise<HIDDevice> 
  * another interface of the same receiver does (a Keychron Link-KM).
  */
 export async function isSharedReceiver(device: HIDDevice, devices: HIDDevice[]): Promise<boolean> {
+  if (device instanceof SharedLightspeedDevice) return false;
   const key = receiverKey(device);
   const interfaces = [device, ...devices.filter((other) => other !== device && receiverKey(other) === key)];
   if (!interfaces.some((member) => createKeyboardClient(member) !== null)) return false;
@@ -230,6 +253,7 @@ export async function isSharedReceiver(device: HIDDevice, devices: HIDDevice[]):
  * and an M6 behind its `ffc1` interface.
  */
 export async function siblingMouseClient(device: HIDDevice, devices: HIDDevice[]): Promise<SupportedClient | null> {
+  if (device instanceof SharedLightspeedDevice) return null;
   const key = receiverKey(device);
   let best: { client: SupportedClient; score: number } | null = null;
   for (const other of devices) {
@@ -240,6 +264,23 @@ export async function siblingMouseClient(device: HIDDevice, devices: HIDDevice[]
     if (!best || score > best.score) best = { client, score };
   }
   return best?.client ?? null;
+}
+
+/**
+ * A keyboard client on another interface of a receiver whose mouse interface
+ * opened but had no mouse behind it. A Keychron Link keyboard dongle exposes
+ * Launcher's 0x8c mouse collection next to VIA, and only the VIA side has
+ * anything paired to it.
+ */
+export function siblingKeyboardClient(device: HIDDevice, devices: HIDDevice[]): KeyboardClient | null {
+  if (device instanceof SharedLightspeedDevice) return null;
+  const key = receiverKey(device);
+  for (const other of devices) {
+    if (other === device || receiverKey(other) !== key) continue;
+    const keyboard = createKeyboardClient(other);
+    if (keyboard) return keyboard;
+  }
+  return null;
 }
 
 /** Supported devices for the sidebar; multi-path drivers collapse via their module. */

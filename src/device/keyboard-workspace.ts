@@ -1,6 +1,9 @@
 import type { ArbiterCommand, ArbiterWorkspace } from './arbiter-workspace.ts';
+import type { GloriousCommand, GloriousWorkspace } from './glorious-workspace.ts';
+import type { MchoseCommand, MchoseWorkspace } from './mchose-workspace.ts';
 import type { WuqueGlobalState, WuqueKeyState, WuqueLightingState } from '@openmouse/keyboard-protocol/drivers';
 import type { KeyboardStatus } from '@openmouse/keyboard-protocol/drivers';
+import type { LogitechOnboardMemory } from '@openmouse/keyboard-protocol/logitech';
 import type { WuqueMacroRead, WuqueHidClient } from '@openmouse/keyboard-protocol/drivers/wuque/hid';
 import type { WuqueAxisReading, WuqueHigherKey, WuqueHigherKeyWrite, WuqueKeyLayoutStyle, WuqueKeyLayoutDefault, WuqueLightingBase, WuqueLightingLed, WuqueLightingPaletteColor, WuqueMacroEvent, WuqueRgb } from '@openmouse/keyboard-protocol/wuque';
 import type { WootingAkcPayloadWrite, WootingRapidTriggerTarget, WootingRgbColors, WootingRgbCore, WootingRgbCoreWrite } from '@openmouse/keyboard-protocol/wooting';
@@ -20,6 +23,7 @@ export interface KeyboardWorkspace {
   wooting?: KeyboardStatus | null;
   /** Status returned by a Razer, Logitech or SteelSeries keyboard. */
   vendorStatus?: KeyboardStatus | null;
+  logitechOnboard?: LogitechOnboardMemory;
   razerGameModeLed?: boolean | null;
   /** Typed RGB core and color pages; raw `wooting.rgb` stays for diagnostics. */
   wootingRgb?: WootingRgbView | null;
@@ -39,6 +43,8 @@ export interface KeyboardWorkspace {
   higher: WuqueHigherKey | null;
   adc: WuqueAxisReading | null;
   arbiter?: ArbiterWorkspace | null;
+  glorious?: GloriousWorkspace | null;
+  mchose?: MchoseWorkspace | null;
 }
 export const emptyKeyboardWorkspace = (): KeyboardWorkspace => ({ global: null, lighting: null, custom: [], shell: null, layer: null, styles: [], defaults: [], macro: null, higher: null, adc: null });
 export type KeyboardCommand =
@@ -67,7 +73,9 @@ export type KeyboardCommand =
   | { kind: 'higherRead'; row: number; col: number }
   | { kind: 'higherWrite'; write: WuqueHigherKeyWrite }
   | { kind: 'adc'; row: number }
-  | ArbiterCommand;
+  | ArbiterCommand
+  | GloriousCommand
+  | MchoseCommand;
 
 function integer(value: number, max: number): void {
   if (!Number.isInteger(value) || value < 0 || value > max) throw new RangeError(`Expected a whole number from 0 to ${max}.`);

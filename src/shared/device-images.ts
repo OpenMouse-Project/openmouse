@@ -31,6 +31,7 @@ function resolveDeviceImageFilename(_device: HIDDevice | null | undefined, displ
 }
 
 function computeDeviceImageFilename(displayName: string): string {
+  if (/\bg915\s*x\b.*\btkl\b/i.test(displayName)) return "logitech-g915-x-tkl.png";
   // Lightspeed receivers are shared product IDs, so paired G502 X variants
   // must use the friendly name read from the mouse itself.
   if (/g502\s*x\s*plus/i.test(displayName)) return "logitech-g502-x-plus.png";
@@ -60,10 +61,13 @@ function computeDeviceImageFilename(displayName: string): string {
   if (/\bcobra\b/i.test(displayName)) return "razer-cobra.webp";
   if (/\bnape\s*pro\b/i.test(displayName)) return "unknown-device.png";
   if (/\bko-one\b/i.test(displayName)) return "crdrako-ko-one.png";
+  // VXE R1 family: the series render was never uploaded to the bucket, so
+  // this returns the locally committed R1 SE art (the family shares the shell).
   if (/\bvxe\s+r1(?:\s+(?:se\+?|pro(?:\s+max)?))?\b/i.test(displayName)) {
-    return "vxe-r1-series.png";
+    return "vxe-r1-se.png";
   }
   if (/\br5\s*ultra\b/i.test(displayName)) return "attackshark-r5-ultra.png";
+  if (/\battack\s*shark\s*rs3\s*ultra\b/i.test(displayName)) return "attackshark-rs3-ultra.png";
   if (/\bfloat\s*88\b/i.test(displayName)) return "ipi-float-88.png";
   if (/\batk\s*zero\b/i.test(displayName)) return "atk-zero.png";
   // R2 shares PID 0x402D with the Lingbao M5 Pro, so it can only be told apart
@@ -79,6 +83,7 @@ function computeDeviceImageFilename(displayName: string): string {
   if (/\bm[23]k\b/i.test(displayName)) return "zaunkoenig-m3k.png";
   // Name, not PID: over the ROG Omni receiver the device is 0x1ACE.
   if (/\bharpe\s*ace\s*aim\s*lab\b/i.test(displayName)) return "asus-rog-harpe-ace-aim-lab.png";
+  if (/\bredragon\s*m991\b/i.test(displayName)) return "redragon-m991.png";
   if (/\bmx\s*master\s*3s\b/i.test(displayName)) return "logitech-mx-master-3s.png";
   if (/\bterra\s*pro\b/i.test(displayName)) return "teevolution-terra-pro.png";
   if (/\bm-001\b/i.test(displayName)) return "wallhack-m-001.png";
@@ -131,6 +136,8 @@ function computeDeviceImageFilename(displayName: string): string {
   if (/\bsword\s*x\b/i.test(displayName)) return "wlmouse-sword-x.png";
   if (/\bdragonfly\s*f2\b/i.test(displayName)) return "vgn-dragonfly-f2.png";
   if (/\bmaya\s*x\b/i.test(displayName)) return "lamzu-maya-x.png";
+  // The original Maya shares its ids with the Atlantis family; the driver names it.
+  if (/\blamzu\s+maya$/i.test(displayName)) return "lamzu-maya.png";
   if (/\bnoir\s*s1\b/i.test(displayName)) return "noir-s1.png";
   if (/k[\s-]*snake/i.test(displayName)) return "ksnake-x11.png";
   if (/\bf1\s*v2\b/i.test(displayName)) return "atk-f1-v2-ultra-max.png";
@@ -142,6 +149,9 @@ function computeDeviceImageFilename(displayName: string): string {
   if (/\bsora\s*v3\b/i.test(displayName)) return "ninjutso-sora-v3.png";
   if (/\bsora\s*v2\b/i.test(displayName)) return "ninjutso-sora-v2.png";
   if (/\bninjutso\b.*\bten\b/i.test(displayName)) return "ninjutso-ten.png";
+  // LEOBOG GM3: the driver reports "LEOBOG GM3" for both the wired and the
+  // 2.4 GHz receiver connection, so the name is enough to pick the render.
+  if (/\bleobog\s*gm3\b/i.test(displayName)) return "leobog-gm3.png";
   // Incott: six model families, each sold in a base and a Pro version with
   // a different shell finish, so all twelve get their own render. The driver
   // reads the model from the device and appends "Pro" when the PAW3950 is
@@ -165,6 +175,10 @@ function computeDeviceImageFilename(displayName: string): string {
   if (/\bzero\s*39\s*pro\b/i.test(displayName)) return "incott-zero-39-pro.png";
   if (/\bzero\s*39\b/i.test(displayName)) return "incott-zero-39.png";
   if (/\bkeychron\s*m6\b/i.test(displayName)) return "keychron-m6.png";
+  if (/\bkeychron\s*turbo\s*link\b/i.test(displayName)) return "keychron-turbolink-8k.png";
+  if (/\bkeychron\s*g6\s*he\b/i.test(displayName)) return "keychron-g6-he.png";
+  // MCHOSE's 87-key HE board; the connected driver reports just "Mix 87 III".
+  if (/\bmix\s*87\b/i.test(displayName)) return "mchose-mix87-iii.png";
   // Keychron Hall-effect keyboards share the keyboard placeholder until real art exists.
   if (/\bkeychron\b.*\b(he|tmr)\b/i.test(displayName)) return UNKNOWN_KEYBOARD_FILENAME;
   // Starlight X is a different shell from the ULX/Starlight-12, so it gets its
@@ -178,6 +192,9 @@ function computeDeviceImageFilename(displayName: string): string {
   if (/\bpro\s*intellimouse\b/i.test(displayName)) return "microsoft-pro-intellimouse.png";
   if (/\bintellimouse\b/i.test(displayName)) return "microsoft-classic-intellimouse.png";
   if (/\bpulsefire\s*haste\b/i.test(displayName)) return "hyperx-pulsefire-haste.png";
+  // The X2A shell is its own render; the generic Pulsar fallback below still
+  // covers the shared 4K receiver until a model name is known.
+  if (/\bpulsar\s*x2a\b/i.test(displayName)) return "pulsar-x2a.png";
   // Pulsar 4K Wireless Receiver ships with the X2 V2 4K dongle kit; the receiver
   // product id is not yet published, so match the name reported by WebHID.
   if (/pulsar/i.test(displayName)) return "pulsar-x2-v2.png";
@@ -188,6 +205,9 @@ function computeDeviceImageFilename(displayName: string): string {
   if (/\bm1\s*[-_]?\s*nex\b/i.test(displayName)) return "noir-m1-nex.png";
   if (/\bnoir\s*e1\b/i.test(displayName)) return "noir-e1.png";
   if (/fantech/i.test(displayName)) return "unknown-device.png";
+  // The driver reports the model as "Mi Gaming Mouse" for both the wired
+  // (0x5009) and wireless (0x500b) PIDs, so one name rule covers both.
+  if (/mi\s*gaming\s*mouse/i.test(displayName)) return "xiaomi-mi-gaming-mouse.png";
   return "unknown-device.png";
 }
 
@@ -219,6 +239,12 @@ const LOCAL_OVERRIDES: Readonly<Record<string, string>> = {
   // The keyboard placeholder: a black keyboard silhouette with a question mark,
   // the keyboard twin of unknown-device.png. Served locally until it is in the bucket.
   "unknown-keyboard.png": "/devices/unknown-keyboard.png",
+  // Rendered from the reference app's animation frames (black background
+  // removed); served locally until the R2 upload happens.
+  "xiaomi-mi-gaming-mouse.png": "/devices/xiaomi-mi-gaming-mouse.png",
+  "vxe-r1-se.png": "/devices/vxe-r1-se.png",
+  "redragon-m991.png": "/devices/redragon-m991.png",
+  "logitech-g915-x-tkl.png": "/devices/logitech-g915-x-tkl.png",
 };
 
 export type DeviceImageKind = "mouse" | "keyboard";

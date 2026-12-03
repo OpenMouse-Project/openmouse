@@ -36,13 +36,72 @@ import { join } from "node:path";
 // L7 Pro+, Paro Aurora and Corsair Scimitar RGB Elite, about 70 kB of JS
 // (3,743,762 -> 3,813,797 bytes measured); main is 1,384,701 bytes, below its cap.
 //
+// 2026-11-06: Incott macro card (library, recorder, step editor, button
+// assignment) and its strings in every locale add about 33 kB of JS, measured
+// against the protocol build it needs: 3,892,361 -> 3,925,511 bytes (the rest
+// of that build's growth is protocol drivers released since 0.52.0). Main is
+// 1,431,450 bytes, below its cap; CSS is 169,383 bytes, below its cap.
+//
 // 2026-11-07: @openmouse/protocol 0.52.0 -> 0.58.0 (six releases of new and
 // extended drivers) adds about 77.5 kB of JS (3,816,912 -> 3,894,416 bytes
 // measured in the Update Mouse Protocol workflow); main grew 27.7 kB to
 // 1,413,917 bytes, below its cap. 3.95 MB leaves room for one more release.
 export const BUDGET_BYTES: Record<string, number> = {
-  ".css": 170_000,
-  ".js": 3_950_000,
+  // G6 HE/receiver panels, travel charts, battery tooltips and OLED theme,
+  // with protocol 0.60.0: measured 177,450 bytes CSS and 3,992,589 bytes JS.
+  // Main stays at 1,459,853 bytes, below its existing separate cap.
+  // 2026-11-26: @openmouse/protocol 0.60.0 -> 0.62.0 (Kmart, G-Wolves receiver
+  // names, Attack Shark X11 read-back, UtechSmart Venus, Cosmic Byte Kilonova
+  // and the other drivers merged for this release) and keyboard-protocol
+  // 1.7.0 -> 1.8.0 (ATK, MCHOSE, Glorious, Arbiter user mode) add 121,607 bytes
+  // of JS (3,997,595 -> 4,119,202 measured); main grew to 1,494,869 bytes,
+  // below its cap. 4.2 MB leaves room for one more protocol release.
+  // 2026-11-26: Glorious keyboards on stock firmware (GMMK Pro, GMMK 2, GMMK 3,
+  // HE, Numpad, GMBK, Eternal): model and key position tables, factory key
+  // maps, the key deck, macro recorder and their strings add 1,172 bytes of
+  // CSS (177,456 -> 178,628) and 58,744 bytes of JS (4,119,202 -> 4,177,946)
+  // against keyboard-protocol 1.8.0; main grew 42,727 bytes to 1,537,596,
+  // below its cap.
+  // 2026-11-26: Rival 650 button editor, its localized labels, fresh read before
+  // applying and the wireless persistence note add 135 bytes of CSS and 16,373
+  // bytes of JS (4,177,946 -> 4,194,319); main grew to 1,543,844 bytes.
+  // 2026-11-26: Xiaomi Mi Gaming Mouse (combo remapping, macro editor and tab,
+  // product photo, strings in every locale) adds 1,624 bytes of CSS
+  // (178,628 -> 180,252) and 55,745 bytes of JS (4,177,946 -> 4,233,691); main
+  // grew to 1,568,467 bytes, below its cap. 4.3 MB also leaves room for the
+  // Rival 650 button editor (#1589, about 16 kB).
+  // 2026-11-26: MCHOSE Ace 68 Air panel (per-key travel and live depth,
+  // keymap on four layers, macros, DKS/mod-tap/toggle/SOCD, lighting and
+  // per-key colours, calibration, profile files, preview fixture, strings in
+  // every locale). The panel and its driver are lazy-loaded; they add 270,881
+  // bytes of JS (4,233,784 -> 4,504,665) and 6,371 bytes of CSS (180,252 ->
+  // 186,623). Main grew 28,121 bytes to 1,596,681, just below its cap.
+  // 2026-11-26: LEOBOG GM3 and VXE R1 SE controls add 60,891 bytes of JS
+  // (4,505,286 -> 4,566,177) and 23 bytes of CSS; main grew past its cap, see
+  // MAIN_CHUNK_BUDGET_BYTES.
+  // 2026-12-03: @openmouse/protocol 0.62.0 -> 0.64.0 (Pulsar Nordic receivers,
+  // A4Tech family checks, 8BitDo receiver reads and the other drivers in these
+  // releases) and keyboard-protocol 1.8.0 -> 1.9.0 (MADLIONS MAD68 HE, MCHOSE
+  // Mix 87 III, G915 and G915 X TKL LIGHTSYNC, Game Mode and onboard profiles)
+  // add 119,659 bytes of JS (4,571,082 -> 4,690,741 measured); CSS unchanged,
+  // main grew 38,256 bytes to 1,683,408, below its cap. 4.8 MB leaves room for
+  // one more protocol release.
+  // G915 X LIGHTSYNC rows and palette measured 189,344 bytes of CSS.
+  // LIGHTSYNC zone editing, inactivity controls and their translations bring
+  // the integrated build with shared LIGHTSPEED support to 4,609,301 bytes.
+  // Host RGB power handling, startup colors and their controls bring that build to 4,622,972 bytes.
+  // Verified LIGHTSYNC mode changes, retries and the named G915 zones measured 4,626,450 bytes.
+  // LIGHTSYNC effect periods, ripple and translated LED labels measured 4,633,479 bytes with shared LIGHTSPEED.
+  // Wave directions, Aurora and the key trail brought the integrated bundle to 4,646,980 bytes.
+  // The lazy per-key effects panel, circular animation and translations measured 4,653,778 bytes.
+  // The G915 X TKL Game Mode editor, HID++ commands and translations add about 12 kB.
+  // The G915 X TKL onboard editor, filesystem and translations measure about 19 kB more.
+  // Onboard lighting targets, key assignments and animation editing measure 4,717,327 bytes in the integrated build.
+  // The G915 C547 wake and endpoint fixes bring the integrated bundle to 4,720,034 bytes.
+  ".css": 190_000,
+  // 2026-12-03: shared LIGHTSPEED (#1651) plus the G915 X TKL editor (#1724)
+  // measured 4,805,489 bytes of JS together; main 1,726,831 bytes.
+  ".js": 4_900_000,
 };
 
 // main-*.js measured 1,511,619 bytes right after the split (posthog ~377 kB
@@ -51,7 +110,18 @@ export const BUDGET_BYTES: Record<string, number> = {
 // (instanceof checks and NEEDS_OPEN) — that is the follow-up slice for this
 // issue. The budget keeps those honest: a driver that grows the initial load
 // fails the check instead of silently riding along.
-export const MAIN_CHUNK_BUDGET_BYTES = 1_600_000;
+//
+// 2026-11-26: LEOBOG GM3 and VXE R1 SE controls (GM3 button remapper and macro
+// recorder, R1 SE button assignment and macro editor, their strings) grow main
+// by 45,521 bytes to 1,642,508, past 1.6 MB: the cards and strings load with
+// the main chunk. 1.7 MB until the panels move behind dynamic import().
+// The G915 X TKL onboard entry points and English strings bring main to about 1,703,507 bytes.
+// The extended G915 X TKL onboard entry points and strings bring main to 1,707,098 bytes.
+// 2026-12-03: shared LIGHTSPEED receivers (#1651) discover each C547 pairing
+// slot at startup, so the slot devices and their retry live in main: measured
+// 1,700,309 bytes with protocol 0.64.0 and keyboard-protocol 1.9.0. 1.75 MB
+// also covers the G915 X TKL editor wiring (#1724): 1,710,641 bytes.
+export const MAIN_CHUNK_BUDGET_BYTES = 1_750_000;
 
 export const ASSETS = join("dist", "assets");
 
