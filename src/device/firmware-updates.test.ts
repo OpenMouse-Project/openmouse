@@ -215,6 +215,39 @@ test("starlight X entity entries compare per element without a download", () => 
   assert.equal(current?.dfuAvailable, false);
 });
 
+test("8BitDo Retro R8 compares mouse and receiver versions by name", () => {
+  const entry = (firmwareName: string, latestVersion: string) => ({
+    id: `8bitdo-retro-r8-${firmwareName.toLowerCase()}`,
+    brand: "8BitDo",
+    nameMatch: ["Retro R8"],
+    firmwareName,
+    latestVersion,
+    required: false,
+    downloadUrl: "https://support.8bitdo.com/",
+  });
+  const m = {
+    manifestVersion: 3,
+    updatedAt: "2026-12-01T00:00:00.000Z",
+    source: "test",
+    devices: [entry("Mouse", "11.03"), entry("Receiver", "10.14")],
+  } as unknown as import("./firmware-updates.ts").FirmwareManifest;
+  const ref = {
+    brand: "8BitDo",
+    name: "8BitDo Retro R8 Mouse (N Edition)",
+    modelId: null,
+    firmware: ["Mouse 11.03", "Receiver 10.14"],
+  };
+  const current = getDfuInfo(ref, m);
+  assert.equal(current?.dfuAvailable, false);
+  assert.equal(current?.entityName, "Mouse");
+  const receiverBehind = getDfuInfo({ ...ref, firmware: ["Mouse 11.03", "Receiver 10.13"] }, m);
+  assert.equal(receiverBehind?.dfuAvailable, true);
+  assert.equal(receiverBehind?.entityName, "Receiver");
+  assert.equal(receiverBehind?.downloadUrl, "https://support.8bitdo.com/");
+  const other = getDfuInfo({ ...ref, brand: "Logitech", name: "Logitech Retro R8" }, m);
+  assert.equal(other, null);
+});
+
 test("Cooler Master MM711 entry matches by interfaceId and compares version", () => {
   const m = {
     manifestVersion: 3,

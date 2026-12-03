@@ -1,6 +1,17 @@
+import { ArbiterKeyboardClient } from "./arbiter-keyboard.ts";
+import { GloriousKeyboardClient } from "./glorious-keyboard.ts";
 import { KochiKeyboardClient } from "./kochi-keyboard.ts";
 import type { KeyboardClient } from "./keyboard-client.ts";
 import { WuqueKeyboardClient } from "./wuque-keyboard.ts";
+import { WootingKeyboardClient } from "./wooting-keyboard.ts";
+import { RazerKeyboardClient } from "./razer-keyboard.ts";
+import { LogitechKeyboardClient } from "./logitech-keyboard.ts";
+import { SteelSeriesKeyboardClient } from "./steelseries-keyboard.ts";
+import { KeychronKeyboardClient } from "./keychron-keyboard.ts";
+import { keychronHallEffectEnabled } from "./keychron-flag.ts";
+import { ViaKeyboardClient } from "./via-keyboard.ts";
+import { mouseReceiverRole, receiverKey } from "./mouse-receivers.ts";
+import { MchoseKeyboardClient } from "./mchose-keyboard.ts";
 import type { PulsarClient, SupportedClient } from "@openmouse/protocol/drivers/registry";
 export { describeHidDevice } from "./hid-diagnostics.ts";
 export { type PulsarClient, type SupportedClient };
@@ -71,10 +82,32 @@ async function bridgeRazerClient(device: HIDDevice): Promise<SupportedClient | n
   return bridgeRazerClientFrom(device, await loadRazerBridge());
 }
 
-
-export async function createSupportedClient(device: HIDDevice): Promise<SupportedClient | null> {
+export async function createMouseClient(device: HIDDevice): Promise<SupportedClient | null> {
   if (isBridgeRazer(device)) return bridgeRazerClient(device);
   return (await loadRegistry()).createSupportedClient(device);
+}
+export async function createSupportedClient(device: HIDDevice): Promise<SupportedClient | null> {
+  // The interface of a receiver that already answered as a mouse is not a
+  // keyboard guess any more.
+  if (mouseReceiverRole(device) === "mouse") return createMouseClient(device);
+  if (createKeyboardClient(device)) return null;
+  return createMouseClient(device);
+}
+
+/**
+ * The client a listing entry should present for one device.
+ *
+ * `createSupportedClient` is only a descriptor-level guess: the Logitech
+ * keyboard driver claims every receiver PID that exposes a HID++ collection,
+ * so a receiver whose pairing slots have not been read yet lists keyboard-first
+ * (#1282). A mouse client that already owns the device is not a guess — the
+ * receiver answered with a sensor behind it — so it wins. Without that, a
+ * mouse on a LIGHTSPEED receiver keeps being listed as "USB Receiver ·
+ * Keyboard" with keyboard art even while its mouse page is open (#1362).
+ */
+export async function listingClient(device: HIDDevice, active: SupportedClient | null): Promise<SupportedClient | null> {
+  if (active !== null && active.device === device) return active;
+  return createSupportedClient(device);
 }
 
 export async function prepareAutoConnectClient(client: SupportedClient): Promise<SupportedClient | null> {
@@ -90,7 +123,10 @@ export async function prepareAutoConnectClient(client: SupportedClient): Promise
 export type { KeyboardClient };
 
 export function isKeyboardClient(client: SupportedClient | KeyboardClient): client is KeyboardClient {
-  return client instanceof WuqueKeyboardClient || client instanceof KochiKeyboardClient;
+  return client instanceof WuqueKeyboardClient || client instanceof KochiKeyboardClient || client instanceof WootingKeyboardClient
+    || client instanceof RazerKeyboardClient || client instanceof LogitechKeyboardClient || client instanceof SteelSeriesKeyboardClient
+    || client instanceof KeychronKeyboardClient || client instanceof ArbiterKeyboardClient || client instanceof MchoseKeyboardClient
+    || client instanceof GloriousKeyboardClient || client instanceof ViaKeyboardClient;
 }
 
 /**
@@ -99,16 +135,31 @@ export function isKeyboardClient(client: SupportedClient | KeyboardClient): clie
  * `MouseStatus` would surface mouse cards for a device that has none.
  */
 export function createKeyboardClient(device: HIDDevice): KeyboardClient | null {
+  if (WootingKeyboardClient.isSupported(device)) return new WootingKeyboardClient(device);
   if (KochiKeyboardClient.isSupported(device)) return new KochiKeyboardClient(device);
-  return WuqueKeyboardClient.isSupported(device) ? new WuqueKeyboardClient(device) : null;
+  if (WuqueKeyboardClient.isSupported(device)) return new WuqueKeyboardClient(device);
+  if (RazerKeyboardClient.isSupported(device)) return new RazerKeyboardClient(device);
+  if (LogitechKeyboardClient.isSupported(device)) return new LogitechKeyboardClient(device);
+  if (SteelSeriesKeyboardClient.isSupported(device)) return new SteelSeriesKeyboardClient(device);
+  if (ArbiterKeyboardClient.isSupported(device)) return new ArbiterKeyboardClient(device);
+  if (MchoseKeyboardClient.isSupported(device)) return new MchoseKeyboardClient(device);
+  if (keychronHallEffectEnabled() && KeychronKeyboardClient.isSupported(device)) return new KeychronKeyboardClient(device);
+  // Ahead of VIA: the GMMK Eternal's stock firmware uses QMK's raw HID page.
+  if (GloriousKeyboardClient.isSupported(device)) return new GloriousKeyboardClient(device);
+  if (ViaKeyboardClient.isSupported(device)) return new ViaKeyboardClient(device);
+  return null;
 }
 
 export async function clientSupportScore(device: HIDDevice): Promise<number> {
+  // Keyboard command interfaces win over generic mouse HID++/Razer registries.
+  // A remembered mouse receiver lists and connects through the interface that
+  // answered as a mouse; its keyboard-claimed siblings step aside.
+  const receiverRole = mouseReceiverRole(device);
+  // Keep the driver's own score on top, so its preference between interfaces
+  // (Bolt's long-report collection) still counts.
+  if (receiverRole === "mouse") return 20_000 + (await loadRegistry()).clientSupportScore(device);
+  if (createKeyboardClient(device)) return receiverRole === "sibling" ? 0 : 900;
   if (await bridgeRazerClient(device) !== null) return 10_000;
-  // A Wuque board exposes a boot keyboard, a consumer-control and a mouse
-  // collection beside its vendor config interface. Only the vendor page answers
-  // commands, so it has to win the pick for the physical device.
-  if (createKeyboardClient(device) !== null) return 900;
   return (await loadRegistry()).clientSupportScore(device);
 }
 
@@ -163,6 +214,53 @@ export async function pickLogicalDevice(group: HIDDevice[]): Promise<HIDDevice> 
     if (scores[index]! > scores[bestIndex]!) bestIndex = index;
   }
   return group[bestIndex]!;
+}
+
+/**
+ * Whether a keyboard claim on this device is a guess about a shared receiver:
+ * the device itself also matches a mouse driver (a Logitech receiver), or
+ * another interface of the same receiver does (a Keychron Link-KM).
+ */
+export async function isSharedReceiver(device: HIDDevice, devices: HIDDevice[]): Promise<boolean> {
+  const key = receiverKey(device);
+  const interfaces = [device, ...devices.filter((other) => other !== device && receiverKey(other) === key)];
+  if (!interfaces.some((member) => createKeyboardClient(member) !== null)) return false;
+  for (const member of interfaces) if (await createMouseClient(member) !== null) return true;
+  return false;
+}
+
+/**
+ * The best mouse client among another interface of a keyboard-claimed
+ * receiver, for when the keyboard read fails: a Link-KM exposes VIA on `ff60`
+ * and an M6 behind its `ffc1` interface.
+ */
+export async function siblingMouseClient(device: HIDDevice, devices: HIDDevice[]): Promise<SupportedClient | null> {
+  const key = receiverKey(device);
+  let best: { client: SupportedClient; score: number } | null = null;
+  for (const other of devices) {
+    if (other === device || receiverKey(other) !== key || createKeyboardClient(other)) continue;
+    const client = await createMouseClient(other);
+    if (!client) continue;
+    const score = await clientSupportScore(other);
+    if (!best || score > best.score) best = { client, score };
+  }
+  return best?.client ?? null;
+}
+
+/**
+ * A keyboard client on another interface of a receiver whose mouse interface
+ * opened but had no mouse behind it. A Keychron Link keyboard dongle exposes
+ * Launcher's 0x8c mouse collection next to VIA, and only the VIA side has
+ * anything paired to it.
+ */
+export function siblingKeyboardClient(device: HIDDevice, devices: HIDDevice[]): KeyboardClient | null {
+  const key = receiverKey(device);
+  for (const other of devices) {
+    if (other === device || receiverKey(other) !== key) continue;
+    const keyboard = createKeyboardClient(other);
+    if (keyboard) return keyboard;
+  }
+  return null;
 }
 
 /** Supported devices for the sidebar; multi-path drivers collapse via their module. */

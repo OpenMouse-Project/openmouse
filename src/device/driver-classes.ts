@@ -63,7 +63,6 @@ export type DriverModules = typeof import("@openmouse/protocol/drivers/endgame/e
   & typeof import("@openmouse/protocol/drivers/fantech/hid")
   & typeof import("@openmouse/protocol/drivers/wallhack/mouse-hid")
   & typeof import("@openmouse/protocol/drivers/wallhack/keyboard-hid")
-  & typeof import("@openmouse/protocol/drivers/wooting/hid")
   & typeof import("@openmouse/protocol/keychron")
   & typeof import("@openmouse/protocol/drivers/vendors")
   & typeof import("@openmouse/protocol/drivers/wlmouse/hid")
@@ -77,7 +76,11 @@ export type DriverModules = typeof import("@openmouse/protocol/drivers/endgame/e
   & typeof import("@openmouse/protocol/drivers/coolermaster/hid")
   & typeof import("@openmouse/protocol/drivers/ajazz/hid")
   & typeof import("@openmouse/protocol/drivers/redragon/m690-pro-hid")
-  & typeof import("@openmouse/protocol/drivers/hitscan/hid");
+  & typeof import("@openmouse/protocol/drivers/redragon/m719-pro-hid")
+  & typeof import("@openmouse/protocol/drivers/redgear/hid")
+  & typeof import("@openmouse/protocol/drivers/hitscan/hid")
+  & typeof import("@openmouse/protocol/drivers/xiaomi/hid")
+  & typeof import("@openmouse/protocol/drivers/thermaltake/hid");
 
 let loaded: DriverModules | null = null;
 let loading: Promise<DriverModules> | null = null;
@@ -130,7 +133,6 @@ export function ensureDriverModules(): Promise<DriverModules> {
     import("@openmouse/protocol/drivers/fantech/hid"),
     import("@openmouse/protocol/drivers/wallhack/mouse-hid"),
     import("@openmouse/protocol/drivers/wallhack/keyboard-hid"),
-    import("@openmouse/protocol/drivers/wooting/hid"),
     import("@openmouse/protocol/keychron"),
     import("@openmouse/protocol/drivers/vendors"),
     import("@openmouse/protocol/drivers/wlmouse/hid"),
@@ -144,7 +146,11 @@ export function ensureDriverModules(): Promise<DriverModules> {
     import("@openmouse/protocol/drivers/coolermaster/hid"),
     import("@openmouse/protocol/drivers/ajazz/hid"),
     import("@openmouse/protocol/drivers/redragon/m690-pro-hid"),
+    import("@openmouse/protocol/drivers/redragon/m719-pro-hid"),
+    import("@openmouse/protocol/drivers/redgear/hid"),
     import("@openmouse/protocol/drivers/hitscan/hid"),
+    import("@openmouse/protocol/drivers/xiaomi/hid"),
+    import("@openmouse/protocol/drivers/thermaltake/hid"),
   ]).then((mods) => (loaded = Object.assign({}, ...mods) as DriverModules));
   return loading;
 }
