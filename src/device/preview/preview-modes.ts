@@ -19,6 +19,7 @@ export const PREVIEW_KEYS = [
   "egg-xm2we",
   "wlmouse",
   "lamzu",
+  "lunafury",
   "attack-shark",
   "kilonova",
   "crdrako",
@@ -79,6 +80,7 @@ export function parsePreviewMode(value: string | null): PreviewMode | null {
     case "egg-xm2we": return "egg-xm2we";
     case "wlmouse": return "wlmouse";
     case "lamzu": return "lamzu";
+    case "lunafury": return "lunafury";
     case "attack-shark": return "attack-shark";
     case "kilonova": return "kilonova";
     case "crdrako": return "crdrako";

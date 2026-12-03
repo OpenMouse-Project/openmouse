@@ -1,6 +1,6 @@
-import { LogitechKeyboardHidClient } from "@openmouse/keyboard-protocol/drivers/logitech/hid";
+import { LogitechKeyboardHidClient, type LogitechKeyboardReceiverEndpoint } from "@openmouse/keyboard-protocol/drivers/logitech/hid";
 import type { KeyboardStatus } from "@openmouse/keyboard-protocol/drivers";
-import { logitechRgbMode, type LogitechRgbMode } from "@openmouse/keyboard-protocol/logitech";
+import { logitechRgbMode, type LogitechAnimation, type LogitechOnboardMemory, type LogitechOnboardProfileChanges, type LogitechRgbColor, type LogitechStartupLighting, type LogitechRgbMode, type LogitechRgbTarget, type LogitechRgbTimers, type LogitechRgbWaveDirection } from "@openmouse/keyboard-protocol/logitech";
 import type { KeyboardClient } from "./keyboard-client.ts";
 import type { KeyboardCommand, KeyboardWorkspace } from "./keyboard-workspace.ts";
 import type { KeyboardIdentityView, KeyboardPollingView } from "./types.ts";
@@ -11,8 +11,19 @@ export type LogitechKeyboardCommand =
   | { kind: "logitechBrightness"; value: number }
   | { kind: "logitechRapidTrigger"; enabled: boolean }
   | { kind: "logitechKeyPriority"; enabled: boolean }
-  | { kind: "logitechRgbEffect"; mode: LogitechRgbMode }
+  | { kind: "logitechRgbEffect"; mode: LogitechRgbMode; cluster?: number; target?: LogitechRgbTarget; color?: LogitechRgbColor; intensity?: number; periodMs?: number; direction?: LogitechRgbWaveDirection }
+  | { kind: "logitechZoneColors"; colors: readonly (LogitechRgbColor & { zone: number })[] }
+  | { kind: "logitechLiveZones"; colors: readonly (LogitechRgbColor & { zone: number })[]; wake: boolean }
+  | { kind: "logitechRgbTimers"; timers: LogitechRgbTimers }
+  | { kind: "logitechStartupLighting"; settings: LogitechStartupLighting }
+  | { kind: "logitechGameModeKeys"; disabled: readonly number[] }
+  | { kind: "logitechOnboardRead" }
+  | { kind: "logitechOnboardAnimationSave"; slot: 0 | 1; expectedName: string | null; animation: LogitechAnimation }
+  | { kind: "logitechOnboardActivate"; slot: number }
+  | { kind: "logitechOnboardLeave" }
+  | { kind: "logitechOnboardSave"; slot: number; revision: number; changes: LogitechOnboardProfileChanges }
   | { kind: "logitechSolidColor"; red: number; green: number; blue: number };
+
 
 /** Keyboard-only HID++ adapter. Unreadable and unadvertised controls remain unavailable. */
 export class LogitechKeyboardClient implements KeyboardClient {
@@ -21,16 +32,23 @@ export class LogitechKeyboardClient implements KeyboardClient {
   readonly device: HIDDevice;
   private readonly client: LogitechKeyboardHidClient;
   private initialStatus: KeyboardStatus | null = null;
+  private onboard: LogitechOnboardMemory | null = null;
 
-  constructor(device: HIDDevice) {
+  constructor(device: HIDDevice, endpoint?: LogitechKeyboardReceiverEndpoint) {
     this.device = device;
-    this.client = new LogitechKeyboardHidClient(device);
+    this.client = new LogitechKeyboardHidClient(device, endpoint);
   }
 
   get name(): string { return this.device.productName || "Logitech keyboard"; }
   static isSupported(device: HIDDevice): boolean { return LogitechKeyboardHidClient.isSupported(device); }
   open(): Promise<void> { return this.client.open(); }
-  close(): Promise<void> { return this.client.close(); }
+  close(): Promise<void> {
+    this.initialStatus = null;
+    return this.client.close();
+  }
+  watchBrightness(listener: (value: number) => void): () => void {
+    return this.client.watchBrightness(listener);
+  }
 
   async readIdentity(): Promise<KeyboardIdentityView> {
     const status = await this.client.readStatus();
@@ -63,8 +81,16 @@ export class LogitechKeyboardClient implements KeyboardClient {
     return this.readPolling();
   }
 
+  recoveredWorkspace(): Partial<KeyboardWorkspace> | null {
+    return this.onboard ? { logitechOnboard: this.onboard } : null;
+  }
+
   async command(command: KeyboardCommand): Promise<Partial<KeyboardWorkspace>> {
-    if (command.kind === "logitechRefresh" || command.kind === "refresh") {
+    if (command.kind === "logitechRefresh") {
+      this.initialStatus = null;
+      return { vendorStatus: await this.client.readStatus({ refreshFeatures: true }) };
+    }
+    if (command.kind === "refresh") {
       const status = this.initialStatus ?? await this.client.readStatus();
       this.initialStatus = null;
       return { vendorStatus: status };
@@ -72,9 +98,53 @@ export class LogitechKeyboardClient implements KeyboardClient {
     if (!command.kind.startsWith("logitech")) throw new Error("Unsupported Logitech keyboard command.");
     // The workspace command union narrows to LogitechKeyboardCommand after the brand guard.
     const action = command as LogitechKeyboardCommand;
-    const state = (this.initialStatus ?? await this.client.readStatus()).logitech;
+    if (action.kind === "logitechLiveZones") {
+      await this.client.updateZoneColors(action.colors, action.wake);
+      return {};
+    }
+    if (action.kind === "logitechOnboardRead") {
+      this.onboard = await this.client.readOnboardMemory();
+      return { logitechOnboard: this.onboard };
+    }
+    if (action.kind === "logitechOnboardAnimationSave") {
+      const current = this.onboard ?? await this.client.readOnboardMemory();
+      const animations = await this.client.saveOnboardAnimation(action.slot, action.expectedName, action.animation);
+      this.onboard = { ...current, animations };
+      return { logitechOnboard: this.onboard };
+    }
+    if (action.kind === "logitechOnboardSave" || action.kind === "logitechOnboardActivate" || action.kind === "logitechOnboardLeave") {
+      const current = this.onboard ?? await this.client.readOnboardMemory();
+      if (action.kind === "logitechOnboardSave") {
+        const saved = await this.client.saveOnboardProfile(action.slot, action.revision, action.changes);
+        this.onboard = { ...current, profiles: current.profiles.map(profile => profile.slot === saved.slot ? saved : profile) };
+        const verified = await this.client.readOnboardMemory();
+        this.onboard = verified;
+        if (verified.profiles.find(profile => profile.slot === saved.slot)?.revision !== saved.revision) {
+          throw new Error("The keyboard did not retain the saved profile.");
+        }
+        if (verified.enabled && verified.activeSlot === saved.slot) {
+          try {
+            const mode = await this.client.activateOnboardProfile(saved.slot);
+            this.onboard = { ...verified, ...mode };
+          } catch (error) {
+            throw new Error("The profile was saved to the keyboard. Activate the slot again to apply the changes.", { cause: error });
+          }
+        }
+      } else {
+        const mode = action.kind === "logitechOnboardActivate" ? await this.client.activateOnboardProfile(action.slot) : await this.client.leaveOnboardMemory();
+        this.onboard = { ...current, ...mode };
+      }
+      return { logitechOnboard: this.onboard };
+    }
+    const vendorStatus = this.initialStatus ?? await this.client.readStatus();
+    const state = vendorStatus.logitech;
     if (!state) throw new Error("The Logitech keyboard did not report its capabilities.");
     switch (action.kind) {
+      case "logitechGameModeKeys": {
+        const gameMode = await this.client.setGameModeDisabledKeys(action.disabled);
+        this.initialStatus = null;
+        return { vendorStatus: { ...vendorStatus, logitech: { ...state, gameMode } } };
+      }
       case "logitechPolling":
         if (state.pollingRateHz === null || !state.supportedPollingRates.includes(action.hz)) throw new Error("Polling rate is not available on this keyboard.");
         await this.client.setPollingRate(action.hz);
@@ -91,12 +161,34 @@ export class LogitechKeyboardClient implements KeyboardClient {
         if (state.analog?.keyPriority === null || state.analog?.keyPriority === undefined) throw new Error("Key priority is not available on this keyboard.");
         await this.client.setAnalogKeyPriority(action.enabled);
         break;
-      case "logitechRgbEffect":
-        if (!state.lighting?.rgbZones.length || !state.lighting.rgbZones.every(zone => zone.effects.some(effect => logitechRgbMode(effect.id) === action.mode))) {
-          throw new Error("The RGB effect is not advertised by every keyboard cluster.");
+      case "logitechRgbEffect": {
+        const clusters = state.lighting?.rgbZones.filter(zone => action.cluster === undefined || zone.index === action.cluster);
+        if (!clusters?.length || !clusters.every(zone => zone.effects.some(effect => logitechRgbMode(effect.id) === action.mode))) {
+          throw new Error("The RGB effect is not advertised by every selected keyboard cluster.");
         }
-        // HID++ 0x8071 has no active-effect read-back; do not synthesize a selected mode.
-        await this.client.setRgbEffect(action.mode);
+        if (action.target === "idle" && !state.lighting?.timers) throw new Error("The keyboard did not report inactivity settings.");
+        if (action.cluster === undefined && action.target === undefined && action.color === undefined && action.intensity === undefined && action.periodMs === undefined && action.direction === undefined) {
+          await this.client.setRgbEffect(action.mode);
+        } else {
+          await this.client.setRgbEffect(action.mode, action.color, action.periodMs, {
+            cluster: action.cluster, target: action.target,
+            ...(action.intensity === undefined ? {} : { intensity: action.intensity }),
+            ...(action.direction === undefined ? {} : { direction: action.direction }),
+          });
+        }
+        break;
+      }
+      case "logitechStartupLighting":
+        if (!state.lighting?.startup) throw new Error("The keyboard did not report two-color startup lighting.");
+        await this.client.setStartupLighting(action.settings);
+        break;
+      case "logitechZoneColors":
+        if (!state.lighting?.zones.length) throw new Error("Per-key lighting is not available on this keyboard.");
+        await this.client.setZoneColors(action.colors);
+        break;
+      case "logitechRgbTimers":
+        if (!state.lighting?.timers) throw new Error("The keyboard did not report inactivity settings.");
+        await this.client.setRgbTimers(action.timers);
         break;
       case "logitechSolidColor":
         if (!state.lighting?.zones.length) throw new Error("Per-key lighting is not available on this keyboard.");

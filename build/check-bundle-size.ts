@@ -86,9 +86,30 @@ export const BUDGET_BYTES: Record<string, number> = {
   // add 119,659 bytes of JS (4,571,082 -> 4,690,741 measured); CSS unchanged,
   // main grew 38,256 bytes to 1,683,408, below its cap. 4.8 MB leaves room for
   // one more protocol release.
+<<<<<<< HEAD
   // Redragon M913 macro library adds ~8 kB CSS on top; measured 196,211.
   ".css": 198_000,
   ".js": 4_800_000,
+=======
+  // G915 X LIGHTSYNC rows and palette measured 189,344 bytes of CSS.
+  // LIGHTSYNC zone editing, inactivity controls and their translations bring
+  // the integrated build with shared LIGHTSPEED support to 4,609,301 bytes.
+  // Host RGB power handling, startup colors and their controls bring that build to 4,622,972 bytes.
+  // Verified LIGHTSYNC mode changes, retries and the named G915 zones measured 4,626,450 bytes.
+  // LIGHTSYNC effect periods, ripple and translated LED labels measured 4,633,479 bytes with shared LIGHTSPEED.
+  // Wave directions, Aurora and the key trail brought the integrated bundle to 4,646,980 bytes.
+  // The lazy per-key effects panel, circular animation and translations measured 4,653,778 bytes.
+  // The G915 X TKL Game Mode editor, HID++ commands and translations add about 12 kB.
+  // The G915 X TKL onboard editor, filesystem and translations measure about 19 kB more.
+  // Onboard lighting targets, key assignments and animation editing measure 4,717,327 bytes in the integrated build.
+  // The G915 C547 wake and endpoint fixes bring the integrated bundle to 4,720,034 bytes.
+  // 2026-12-03: LunaFury receiver lighting, bottom-button and button polling
+  // cards (#1153) add 105 bytes of CSS (189,953 -> 190,058).
+  ".css": 192_000,
+  // 2026-12-03: shared LIGHTSPEED (#1651) plus the G915 X TKL editor (#1724)
+  // measured 4,805,489 bytes of JS together; main 1,726,831 bytes.
+  ".js": 4_900_000,
+>>>>>>> 59811274f69126a072922c9a74f7d518f3deb0a7
 };
 
 // main-*.js measured 1,511,619 bytes right after the split (posthog ~377 kB
@@ -102,7 +123,13 @@ export const BUDGET_BYTES: Record<string, number> = {
 // recorder, R1 SE button assignment and macro editor, their strings) grow main
 // by 45,521 bytes to 1,642,508, past 1.6 MB: the cards and strings load with
 // the main chunk. 1.7 MB until the panels move behind dynamic import().
-export const MAIN_CHUNK_BUDGET_BYTES = 1_700_000;
+// The G915 X TKL onboard entry points and English strings bring main to about 1,703,507 bytes.
+// The extended G915 X TKL onboard entry points and strings bring main to 1,707,098 bytes.
+// 2026-12-03: shared LIGHTSPEED receivers (#1651) discover each C547 pairing
+// slot at startup, so the slot devices and their retry live in main: measured
+// 1,700,309 bytes with protocol 0.64.0 and keyboard-protocol 1.9.0. 1.75 MB
+// also covers the G915 X TKL editor wiring (#1724): 1,710,641 bytes.
+export const MAIN_CHUNK_BUDGET_BYTES = 1_750_000;
 
 export const ASSETS = join("dist", "assets");
 

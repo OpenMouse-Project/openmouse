@@ -38,6 +38,7 @@ test("PRO X3 SUPERSTRIKE gets its own render, not the X2's", () => {
   assert.equal(deviceImage(null, "PRO X 3 Superstrike"), CDN + "logitech-pro-x3-superstrike.png");
   assert.equal(deviceImage(null, "PRO X 2 Superstrike"), CDN + "logitech-pro-x2-superstrike.png");
   assert.equal(deviceImage(null, "Attack Shark X3"), CDN + "attackshark-x3.png");
+  assert.equal(deviceImage(null, "Attack Shark RS3 Ultra"), CDN + "attackshark-rs3-ultra.png");
 });
 
 test("Razer Orochi V2 resolves by name", () => {
@@ -67,6 +68,15 @@ test("Pulsar 4K receiver artwork follows the reported mouse name", () => {
   assert.equal(deviceImage(null, "Pulsar 4K Wireless Receiver"), CDN + "pulsar-x2-v2.png");
   assert.equal(deviceImage(null, "Pulsar X2 V2"), CDN + "pulsar-x2-v2.png");
   assert.equal(deviceImage(null, "Pulsar X2 V2 Pro"), CDN + "pulsar-x2-v2.png");
+});
+
+test("Pulsar X2A resolves to its own render", () => {
+  assert.equal(deviceImage(null, "Pulsar X2A Wireless"), CDN + "pulsar-x2a.png");
+  assert.equal(deviceImage(null, "Pulsar X2A Mini Wireless"), CDN + "pulsar-x2a.png");
+});
+
+test("MCHOSE Mix 87 III resolves to its own keyboard render", () => {
+  assert.equal(deviceImage(null, "Mix 87 III", "keyboard"), CDN + "mchose-mix87-iii.png");
 });
 
 test("VXE R1 family resolves by name across every generation", () => {
@@ -107,6 +117,11 @@ test("Dareu A950 PRO Mg resolves by name", () => {
 test("Cooler Master MM711 resolves by name", () => {
   assert.equal(deviceImage(null, "Cooler Master MM711"), CDN + "coolermaster-mm711.png");
   assert.equal(deviceImage(null, "MM711"), CDN + "coolermaster-mm711.png");
+});
+
+test("Redragon M991 resolves by name to its checked-in render", () => {
+  assert.equal(deviceImage(null, "Redragon M991"), "/devices/redragon-m991.png");
+  assert.notEqual(deviceImage(null, "Redragon M719RGB-PRO"), "/devices/redragon-m991.png");
 });
 
 test("Delux M800 Mini and M800 family resolve by name", () => {
@@ -232,6 +247,8 @@ test("WLMouse Beast X / Beast Mini / Beast X Pro have no render and fall back to
 test("VGN Dragonfly F2 Master+, Lamzu Maya X, ATK F1 V2, Orbital and moddo resolve", () => {
   assert.equal(deviceImage(null, "Dragonfly F2 Master+"), CDN + "vgn-dragonfly-f2.png");
   assert.equal(deviceImage(null, "Lamzu Maya X"), CDN + "lamzu-maya-x.png");
+  assert.equal(deviceImage(null, "Lamzu Maya"), CDN + "lamzu-maya.png");
+  assert.equal(deviceImage(null, "Lamzu Atlantis"), CDN + "unknown-device.png");
   assert.equal(deviceImage(null, "ATK F1 V2 Ultra Max"), CDN + "atk-f1-v2-ultra-max.png");
   assert.equal(deviceImage(null, "Orbital Ghost"), CDN + "unknown-device.png");
   assert.equal(deviceImage(null, "moddoMOUSE"), CDN + "unknown-device.png");
@@ -400,4 +417,22 @@ test("Rival 650 diagram does not replace the generic product artwork", () => {
     assert.equal(deviceImage(device, "SteelSeries Rival 650 Wireless"), placeholderImage());
     assert.equal(isUnknownDevice(device, "SteelSeries Rival 650 Wireless"), true);
   }
+});
+
+test("the G915 X TKL has its own contained render, including behind a shared receiver", () => {
+  assert.equal(deviceImage(undefined, "G915 X LIGHTSPEED TKL", "keyboard"), "/devices/logitech-g915-x-tkl.png");
+  assert.notEqual(deviceImage(undefined, "G915 X LIGHTSPEED", "keyboard"), "/devices/logitech-g915-x-tkl.png");
+});
+
+test("AULA SC380 Pro resolves its own artwork by name", () => {
+  assert.equal(deviceImage(null, "AULA SC380 Pro"), CDN + "aula-sc380-pro.png");
+  assert.equal(deviceImage(null, "Aula SC380Pro"), CDN + "aula-sc380-pro.png");
+  assert.equal(isUnknownDevice(null, "AULA SC380"), true);
+});
+
+test("SteelSeries Aerox 3 Wireless resolves to its artwork", () => {
+  assert.equal(deviceImage(null, "SteelSeries Aerox 3 Wireless"), "/devices/steelseries-aerox-3-wireless.png");
+  assert.equal(deviceImage(null, "Aerox 3 Wireless (wired mode)"), "/devices/steelseries-aerox-3-wireless.png");
+  assert.equal(deviceImage(null, "Aerox 3 Wireless Gen 2"), "/devices/steelseries-aerox-3-wireless.png");
+  assert.equal(deviceImage(null, "Aerox 3 Wireless CS2 Dragon Lore Edition (wired mode)"), "/devices/steelseries-aerox-3-wireless.png");
 });

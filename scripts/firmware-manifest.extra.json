@@ -72,6 +72,72 @@
       "firmwareName": "Dongle USB",
       "latestVersion": "8.0.3",
       "releaseNotes": "Dongle USB 8.0.3 == xpanel 2.6.2 DONGLE_USB_LATEST. Check-only; see mouse entry."
+    },
+    {
+      "id": "8bitdo-retro-r8-mouse",
+      "brand": "8BitDo",
+      "nameMatch": [
+        "Retro R8"
+      ],
+      "firmwareName": "Mouse",
+      "latestVersion": "11.03",
+      "required": false,
+      "downloadUrl": "https://support.8bitdo.com/",
+      "releaseNotes": "Mouse 11.03 == latest non-beta R8 mouse firmware in the 8BitDo firmware API (firmware_type 84) on 2026-12-01. Check-only: update through 8BitDo Ultimate Software V2."
+    },
+    {
+      "id": "8bitdo-retro-r8-receiver",
+      "brand": "8BitDo",
+      "nameMatch": [
+        "Retro R8"
+      ],
+      "firmwareName": "Receiver",
+      "latestVersion": "10.14",
+      "required": false,
+      "downloadUrl": "https://support.8bitdo.com/",
+      "releaseNotes": "Receiver 10.14 == latest non-beta R8 2.4G receiver firmware in the 8BitDo firmware API (firmware_type 85) on 2026-12-01. Check-only; see mouse entry."
+    },
+    {
+      "id": "coolermaster-mm710",
+      "brand": "Cooler Master",
+      "nameMatch": [
+        "MM710"
+      ],
+      "interfaceIds": [
+        "2516_0100"
+      ],
+      "latestVersion": "1.05.00",
+      "required": false,
+      "downloadUrl": "https://masterplus.coolermaster.com/",
+      "releaseNotes": "Firmware 1.05.00 is the latest stable release for MM710 via MasterPlus+."
+    },
+    {
+      "id": "coolermaster-mm711",
+      "brand": "Cooler Master",
+      "nameMatch": [
+        "MM711"
+      ],
+      "interfaceIds": [
+        "2516_0101"
+      ],
+      "latestVersion": "1.05.00",
+      "required": false,
+      "downloadUrl": "https://masterplus.coolermaster.com/",
+      "releaseNotes": "Firmware 1.05.00 is the latest stable release for MM711 via MasterPlus+."
+    },
+    {
+      "id": "coolermaster-mm720",
+      "brand": "Cooler Master",
+      "nameMatch": [
+        "MM720"
+      ],
+      "interfaceIds": [
+        "2516_0104"
+      ],
+      "latestVersion": "1.04.00",
+      "required": false,
+      "downloadUrl": "https://masterplus.coolermaster.com/",
+      "releaseNotes": "Firmware 1.04.00 is the latest stable release for MM720 via MasterPlus+."
     }
   ]
 }
