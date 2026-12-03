@@ -3737,7 +3737,7 @@ export function ButtonMappingCard({ snapshot }: { snapshot: ControlSnapshot }): 
                   const applyM913 = (value: string): void => {
                     control.applyDeviceButtonMapping(button, value);
                     // Remapping to a non-macro action drops any library-macro assignment.
-                    if (value !== "Macro") {
+                    if (value !== "Macro" && !value.startsWith("redragon-macro:")) {
                       const current = loadRedragonMacroStore();
                       if (redragonAssignedMacroId(current, control.redragonMacroDeviceKey(), button) !== undefined) {
                         const assignments = { ...current.assignments };
