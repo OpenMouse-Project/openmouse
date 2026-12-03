@@ -423,3 +423,9 @@ test("the G915 X TKL has its own contained render, including behind a shared rec
   assert.equal(deviceImage(undefined, "G915 X LIGHTSPEED TKL", "keyboard"), "/devices/logitech-g915-x-tkl.png");
   assert.notEqual(deviceImage(undefined, "G915 X LIGHTSPEED", "keyboard"), "/devices/logitech-g915-x-tkl.png");
 });
+
+test("AULA SC380 Pro resolves its own artwork by name", () => {
+  assert.equal(deviceImage(null, "AULA SC380 Pro"), CDN + "aula-sc380-pro.png");
+  assert.equal(deviceImage(null, "Aula SC380Pro"), CDN + "aula-sc380-pro.png");
+  assert.equal(isUnknownDevice(null, "AULA SC380"), true);
+});
