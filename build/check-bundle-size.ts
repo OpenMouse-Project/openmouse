@@ -79,8 +79,15 @@ export const BUDGET_BYTES: Record<string, number> = {
   // 2026-11-26: LEOBOG GM3 and VXE R1 SE controls add 60,891 bytes of JS
   // (4,505,286 -> 4,566,177) and 23 bytes of CSS; main grew past its cap, see
   // MAIN_CHUNK_BUDGET_BYTES.
+  // 2026-12-03: @openmouse/protocol 0.62.0 -> 0.64.0 (Pulsar Nordic receivers,
+  // A4Tech family checks, 8BitDo receiver reads and the other drivers in these
+  // releases) and keyboard-protocol 1.8.0 -> 1.9.0 (MADLIONS MAD68 HE, MCHOSE
+  // Mix 87 III, G915 and G915 X TKL LIGHTSYNC, Game Mode and onboard profiles)
+  // add 119,659 bytes of JS (4,571,082 -> 4,690,741 measured); CSS unchanged,
+  // main grew 38,256 bytes to 1,683,408, below its cap. 4.8 MB leaves room for
+  // one more protocol release.
   ".css": 188_000,
-  ".js": 4_600_000,
+  ".js": 4_800_000,
 };
 
 // main-*.js measured 1,511,619 bytes right after the split (posthog ~377 kB
