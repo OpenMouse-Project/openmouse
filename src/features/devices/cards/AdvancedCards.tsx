@@ -3787,11 +3787,6 @@ export function ButtonMappingCard({ snapshot }: { snapshot: ControlSnapshot }): 
                           const macroValue = assignedMacroId ?? "";
                           const assignMacro = (value: string): void => {
                             const current = loadRedragonMacroStore();
-                            if (value === "Macro") {
-                              applyM913("Macro");
-                              saveRedragonMacroStore({ ...current, assignments: { ...current.assignments, [button]: "Macro" } });
-                              return;
-                            }
                             const macro = current.macros.find((entry) => entry.id === value);
                             if (!macro) return;
                             if (toHardwareEvents(macro.events).length > REDRAGON_MACRO_MAX_EVENTS) return;
