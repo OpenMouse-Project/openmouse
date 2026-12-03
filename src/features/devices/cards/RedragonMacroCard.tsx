@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import * as control from "../../../device/controller";
+import { dropPendingChange } from "../../../device/pending-changes";
 import {
   REDRAGON_KEY_NAMES,
   REDRAGON_MACRO_MAX_EVENTS,
@@ -264,6 +265,8 @@ export function RedragonMacroCard({ snapshot }: { snapshot: ControlSnapshot }): 
     const device = control.redragonMacroDeviceKey();
     const prefix = `${device ?? "unknown"}::`;
     const assignedKeys = Object.keys(assignments).filter((key) => key.startsWith(prefix) && assignments[key] === id);
+    // Also drop any still-pending first-time assignment to this macro.
+    const pendingMacroKeys = snapshot.pending.keys.filter((k) => k.startsWith("redragon-macro-"));
 
     const commit = (): void => {
       persist({ macros, assignments: { ...assignments } });
@@ -279,6 +282,9 @@ export function RedragonMacroCard({ snapshot }: { snapshot: ControlSnapshot }): 
 
     // Clear assignments from the app library only after hardware clears commit;
     // on Discard nothing has been persisted and the mouse keeps the macro.
+    for (const k of pendingMacroKeys) { dropPendingChange(k);
+      // a pending assignment to this deleted macro must not be applied
+    }
     let remaining = assignedKeys.length;
     for (const key of assignedKeys) {
       const button = key.slice(prefix.length);
