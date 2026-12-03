@@ -12,7 +12,7 @@ function harness() {
   const exports: any = {};
   const mocks = new Map();
   const source = readFileSync(new URL("./controller.ts", import.meta.url), "utf8").replaceAll("import.meta.env", "({ DEV: false })") + `
-export function testSelect(client) { clearActiveClients(); clearPendingChanges(); active = client; activeDevice = client.device; latestDeviceStatus = { name: "Fixed stages", dpi: 800, dpiStages: [400, 800, 1600], pollingRateHz: 1000, ui: { dpiStageEditor: { maxStages: 3 } } }; dpiOptions = [400, 800, 1200, 1600, 3200]; }
+export function testSelect(client, status, options) { clearActiveClients(); clearPendingChanges(); active = client; activeDevice = client.device; latestDeviceStatus = status ?? { name: "Fixed stages", dpi: 800, dpiStages: [400, 800, 1600], pollingRateHz: 1000, ui: { dpiStageEditor: { maxStages: 3 } } }; dpiOptions = options ?? [400, 800, 1200, 1600, 3200]; }
 `;
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const localStorage = { getItem: () => null };
@@ -41,4 +41,24 @@ test("a mouse that can rewrite a stage still gets the write", () => {
   control.testSelect({ device: {}, async setDpiStageValue() {} });
   control.applyDpiStageValue(1, 1200);
   assert.deepEqual(pending.pendingChanges().map((change) => change.key), ["dpi-stage-1"]);
+});
+
+test("DPI values use the range of the pending active stage", () => {
+  const control = harness();
+  control.testSelect({ device: {}, async setDpi() {}, async setActiveDpiStage() {} }, {
+    name: "AULA SC590 Pro",
+    dpi: 800,
+    dpiStages: [800, 1600, 2400, 3200, 4000, 8000],
+    activeDpiStage: 0,
+    pollingRateHz: 1000,
+    ui: { dpiStageEditor: {
+      maxStages: 6, minDpi: 100, maxDpi: 12000, stepDpi: 100,
+      stageLimits: { 5: { minDpi: 200, maxDpi: 20000, stepDpi: 200 } },
+    } },
+  }, [800, 8100, 20000]);
+  assert.equal(control.applyDpiValue(20000), false);
+  control.applyActiveDpiStage(5);
+  assert.equal(control.applyDpiValue(8100), false);
+  assert.equal(control.applyDpiValue(20000), true);
+  assert.deepEqual(pending.pendingChanges().map((change) => change.key), ["dpi-active-stage", "dpi"]);
 });
