@@ -98,7 +98,9 @@ export const BUDGET_BYTES: Record<string, number> = {
   // The G915 X TKL onboard editor, filesystem and translations measure about 19 kB more.
   // Onboard lighting targets, key assignments and animation editing measure 4,717,327 bytes in the integrated build.
   // The G915 C547 wake and endpoint fixes bring the integrated bundle to 4,720,034 bytes.
-  ".css": 190_000,
+  // 2026-12-03: LunaFury receiver lighting, bottom-button and button polling
+  // cards (#1153) add 105 bytes of CSS (189,953 -> 190,058).
+  ".css": 192_000,
   // 2026-12-03: shared LIGHTSPEED (#1651) plus the G915 X TKL editor (#1724)
   // measured 4,805,489 bytes of JS together; main 1,726,831 bytes.
   ".js": 4_900_000,
