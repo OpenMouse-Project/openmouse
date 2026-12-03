@@ -3758,7 +3758,6 @@ export function ButtonMappingCard({ snapshot }: { snapshot: ControlSnapshot }): 
                           setM913Categories(previous => ({ ...previous, [button]: next }));
                           if (next === "default") applyM913(m913DefaultAction(index));
                           if (next === "disabled") applyM913("Disabled");
-                          if (next === "macro") applyM913("Macro");
                         }}
                       >
                         <option value="default">{t(locale, "map.actionDefault")}</option>
