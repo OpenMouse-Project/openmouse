@@ -194,11 +194,25 @@ is in place (keyed on reported names like "Delux M800 Mini", "Delux M800 Pro",
 product portal (`deluxworld.com`, `/uploads/admin/image/20251226/M800mini黑.png`),
 centered on a transparent 700×700 canvas.
 
+`redragon-m991.png` is the top-down render of the original 2.4 GHz Redragon
+M991 (2022 listing, `25a7:fa07`), from Redragon's own Shopify product gallery
+(`cdn.shopify.com/s/files/1/0012/4957/4961/products/WirelessGamingMouse_2.png`,
+already transparent). Trimmed and centered at 644 px tall on a transparent
+700×700 canvas to match the other mice. It is committed at
+`public/devices/redragon-m991.png` and served through `LOCAL_OVERRIDES` until a
+maintainer uploads it to the bucket. Vendor product art: confirm redistribution
+terms before including it in a public release package.
+
 `attackshark-r5-ultra.png` is the top-down render of the Attack Shark R5 Ultra
 extracted from Attack Shark's official product gallery
 (`cdn.shopify.com/s/files/1/0823/5050/6282/files/R5ULTRA_C06_3.png`), keyed
 out of its white backdrop and downscaled. Confirm redistribution terms before
 including it in a public release package.
+
+`attackshark-rs3-ultra.png` is reserved for the Attack Shark RS3 Ultra name
+fallback. The mapping is in place, but the image must be supplied and uploaded
+to the `openmouse-devices` bucket by a maintainer after its redistribution
+rights are confirmed; until then the panel falls back to the placeholder.
 
 `razer-viper.webp` was supplied from a Best Buy shopping page for the device. Confirm redistribution
 terms before including it in a public release package.
@@ -211,6 +225,15 @@ including it in a public release package.
 render for the X2 v2 [Red Edition] Gaming Mouse (top-down view of the Medium
 shell), cropped to the mouse, resized, and centered on a transparent canvas.
 Confirm redistribution terms before including it in a public release package.
+
+`pulsar-x2a.png` is the top-down X2A render from Pulsar Gaming Gears' Shopify
+product gallery
+(`cdn.shopify.com/s/files/1/0455/0914/8840/products/X2AgamingMouse_top-234273.png`),
+cropped to the mouse and centered on an 800×800 transparent canvas to match
+`pulsar-x2-v2.png`. **Needs a maintainer upload** — the name mapping in
+`src/shared/device-images.ts` is in place, so the panel falls back to its
+placeholder until the file is in the bucket. Confirm redistribution terms
+before including it in a public release package.
 
 `mchose-mix87-iii.png` is the white colourway from MCHOSE's official Shopify
 product gallery
