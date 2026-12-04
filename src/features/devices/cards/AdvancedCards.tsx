@@ -1628,14 +1628,19 @@ export function RazerButtonCard({ snapshot }: { snapshot: ControlSnapshot }): Re
   if (!mappings) return null;
   const busy = snapshot.settingInProgress;
   const rows: Array<{ key: string; name: string; current: string; options: readonly string[]; locked: boolean }> = [];
-  for (const con of RAZER_BUTTON_CONTROLS) {
+  // The bottom button is a fifth control on models whose firmware stores a
+  // plain action there rather than the sensitivity toggle; a model that does
+  // not answer for it simply contributes no row.
+  const order: RazerButtonControl[] = [...RAZER_BUTTON_CONTROLS, "dpiButton"];
+  const options = (snapshot.status?.razerButtonOptions ?? RAZER_BUTTON_MAPPINGS) as readonly string[];
+  for (const con of order) {
     const current = mappings[con];
     if (!current) continue;
     rows.push({
       key: `razer-button-${con}`,
       name: RAZER_BUTTON_CONTROL_LABEL[con],
       current,
-      options: RAZER_BUTTON_MAPPINGS,
+      options,
       // Left Click is fixed on the Standard layer — Synapse enforces the same
       // restriction, and the driver throws rather than send it.
       locked: con === RAZER_LOCKED_BUTTON_CONTROL,
