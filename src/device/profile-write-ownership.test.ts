@@ -5,6 +5,7 @@ import vm from "node:vm";
 import ts from "typescript";
 import * as pending from "./pending-changes.ts";
 import * as snapshots from "./game-profile-snapshot.ts";
+import * as traits from "./traits.ts";
 
 function controllerHarness() {
   pending.clearPendingChanges();
@@ -15,12 +16,14 @@ function controllerHarness() {
 export function testSelect(client) { clearActiveClients(); clearPendingChanges(); active = client; activeDevice = client.device; latestDeviceStatus = { name: "Same model", dpi: 800, pollingRateHz: 1000, supportedPollingRates: [500,1000] }; dpiOptions = [800,1200,1600,3200]; }
 export function testDisconnect() { clearActiveClients(); clearPendingChanges(); activeDevice = null; latestDeviceStatus = null; }
 export function testReading(value) { refreshInProgress = value; }
+export function testReport(patch) { latestDeviceStatus = { ...latestDeviceStatus, ...patch }; }
 `;
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const localStorage = { getItem: () => null };
   const context = { exports, structuredClone, __BUILD_CHANNEL__: "stable", __BUILD_ID__: "test", __APP_VERSION__: "test", localStorage, window: { localStorage, setTimeout: (callback: () => void) => { timers.push(callback); return 1; }, clearTimeout() {} }, setTimeout, clearTimeout, console, require: (name: string) => {
     if (name.endsWith("pending-changes")) return pending;
     if (name.endsWith("game-profile-snapshot")) return snapshots;
+    if (name.endsWith("/traits")) return traits;
     if (name.endsWith("interface-preferences")) return { loadInterfacePreferences: () => ({ locale: "en", reducedMotion: false }) };
     if (name.endsWith("i18n/index")) return { t: (_locale: string, key: string) => key, tp: (_locale: string, key: string) => key };
     if (!mocks.has(name)) mocks.set(name, new Proxy({}, { get: (target: any, key) => target[key] ??= function () {} }));
@@ -72,6 +75,41 @@ test("hardware test restores a target accepted before its acknowledgment failed"
   assert.deepEqual(writes, [1600, 800]);
   assert.deepEqual(pending.pendingChanges(), []);
 });
+
+test("hardware test skips unverified defaults even when the settings panel is ready", async () => {
+  const h = controllerHarness();
+  h.control.testReport({ ui: { settingsReady: true, valuesVerified: false } });
+  const result = await h.control.flashHardwareTestSetting(h.control.getGameProfileOwner(), {
+    currentRaw: 800,
+    targetRaw: 1600,
+    stageTarget: () => assert.fail("the settings are unverified"),
+    stageRestore: () => assert.fail("nothing was written"),
+    read: (status: { dpi: number } | null) => status?.dpi,
+  });
+  assert.equal(result, "changed");
+  assert.deepEqual(pending.pendingChanges(), []);
+});
+
+for (const waitingFor of ["a refresh", "the flash pause"]) {
+  test(`hardware test skips its write when the device baseline changes during ${waitingFor}`, async () => {
+    const h = controllerHarness();
+    Object.assign(h.a, { setDpi: async () => assert.fail("the original DPI changed") });
+    h.control.testReading(waitingFor === "a refresh");
+    const running = h.control.flashHardwareTestSetting(h.control.getGameProfileOwner(), {
+      currentRaw: 800,
+      targetRaw: 1600,
+      stageTarget: () => h.control.applyDpiValue(1600),
+      stageRestore: () => assert.fail("nothing was written"),
+      read: (status: { dpi: number } | null) => status?.dpi,
+    });
+    assert.equal(pending.pendingChangeCount(), 1);
+    h.control.testReport({ dpi: 1200 });
+    h.control.testReading(false);
+    await h.drain();
+    assert.equal(await running, "changed");
+    assert.deepEqual(pending.pendingChanges(), []);
+  });
+}
 
 test("hardware test leaves another connection's staged settings alone when restoration becomes stale", async () => {
   const h = controllerHarness();

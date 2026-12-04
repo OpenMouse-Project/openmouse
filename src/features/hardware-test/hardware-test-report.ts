@@ -1,4 +1,5 @@
 import type { ControlSnapshot } from "../../device/types";
+import { verifiedDeviceSettings } from "../../device/traits.ts";
 import { formatHz } from "./polling-stats.ts";
 import type { SupportedDevicesCrosscheck } from "./supported-devices-crosscheck.ts";
 
@@ -95,7 +96,7 @@ export function deviceInfoFromSnapshot(snapshot: ControlSnapshot): HardwareDevic
   // driver whose settings read failed (settingsReady: false) or that has no
   // read-back (valuesVerified: false) still fills them with defaults, so drop
   // them here and the read-back checks fail instead of passing on those.
-  const settings = (status?.ui?.valuesVerified ?? status?.ui?.settingsReady !== false) ? status : null;
+  const settings = verifiedDeviceSettings(status);
   return {
     present: status !== null,
     brand: status?.brand ?? null,

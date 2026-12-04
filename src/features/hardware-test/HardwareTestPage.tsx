@@ -4,6 +4,7 @@ import type { MouseStatus } from "@openmouse/protocol/drivers/mouse-types";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import * as control from "../../device/controller";
 import type { ControlSnapshot } from "../../device/types";
+import { verifiedDeviceSettings } from "../../device/traits";
 import { t, tp } from "../../i18n/index";
 import { computeResults, formatHz, rollingLiveHz } from "./polling-stats";
 import { brandChecks } from "./hardware-brand-checks";
@@ -300,9 +301,10 @@ export function HardwareTestPage({ snapshot }: { snapshot: ControlSnapshot }): R
             flashResult = flashWriteResult({ skipped: true, skippedReason: "you have staged, unapplied changes — apply or revert them first." });
           } else {
             const legs: FlashSettingRoundTrip[] = [];
+            const settings = verifiedDeviceSettings(liveStatus);
 
             // Setting 1: DPI — round-trip (write → read-back → restore).
-            const dpiCurrent = liveStatus.dpi;
+            const dpiCurrent = settings?.dpi ?? null;
             if (!isFlashBaseline(dpiCurrent)) {
               legs.push({ setting: "DPI", current: "—", target: "—", status: "skip", detail: "no DPI value is reported on this device." });
             } else {
@@ -324,7 +326,7 @@ export function HardwareTestPage({ snapshot }: { snapshot: ControlSnapshot }): R
             }
 
             // Setting 2: Polling rate — round-trip.
-            const rateCurrent = liveStatus.pollingRateHz;
+            const rateCurrent = settings?.pollingRateHz ?? null;
             if (!isFlashBaseline(rateCurrent)) {
               legs.push({ setting: "Poll rate", current: "—", target: "—", status: "skip", detail: "no polling rate is reported on this device." });
             } else {
@@ -346,7 +348,7 @@ export function HardwareTestPage({ snapshot }: { snapshot: ControlSnapshot }): R
             }
 
             // Setting 3: Lift-off distance — round-trip.
-            const lodCurrent = liveStatus.liftOffDistance;
+            const lodCurrent = settings?.liftOffDistance ?? null;
             if (lodCurrent === null) {
               legs.push({ setting: "Lift-off", current: "—", target: "—", status: "skip", detail: "no lift-off distance is reported on this device." });
             } else {

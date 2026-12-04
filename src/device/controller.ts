@@ -174,7 +174,7 @@ import { VENDOR_ID } from "@openmouse/protocol/drivers/vendors";
 import { RAZER_PRODUCTS } from "@openmouse/protocol/razer-devices";
 import { parsePreviewMode, previewsEnabled, type FixturePreviewMode, type KeyboardPreviewMode, type PreviewMode } from "./preview/preview-modes";
 import { sleepLabel } from "./options";
-import { traitsFor } from "./traits";
+import { traitsFor, verifiedDeviceSettings } from "./traits";
 import type { SlxStatus } from "./finalmouse-slx.ts";
 import type {
   AnalogTuning,
@@ -2879,14 +2879,29 @@ export async function flashHardwareTestSetting(owner: GameProfileOwner | null, l
   stageRestore: () => void;
   read: (status: MouseStatus | null) => unknown;
 }): Promise<"changed" | "rejected" | "writeUnconfirmed" | "restoreUnconfirmed" | "readbackMismatch" | "restored"> {
+  const readVerified = (): unknown => leg.read(verifiedDeviceSettings(latestDeviceStatus));
+  const baselineMatches = (): boolean => {
+    const status = verifiedDeviceSettings(latestDeviceStatus);
+    return status !== null && status.ui?.settingsReady !== false && leg.read(status) === leg.currentRaw;
+  };
   if (!isGameProfileOwner(owner) || settingInProgress || gameProfileDraft || hasPendingChanges()
-    || latestDeviceStatus?.ui?.settingsReady === false || leg.read(latestDeviceStatus) !== leg.currentRaw) return "changed";
+    || !baselineMatches()) return "changed";
   leg.stageTarget();
   const [temporary] = pendingChanges();
   if (!temporary) return "rejected";
 
-  const written = await flashPendingChanges().catch(() => "failed" as const);
-  const targetRead = leg.read(latestDeviceStatus) === leg.targetRaw;
+  let targetDispatched = false;
+  const written = await flashStagedChanges(() => {
+    targetDispatched = baselineMatches();
+    return targetDispatched;
+  }).catch(() => "failed" as const);
+  if (!targetDispatched) {
+    if (isGameProfileOwner(owner) && pendingChanges().includes(temporary)) dropPendingChange(temporary.key);
+    if (written === "failed") return "writeUnconfirmed";
+    if (isGameProfileOwner(owner)) setReadStatus(st("hw.testSettingsChanged"));
+    return "changed";
+  }
+  const targetRead = readVerified() === leg.targetRaw;
   if (!isGameProfileOwner(owner) || settingInProgress) return "restoreUnconfirmed";
   // The failed target may still be staged. Replace only this test's own edit.
   const staged = pendingChanges();
@@ -2901,7 +2916,7 @@ export async function flashHardwareTestSetting(owner: GameProfileOwner | null, l
     return "restoreUnconfirmed";
   }
   const restored = await flashPendingChanges().catch(() => "failed" as const);
-  if (restored !== "written" || !isGameProfileOwner(owner) || leg.read(latestDeviceStatus) !== leg.currentRaw) {
+  if (restored !== "written" || !isGameProfileOwner(owner) || readVerified() !== leg.currentRaw) {
     return "restoreUnconfirmed";
   }
   if (written !== "written") return "writeUnconfirmed";
@@ -2909,7 +2924,7 @@ export async function flashHardwareTestSetting(owner: GameProfileOwner | null, l
 }
 
 /** Writes every staged change. "Apply now" calls it directly to write a game profile draft. */
-async function flashStagedChanges(): Promise<FlashResult> {
+async function flashStagedChanges(canWrite?: () => boolean): Promise<FlashResult> {
   const owner = getGameProfileOwner();
   if (!owner) return "stale";
   const batches = pendingChangeBatches();
@@ -2923,6 +2938,7 @@ async function flashStagedChanges(): Promise<FlashResult> {
   pendingBusy = true;
   emit();
   let written = 0;
+  let skipped = false;
   let failure: string | null = null;
   // HID++ replies are matched by feature and function only, so a profile read
   // still running in the background would take the write's sector reads and
@@ -2954,6 +2970,10 @@ async function flashStagedChanges(): Promise<FlashResult> {
         for (const change of group) recordDiagnosticCommand(change.command);
       });
       if (!isGameProfileOwner(owner)) break;
+      if (canWrite?.() === false) {
+        skipped = true;
+        break;
+      }
       await writer.apply();
       if (!isGameProfileOwner(owner)) break;
       batch(() => {
@@ -2965,8 +2985,8 @@ async function flashStagedChanges(): Promise<FlashResult> {
     recordDiagnosticError(error, st("ctl.unableFlash"));
     failure = error instanceof Error ? error.message : "Unable to flash the staged changes.";
   }
-  await flashPause(FLASH_SETTLE_MS);
-  const client = isGameProfileOwner(owner) ? activeSettingsClient() : null;
+  if (written || !skipped) await flashPause(FLASH_SETTLE_MS);
+  const client = !skipped && isGameProfileOwner(owner) ? activeSettingsClient() : null;
   const status = client ? await statusAfterWrite(client).catch(() => null) : null;
   if (status && isGameProfileOwner(owner)) applyStatus(status);
   endDeviceWrite();
@@ -2981,6 +3001,11 @@ async function flashStagedChanges(): Promise<FlashResult> {
     setReadStatus(failure);
     pushToast("error", st("ctl.flashFailed"), failure);
     return written > 0 ? "partial" : "failed";
+  }
+  if (skipped) {
+    flashQueued = false;
+    pendingStatusText = null;
+    return "unchanged";
   }
   if (flashQueued) {
     flashQueued = false;
