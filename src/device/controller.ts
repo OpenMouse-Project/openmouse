@@ -6990,7 +6990,9 @@ export function applyLowPowerThreshold(percent: number): void {
  * Buttons card rendered from `razerButtonMappings` while every dropdown in it
  * staged nothing — the row looked editable and did nothing.
  */
-type ButtonMappingClient = Pick<RazerHidClient, "setButtonMapping">;
+type ButtonMappingClient = {
+  setButtonMapping(control: RazerButtonControl, mapping: RazerButtonMapping, layer?: number): Promise<RazerButtonMapping>;
+};
 type ToggleControlClient = Pick<RazerHidClient, "setToggleControl">;
 
 function razerClientWith(method: string): Record<string, unknown> | null {
@@ -7010,7 +7012,7 @@ function razerToggleClient(): ToggleControlClient | null {
 
 /** The Viper Mini's client carries the keyboard-mapping write; others do not. */
 type KeyboardMappingClient = {
-  setKeyboardMapping(control: RazerButtonControl, key: RazerKeyAction): Promise<string>;
+  setKeyboardMapping(control: RazerButtonControl, key: RazerKeyAction, layer?: number): Promise<string>;
 };
 
 function razerKeyClient(): KeyboardMappingClient | null {
@@ -7022,20 +7024,27 @@ export function supportsRazerKeyMapping(): boolean {
   return razerKeyClient() !== null;
 }
 
-export function applyRazerButtonMapping(control: RazerButtonControl, mapping: RazerButtonMapping): void {
+export function applyRazerButtonMapping(
+  control: RazerButtonControl,
+  mapping: RazerButtonMapping,
+  layer: number = 0,
+): void {
   if (!razerButtonClient()) return;
+  const base = C().RAZER_BUTTON_CONTROL_LABEL[control];
+  const name = layer === 1 ? `${base} (Hypershift)` : base;
   stageChange({
-    key: `razer-button-${control}`,
-    label: `${C().RAZER_BUTTON_CONTROL_LABEL[control]} → ${mapping}`,
-    command: `Change ${C().RAZER_BUTTON_CONTROL_LABEL[control]} mapping`,
-    progress: `Changing ${C().RAZER_BUTTON_CONTROL_LABEL[control]} mapping…`,
+    key: `razer-button-${control}${layer === 1 ? "-hypershift" : ""}`,
+    label: `${name} → ${mapping}`,
+    command: `Change ${name} mapping`,
+    progress: `Changing ${name} mapping…`,
     preview: (status) => {
-      if (status.razerButtonMappings) status.razerButtonMappings[control] = mapping;
+      const map = layer === 1 ? status.razerHypershiftMappings : status.razerButtonMappings;
+      if (map) map[control] = mapping;
     },
     apply: async () => {
       const client = razerButtonClient();
       if (!client) throw new Error(st("ctl.gone"));
-      await client.setButtonMapping(control, mapping);
+      await client.setButtonMapping(control, mapping, layer);
     },
   });
 }
@@ -7045,22 +7054,28 @@ export function applyRazerButtonMapping(control: RazerButtonControl, mapping: Ra
  * been checked for the encoding get here: the Viper Mini stores
  * `02 02 <mods> <usage>` and physically sends it, confirmed with `wev`.
  */
-export function applyRazerKeyMapping(control: RazerButtonControl, key: RazerKeyAction): void {
+export function applyRazerKeyMapping(
+  control: RazerButtonControl,
+  key: RazerKeyAction,
+  layer: number = 0,
+): void {
   if (!razerKeyClient()) return;
-  const name = C().RAZER_BUTTON_CONTROL_LABEL[control];
+  const base = C().RAZER_BUTTON_CONTROL_LABEL[control];
+  const name = layer === 1 ? `${base} (Hypershift)` : base;
   const label = C().razerKeyLabel(key);
   stageChange({
-    key: `razer-button-${control}`,
+    key: `razer-button-${control}${layer === 1 ? "-hypershift" : ""}`,
     label: `${name} → ${label}`,
     command: `Change ${name} mapping`,
     progress: `Changing ${name} mapping…`,
     preview: (status) => {
-      if (status.razerButtonMappings) status.razerButtonMappings[control] = label;
+      const map = layer === 1 ? status.razerHypershiftMappings : status.razerButtonMappings;
+      if (map) map[control] = label;
     },
     apply: async () => {
       const client = razerKeyClient();
       if (!client) throw new Error(st("ctl.gone"));
-      await client.setKeyboardMapping(control, key);
+      await client.setKeyboardMapping(control, key, layer);
     },
   });
 }
