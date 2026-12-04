@@ -203,6 +203,20 @@ already transparent). Trimmed and centered at 644 px tall on a transparent
 maintainer uploads it to the bucket. Vendor product art: confirm redistribution
 terms before including it in a public release package.
 
+`scyrox-v6.png`, `scyrox-v8.png` and `scyrox-v8s.png` are the top-down renders
+from Scyrox's official product galleries
+([V6](https://scyrox.com/products/scyrox-v6), black;
+[V8](https://scyrox.com/products/scyrox-v8), black;
+[V8S](https://scyrox.com/products/scyrox-v8s), pink). The V6 and V8S renders
+had their white backdrop keyed out (the V8 render is already transparent).
+Each is trimmed and centered at 644 px tall on a transparent 700×700 canvas to
+match the other mice. They are matched by the name the driver reads from the
+mouse ("Scyrox V6", "Scyrox V8", "Scyrox V8S"), since the V6 shares the V8's
+product ids. Committed under `public/devices/` and served through
+`LOCAL_OVERRIDES` until a maintainer uploads them to the bucket. Vendor product
+art: confirm redistribution terms before including it in a public release
+package. An earlier mapping-only attempt was #1451.
+
 `attackshark-r5-ultra.png` is the top-down render of the Attack Shark R5 Ultra
 extracted from Attack Shark's official product gallery
 (`cdn.shopify.com/s/files/1/0823/5050/6282/files/R5ULTRA_C06_3.png`), keyed
