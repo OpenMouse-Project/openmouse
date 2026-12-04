@@ -639,6 +639,7 @@ export const vi: Record<I18nKey, string> = {
   "adv.razerLayer": "Lớp nút",
   "adv.razerLayerStandard": "Thường",
   "adv.razerLayerHypershift": "Hypershift",
+  "adv.razerLayerUnknown": "Chưa đọc",
   "adv.keyboardShortcut": "Phím tắt…",
   "adv.pressKey": "Nhấn một phím, Esc để huỷ",
   "adv.multiclick": "Bộ lọc multiclick",

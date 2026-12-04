@@ -689,6 +689,7 @@ export const zh: Record<I18nKey, string> = {
   "adv.razerLayer": "按键层",
   "adv.razerLayerStandard": "标准",
   "adv.razerLayerHypershift": "Hypershift",
+  "adv.razerLayerUnknown": "未读取",
   "adv.keyboardShortcut": "键盘快捷键…",
   "adv.pressKey": "按下按键，按 Esc 取消",
   "adv.multiclick": "多击滤波器",

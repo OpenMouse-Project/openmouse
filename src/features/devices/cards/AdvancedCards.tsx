@@ -1595,7 +1595,11 @@ const RAZER_KEY_OPTION = "__razer_key__";
 export function RazerButtonCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNode {
   const locale = snapshot.preferences.locale;
   const standard = snapshot.status?.razerButtonMappings;
+  // Written values only: this firmware answers a class `0x02` read with
+  // whichever layer was written last, so a "read" of Hypershift is the Standard
+  // value and must not be shown as if it were the layer's contents.
   const hypershift = snapshot.status?.razerHypershiftMappings;
+  const layerWritable = snapshot.status?.razerHypershiftWritable === true;
   // Only the models whose firmware was checked for the key encoding offer it —
   // the Viper Mini stores `02 02 <mods> <usage>` where the older clients have
   // no keyboard write at all.
@@ -1632,9 +1636,7 @@ export function RazerButtonCard({ snapshot }: { snapshot: ControlSnapshot }): Re
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [capturing]);
   if (!standard) return null;
-  // Falling back to the Standard layer keeps the card usable on a model whose
-  // firmware does not answer for Hypershift at all.
-  const mappings = (layer === 1 ? hypershift : standard) ?? standard;
+  const mappings = layer === 1 ? (hypershift ?? {}) : standard;
   const busy = snapshot.settingInProgress;
   const rows: Array<{ key: string; name: string; current: string; options: readonly string[]; locked: boolean }> = [];
   // The wheel press and the bottom button are model-specific: only a model
@@ -1643,18 +1645,20 @@ export function RazerButtonCard({ snapshot }: { snapshot: ControlSnapshot }): Re
   const options = (snapshot.status?.razerButtonOptions ?? RAZER_BUTTON_MAPPINGS) as readonly string[];
   for (const con of order) {
     const current = mappings[con];
-    if (!current) continue;
+    // On Hypershift a control nobody has written to yet is unknown, not absent:
+    // keep the row so it can be set, and show it as unread.
+    if (!current && layer === 0) continue;
     rows.push({
       key: `razer-button-${con}`,
       name: RAZER_BUTTON_CONTROL_LABEL[con],
-      current,
+      current: current ?? "",
       options,
       // Left Click is fixed on the Standard layer — Synapse enforces the same
       // restriction, and the driver throws rather than send it.
       locked: con === RAZER_LOCKED_BUTTON_CONTROL,
     });
   }
-  for (const con of RAZER_TOGGLE_CONTROLS) {
+  for (const con of layer === 1 ? [] : RAZER_TOGGLE_CONTROLS) {
     const current = mappings[con];
     if (!current) continue;
     const info = RAZER_TOGGLE_CONTROL_INFO[con];
@@ -1680,7 +1684,7 @@ export function RazerButtonCard({ snapshot }: { snapshot: ControlSnapshot }): Re
       <div className="setting-heading compact">
         <div><h2>{t(locale, "adv.mapping")}</h2></div>
       </div>
-      {hypershift ? (
+      {layerWritable ? (
         <Segmented
           id="razer-button-layer"
           ariaLabel={t(locale, "adv.razerLayer")}
@@ -1695,7 +1699,7 @@ export function RazerButtonCard({ snapshot }: { snapshot: ControlSnapshot }): Re
       <div className="button-remap-list">
         {rows.map((row) => {
           const staged = snapshot.pending.keys.includes(row.key);
-          const known = row.options.includes(row.current);
+          const known = row.current !== "" && row.options.includes(row.current);
           const rowControl = row.key.startsWith("razer-button-")
             ? row.key.slice("razer-button-".length) as RazerButtonControl
             : null;
@@ -1736,13 +1740,15 @@ export function RazerButtonCard({ snapshot }: { snapshot: ControlSnapshot }): Re
                   id={row.key}
                   ariaLabel={displayText(locale, row.name)}
                   options={[
-                    ...(known ? [] : [{ value: row.current, label: row.current, disabled: true }]),
+                    ...(known
+                      ? []
+                      : [{ value: row.current, label: row.current || t(locale, "adv.razerLayerUnknown"), disabled: true }]),
                     ...row.options.map((option) => ({ value: option, label: option })),
                     ...(keyCapable && rowControl
                       ? [{ value: RAZER_KEY_OPTION, label: t(locale, "adv.keyboardShortcut") }]
                       : []),
                   ]}
-                  value={row.current}
+                  value={row.current || null}
                   disabled={busy}
                   onChange={applyRazerRow}
                 />

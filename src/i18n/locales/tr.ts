@@ -677,6 +677,7 @@ export const tr: Record<I18nKey, string> = {
   "adv.razerLayer": "Düğme katmanı",
   "adv.razerLayerStandard": "Normal",
   "adv.razerLayerHypershift": "Hypershift",
+  "adv.razerLayerUnknown": "Okunmadı",
   "adv.keyboardShortcut": "Klavye kısayolu…",
   "adv.pressKey": "Bir tuşa basın, iptal için Esc",
   "adv.multiclick": "Çoklu tıklama filtresi",

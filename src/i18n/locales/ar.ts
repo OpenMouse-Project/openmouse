@@ -688,6 +688,7 @@ export const ar: Record<I18nKey, string> = {
   "adv.razerLayer": "طبقة الأزرار",
   "adv.razerLayerStandard": "عادي",
   "adv.razerLayerHypershift": "Hypershift",
+  "adv.razerLayerUnknown": "لم تُقرأ",
   "adv.keyboardShortcut": "اختصار لوحة المفاتيح…",
   "adv.pressKey": "اضغط مفتاحًا، أو Esc للإلغاء",
   "adv.multiclick": "مرشح النقر المتعدد",

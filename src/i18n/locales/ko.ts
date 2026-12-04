@@ -689,6 +689,7 @@ export const ko: Record<I18nKey, string> = {
   "adv.razerLayer": "버튼 레이어",
   "adv.razerLayerStandard": "일반",
   "adv.razerLayerHypershift": "Hypershift",
+  "adv.razerLayerUnknown": "읽지 않음",
   "adv.keyboardShortcut": "키보드 단축키…",
   "adv.pressKey": "키를 누르세요 (Esc로 취소)",
   "adv.multiclick": "다중 클릭 필터",

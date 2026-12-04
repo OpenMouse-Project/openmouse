@@ -688,6 +688,7 @@ export const ru: Record<I18nKey, string> = {
   "adv.razerLayer": "Слой кнопок",
   "adv.razerLayerStandard": "Обычный",
   "adv.razerLayerHypershift": "Hypershift",
+  "adv.razerLayerUnknown": "Не прочитано",
   "adv.keyboardShortcut": "Сочетание клавиш…",
   "adv.pressKey": "Нажмите клавишу, Esc для отмены",
   "adv.multiclick": "Фильтр мультикликов",

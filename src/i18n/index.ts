@@ -746,6 +746,7 @@ const en = {
   "adv.razerLayer": "Button layer",
   "adv.razerLayerStandard": "Normal",
   "adv.razerLayerHypershift": "Hypershift",
+  "adv.razerLayerUnknown": "Not read",
   "adv.keyboardShortcut": "Keyboard shortcut…",
   "adv.pressKey": "Press a key, or Esc to cancel",
   "adv.multiclick": "Multiclick filter",

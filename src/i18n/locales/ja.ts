@@ -689,6 +689,7 @@ export const ja: Record<I18nKey, string> = {
   "adv.razerLayer": "ボタンレイヤー",
   "adv.razerLayerStandard": "通常",
   "adv.razerLayerHypershift": "Hypershift",
+  "adv.razerLayerUnknown": "未読み取り",
   "adv.keyboardShortcut": "キーボードショートカット…",
   "adv.pressKey": "キーを押してください（Esc でキャンセル）",
   "adv.multiclick": "マルチクリックフィルター",

@@ -689,6 +689,7 @@ export const es: Record<I18nKey, string> = {
   "adv.razerLayer": "Capa de botones",
   "adv.razerLayerStandard": "Normal",
   "adv.razerLayerHypershift": "Hypershift",
+  "adv.razerLayerUnknown": "Sin leer",
   "adv.keyboardShortcut": "Atajo de teclado…",
   "adv.pressKey": "Pulsa una tecla, Esc para cancelar",
   "adv.multiclick": "Filtro de multiclic",
