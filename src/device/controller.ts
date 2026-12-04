@@ -427,6 +427,8 @@ let lastDiagnosticError: string | null = null;
 let reconnectInFlight = false;
 let activationInProgress = false;
 let activationQueue: Promise<void> = Promise.resolve();
+let x11ConnectionReadStarted = false;
+let x11SettingsRead: Promise<boolean> | null = null;
 let sidebarHidden = false;
 let interfaceSettingsOpen = false;
 let activeWorkspaceTab: WorkspaceTab = "overview";
@@ -4031,6 +4033,8 @@ function clearActiveClients(): void {
   }
   gameProfileOwner = null;
   active = null;
+  x11ConnectionReadStarted = false;
+  x11SettingsRead = null;
 }
 
 /** Close and reset the keyboard view so no stale trigger data survives a switch. */
@@ -4532,6 +4536,7 @@ function activateClient(target: SupportedClient | KeyboardClient, autoConnect = 
     } finally {
       activationInProgress = false;
     }
+    maybeLoadX11ConnectionSettings();
   });
   activationQueue = run.then(() => undefined, () => undefined);
   return run;
@@ -6928,22 +6933,31 @@ export async function refreshKeychronReceiver(): Promise<void> {
   finally { refreshInProgress = false; }
 }
 
-export async function loadX11Settings(): Promise<boolean> {
+function maybeLoadX11ConnectionSettings(): void {
+  // A wireless receiver may identify the mouse after the first status read.
+  if (!x11ConnectionReadStarted && latestDeviceStatus?.ui?.x11AutoReadReady) {
+    void loadX11Settings();
+  }
+}
+
+export function loadX11Settings(): Promise<boolean> {
+  if (x11SettingsRead) return x11SettingsRead;
   const client = activeSettingsClient();
   if (!client || !("readX11Configuration" in client) || !latestDeviceStatus?.ui?.x11ConfigurationAvailable
-    || settingInProgress || activationInProgress || hasPendingChanges() || gameProfileDraft) return false;
+    || settingInProgress || activationInProgress || hasPendingChanges() || gameProfileDraft) return Promise.resolve(false);
   const device = activeDevice;
   const label = st("x11.loadSettings");
-  const stillActive = (): boolean => activeSettingsClient() === client && activeDevice === device;
+  const stillActive = (): boolean => x11SettingsRead === result && activeSettingsClient() === client && activeDevice === device;
   const load = async (): Promise<boolean> => {
     const deadline = Date.now() + REFRESH_WAIT_TIMEOUT_MS;
     while (refreshInProgress && stillActive() && Date.now() <= deadline) await wait(25);
     if (!stillActive() || refreshInProgress || settingInProgress || activationInProgress
       || hasPendingChanges() || gameProfileDraft) return false;
+    // Count the read attempt before sending reports, including if it times out.
+    x11ConnectionReadStarted = true;
     refreshInProgress = true;
     settingInProgress = true;
     setReadStatus(label);
-    emit();
     try {
       const status = await client.readX11Configuration();
       if (!stillActive()) return false;
@@ -6965,17 +6979,24 @@ export async function loadX11Settings(): Promise<boolean> {
       emit();
     }
   };
-  try {
-    if (!navigator.locks) return await load();
-    return await navigator.locks.request("openmouse.x11-settings", { ifAvailable: true }, async (lock) => {
-      if (lock) return load();
-      if (stillActive()) setReadStatus(st("ctl.waitRefresh"));
+  const request = async (): Promise<boolean> => {
+    try {
+      if (!navigator.locks) return await load();
+      return await navigator.locks.request("openmouse.x11-settings", { ifAvailable: true }, async (lock) => {
+        if (lock) return load();
+        if (stillActive()) setReadStatus(st("ctl.waitRefresh"));
+        return false;
+      });
+    } catch (error) {
+      if (stillActive()) toastForError(label, error);
       return false;
-    });
-  } catch (error) {
-    if (stillActive()) toastForError(label, error);
-    return false;
-  }
+    }
+  };
+  const result = Promise.resolve().then(request).finally(() => {
+    if (x11SettingsRead === result) x11SettingsRead = null;
+  });
+  x11SettingsRead = result;
+  return result;
 }
 
 export function applyKeychronReceiverLighting(value: MouseLighting): void {
@@ -8324,6 +8345,7 @@ async function refreshStatus(): Promise<void> {
   } finally {
     refreshInProgress = false;
   }
+  maybeLoadX11ConnectionSettings();
 }
 
 async function loadPreviewEntries(): Promise<void> {
