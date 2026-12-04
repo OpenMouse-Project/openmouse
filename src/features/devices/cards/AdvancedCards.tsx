@@ -3696,7 +3696,7 @@ export function ButtonMappingCard({ snapshot }: { snapshot: ControlSnapshot }): 
                   {!options.includes(assigned) && (
                     <option value="">
                       {isRival650 ? t(locale, assigned === RIVAL650_CUSTOM_ASSIGNMENT ? "common.custom" : "diag.unknown")
-                        : displayText(locale, assigned)}
+                        : status.ui?.x11ConfigurationAvailable && assigned === "Unknown" ? "–" : displayText(locale, assigned)}
                     </option>
                   )}
                   {isRival650
