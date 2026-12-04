@@ -6,6 +6,7 @@ import { cachedBatterySamples, estimateBatteryTime, estimateFromRatedLife, HISTO
 import { bridgeEmptyResultMessage, isBridgeHidActive } from "../features/bridge/bridge-hid";
 import { applyBridgeNativeSettings } from "../features/bridge/bridge";
 import { pollingRateText } from "../shared/polling-rate";
+import { keyChordFromLabel } from "../shared/hid-keys";
 import {
   clientSupportScore,
   createKeyboardClient,
@@ -143,6 +144,7 @@ import type { RazerHidClient } from "@openmouse/protocol/drivers/razer/hid";
 import type {
   RazerButtonControl,
   RazerButtonMapping,
+  RazerKeyAction,
   RazerToggleControl,
 } from "@openmouse/protocol/razer";
 import type { RazerViperMiniHidClient } from "@openmouse/protocol/drivers/razer/viper-mini-hid";
@@ -174,7 +176,7 @@ import { VENDOR_ID } from "@openmouse/protocol/drivers/vendors";
 import { RAZER_PRODUCTS } from "@openmouse/protocol/razer-devices";
 import { parsePreviewMode, previewsEnabled, type FixturePreviewMode, type KeyboardPreviewMode, type PreviewMode } from "./preview/preview-modes";
 import { sleepLabel } from "./options";
-import { traitsFor } from "./traits";
+import { traitsFor, verifiedDeviceSettings } from "./traits";
 import type { SlxStatus } from "./finalmouse-slx.ts";
 import type {
   AnalogTuning,
@@ -427,6 +429,8 @@ let lastDiagnosticError: string | null = null;
 let reconnectInFlight = false;
 let activationInProgress = false;
 let activationQueue: Promise<void> = Promise.resolve();
+let x11ConnectionReadStarted = false;
+let x11SettingsRead: Promise<boolean> | null = null;
 let sidebarHidden = false;
 let interfaceSettingsOpen = false;
 let activeWorkspaceTab: WorkspaceTab = "overview";
@@ -2411,7 +2415,12 @@ export function applyGameProfileSnapshot(snapshot: GameProfileSnapshot): void {
 
   for (const [button, action] of Object.entries(s.buttonMappings ?? {})) applyDeviceButtonMapping(button, action);
   for (const [control, mapping] of Object.entries(s.razerButtonMappings ?? {})) {
-    applyRazerButtonMapping(control as RazerButtonControl, mapping as RazerButtonMapping);
+    if ((C().RAZER_BUTTON_MAPPINGS as readonly string[]).includes(mapping)) {
+      applyRazerButtonMapping(control as RazerButtonControl, mapping as RazerButtonMapping);
+      continue;
+    }
+    const key = keyChordFromLabel(mapping, C().razerKeyLabel, Object.values(C().RAZER_KEY_MODIFIERS));
+    if (key) applyRazerKeyMapping(control as RazerButtonControl, key);
   }
 
   if (s.finalmouseDongleLedMode != null) applyFinalmouseSetting("dongleLed", s.finalmouseDongleLedMode);
@@ -2869,8 +2878,66 @@ export async function flashPendingChanges(): Promise<FlashResult> {
   return flashStagedChanges();
 }
 
+/** Restore a hardware test's temporary setting even if the device lost its write acknowledgment. */
+export async function flashHardwareTestSetting(owner: GameProfileOwner | null, leg: {
+  currentRaw: unknown;
+  targetRaw: unknown;
+  stageTarget: () => void;
+  stageRestore: () => void;
+  read: (status: MouseStatus | null) => unknown;
+  isCancelled?: () => boolean;
+}): Promise<"cancelled" | "changed" | "writeNotSent" | "writeUnconfirmed" | "restoreUnconfirmed" | "readbackMismatch" | "restored"> {
+  if (leg.isCancelled?.()) return "cancelled";
+  const readVerified = (): unknown => leg.read(verifiedDeviceSettings(latestDeviceStatus));
+  const baselineMatches = (): boolean => {
+    const status = verifiedDeviceSettings(latestDeviceStatus);
+    return status !== null && status.ui?.settingsReady !== false && leg.read(status) === leg.currentRaw;
+  };
+  if (!isGameProfileOwner(owner) || settingInProgress || gameProfileDraft || hasPendingChanges()
+    || !baselineMatches()) return "changed";
+  leg.stageTarget();
+  const [temporary] = pendingChanges();
+  if (!temporary) return "writeNotSent";
+
+  let targetDispatched = false;
+  const written = await flashStagedChanges(() => {
+    targetDispatched = !leg.isCancelled?.() && baselineMatches();
+    return targetDispatched;
+  }).catch(() => "failed" as const);
+  if (!targetDispatched) {
+    if (isGameProfileOwner(owner) && pendingChanges().includes(temporary)) dropPendingChange(temporary.key);
+    if (leg.isCancelled?.()) {
+      if (isGameProfileOwner(owner)) setReadStatus(st("hw.stateStopped"));
+      return "cancelled";
+    }
+    if (written === "failed") return "writeNotSent";
+    if (isGameProfileOwner(owner)) setReadStatus(st("hw.testSettingsChanged"));
+    return "changed";
+  }
+  const targetRead = readVerified() === leg.targetRaw;
+  if (!isGameProfileOwner(owner) || settingInProgress) return "restoreUnconfirmed";
+  // The failed target may still be staged. Replace only this test's own edit.
+  const staged = pendingChanges();
+  if (gameProfileDraft || staged.some((change) => change !== temporary)) {
+    if (staged.includes(temporary)) dropPendingChange(temporary.key);
+    return "restoreUnconfirmed";
+  }
+  leg.stageRestore();
+  const [restore] = pendingChanges();
+  if (!restore || restore === temporary || restore.key !== temporary.key) {
+    if (restore === temporary) dropPendingChange(temporary.key);
+    return "restoreUnconfirmed";
+  }
+  const restored = await flashPendingChanges().catch(() => "failed" as const);
+  if (restored !== "written" || !isGameProfileOwner(owner) || readVerified() !== leg.currentRaw) {
+    return "restoreUnconfirmed";
+  }
+  if (written !== "written") return "writeUnconfirmed";
+  return targetRead ? "restored" : "readbackMismatch";
+}
+
 /** Writes every staged change. "Apply now" calls it directly to write a game profile draft. */
-async function flashStagedChanges(): Promise<FlashResult> {
+async function flashStagedChanges(canWrite?: () => boolean): Promise<FlashResult> {
   const owner = getGameProfileOwner();
   if (!owner) return "stale";
   const batches = pendingChangeBatches();
@@ -2884,6 +2951,7 @@ async function flashStagedChanges(): Promise<FlashResult> {
   pendingBusy = true;
   emit();
   let written = 0;
+  let skipped = false;
   let failure: string | null = null;
   // HID++ replies are matched by feature and function only, so a profile read
   // still running in the background would take the write's sector reads and
@@ -2915,6 +2983,10 @@ async function flashStagedChanges(): Promise<FlashResult> {
         for (const change of group) recordDiagnosticCommand(change.command);
       });
       if (!isGameProfileOwner(owner)) break;
+      if (canWrite?.() === false) {
+        skipped = true;
+        break;
+      }
       await writer.apply();
       if (!isGameProfileOwner(owner)) break;
       batch(() => {
@@ -2926,8 +2998,8 @@ async function flashStagedChanges(): Promise<FlashResult> {
     recordDiagnosticError(error, st("ctl.unableFlash"));
     failure = error instanceof Error ? error.message : "Unable to flash the staged changes.";
   }
-  await flashPause(FLASH_SETTLE_MS);
-  const client = isGameProfileOwner(owner) ? activeSettingsClient() : null;
+  if (written || !skipped) await flashPause(FLASH_SETTLE_MS);
+  const client = !skipped && isGameProfileOwner(owner) ? activeSettingsClient() : null;
   const status = client ? await statusAfterWrite(client).catch(() => null) : null;
   if (status && isGameProfileOwner(owner)) applyStatus(status);
   endDeviceWrite();
@@ -2942,6 +3014,11 @@ async function flashStagedChanges(): Promise<FlashResult> {
     setReadStatus(failure);
     pushToast("error", st("ctl.flashFailed"), failure);
     return written > 0 ? "partial" : "failed";
+  }
+  if (skipped) {
+    flashQueued = false;
+    pendingStatusText = null;
+    return "unchanged";
   }
   if (flashQueued) {
     flashQueued = false;
@@ -4031,6 +4108,8 @@ function clearActiveClients(): void {
   }
   gameProfileOwner = null;
   active = null;
+  x11ConnectionReadStarted = false;
+  x11SettingsRead = null;
 }
 
 /** Close and reset the keyboard view so no stale trigger data survives a switch. */
@@ -4532,6 +4611,7 @@ function activateClient(target: SupportedClient | KeyboardClient, autoConnect = 
     } finally {
       activationInProgress = false;
     }
+    maybeLoadX11ConnectionSettings();
   });
   activationQueue = run.then(() => undefined, () => undefined);
   return run;
@@ -5006,7 +5086,7 @@ export function cancelCustomDpi(dpi?: number): void {
   emit();
 }
 
-export function applyDpiValue(dpi: number): boolean {
+export function applyDpiValue(dpi: number, options?: { force?: boolean }): boolean {
   if (!hasActiveClient() || !activeDpiOptions().includes(dpi)) return false;
   stageChange({
     key: "dpi",
@@ -5026,7 +5106,7 @@ export function applyDpiValue(dpi: number): boolean {
     apply: async () => {
       await requireClientMethod("setDpi", "DPI").setDpi(dpi);
     },
-  });
+  }, options);
   return true;
 }
 
@@ -6673,7 +6753,7 @@ export function setProfileReportRate(link: "wireless" | "wired", hz: number): vo
   });
 }
 
-export function applyPollingRate(rate: number): void {
+export function applyPollingRate(rate: number, options?: { force?: boolean }): void {
   if (!hasActiveClient()) return;
   // The slider only offers device-advertised rates (or RATE_STEPS_HZ); anything
   // else arrives from an imported profile key, so reject it before staging.
@@ -6697,10 +6777,10 @@ export function applyPollingRate(rate: number): void {
         await requireClientMethod("setPollingRate", "the polling rate").setPollingRate(rate);
       }
     },
-  });
+  }, options);
 }
 
-export function applyLiftOffDistance(lod: LiftOffLevel): void {
+export function applyLiftOffDistance(lod: LiftOffLevel, options?: { force?: boolean }): void {
   if (!hasActiveClient()) return;
   stageChange({
     key: "lift-off-distance",
@@ -6714,7 +6794,7 @@ export function applyLiftOffDistance(lod: LiftOffLevel): void {
     apply: async () => {
       await requireClientMethod("setLiftOffDistance", "the lift-off distance").setLiftOffDistance(lod);
     },
-  });
+  }, options);
 }
 
 export function applyLiftOffMode(mode: "single" | "asymmetric"): void {
@@ -6887,6 +6967,19 @@ export function toggleSleep(enabled: boolean): void {
   applyPulsarValue("sleep", enabled ? lastSleepSeconds : WLMOUSE_SLEEP_NEVER);
 }
 
+export function applyDeepSleep(minutes: number): void {
+  if (latestDeviceStatus?.deepSleepMinutes == null) return;
+  const label = `${st("x11.deepSleep")} ${sleepLabel(minutes * 60, interfacePreferences.locale)}`;
+  stageChange({
+    key: "deep-sleep",
+    label,
+    command: label,
+    progress: label,
+    preview: (status) => { status.deepSleepMinutes = minutes; },
+    apply: () => callClientMethod("setDeepSleepTimeout", label, minutes),
+  });
+}
+
 export function applyKeychronDynamicDpi(value: NonNullable<NonNullable<MouseStatus["keychronMouse"]>["dynamicDpi"]>): void {
   if (!latestDeviceStatus?.keychronMouse?.dynamicDpi) return;
   const next = structuredClone(value);
@@ -6921,6 +7014,72 @@ export async function refreshKeychronReceiver(): Promise<void> {
     if (activeSettingsClient() === client && activeDevice === device) toastForError("Receiver", error);
   }
   finally { refreshInProgress = false; }
+}
+
+function maybeLoadX11ConnectionSettings(): void {
+  // A wireless receiver may identify the mouse after the first status read.
+  if (!x11ConnectionReadStarted && latestDeviceStatus?.ui?.x11AutoReadReady) {
+    void loadX11Settings();
+  }
+}
+
+export function loadX11Settings(): Promise<boolean> {
+  if (x11SettingsRead) return x11SettingsRead;
+  const client = activeSettingsClient();
+  if (!client || !("readX11Configuration" in client) || !latestDeviceStatus?.ui?.x11ConfigurationAvailable
+    || settingInProgress || activationInProgress || hasPendingChanges() || gameProfileDraft) return Promise.resolve(false);
+  const device = activeDevice;
+  const label = st("x11.loadSettings");
+  const stillActive = (): boolean => x11SettingsRead === result && activeSettingsClient() === client && activeDevice === device;
+  const load = async (): Promise<boolean> => {
+    const deadline = Date.now() + REFRESH_WAIT_TIMEOUT_MS;
+    while (refreshInProgress && stillActive() && Date.now() <= deadline) await wait(25);
+    if (!stillActive() || refreshInProgress || settingInProgress || activationInProgress
+      || hasPendingChanges() || gameProfileDraft) return false;
+    // Count the read attempt before sending reports, including if it times out.
+    x11ConnectionReadStarted = true;
+    refreshInProgress = true;
+    settingInProgress = true;
+    setReadStatus(label);
+    try {
+      const status = await client.readX11Configuration();
+      if (!stillActive()) return false;
+      applyStatus(status);
+      return true;
+    } catch (error) {
+      if (stillActive()) {
+        // Earlier reports in a stopped scan can still contain valid settings.
+        const partial = await client.readStatus().catch(() => null);
+        if (stillActive()) {
+          if (partial) applyStatus(partial);
+          toastForError(label, error);
+        }
+      }
+      return false;
+    } finally {
+      refreshInProgress = false;
+      settingInProgress = false;
+      emit();
+    }
+  };
+  const request = async (): Promise<boolean> => {
+    try {
+      if (!navigator.locks) return await load();
+      return await navigator.locks.request("openmouse.x11-settings", { ifAvailable: true }, async (lock) => {
+        if (lock) return load();
+        if (stillActive()) setReadStatus(st("ctl.waitRefresh"));
+        return false;
+      });
+    } catch (error) {
+      if (stillActive()) toastForError(label, error);
+      return false;
+    }
+  };
+  const result = Promise.resolve().then(request).finally(() => {
+    if (x11SettingsRead === result) x11SettingsRead = null;
+  });
+  x11SettingsRead = result;
+  return result;
 }
 
 export function applyKeychronReceiverLighting(value: MouseLighting): void {
@@ -6983,12 +7142,44 @@ export function applyLowPowerThreshold(percent: number): void {
 }
 
 /**
- * Only the base `RazerHidClient` carries the class `0x02` button commands —
- * the Viper Mini, Viper and Cobra siblings claim their own single product ids
- * and have never been checked against it.
+ * Any Razer client that carries the class `0x02` button commands.
+ *
+ * Checked by capability, not by class: the base `RazerHidClient` was the only
+ * driver with them for a long time, but the Viper Mini's own client now
+ * implements `setButtonMapping` too. A class check silently dropped it, so the
+ * Buttons card rendered from `razerButtonMappings` while every dropdown in it
+ * staged nothing — the row looked editable and did nothing.
  */
-function razerButtonClient(): RazerHidClient | null {
-  return activeAs<RazerHidClient>(CM()?.RazerHidClient);
+type ButtonMappingClient = Pick<RazerHidClient, "setButtonMapping">;
+type ToggleControlClient = Pick<RazerHidClient, "setToggleControl">;
+
+function razerClientWith(method: string): Record<string, unknown> | null {
+  const client = razerClient();
+  if (!client) return null;
+  const candidate = client as unknown as Record<string, unknown>;
+  return typeof candidate[method] === "function" ? candidate : null;
+}
+
+function razerButtonClient(): ButtonMappingClient | null {
+  return razerClientWith("setButtonMapping") as ButtonMappingClient | null;
+}
+
+function razerToggleClient(): ToggleControlClient | null {
+  return razerClientWith("setToggleControl") as ToggleControlClient | null;
+}
+
+/** The Viper Mini's client carries the keyboard-mapping write; others do not. */
+type KeyboardMappingClient = {
+  setKeyboardMapping(control: RazerButtonControl, key: RazerKeyAction): Promise<string>;
+};
+
+function razerKeyClient(): KeyboardMappingClient | null {
+  return razerClientWith("setKeyboardMapping") as KeyboardMappingClient | null;
+}
+
+/** Whether the connected Razer client can write a keyboard key to a button. */
+export function supportsRazerKeyMapping(): boolean {
+  return razerKeyClient() !== null;
 }
 
 export function applyRazerButtonMapping(control: RazerButtonControl, mapping: RazerButtonMapping): void {
@@ -7009,8 +7200,33 @@ export function applyRazerButtonMapping(control: RazerButtonControl, mapping: Ra
   });
 }
 
+/**
+ * Assigns a keyboard key to a Razer control. Only models whose firmware has
+ * been checked for the encoding get here: the Viper Mini stores
+ * `02 02 <mods> <usage>` and physically sends it, confirmed with `wev`.
+ */
+export function applyRazerKeyMapping(control: RazerButtonControl, key: RazerKeyAction): void {
+  if (!razerKeyClient()) return;
+  const name = C().RAZER_BUTTON_CONTROL_LABEL[control];
+  const label = C().razerKeyLabel(key);
+  stageChange({
+    key: `razer-button-${control}`,
+    label: `${name} → ${label}`,
+    command: `Change ${name} mapping`,
+    progress: `Changing ${name} mapping…`,
+    preview: (status) => {
+      if (status.razerButtonMappings) status.razerButtonMappings[control] = label;
+    },
+    apply: async () => {
+      const client = razerKeyClient();
+      if (!client) throw new Error(st("ctl.gone"));
+      await client.setKeyboardMapping(control, key);
+    },
+  });
+}
+
 export function applyRazerToggleControl(control: RazerToggleControl, label: string): void {
-  if (!razerButtonClient()) return;
+  if (!razerToggleClient()) return;
   const name = C().RAZER_TOGGLE_CONTROL_INFO[control].label;
   stageChange({
     key: `razer-toggle-${control}`,
@@ -7021,7 +7237,7 @@ export function applyRazerToggleControl(control: RazerToggleControl, label: stri
       if (status.razerButtonMappings) status.razerButtonMappings[control] = label;
     },
     apply: async () => {
-      const client = razerButtonClient();
+      const client = razerToggleClient();
       if (!client) throw new Error(st("ctl.gone"));
       await client.setToggleControl(control, label);
     },
@@ -8067,6 +8283,47 @@ export function incottMacroDeviceKey(): string | null {
   return activeDevice ? receiverKey(activeDevice) : null;
 }
 
+export function applyX11Macro(
+  button: string,
+  name: string,
+  events: readonly { usage: number; down: boolean; delayMs: number }[],
+  playback: number,
+  repeats: number,
+): void {
+  if (!latestDeviceStatus?.ui?.x11MacroBindings || !activeDevice || gameProfileDraft) return;
+  const device = activeDevice;
+  const steps = events.map((event) => ({ ...event }));
+  const label = `${displayText(interfacePreferences.locale, button)} → ${name}`;
+  stageChange({
+    key: `button-${button}`,
+    label,
+    command: label,
+    progress: label,
+    preview: (status) => { if (status.buttonMappings) status.buttonMappings[button] = "Macro"; },
+    apply: async () => {
+      if (activeDevice !== device) throw new Error(st("ctl.gone"));
+      await requireClientMethod("assignX11Macro", "the X11 macro").assignX11Macro(button, steps, playback, repeats, name);
+    },
+  }, { force: true });
+}
+
+export function applyX11Shortcut(button: string, modifiers: number, usage: number, shortcut: string): void {
+  if (!latestDeviceStatus?.ui?.x11MacroBindings || !activeDevice || gameProfileDraft) return;
+  const device = activeDevice;
+  const label = `${button}: ${shortcut}`;
+  stageChange({
+    key: `button-${button}`,
+    label,
+    command: label,
+    progress: label,
+    preview: (status) => { if (status.buttonMappings) status.buttonMappings[button] = shortcut; },
+    apply: async () => {
+      if (activeDevice !== device) throw new Error(st("ctl.gone"));
+      await requireClientMethod("setX11KeyboardShortcut", "the X11 keyboard shortcut").setX11KeyboardShortcut(button, modifiers, usage);
+    },
+  });
+}
+
 /**
  * Incott's 2.4 GHz receiver LED (0 connect & polling rate, 1 battery status,
  * 2 battery warning). Wireless only — the driver omits the field entirely
@@ -8228,6 +8485,7 @@ async function refreshStatus(): Promise<void> {
   } finally {
     refreshInProgress = false;
   }
+  maybeLoadX11ConnectionSettings();
 }
 
 async function loadPreviewEntries(): Promise<void> {
