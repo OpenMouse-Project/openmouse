@@ -701,6 +701,8 @@ export const ar: Record<I18nKey, string> = {
   "adv.applyStage": "تطبيق المرحلة",
   "adv.mapping": "الربط",
   "adv.razerLocked": "{name} ثابت على الطبقة القياسية ولا يمكن إعادة تعيينه أو تعطيله.",
+  "adv.keyboardShortcut": "اختصار لوحة المفاتيح…",
+  "adv.pressKey": "اضغط مفتاحًا، أو Esc للإلغاء",
   "adv.multiclick": "مرشح النقر المتعدد",
   "adv.eggButtonTitle": "النقر المتعدد والربط",
   "adv.eggSensor": "عناصر التحكم بالمستشعر",

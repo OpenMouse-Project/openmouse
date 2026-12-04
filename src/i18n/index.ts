@@ -759,6 +759,8 @@ const en = {
   "adv.applyStage": "Apply stage",
   "adv.mapping": "Mapping",
   "adv.razerLocked": "{name} is fixed on the Standard layer and cannot be reassigned or disabled.",
+  "adv.keyboardShortcut": "Keyboard shortcut…",
+  "adv.pressKey": "Press a key, or Esc to cancel",
   "adv.multiclick": "Multiclick filter",
   "adv.eggButtonTitle": "Multiclick and mapping",
   "adv.eggSensor": "Sensor controls",

@@ -702,6 +702,8 @@ export const ja: Record<I18nKey, string> = {
   "adv.applyStage": "ステージを適用",
   "adv.mapping": "マッピング",
   "adv.razerLocked": "{name}はStandardレイヤーに固定されており、再割り当てや無効化はできません。",
+  "adv.keyboardShortcut": "キーボードショートカット…",
+  "adv.pressKey": "キーを押してください（Esc でキャンセル）",
   "adv.multiclick": "マルチクリックフィルター",
   "adv.eggButtonTitle": "マルチクリックとマッピング",
   "adv.eggSensor": "センサーコントロール",

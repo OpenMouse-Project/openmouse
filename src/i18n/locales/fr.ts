@@ -702,6 +702,8 @@ export const fr: Record<I18nKey, string> = {
   "adv.applyStage": "Appliquer l'étape",
   "adv.mapping": "Mappage",
   "adv.razerLocked": "{name} est fixé sur la couche Standard et ne peut pas être réaffecté ou désactivé.",
+  "adv.keyboardShortcut": "Raccourci clavier…",
+  "adv.pressKey": "Appuyez sur une touche, Échap pour annuler",
   "adv.multiclick": "Filtre multiclic",
   "adv.eggButtonTitle": "Multiclic et mappage",
   "adv.eggSensor": "Contrôles du capteur",
