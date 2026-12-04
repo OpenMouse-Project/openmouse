@@ -686,6 +686,8 @@ export const zh: Record<I18nKey, string> = {
   "adv.applyStage": "应用阶段",
   "adv.mapping": "映射",
   "adv.razerLocked": "{name} 固定在标准层，无法重新分配或禁用。",
+  "adv.keyboardShortcut": "键盘快捷键…",
+  "adv.pressKey": "按下按键，按 Esc 取消",
   "adv.multiclick": "多击滤波器",
   "adv.eggButtonTitle": "多击与映射",
   "adv.eggSensor": "传感器控制",

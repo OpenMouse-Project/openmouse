@@ -13,6 +13,7 @@ import {
   RAZER_BUTTON_CONTROLS,
   RAZER_BUTTON_CONTROL_LABEL,
   RAZER_BUTTON_MAPPINGS,
+  RAZER_KEY_MODIFIERS,
   RAZER_LOCKED_BUTTON_CONTROL,
   RAZER_TOGGLE_CONTROLS,
   RAZER_TOGGLE_CONTROL_INFO,
@@ -20,6 +21,7 @@ import {
   type RazerButtonMapping,
   type RazerToggleControl,
 } from "@openmouse/protocol/razer";
+import { hidKeyUsage, isModifierCode } from "../../../shared/hid-keys";
 import { teevolutionSensorModeUi } from "@openmouse/protocol/teevolution";
 import type { KsnakeMacroProfile, KsnakeMacroStep } from "@openmouse/protocol/ksnake";
 import type { WallhackMacroStep } from "@openmouse/protocol/wallhack";
@@ -1587,9 +1589,42 @@ export function EggCpiCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNo
  * Laid out with `button-remap-list`/`button-remap-row` to match
  * `MxMasterButtonsCard`, the other remap card in this same tab.
  */
+
+/** OptionMenu sentinel: picking this starts a key capture instead of a mapping. */
+const RAZER_KEY_OPTION = "__razer_key__";
+
 export function RazerButtonCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNode {
   const locale = snapshot.preferences.locale;
   const mappings = snapshot.status?.razerButtonMappings;
+  // Only the models whose firmware was checked for the key encoding offer it —
+  // the Viper Mini stores `02 02 <mods> <usage>` where the older clients have
+  // no keyboard write at all.
+  const keyCapable = control.supportsRazerKeyMapping();
+  const [capturing, setCapturing] = useState<RazerButtonControl | null>(null);
+  useEffect(() => {
+    if (!capturing) return undefined;
+    const onKeyDown = (event: KeyboardEvent): void => {
+      // A bare modifier is the start of a chord, not the key itself.
+      if (isModifierCode(event.code)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.code === "Escape") {
+        setCapturing(null);
+        return;
+      }
+      if (event.repeat) return;
+      const usage = hidKeyUsage(event.code);
+      if (usage === null) return;
+      const mods = (event.ctrlKey ? RAZER_KEY_MODIFIERS.ctrl ?? 0 : 0)
+        | (event.shiftKey ? RAZER_KEY_MODIFIERS.shift ?? 0 : 0)
+        | (event.altKey ? RAZER_KEY_MODIFIERS.alt ?? 0 : 0)
+        | (event.metaKey ? RAZER_KEY_MODIFIERS.meta ?? 0 : 0);
+      control.applyRazerKeyMapping(capturing, { mods, usage });
+      setCapturing(null);
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [capturing]);
   if (!mappings) return null;
   const busy = snapshot.settingInProgress;
   const rows: Array<{ key: string; name: string; current: string; options: readonly string[]; locked: boolean }> = [];
@@ -1636,7 +1671,14 @@ export function RazerButtonCard({ snapshot }: { snapshot: ControlSnapshot }): Re
         {rows.map((row) => {
           const staged = snapshot.pending.keys.includes(row.key);
           const known = row.options.includes(row.current);
+          const rowControl = row.key.startsWith("razer-button-")
+            ? row.key.slice("razer-button-".length) as RazerButtonControl
+            : null;
           const applyRazerRow = (value: string): void => {
+            if (value === RAZER_KEY_OPTION && rowControl) {
+              setCapturing(rowControl);
+              return;
+            }
             if (row.key.startsWith("razer-button-")) {
               control.applyRazerButtonMapping(
                 row.key.slice("razer-button-".length) as RazerButtonControl,
@@ -1656,13 +1698,23 @@ export function RazerButtonCard({ snapshot }: { snapshot: ControlSnapshot }): Re
               data-pending-key={row.key}
             >
               <span>{displayText(locale, row.name)}</span>
-              {row.locked ? <output>{displayText(locale, row.current)}</output> : (
+              {row.locked ? <output>{displayText(locale, row.current)}</output> : capturing === rowControl ? (
+                <span className="button-remap-capture">
+                  <small className="setting-note">{t(locale, "adv.pressKey")}</small>
+                  <button type="button" className="ghost" onClick={() => setCapturing(null)}>
+                    {t(locale, "common.cancel")}
+                  </button>
+                </span>
+              ) : (
                 <OptionMenu
                   id={row.key}
                   ariaLabel={displayText(locale, row.name)}
                   options={[
                     ...(known ? [] : [{ value: row.current, label: row.current, disabled: true }]),
                     ...row.options.map((option) => ({ value: option, label: option })),
+                    ...(keyCapable && rowControl
+                      ? [{ value: RAZER_KEY_OPTION, label: t(locale, "adv.keyboardShortcut") }]
+                      : []),
                   ]}
                   value={row.current}
                   disabled={busy}

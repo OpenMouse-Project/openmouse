@@ -143,6 +143,7 @@ import type { RazerHidClient } from "@openmouse/protocol/drivers/razer/hid";
 import type {
   RazerButtonControl,
   RazerButtonMapping,
+  RazerKeyAction,
   RazerToggleControl,
 } from "@openmouse/protocol/razer";
 import type { RazerViperMiniHidClient } from "@openmouse/protocol/drivers/razer/viper-mini-hid";
@@ -2411,6 +2412,9 @@ export function applyGameProfileSnapshot(snapshot: GameProfileSnapshot): void {
 
   for (const [button, action] of Object.entries(s.buttonMappings ?? {})) applyDeviceButtonMapping(button, action);
   for (const [control, mapping] of Object.entries(s.razerButtonMappings ?? {})) {
+    // A key assignment reads back as a label like "Ctrl+F13", which cannot be
+    // replayed: the write needs mods and usage, and a label does not carry them.
+    if (!(C().RAZER_BUTTON_MAPPINGS as readonly string[]).includes(mapping)) continue;
     applyRazerButtonMapping(control as RazerButtonControl, mapping as RazerButtonMapping);
   }
 
@@ -6975,12 +6979,44 @@ export function applyLowPowerThreshold(percent: number): void {
 }
 
 /**
- * Only the base `RazerHidClient` carries the class `0x02` button commands —
- * the Viper Mini, Viper and Cobra siblings claim their own single product ids
- * and have never been checked against it.
+ * Any Razer client that carries the class `0x02` button commands.
+ *
+ * Checked by capability, not by class: the base `RazerHidClient` was the only
+ * driver with them for a long time, but the Viper Mini's own client now
+ * implements `setButtonMapping` too. A class check silently dropped it, so the
+ * Buttons card rendered from `razerButtonMappings` while every dropdown in it
+ * staged nothing — the row looked editable and did nothing.
  */
-function razerButtonClient(): RazerHidClient | null {
-  return activeAs<RazerHidClient>(CM()?.RazerHidClient);
+type ButtonMappingClient = Pick<RazerHidClient, "setButtonMapping">;
+type ToggleControlClient = Pick<RazerHidClient, "setToggleControl">;
+
+function razerClientWith(method: string): Record<string, unknown> | null {
+  const client = razerClient();
+  if (!client) return null;
+  const candidate = client as unknown as Record<string, unknown>;
+  return typeof candidate[method] === "function" ? candidate : null;
+}
+
+function razerButtonClient(): ButtonMappingClient | null {
+  return razerClientWith("setButtonMapping") as ButtonMappingClient | null;
+}
+
+function razerToggleClient(): ToggleControlClient | null {
+  return razerClientWith("setToggleControl") as ToggleControlClient | null;
+}
+
+/** The Viper Mini's client carries the keyboard-mapping write; others do not. */
+type KeyboardMappingClient = {
+  setKeyboardMapping(control: RazerButtonControl, key: RazerKeyAction): Promise<string>;
+};
+
+function razerKeyClient(): KeyboardMappingClient | null {
+  return razerClientWith("setKeyboardMapping") as KeyboardMappingClient | null;
+}
+
+/** Whether the connected Razer client can write a keyboard key to a button. */
+export function supportsRazerKeyMapping(): boolean {
+  return razerKeyClient() !== null;
 }
 
 export function applyRazerButtonMapping(control: RazerButtonControl, mapping: RazerButtonMapping): void {
@@ -7001,8 +7037,33 @@ export function applyRazerButtonMapping(control: RazerButtonControl, mapping: Ra
   });
 }
 
+/**
+ * Assigns a keyboard key to a Razer control. Only models whose firmware has
+ * been checked for the encoding get here: the Viper Mini stores
+ * `02 02 <mods> <usage>` and physically sends it, confirmed with `wev`.
+ */
+export function applyRazerKeyMapping(control: RazerButtonControl, key: RazerKeyAction): void {
+  if (!razerKeyClient()) return;
+  const name = C().RAZER_BUTTON_CONTROL_LABEL[control];
+  const label = C().razerKeyLabel(key);
+  stageChange({
+    key: `razer-button-${control}`,
+    label: `${name} → ${label}`,
+    command: `Change ${name} mapping`,
+    progress: `Changing ${name} mapping…`,
+    preview: (status) => {
+      if (status.razerButtonMappings) status.razerButtonMappings[control] = label;
+    },
+    apply: async () => {
+      const client = razerKeyClient();
+      if (!client) throw new Error(st("ctl.gone"));
+      await client.setKeyboardMapping(control, key);
+    },
+  });
+}
+
 export function applyRazerToggleControl(control: RazerToggleControl, label: string): void {
-  if (!razerButtonClient()) return;
+  if (!razerToggleClient()) return;
   const name = C().RAZER_TOGGLE_CONTROL_INFO[control].label;
   stageChange({
     key: `razer-toggle-${control}`,
@@ -7013,7 +7074,7 @@ export function applyRazerToggleControl(control: RazerToggleControl, label: stri
       if (status.razerButtonMappings) status.razerButtonMappings[control] = label;
     },
     apply: async () => {
-      const client = razerButtonClient();
+      const client = razerToggleClient();
       if (!client) throw new Error(st("ctl.gone"));
       await client.setToggleControl(control, label);
     },

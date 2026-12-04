@@ -685,6 +685,8 @@ export const ru: Record<I18nKey, string> = {
   "adv.applyStage": "Применить ступень",
   "adv.mapping": "Назначение",
   "adv.razerLocked": "{name} закреплена на слое Standard и не переназначается и не отключается.",
+  "adv.keyboardShortcut": "Сочетание клавиш…",
+  "adv.pressKey": "Нажмите клавишу, Esc для отмены",
   "adv.multiclick": "Фильтр мультикликов",
   "adv.eggButtonTitle": "Мультиклик и назначение",
   "adv.eggSensor": "Управление сенсором",
