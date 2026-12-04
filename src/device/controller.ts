@@ -36,7 +36,7 @@ import {
   retrySharedLightspeedDevice,
   SharedLightspeedDevice,
 } from "./shared-lightspeed.ts";
-import { closestDpiOption } from "./dpi-presets";
+import { closestDpiOption, dpiOptionsForStage } from "./dpi-presets";
 import {
   RIVAL650_FACTORY_MAPPING,
   editRival650ButtonDraft,
@@ -5053,17 +5053,24 @@ export function startCustomDpi(): void {
   emit();
 }
 
+function activeDpiOptions(): number[] {
+  const stagedStatus = latestDeviceStatus ? withPendingChanges(latestDeviceStatus) : null;
+  return dpiOptionsForStage(dpiOptions, stagedStatus, stagedStatus?.activeDpiStage);
+}
+
 export function setCustomDpiText(value: string): void {
   const digits = value.replace(/\D/g, "");
-  const max = dpiOptions.length > 0 ? Math.max(...dpiOptions) : null;
+  const options = activeDpiOptions();
+  const max = options.length > 0 ? Math.max(...options) : null;
   customDpiText = max !== null && digits !== "" && Number(digits) > max ? String(max) : digits;
   emit();
 }
 
 export function commitCustomDpi(): void {
   const dpi = Number(customDpiText.replace(/[^\d]/g, ""));
-  if (!Number.isInteger(dpi) || !dpiOptions.includes(dpi)) {
-    const closest = Number.isInteger(dpi) && dpi > 0 ? closestDpiOption(dpiOptions, dpi) : null;
+  const options = activeDpiOptions();
+  if (!Number.isInteger(dpi) || !options.includes(dpi)) {
+    const closest = Number.isInteger(dpi) && dpi > 0 ? closestDpiOption(options, dpi) : null;
     setReadStatus(closest === null
       ? st("ctl.dpiUnsupported")
       : st("ctl.closestStep", { dpi: dpi.toLocaleString(), closest: closest.toLocaleString() }));
@@ -5080,7 +5087,7 @@ export function cancelCustomDpi(dpi?: number): void {
 }
 
 export function applyDpiValue(dpi: number, options?: { force?: boolean }): boolean {
-  if (!hasActiveClient() || !dpiOptions.includes(dpi)) return false;
+  if (!hasActiveClient() || !activeDpiOptions().includes(dpi)) return false;
   stageChange({
     key: "dpi",
     label: `DPI ${dpi.toLocaleString()}`,
@@ -5202,8 +5209,9 @@ export function applyDpiStageValue(stage: number, rawDpi: number): void {
   const stagedStatus = latestDeviceStatus ? withPendingChanges(latestDeviceStatus) : null;
   const stages = stagedStatus?.dpiStages ?? latestDeviceStatus?.dpiStages;
   if (!stages || !Number.isInteger(stage) || stage < 0 || stage >= stages.length) return;
-  const dpi = closestDpiOption(dpiOptions, rawDpi) ?? rawDpi;
-  if (!dpiOptions.includes(dpi)) {
+  const options = dpiOptionsForStage(dpiOptions, stagedStatus, stage);
+  const dpi = closestDpiOption(options, rawDpi) ?? rawDpi;
+  if (!options.includes(dpi)) {
     setReadStatus(st("ctl.dpiNotSupported", { dpi: rawDpi.toLocaleString() }));
     emit();
     return;

@@ -430,6 +430,11 @@ test("AULA SC380 Pro resolves its own artwork by name", () => {
   assert.equal(isUnknownDevice(null, "AULA SC380"), true);
 });
 
+test("AULA SC590 Pro resolves its hosted artwork by name", () => {
+  assert.equal(deviceImage(null, "AULA SC590 Pro"), "https://img.openmouse.app/aula-sc590-pro.png");
+  assert.equal(deviceImage(null, "AULA-SC590Pro"), "https://img.openmouse.app/aula-sc590-pro.png");
+});
+
 test("SteelSeries Aerox 3 Wireless resolves to its artwork", () => {
   assert.equal(deviceImage(null, "SteelSeries Aerox 3 Wireless"), "/devices/steelseries-aerox-3-wireless.png");
   assert.equal(deviceImage(null, "Aerox 3 Wireless (wired mode)"), "/devices/steelseries-aerox-3-wireless.png");

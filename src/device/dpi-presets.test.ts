@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { closestDpiOption, dpiPresetValues } from "./dpi-presets.ts";
+import { closestDpiOption, dpiOptionsForStage, dpiPresetValues } from "./dpi-presets.ts";
 
 const FINE_GRID = Array.from({ length: 600 }, (_, step) => 50 + step * 50);
 /** The G402's real grid, captured from hardware: 252 to 4032 in steps of 84. */
@@ -49,4 +49,18 @@ test("the closest step is reported for a value the mouse cannot reach", () => {
   assert.equal(closestDpiOption(G402_GRID, 2400), 2436);
   assert.equal(closestDpiOption(G402_GRID, 100), 252);
   assert.equal(closestDpiOption(G402_GRID, 99999), 4032);
+});
+
+test("the SC590 Pro's sixth stage uses its own DPI grid", () => {
+  const options = [100, 200, 4300, 8600, 12000, 20000];
+  const status = {
+    dpiStages: [600, 800, 1600, 2400, 3200, 8600],
+    ui: { dpiStageEditor: {
+      maxStages: 6, minDpi: 100, maxDpi: 12000, stepDpi: 100,
+      stageLimits: { 5: { minDpi: 200, maxDpi: 20000, stepDpi: 200 } },
+    } },
+  };
+  assert.deepEqual(dpiOptionsForStage(options, status, 4), [100, 200, 4300, 8600, 12000]);
+  assert.deepEqual(dpiOptionsForStage(options, status, 5), [200, 8600, 12000, 20000]);
+  assert.deepEqual(dpiOptionsForStage(options, status), [200, 8600, 12000]);
 });

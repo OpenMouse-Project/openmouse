@@ -3,6 +3,7 @@ import { track } from "../../platform/analytics";
 import type { MouseStatus } from "@openmouse/protocol/drivers/mouse-types";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import * as control from "../../device/controller";
+import { dpiOptionsForStage } from "../../device/dpi-presets";
 import type { ControlSnapshot } from "../../device/types";
 import { verifiedDeviceSettings } from "../../device/traits";
 import { t, tp } from "../../i18n/index";
@@ -320,7 +321,8 @@ export function HardwareTestPage({ snapshot }: { snapshot: ControlSnapshot }): R
             if (!isFlashBaseline(dpiCurrent)) {
               legs.push({ setting: "DPI", current: "—", target: "—", status: "skip", detail: "no DPI value is reported on this device." });
             } else {
-              const dpiTarget = pickFlashDpiTarget(dpiCurrent, live.dpiOptions);
+              const dpiOptions = dpiOptionsForStage(live.dpiOptions, live.deviceStatus, live.deviceStatus?.activeDpiStage);
+              const dpiTarget = pickFlashDpiTarget(dpiCurrent, dpiOptions);
               if (dpiTarget === null) {
                 legs.push({ setting: "DPI", current: `${dpiCurrent.toLocaleString()} DPI`, target: "—", status: "skip", detail: t(locale, "hw.noRestorableTarget") });
               } else {
