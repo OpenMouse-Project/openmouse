@@ -2878,7 +2878,9 @@ export async function flashHardwareTestSetting(owner: GameProfileOwner | null, l
   stageTarget: () => void;
   stageRestore: () => void;
   read: (status: MouseStatus | null) => unknown;
-}): Promise<"changed" | "rejected" | "writeUnconfirmed" | "restoreUnconfirmed" | "readbackMismatch" | "restored"> {
+  isCancelled?: () => boolean;
+}): Promise<"cancelled" | "changed" | "writeNotSent" | "writeUnconfirmed" | "restoreUnconfirmed" | "readbackMismatch" | "restored"> {
+  if (leg.isCancelled?.()) return "cancelled";
   const readVerified = (): unknown => leg.read(verifiedDeviceSettings(latestDeviceStatus));
   const baselineMatches = (): boolean => {
     const status = verifiedDeviceSettings(latestDeviceStatus);
@@ -2888,16 +2890,20 @@ export async function flashHardwareTestSetting(owner: GameProfileOwner | null, l
     || !baselineMatches()) return "changed";
   leg.stageTarget();
   const [temporary] = pendingChanges();
-  if (!temporary) return "rejected";
+  if (!temporary) return "writeNotSent";
 
   let targetDispatched = false;
   const written = await flashStagedChanges(() => {
-    targetDispatched = baselineMatches();
+    targetDispatched = !leg.isCancelled?.() && baselineMatches();
     return targetDispatched;
   }).catch(() => "failed" as const);
   if (!targetDispatched) {
     if (isGameProfileOwner(owner) && pendingChanges().includes(temporary)) dropPendingChange(temporary.key);
-    if (written === "failed") return "writeUnconfirmed";
+    if (leg.isCancelled?.()) {
+      if (isGameProfileOwner(owner)) setReadStatus(st("hw.stateStopped"));
+      return "cancelled";
+    }
+    if (written === "failed") return "writeNotSent";
     if (isGameProfileOwner(owner)) setReadStatus(st("hw.testSettingsChanged"));
     return "changed";
   }

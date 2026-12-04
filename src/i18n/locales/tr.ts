@@ -270,6 +270,7 @@ export const tr: Record<I18nKey, string> = {
   "hw.x11ReadFailed": "X11 ayarları okunamadı.",
   "hw.deviceChanged": "Test sırasında seçili cihaz değişti.",
   "hw.testSettingsChanged": "Test sırasında cihaz veya ayarları değişti.",
+  "hw.flashNotSent": "Test, flash belleğe yazma komutunu göndermeden önce başarısız oldu.",
   "hw.flashUnconfirmed": "Test, flash belleğe yazmayı doğrulayamadı.",
   "hw.restoreUnconfirmed": "{value} değerine geri dönüldüğü doğrulanamadı.",
   "hw.flashReadbackMismatch": "{value} değeri geri okunamadı. İlk değer geri yüklendi.",

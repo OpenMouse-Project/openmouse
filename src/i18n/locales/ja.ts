@@ -271,6 +271,7 @@ export const ja: Record<I18nKey, string> = {
   "hw.x11ReadFailed": "X11の設定を読み取れませんでした。",
   "hw.deviceChanged": "テスト中に選択したデバイスが変わりました。",
   "hw.testSettingsChanged": "テスト中にデバイスまたはその設定が変わりました。",
+  "hw.flashNotSent": "フラッシュへの書き込み要求を送信する前にテストが失敗しました。",
   "hw.flashUnconfirmed": "テストでフラッシュへの書き込みを確認できませんでした。",
   "hw.restoreUnconfirmed": "{value}への復元を確認できませんでした。",
   "hw.flashReadbackMismatch": "{value}を読み戻せませんでした。元の値に戻しました。",

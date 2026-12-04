@@ -270,6 +270,7 @@ export const ar: Record<I18nKey, string> = {
   "hw.x11ReadFailed": "تعذرت قراءة إعدادات X11.",
   "hw.deviceChanged": "تغيّر الجهاز المحدد أثناء الاختبار.",
   "hw.testSettingsChanged": "تغيّر الجهاز أو إعداداته أثناء الاختبار.",
+  "hw.flashNotSent": "فشل الاختبار قبل إرسال أمر الكتابة إلى ذاكرة الفلاش.",
   "hw.flashUnconfirmed": "تعذر على الاختبار تأكيد الكتابة إلى ذاكرة الفلاش.",
   "hw.restoreUnconfirmed": "تعذر تأكيد استعادة القيمة {value}.",
   "hw.flashReadbackMismatch": "تعذرت قراءة القيمة {value} مرة أخرى. تمت استعادة القيمة الأصلية.",

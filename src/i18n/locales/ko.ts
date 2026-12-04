@@ -271,6 +271,7 @@ export const ko: Record<I18nKey, string> = {
   "hw.x11ReadFailed": "X11 설정을 읽을 수 없습니다.",
   "hw.deviceChanged": "테스트 중 선택한 장치가 바뀌었습니다.",
   "hw.testSettingsChanged": "테스트 중 장치 또는 장치 설정이 바뀌었습니다.",
+  "hw.flashNotSent": "플래시 쓰기 명령을 보내기 전에 테스트가 실패했습니다.",
   "hw.flashUnconfirmed": "테스트에서 플래시 쓰기를 확인할 수 없습니다.",
   "hw.restoreUnconfirmed": "{value}(으)로 복원했는지 확인할 수 없습니다.",
   "hw.flashReadbackMismatch": "{value} 값을 다시 읽을 수 없습니다. 원래 값은 복원했습니다.",

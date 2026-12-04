@@ -271,6 +271,7 @@ export const de: Record<I18nKey, string> = {
   "hw.x11ReadFailed": "Die X11-Einstellungen konnten nicht gelesen werden.",
   "hw.deviceChanged": "Das ausgewählte Gerät hat sich während des Tests geändert.",
   "hw.testSettingsChanged": "Das Gerät oder seine Einstellungen haben sich während des Tests geändert.",
+  "hw.flashNotSent": "Der Test ist fehlgeschlagen, bevor er den Schreibbefehl an den Flash-Speicher gesendet hat.",
   "hw.flashUnconfirmed": "Der Test konnte den Schreibvorgang im Flash-Speicher nicht bestätigen.",
   "hw.restoreUnconfirmed": "Die Wiederherstellung von {value} konnte nicht bestätigt werden.",
   "hw.flashReadbackMismatch": "{value} konnte nicht zurückgelesen werden. Der ursprüngliche Wert wurde wiederhergestellt.",

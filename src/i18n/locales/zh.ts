@@ -271,6 +271,7 @@ export const zh: Record<I18nKey, string> = {
   "hw.x11ReadFailed": "无法读取 X11 设置。",
   "hw.deviceChanged": "测试期间所选设备发生了变化。",
   "hw.testSettingsChanged": "测试期间设备或其设置发生了变化。",
+  "hw.flashNotSent": "测试在发送闪存写入命令前失败。",
   "hw.flashUnconfirmed": "测试无法确认闪存写入成功。",
   "hw.restoreUnconfirmed": "无法确认已恢复为 {value}。",
   "hw.flashReadbackMismatch": "无法读回 {value}。原值已恢复。",

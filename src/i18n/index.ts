@@ -327,6 +327,7 @@ const en = {
   "hw.x11ReadFailed": "Could not read the X11 settings.",
   "hw.deviceChanged": "The selected device changed during the test.",
   "hw.testSettingsChanged": "The device or its settings changed during the test.",
+  "hw.flashNotSent": "The test failed before sending the flash write.",
   "hw.flashUnconfirmed": "The test could not confirm the flash write.",
   "hw.restoreUnconfirmed": "Could not confirm the restore to {value}.",
   "hw.flashReadbackMismatch": "Could not read back {value}. The original value was restored.",

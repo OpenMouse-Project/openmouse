@@ -9,6 +9,10 @@ import * as traits from "./traits.ts";
 
 function controllerHarness() {
   pending.clearPendingChanges();
+  let now = Date.now();
+  class TestDate extends Date {
+    static now(): number { return now; }
+  }
   const timers: (() => void)[] = [];
   const exports: any = {};
   const mocks = new Map();
@@ -20,7 +24,7 @@ export function testReport(patch) { latestDeviceStatus = { ...latestDeviceStatus
 `;
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const localStorage = { getItem: () => null };
-  const context = { exports, structuredClone, __BUILD_CHANNEL__: "stable", __BUILD_ID__: "test", __APP_VERSION__: "test", localStorage, window: { localStorage, setTimeout: (callback: () => void) => { timers.push(callback); return 1; }, clearTimeout() {} }, setTimeout, clearTimeout, console, require: (name: string) => {
+  const context = { exports, structuredClone, Date: TestDate, __BUILD_CHANNEL__: "stable", __BUILD_ID__: "test", __APP_VERSION__: "test", localStorage, window: { localStorage, setTimeout: (callback: () => void) => { timers.push(callback); return 1; }, clearTimeout() {} }, setTimeout, clearTimeout, console, require: (name: string) => {
     if (name.endsWith("pending-changes")) return pending;
     if (name.endsWith("game-profile-snapshot")) return snapshots;
     if (name.endsWith("/traits")) return traits;
@@ -33,7 +37,7 @@ export function testReport(patch) { latestDeviceStatus = { ...latestDeviceStatus
   const a = { device: {}, readStatus: async () => { throw new Error("fake read denied"); } };
   const b = { device: {}, readStatus: async () => { throw new Error("fake read denied"); } };
   exports.testSelect(a);
-  return { control: exports, a, b, timers, async drain() { for (let i = 0; i < 30; i++) { timers.splice(0).forEach((callback) => callback()); await Promise.resolve(); } } };
+  return { control: exports, a, b, timers, advance(ms: number) { now += ms; }, async drain() { for (let i = 0; i < 30; i++) { timers.splice(0).forEach((callback) => callback()); await Promise.resolve(); } } };
 }
 
 test("an abandoned profile write never restores A's staged edits into B", async () => {
@@ -107,6 +111,51 @@ for (const waitingFor of ["a refresh", "the flash pause"]) {
     h.control.testReading(false);
     await h.drain();
     assert.equal(await running, "changed");
+    assert.deepEqual(pending.pendingChanges(), []);
+  });
+}
+
+test("hardware test reports a refresh timeout before any write was sent", async () => {
+  const h = controllerHarness();
+  const writes: number[] = [];
+  Object.assign(h.a, { setDpi: async (dpi: number) => { writes.push(dpi); } });
+  h.control.testReading(true);
+  const running = h.control.flashHardwareTestSetting(h.control.getGameProfileOwner(), {
+    currentRaw: 800,
+    targetRaw: 1600,
+    stageTarget: () => h.control.applyDpiValue(1600),
+    stageRestore: () => h.control.applyDpiValue(800, { force: true }),
+    read: (status: { dpi: number } | null) => status?.dpi,
+  });
+  h.advance(5001);
+  await h.drain();
+  assert.equal(await running, "writeNotSent");
+  assert.deepEqual(writes, []);
+  assert.deepEqual(pending.pendingChanges(), []);
+});
+
+for (const cancelAfterDispatch of [false, true]) {
+  test(`hardware test handles cancellation ${cancelAfterDispatch ? "after" : "before"} write dispatch`, async () => {
+    const h = controllerHarness();
+    let cancelled = false;
+    const writes: number[] = [];
+    Object.assign(h.a, { setDpi: async (dpi: number) => {
+      writes.push(dpi);
+      h.control.testReport({ dpi });
+      cancelled = true;
+    } });
+    const running = h.control.flashHardwareTestSetting(h.control.getGameProfileOwner(), {
+      currentRaw: 800,
+      targetRaw: 1600,
+      stageTarget: () => h.control.applyDpiValue(1600),
+      stageRestore: () => h.control.applyDpiValue(800, { force: true }),
+      read: (status: { dpi: number } | null) => status?.dpi,
+      isCancelled: () => cancelled,
+    });
+    if (!cancelAfterDispatch) cancelled = true;
+    await h.drain();
+    assert.equal(await running, cancelAfterDispatch ? "restored" : "cancelled");
+    assert.deepEqual(writes, cancelAfterDispatch ? [1600, 800] : []);
     assert.deepEqual(pending.pendingChanges(), []);
   });
 }

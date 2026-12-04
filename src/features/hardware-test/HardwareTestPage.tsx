@@ -76,8 +76,7 @@ export function HardwareTestPage({ snapshot }: { snapshot: ControlSnapshot }): R
   const cancelRef = useRef(false);
   const stageIdRef = useRef(0);
 
-  // Navigating away mid-run must stop the suite: it writes and restores device
-  // settings, so it cannot keep driving hardware from an unmounted page.
+  // Leaving the page stops new test writes. An in-flight write can still restore its baseline.
   useEffect(() => () => {
     cancelRef.current = true;
     runningRef.current = false;
@@ -116,7 +115,12 @@ export function HardwareTestPage({ snapshot }: { snapshot: ControlSnapshot }): R
       const startSnapshot = control.getSnapshot();
       const device = control.getActiveDevice();
       const owner = control.getGameProfileOwner();
-      const sameDevice = (): boolean => control.getActiveDevice() === device;
+      const sameDevice = (): boolean => control.getActiveDevice() === device
+        && (owner === null || control.isGameProfileOwner(owner));
+      const stopReason = (): string | null => {
+        if (cancelRef.current) return t(locale, "hw.stateStopped");
+        return sameDevice() ? null : t(locale, "hw.deviceChanged");
+      };
       const needsX11Read = startSnapshot.status?.ui?.x11ConfigurationAvailable === true;
       let x11SettingsRead = false;
       let info = deviceInfoFromSnapshot(startSnapshot);
@@ -130,37 +134,40 @@ export function HardwareTestPage({ snapshot }: { snapshot: ControlSnapshot }): R
       updateStage(startedStage, { state: "pass" });
       await sleep(140);
 
-      if (needsX11Read && !cancelRef.current && sameDevice()) {
+      if (needsX11Read && !stopReason()) {
         const label = t(locale, "x11.loadSettings");
         const id = addStage({ kind: "check", label });
-        x11SettingsRead = await control.loadX11Settings();
-        if (sameDevice()) info = deviceInfoFromSnapshot(control.getSnapshot());
+        const loaded = await control.loadX11Settings();
+        const stopped = stopReason();
+        x11SettingsRead = !stopped && loaded;
+        if (!stopped) info = deviceInfoFromSnapshot(control.getSnapshot());
         const check: HardwareTestResult = {
           key: "x11Configuration",
           label,
-          status: x11SettingsRead ? "pass" : "fail",
-          detail: x11SettingsRead ? null : t(locale, "hw.x11ReadFailed"),
+          status: stopped ? "skip" : x11SettingsRead ? "pass" : "fail",
+          detail: stopped ?? (x11SettingsRead ? null : t(locale, "hw.x11ReadFailed")),
         };
         results.push(check);
         updateStage(id, { state: check.status, detail: check.detail });
       }
 
       // Include the control-interface descriptor in the report.
-      const interfaces = await hidInterfacesSummary(info.vendorId, info.productId);
+      const interfaces = stopReason() ? null : await hidInterfacesSummary(info.vendorId, info.productId);
       if (interfaces) info = { ...info, collectionsSummary: interfaces };
 
       const runCheckStage = async (check: HardwareTestResult): Promise<void> => {
-        if (cancelRef.current) {
+        if (stopReason()) {
           aborted = true;
           results.push({ ...check, status: "skip" as const, detail: null });
           return;
         }
         const id = addStage({ kind: "check", label: check.label });
         await sleep(300);
-        if (cancelRef.current) {
+        const stopped = stopReason();
+        if (stopped) {
           aborted = true;
-          updateStage(id, { state: "skip", detail: "stopped by user" });
-          results.push({ ...check, status: "skip" as const, detail: null });
+          updateStage(id, { state: "skip", detail: stopped });
+          results.push({ ...check, status: "skip" as const, detail: stopped });
           return;
         }
         results.push(check);
@@ -215,15 +222,16 @@ export function HardwareTestPage({ snapshot }: { snapshot: ControlSnapshot }): R
           const live = rollingLiveHz(intervals);
           if (live > 0) setLiveSample({ hz: formatHz(live), samples: intervals.length });
         }, 250);
-        for (let waited = 0; waited < SAMPLE_WINDOW_MS && !cancelRef.current; waited += 100) await sleep(100);
+        for (let waited = 0; waited < SAMPLE_WINDOW_MS && !stopReason(); waited += 100) await sleep(100);
         window.clearInterval(progressTimer);
         window.clearInterval(liveTimer);
         window.removeEventListener("pointermove", onMove);
 
         let samplingResult: HardwareTestResult;
-        if (cancelRef.current) {
+        const stopped = stopReason();
+        if (stopped) {
           aborted = true;
-          samplingResult = { key: "sampling", label: "Polling rate sampling", status: "skip", detail: "stopped by user" };
+          samplingResult = { key: "sampling", label: "Polling rate sampling", status: "skip", detail: stopped };
         } else {
           const computed = computeResults(intervals, SAMPLE_WINDOW_MS);
           samplingResult = pollingSampleResult({
@@ -261,16 +269,21 @@ export function HardwareTestPage({ snapshot }: { snapshot: ControlSnapshot }): R
           read: (status: MouseStatus | null) => unknown;
         }): Promise<FlashSettingRoundTrip> => {
           await sleep(400);
-          if (cancelRef.current) {
+          const stopped = stopReason();
+          if (stopped) {
             aborted = true;
-            return { setting: leg.setting, current: leg.current, target: leg.target, status: "skip", detail: "stopped by user." };
+            return { setting: leg.setting, current: leg.current, target: leg.target, status: "skip", detail: stopped };
           }
-          const result = await control.flashHardwareTestSetting(owner, leg);
+          const result = await control.flashHardwareTestSetting(owner, { ...leg, isCancelled: () => cancelRef.current });
+          if (result === "cancelled") {
+            aborted = true;
+            return { setting: leg.setting, current: leg.current, target: leg.target, status: "skip", detail: t(locale, "hw.stateStopped") };
+          }
           if (result === "changed") {
-            return { setting: leg.setting, current: leg.current, target: leg.target, status: "skip", detail: t(locale, "hw.testSettingsChanged") };
+            return { setting: leg.setting, current: leg.current, target: leg.target, status: "skip", detail: stopReason() ?? t(locale, "hw.testSettingsChanged") };
           }
-          if (result === "rejected") {
-            return { setting: leg.setting, current: leg.current, target: leg.target, status: "fail", detail: "the write was rejected by the driver." };
+          if (result === "writeNotSent") {
+            return { setting: leg.setting, current: leg.current, target: leg.target, status: "fail", detail: t(locale, "hw.flashNotSent") };
           }
           if (result === "writeUnconfirmed") {
             return { setting: leg.setting, current: leg.current, target: leg.target, status: "fail", detail: t(locale, "hw.flashUnconfirmed") };
@@ -285,15 +298,14 @@ export function HardwareTestPage({ snapshot }: { snapshot: ControlSnapshot }): R
         };
 
         let flashResult: HardwareTestResult;
-        if (cancelRef.current) {
+        const stopped = stopReason();
+        if (stopped) {
           aborted = true;
-          flashResult = flashWriteResult({ skipped: true, skippedReason: "stopped by user." });
+          flashResult = flashWriteResult({ skipped: true, skippedReason: stopped });
         } else {
           const live = control.getSnapshot();
           const liveStatus = live.deviceStatus;
-          if (!sameDevice()) {
-            flashResult = flashWriteResult({ skipped: true, skippedReason: t(locale, "hw.deviceChanged") });
-          } else if (needsX11Read && !x11SettingsRead) {
+          if (needsX11Read && !x11SettingsRead) {
             flashResult = flashWriteResult({ skipped: true, skippedReason: t(locale, "hw.x11ReadFailed") });
           } else if (!liveStatus) {
             flashResult = flashWriteResult({ skipped: true, skippedReason: "no live device status — cannot round-trip a write." });
@@ -378,7 +390,7 @@ export function HardwareTestPage({ snapshot }: { snapshot: ControlSnapshot }): R
       }
 
       // ── Summary ────────────────────────────────────────────────────────
-      const verdict = verdictFor({ results, incomplete: aborted });
+      const verdict = verdictFor({ results, incomplete: aborted || stopReason() !== null });
 
       // Crosscheck the device against the supported-devices page (the mirrored
       // table behind openmouse.app/supported): is it listed, and does this run

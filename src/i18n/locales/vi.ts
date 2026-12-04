@@ -1231,6 +1231,7 @@ export const vi: Record<I18nKey, string> = {
   "hw.x11ReadFailed": "Không thể đọc cài đặt X11.",
   "hw.deviceChanged": "Thiết bị đã chọn thay đổi trong khi kiểm tra.",
   "hw.testSettingsChanged": "Thiết bị hoặc cài đặt của thiết bị thay đổi trong khi kiểm tra.",
+  "hw.flashNotSent": "Kiểm tra thất bại trước khi gửi lệnh ghi vào bộ nhớ flash.",
   "hw.flashUnconfirmed": "Không thể xác nhận thao tác ghi vào bộ nhớ flash.",
   "hw.restoreUnconfirmed": "Không thể xác nhận đã khôi phục về giá trị {value}.",
   "hw.flashReadbackMismatch": "Không thể đọc lại giá trị {value}. Đã khôi phục giá trị ban đầu.",
