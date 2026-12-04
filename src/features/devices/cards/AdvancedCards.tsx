@@ -10,7 +10,6 @@ import {
   type EggSpdtMode,
 } from "@openmouse/protocol/drivers/endgame/egg-op1-hid";
 import {
-  RAZER_BUTTON_CONTROLS,
   RAZER_BUTTON_CONTROL_LABEL,
   RAZER_BUTTON_MAPPINGS,
   RAZER_KEY_MODIFIERS,
@@ -1628,10 +1627,9 @@ export function RazerButtonCard({ snapshot }: { snapshot: ControlSnapshot }): Re
   if (!mappings) return null;
   const busy = snapshot.settingInProgress;
   const rows: Array<{ key: string; name: string; current: string; options: readonly string[]; locked: boolean }> = [];
-  // The bottom button is a fifth control on models whose firmware stores a
-  // plain action there rather than the sensitivity toggle; a model that does
-  // not answer for it simply contributes no row.
-  const order: RazerButtonControl[] = [...RAZER_BUTTON_CONTROLS, "dpiButton"];
+  // The wheel press and the bottom button are model-specific: only a model
+  // whose firmware answers for them contributes a row.
+  const order: RazerButtonControl[] = ["leftClick", "scrollClick", "rightClick", "mouse4", "mouse5", "dpiButton"];
   const options = (snapshot.status?.razerButtonOptions ?? RAZER_BUTTON_MAPPINGS) as readonly string[];
   for (const con of order) {
     const current = mappings[con];
