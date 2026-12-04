@@ -20,12 +20,30 @@ const KEY_BY_CODE = new Map<string, number>([
   ["ControlRight", 0xe4], ["ShiftRight", 0xe5], ["AltRight", 0xe6], ["MetaRight", 0xe7],
 ]);
 
+const EXTENDED_KEY_BY_CODE = new Map<string, number>(
+  Array.from({ length: 12 }, (_, i) => [`F${i + 13}`, 0x68 + i] as const),
+);
+
 export function hidKeyUsage(code: string): number | null {
-  return KEY_BY_CODE.get(code) ?? null;
+  return KEY_BY_CODE.get(code) ?? EXTENDED_KEY_BY_CODE.get(code) ?? null;
 }
 
 /** Every usage the table can produce, for menus that list bindable keys. */
 export const HID_KEY_USAGES: readonly number[] = [...new Set(KEY_BY_CODE.values())];
+
+export function keyChordFromLabel(
+  label: string,
+  toLabel: (key: { mods: number; usage: number }) => string,
+  modifierBits: readonly number[],
+): { mods: number; usage: number } | null {
+  for (let set = 0; set < 1 << modifierBits.length; set += 1) {
+    const mods = modifierBits.reduce((sum, bit, index) => (set & (1 << index) ? sum | bit : sum), 0);
+    for (let usage = 0; usage < 0x100; usage += 1) {
+      if (toLabel({ mods, usage }) === label) return { mods, usage };
+    }
+  }
+  return null;
+}
 
 /** True for a bare modifier press, which a chord recorder waits past. */
 export function isModifierCode(code: string): boolean {

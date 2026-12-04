@@ -1600,6 +1600,7 @@ export function RazerButtonCard({ snapshot }: { snapshot: ControlSnapshot }): Re
   // no keyboard write at all.
   const keyCapable = control.supportsRazerKeyMapping();
   const [capturing, setCapturing] = useState<RazerButtonControl | null>(null);
+  useEffect(() => setCapturing(null), [snapshot.activeDeviceKey]);
   useEffect(() => {
     if (!capturing) return undefined;
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -1701,7 +1702,7 @@ export function RazerButtonCard({ snapshot }: { snapshot: ControlSnapshot }): Re
               data-pending-key={row.key}
             >
               <span>{displayText(locale, row.name)}</span>
-              {row.locked ? <output>{displayText(locale, row.current)}</output> : capturing === rowControl ? (
+              {row.locked ? <output>{displayText(locale, row.current)}</output> : capturing !== null && capturing === rowControl ? (
                 <span className="button-remap-capture">
                   <small className="setting-note">{t(locale, "adv.pressKey")}</small>
                   <button type="button" className="ghost" onClick={() => setCapturing(null)}>

@@ -6,6 +6,7 @@ import { cachedBatterySamples, estimateBatteryTime, estimateFromRatedLife, HISTO
 import { bridgeEmptyResultMessage, isBridgeHidActive } from "../features/bridge/bridge-hid";
 import { applyBridgeNativeSettings } from "../features/bridge/bridge";
 import { pollingRateText } from "../shared/polling-rate";
+import { keyChordFromLabel } from "../shared/hid-keys";
 import {
   clientSupportScore,
   createKeyboardClient,
@@ -2412,10 +2413,12 @@ export function applyGameProfileSnapshot(snapshot: GameProfileSnapshot): void {
 
   for (const [button, action] of Object.entries(s.buttonMappings ?? {})) applyDeviceButtonMapping(button, action);
   for (const [control, mapping] of Object.entries(s.razerButtonMappings ?? {})) {
-    // A key assignment reads back as a label like "Ctrl+F13", which cannot be
-    // replayed: the write needs mods and usage, and a label does not carry them.
-    if (!(C().RAZER_BUTTON_MAPPINGS as readonly string[]).includes(mapping)) continue;
-    applyRazerButtonMapping(control as RazerButtonControl, mapping as RazerButtonMapping);
+    if ((C().RAZER_BUTTON_MAPPINGS as readonly string[]).includes(mapping)) {
+      applyRazerButtonMapping(control as RazerButtonControl, mapping as RazerButtonMapping);
+      continue;
+    }
+    const key = keyChordFromLabel(mapping, C().razerKeyLabel, Object.values(C().RAZER_KEY_MODIFIERS));
+    if (key) applyRazerKeyMapping(control as RazerButtonControl, key);
   }
 
   if (s.finalmouseDongleLedMode != null) applyFinalmouseSetting("dongleLed", s.finalmouseDongleLedMode);

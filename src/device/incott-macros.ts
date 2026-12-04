@@ -327,7 +327,8 @@ export const INCOTT_MACRO_DEFAULT_ACTION: Readonly<Record<IncottButtonName, stri
  * show, so the recorder ignores it instead.
  */
 export function incottMacroKeyForCode(code: string): number | null {
-  return hidKeyUsage(code);
+  const usage = hidKeyUsage(code);
+  return usage !== null && HID_KEY_USAGES.includes(usage) ? usage : null;
 }
 
 /** `MouseEvent.button` -> macro key. Only the three buttons the table has. */
