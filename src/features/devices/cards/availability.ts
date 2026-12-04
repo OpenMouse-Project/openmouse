@@ -56,6 +56,7 @@ export interface CardAvailability {
   ksnakeMacros: boolean;
   xiaomiMacros: boolean;
   leobogMacros: boolean;
+  x11Macros: boolean;
   wallhackScanning: boolean;
   wallhackCurves: boolean;
   wallhackMacros: boolean;
@@ -117,6 +118,7 @@ const NOTHING: CardAvailability = {
   ksnakeMacros: false,
   xiaomiMacros: false,
   leobogMacros: false,
+  x11Macros: false,
   wallhackScanning: false,
   wallhackCurves: false,
   wallhackMacros: false,
@@ -183,7 +185,7 @@ function computeCardAvailability(snapshot: ControlSnapshot): CardAvailability {
     superstrike: traits.logitech && status.analogButtonTuning?.buttons.length === 2,
     magnetic: status.magneticButtons?.buttons.length === 2,
     lighting: Boolean(status.lighting || status.lightingZones?.length),
-    lightingAdvanced: host && !isNoirKsnake && Boolean(status.lighting || status.lightingZones?.length),
+    lightingAdvanced: host && ui?.hideAdvancedLighting !== true && !isNoirKsnake && Boolean(status.lighting || status.lightingZones?.length),
     onboardProfiles: (status.profileCount ?? 0) > 1 && status.activeProfile != null,
     buttonMapping: Boolean(status.buttonMappings) && Boolean(status.buttonOptions?.length)
       && !(snapshot.gameProfileDraft && ui?.family === "steelseries-rival650"),
@@ -202,6 +204,7 @@ function computeCardAvailability(snapshot: ControlSnapshot): CardAvailability {
     // The GM3 macro table is write-only, so the editor is always offered; it
     // starts blank and holds whatever this session uploaded.
     leobogMacros: ui?.family === "leobog-gm3",
+    x11Macros: ui?.x11MacroBindings === true,
     powerMode: host && Boolean(status.powerModes?.length),
     profiles: traits.logitech
       && status.deviceMode !== undefined && status.deviceMode !== "Unknown",

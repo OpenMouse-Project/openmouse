@@ -1,5 +1,10 @@
 import type { MouseStatus } from "@openmouse/protocol/drivers/mouse-types";
 
+/** Drivers can expose controls while their status still contains unverified defaults. */
+export function verifiedDeviceSettings(status: MouseStatus | null): MouseStatus | null {
+  return (status?.ui?.valuesVerified ?? status?.ui?.settingsReady !== false) ? status : null;
+}
+
 export interface DriverTraits {
   advancedSection: boolean;
   signal: boolean;
@@ -160,6 +165,7 @@ export function traitsFor(status: MouseStatus | null): DriverTraits {
   return {
     ...traits,
     advancedSection: traits.advancedSection || egg || ui?.showAdvancedSection === true,
+    debounce: traits.debounce || (family === "attackshark" && status.debounceMs != null),
     signal: traits.signal && ui?.hideSignalCard !== true,
     sleep: traits.sleep && ui?.hideSleepCard !== true,
     eggControls: egg,

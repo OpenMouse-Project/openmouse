@@ -303,6 +303,7 @@ export function SleepCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNod
   const staged = snapshot.pending.keys.includes("sleep");
   const canDisable = traits.directMode && capabilities?.canDisableSleep === true;
   const asleep = status.sleepTimeout !== null && status.sleepTimeout !== undefined;
+  const deepSleep = status.deepSleepMinutes;
 
   return (
     <article id="sleep-settings" className={`setting-card${staged ? " is-staged" : ""}`}>
@@ -333,6 +334,19 @@ export function SleepCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNod
           onChange={(next) => control.applyPulsarValue("sleep", next)}
         />
       )}
+      {deepSleep != null ? (
+        <div className="lighting-speed-row" data-pending-key="deep-sleep">
+          <div className="setting-heading tight"><div><h2>{t(locale, "x11.deepSleep")}</h2></div></div>
+          <OptionMenu
+            id="deep-sleep-select"
+            ariaLabel={t(locale, "x11.deepSleep")}
+            options={Array.from({ length: 60 }, (_, i) => ({ value: i + 1, label: sleepLabel((i + 1) * 60, locale) }))}
+            value={deepSleep}
+            disabled={snapshot.settingsPending}
+            onChange={control.applyDeepSleep}
+          />
+        </div>
+      ) : null}
     </article>
   );
 }
@@ -3675,6 +3689,8 @@ export function ButtonMappingCard({ snapshot }: { snapshot: ControlSnapshot }): 
     : null;
   const canResetKsnake = isNoirProfile;
   const mappings = selectedM2NexProfile?.buttonMappings ?? status.buttonMappings;
+  const x11MappingsUnread = status.ui?.x11ConfigurationAvailable === true
+    && Object.values(mappings).every((assignment) => assignment === "Unknown");
   const pendingButtons = new Set(snapshot.pending.keys);
   const resettingButtons = pendingButtons.has("ksnake-button-reset");
   // Drivers that publish their factory table get the generic restore button.
@@ -3719,7 +3735,7 @@ export function ButtonMappingCard({ snapshot }: { snapshot: ControlSnapshot }): 
                 <select
                   id={selectId}
                   value={options.includes(assigned) ? assigned : ""}
-                  disabled={isFixed || (isRival650 && (!assigned || snapshot.settingInProgress))}
+                  disabled={isFixed || x11MappingsUnread || (isRival650 && (!assigned || snapshot.settingInProgress))}
                   onChange={(event) => {
                     if (isRival650) {
                       control.stageRival650Button(button, event.currentTarget.value);
@@ -3736,7 +3752,7 @@ export function ButtonMappingCard({ snapshot }: { snapshot: ControlSnapshot }): 
                   {!options.includes(assigned) && (
                     <option value="">
                       {isRival650 ? t(locale, assigned === RIVAL650_CUSTOM_ASSIGNMENT ? "common.custom" : "diag.unknown")
-                        : displayText(locale, assigned)}
+                        : status.ui?.x11ConfigurationAvailable && assigned === "Unknown" ? "–" : displayText(locale, assigned)}
                     </option>
                   )}
                   {isRival650
