@@ -205,7 +205,7 @@ terms before including it in a public release package.
 
 `scyrox-v6.png`, `scyrox-v8.png` and `scyrox-v8s.png` are the top-down renders
 from Scyrox's official product galleries
-([V6](https://scyrox.com/products/scyrox-v6), black;
+([V6](https://scyrox.com/products/scyrox-v6), blue;
 [V8](https://scyrox.com/products/scyrox-v8), black;
 [V8S](https://scyrox.com/products/scyrox-v8s), pink). The V6 and V8S renders
 had their white backdrop keyed out (the V8 render is already transparent).
