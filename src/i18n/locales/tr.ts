@@ -674,6 +674,8 @@ export const tr: Record<I18nKey, string> = {
   "adv.applyStage": "Kademeyi uygula",
   "adv.mapping": "Eşleme",
   "adv.razerLocked": "{name}, Standart katmanda sabittir; yeniden atanamaz veya devre dışı bırakılamaz.",
+  "adv.keyboardShortcut": "Klavye kısayolu…",
+  "adv.pressKey": "Bir tuşa basın, iptal için Esc",
   "adv.multiclick": "Çoklu tıklama filtresi",
   "adv.eggButtonTitle": "Çoklu tıklama ve eşleme",
   "adv.eggSensor": "Sensör denetimleri",

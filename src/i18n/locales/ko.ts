@@ -686,6 +686,8 @@ export const ko: Record<I18nKey, string> = {
   "adv.applyStage": "단계 적용",
   "adv.mapping": "매핑",
   "adv.razerLocked": "{name}은(는) Standard 레이어에 고정되어 재할당하거나 비활성화할 수 없습니다.",
+  "adv.keyboardShortcut": "키보드 단축키…",
+  "adv.pressKey": "키를 누르세요 (Esc로 취소)",
   "adv.multiclick": "다중 클릭 필터",
   "adv.eggButtonTitle": "다중 클릭 및 매핑",
   "adv.eggSensor": "센서 컨트롤",

@@ -636,6 +636,8 @@ export const vi: Record<I18nKey, string> = {
   "adv.applyStage": "Áp dụng stage",
   "adv.mapping": "Gán nút",
   "adv.razerLocked": "{name} được cố định trên layer Standard và không thể gán lại hoặc tắt.",
+  "adv.keyboardShortcut": "Phím tắt…",
+  "adv.pressKey": "Nhấn một phím, Esc để huỷ",
   "adv.multiclick": "Bộ lọc multiclick",
   "adv.eggButtonTitle": "Multiclick và gán nút",
   "adv.eggSensor": "Điều khiển cảm biến",

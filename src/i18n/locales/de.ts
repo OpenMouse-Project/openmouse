@@ -686,6 +686,8 @@ export const de: Record<I18nKey, string> = {
   "adv.applyStage": "Stufe anwenden",
   "adv.mapping": "Belegung",
   "adv.razerLocked": "{name} ist auf der Standard-Ebene fixiert und kann nicht neu zugewiesen oder deaktiviert werden.",
+  "adv.keyboardShortcut": "Tastenkürzel…",
+  "adv.pressKey": "Taste drücken, Esc zum Abbrechen",
   "adv.multiclick": "Mehrfachklick-Filter",
   "adv.eggButtonTitle": "Mehrfachklick und Belegung",
   "adv.eggSensor": "Sensor-Steuerung",
