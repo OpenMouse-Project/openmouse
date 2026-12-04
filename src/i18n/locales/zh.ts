@@ -7,6 +7,7 @@ export const zh: Record<I18nKey, string> = {
   "x11.macroRecording": "按下键盘键或鼠标键。按 Esc 停止录制。",
   "x11.macroCapacity": "已使用 {n}/{max} 个动作单元。超过 1270 毫秒的延迟会占用两个单元。",
   "x11.macroBalance": "每次按下都需要有对应的释放。请检查步骤顺序。",
+  "x11.macroShortenedRelease": "为满足宏的容量限制，录制时缩短了一次释放前的延迟。请检查步骤的时序。",
   "x11.macroStorage": "无法更新此浏览器中的宏库。",
   "x11.loadSettings": "读取 X11 设置",
   "x11.deepSleep": "深度休眠",

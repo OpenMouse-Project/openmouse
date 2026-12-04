@@ -73,10 +73,11 @@ interface Recording {
   held: Set<number>;
   units: number;
   lastAt: number | null;
+  shortenedRelease: boolean;
 }
 
 export function startX11MacroRecording(): Recording {
-  return { steps: [], held: new Set(), units: 0, lastAt: null };
+  return { steps: [], held: new Set(), units: 0, lastAt: null, shortenedRelease: false };
 }
 
 /** Reserve one short release for each pressed input, including at capacity. */
@@ -88,6 +89,7 @@ export function recordX11MacroEvent(recording: Recording, usage: number, down: b
   if (units + remainingReleases > X11_MACRO_LIMIT) {
     // Preserve a release even when its long measured delay would not fit.
     if (down) return false;
+    recording.shortenedRelease = true;
     recording.steps.push({ usage, down, delayMs: STANDARD_DELAY_MAX });
     recording.units++;
   } else {

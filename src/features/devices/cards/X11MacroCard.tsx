@@ -20,6 +20,7 @@ export function X11MacroCard({ snapshot }: { snapshot: ControlSnapshot }): React
   const [button, setButton] = useState("Forward");
   const [recording, setRecording] = useState(false);
   const [recordedCount, setRecordedCount] = useState(0);
+  const [shortenedRelease, setShortenedRelease] = useState(false);
   const [storageFailed, setStorageFailed] = useState(false);
   const recorder = useRef<ReturnType<typeof startX11MacroRecording> | null>(null);
   const mapping = snapshot.status?.buttonMappings;
@@ -58,6 +59,7 @@ export function X11MacroCard({ snapshot }: { snapshot: ControlSnapshot }): React
       const session = recorder.current;
       if (usage !== null && session && recordX11MacroEvent(session, usage, down, performance.now())) {
         setRecordedCount(session.steps.length);
+        if (session.shortenedRelease) setShortenedRelease(true);
       }
     }
     function recordKey(event: KeyboardEvent): void {
@@ -103,6 +105,7 @@ export function X11MacroCard({ snapshot }: { snapshot: ControlSnapshot }): React
   }
 
   function newDraft(): void {
+    setShortenedRelease(false);
     setDraft(newX11Macro(tp(locale, "macro.incottDefaultName", { n: library.length + 1 })));
   }
 
@@ -110,7 +113,9 @@ export function X11MacroCard({ snapshot }: { snapshot: ControlSnapshot }): React
     if (!valid) return;
     const entry = { ...draft, name, repeats };
     const next = saved ? library.map((macro) => macro.id === entry.id ? entry : macro) : [...library, entry];
-    setStorageFailed(!writeX11MacroLibrary(next));
+    const stored = writeX11MacroLibrary(next);
+    setStorageFailed(!stored);
+    if (!stored) return;
     setLibrary(next);
     setDraft(entry);
   }
@@ -158,7 +163,10 @@ export function X11MacroCard({ snapshot }: { snapshot: ControlSnapshot }): React
           <span>{t(locale, "tab.macro")}</span>
           <select value={saved?.id ?? ""} disabled={recording} onChange={(event) => {
             const selected = library.find((macro) => macro.id === event.currentTarget.value);
-            if (selected) setDraft(selected);
+            if (selected) {
+              setShortenedRelease(false);
+              setDraft(selected);
+            }
           }}>
             {!saved ? <option value="">{t(locale, "macro.incottNew")}</option> : null}
             {library.map((macro) => <option key={macro.id} value={macro.id}>{macro.name}</option>)}
@@ -246,11 +254,12 @@ export function X11MacroCard({ snapshot }: { snapshot: ControlSnapshot }): React
       </div>
       {draft.steps.length > 0 ? <p className="field-note">{tp(locale, "x11.macroCapacity", { n: units, max: X11_MACRO_LIMIT })}</p> : null}
       {!balanced ? <p role="alert" className="ksnake-macro-notice">{t(locale, "x11.macroBalance")}</p> : null}
+      {shortenedRelease ? <p role="alert" className="ksnake-macro-notice">{t(locale, "x11.macroShortenedRelease")}</p> : null}
       {storageFailed ? <p role="alert" className="ksnake-macro-notice">{t(locale, "x11.macroStorage")}</p> : null}
       <div className="ksnake-macro-recorder-tools">
         <button type="button" className="om-btn" disabled={recording || !valid || draft === saved} onClick={save}>{t(locale, "macro.save")}</button>
         <button type="button" className="om-btn" disabled={recording || !draft.steps.length}
-          onClick={() => setDraft({ ...draft, steps: [] })}>{t(locale, "macro.incottClearSteps")}</button>
+          onClick={() => { setShortenedRelease(false); setDraft({ ...draft, steps: [] }); }}>{t(locale, "macro.incottClearSteps")}</button>
         {saved ? <button type="button" className="om-btn is-danger" disabled={recording} onClick={deleteMacro}>{t(locale, "macro.incottDelete")}</button> : null}
       </div>
       {buttons.length ? (

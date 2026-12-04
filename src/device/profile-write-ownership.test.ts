@@ -53,6 +53,45 @@ test("controller owner tokens change across an A/B/A session switch", () => {
   assert.equal(h.control.isGameProfileOwner(first), false);
 });
 
+test("hardware test restores a target accepted before its acknowledgment failed", async () => {
+  const h = controllerHarness();
+  const writes: number[] = [];
+  Object.assign(h.a, { setDpi: async (dpi: number) => {
+    writes.push(dpi);
+    if (dpi === 1600) throw new Error("Acknowledgment timed out after applying DPI");
+  } });
+  const running = h.control.flashHardwareTestSetting(h.control.getGameProfileOwner(), {
+    currentRaw: 800,
+    targetRaw: 1600,
+    stageTarget: () => h.control.applyDpiValue(1600),
+    stageRestore: () => h.control.applyDpiValue(800, { force: true }),
+    read: (status: { dpi: number } | null) => status?.dpi,
+  });
+  await h.drain();
+  assert.equal(await running, "writeUnconfirmed");
+  assert.deepEqual(writes, [1600, 800]);
+  assert.deepEqual(pending.pendingChanges(), []);
+});
+
+test("hardware test leaves another connection's staged settings alone when restoration becomes stale", async () => {
+  const h = controllerHarness();
+  const otherEdit = { key: "other-device-dpi", label: "Other device DPI", command: "DPI", progress: "DPI", apply: async () => {} };
+  Object.assign(h.a, { setDpi: async () => {
+    h.control.testSelect(h.b);
+    pending.stagePendingChange(otherEdit);
+  } });
+  const running = h.control.flashHardwareTestSetting(h.control.getGameProfileOwner(), {
+    currentRaw: 800,
+    targetRaw: 1600,
+    stageTarget: () => h.control.applyDpiValue(1600),
+    stageRestore: () => assert.fail("the owner has changed"),
+    read: (status: { dpi: number } | null) => status?.dpi,
+  });
+  await h.drain();
+  assert.equal(await running, "restoreUnconfirmed");
+  assert.deepEqual(pending.pendingChanges(), [otherEdit]);
+});
+
 test("controller checks identity again after waiting on a refresh", async () => {
   const h = controllerHarness();
   let writes = 0;

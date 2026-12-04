@@ -11,6 +11,7 @@ const en = {
   "x11.macroRecording": "Press keys or mouse buttons. Press Esc to stop.",
   "x11.macroCapacity": "{n} of {max} action units used. Delays over 1,270 ms use two.",
   "x11.macroBalance": "Each press needs a matching release. Check the order of the steps.",
+  "x11.macroShortenedRelease": "The recorder shortened a release delay to fit the macro. Review the step timing.",
   "x11.macroStorage": "Couldn't update the macro library in this browser.",
   "x11.loadSettings": "Load X11 settings",
   "receiver.media": "Media",

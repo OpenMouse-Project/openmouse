@@ -7,6 +7,7 @@ export const es: Record<I18nKey, string> = {
   "x11.macroRecording": "Pulsa teclas o botones del ratón. Pulsa Esc para detener la grabación.",
   "x11.macroCapacity": "Se usan {n} de {max} unidades de acción. Los retardos de más de 1270 ms usan dos.",
   "x11.macroBalance": "Cada pulsación debe tener su liberación correspondiente. Revisa el orden de los pasos.",
+  "x11.macroShortenedRelease": "La grabadora acortó un retraso de liberación para respetar el límite de la macro. Revisa los tiempos de los pasos.",
   "x11.macroStorage": "No se pudo actualizar la biblioteca de macros en este navegador.",
   "x11.loadSettings": "Cargar ajustes del X11",
   "x11.deepSleep": "Suspensión profunda",

@@ -7,6 +7,7 @@ export const de: Record<I18nKey, string> = {
   "x11.macroRecording": "Drücke Tasten oder Maustasten. Drücke Esc zum Beenden.",
   "x11.macroCapacity": "{n} von {max} Aktionseinheiten belegt. Verzögerungen über 1270 ms belegen zwei.",
   "x11.macroBalance": "Für jeden Tastendruck muss es ein Loslassen geben. Prüfe die Reihenfolge der Schritte.",
+  "x11.macroShortenedRelease": "Die Aufzeichnung hat die Verzögerung vor dem Loslassen verkürzt, damit das Makro ins Limit passt. Prüfe das Timing der Schritte.",
   "x11.macroStorage": "Die Makrobibliothek konnte in diesem Browser nicht aktualisiert werden.",
   "x11.loadSettings": "X11-Einstellungen laden",
   "x11.deepSleep": "Tiefschlaf",

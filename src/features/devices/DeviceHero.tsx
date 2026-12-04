@@ -76,7 +76,8 @@ export function DeviceHero({
         </p>
         {status?.ui?.x11ConfigurationAvailable ? (
           <button type="button" className="om-btn is-sm"
-            disabled={snapshot.settingInProgress || snapshot.pending.busy || snapshot.settingsPending || snapshot.gameProfileDraft}
+            disabled={snapshot.settingInProgress || snapshot.pending.busy || snapshot.pending.count > 0
+              || snapshot.settingsPending || snapshot.gameProfileDraft}
             onClick={() => void control.loadX11Settings()}>{t(locale, "x11.loadSettings")}</button>
         ) : null}
         {image ? (

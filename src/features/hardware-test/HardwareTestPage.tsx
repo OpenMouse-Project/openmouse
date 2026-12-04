@@ -1,5 +1,6 @@
 import { displayText } from "../../i18n/index";
 import { track } from "../../platform/analytics";
+import type { MouseStatus } from "@openmouse/protocol/drivers/mouse-types";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import * as control from "../../device/controller";
 import type { ControlSnapshot } from "../../device/types";
@@ -113,6 +114,7 @@ export function HardwareTestPage({ snapshot }: { snapshot: ControlSnapshot }): R
     void (async () => {
       const startSnapshot = control.getSnapshot();
       const device = control.getActiveDevice();
+      const owner = control.getGameProfileOwner();
       const sameDevice = (): boolean => control.getActiveDevice() === device;
       const needsX11Read = startSnapshot.status?.ui?.x11ConfigurationAvailable === true;
       let x11SettingsRead = false;
@@ -253,37 +255,29 @@ export function HardwareTestPage({ snapshot }: { snapshot: ControlSnapshot }): R
           target: string;
           currentRaw: unknown;
           targetRaw: unknown;
-          stageTarget: () => boolean;
-          stageRestore: () => boolean;
-          read: () => unknown;
+          stageTarget: () => void;
+          stageRestore: () => void;
+          read: (status: MouseStatus | null) => unknown;
         }): Promise<FlashSettingRoundTrip> => {
           await sleep(400);
           if (cancelRef.current) {
             aborted = true;
             return { setting: leg.setting, current: leg.current, target: leg.target, status: "skip", detail: "stopped by user." };
           }
-          const live = control.getSnapshot();
-          if (!sameDevice() || live.settingsPending || live.gameProfileDraft || live.settingInProgress) {
+          const result = await control.flashHardwareTestSetting(owner, leg);
+          if (result === "changed") {
             return { setting: leg.setting, current: leg.current, target: leg.target, status: "skip", detail: t(locale, "hw.testSettingsChanged") };
           }
-          if (leg.read() !== leg.currentRaw) {
-            return { setting: leg.setting, current: leg.current, target: leg.target, status: "skip", detail: t(locale, "hw.testSettingsChanged") };
-          }
-          if (!leg.stageTarget()) {
+          if (result === "rejected") {
             return { setting: leg.setting, current: leg.current, target: leg.target, status: "fail", detail: "the write was rejected by the driver." };
           }
-          const written = await control.flashPendingChanges().catch(() => "failed" as const);
-          if (written !== "written") {
+          if (result === "writeUnconfirmed") {
             return { setting: leg.setting, current: leg.current, target: leg.target, status: "fail", detail: t(locale, "hw.flashUnconfirmed") };
           }
-          const targetRead = sameDevice() && leg.read() === leg.targetRaw;
-          const restore = sameDevice() && !control.getSnapshot().settingsPending && leg.stageRestore()
-            ? await control.flashPendingChanges().catch(() => "failed" as const)
-            : "stale";
-          if ((restore !== "written" && restore !== "unchanged") || !sameDevice() || leg.read() !== leg.currentRaw) {
+          if (result === "restoreUnconfirmed") {
             return { setting: leg.setting, current: leg.current, target: leg.target, status: "fail", detail: tp(locale, "hw.restoreUnconfirmed", { value: leg.current }) };
           }
-          if (!targetRead) {
+          if (result === "readbackMismatch") {
             return { setting: leg.setting, current: leg.current, target: leg.target, status: "fail", detail: tp(locale, "hw.flashReadbackMismatch", { value: leg.target }) };
           }
           return { setting: leg.setting, current: leg.current, target: leg.target, status: "pass", detail: `wrote ${leg.target} → read back → restored ${leg.current}` };
@@ -295,19 +289,20 @@ export function HardwareTestPage({ snapshot }: { snapshot: ControlSnapshot }): R
           flashResult = flashWriteResult({ skipped: true, skippedReason: "stopped by user." });
         } else {
           const live = control.getSnapshot();
+          const liveStatus = live.deviceStatus;
           if (!sameDevice()) {
             flashResult = flashWriteResult({ skipped: true, skippedReason: t(locale, "hw.deviceChanged") });
           } else if (needsX11Read && !x11SettingsRead) {
             flashResult = flashWriteResult({ skipped: true, skippedReason: t(locale, "hw.x11ReadFailed") });
-          } else if (!live.status) {
+          } else if (!liveStatus) {
             flashResult = flashWriteResult({ skipped: true, skippedReason: "no live device status — cannot round-trip a write." });
-          } else if (live.settingsPending || live.gameProfileDraft) {
+          } else if (live.settingsPending || live.pending.count > 0 || live.gameProfileDraft) {
             flashResult = flashWriteResult({ skipped: true, skippedReason: "you have staged, unapplied changes — apply or revert them first." });
           } else {
             const legs: FlashSettingRoundTrip[] = [];
 
             // Setting 1: DPI — round-trip (write → read-back → restore).
-            const dpiCurrent = live.status.dpi;
+            const dpiCurrent = liveStatus.dpi;
             if (!isFlashBaseline(dpiCurrent)) {
               legs.push({ setting: "DPI", current: "—", target: "—", status: "skip", detail: "no DPI value is reported on this device." });
             } else {
@@ -322,18 +317,18 @@ export function HardwareTestPage({ snapshot }: { snapshot: ControlSnapshot }): R
                   currentRaw: dpiCurrent,
                   targetRaw: dpiTarget,
                   stageTarget: () => control.applyDpiValue(dpiTarget),
-                  stageRestore: () => control.applyDpiValue(dpiCurrent),
-                  read: () => control.getSnapshot().status?.dpi ?? null,
+                  stageRestore: () => control.applyDpiValue(dpiCurrent, { force: true }),
+                  read: (status) => status?.dpi ?? null,
                 }));
               }
             }
 
             // Setting 2: Polling rate — round-trip.
-            const rateCurrent = live.status.pollingRateHz;
+            const rateCurrent = liveStatus.pollingRateHz;
             if (!isFlashBaseline(rateCurrent)) {
               legs.push({ setting: "Poll rate", current: "—", target: "—", status: "skip", detail: "no polling rate is reported on this device." });
             } else {
-              const rateTarget = pickFlashPollRateTarget(rateCurrent, live.status.supportedPollingRates ?? control.RATE_STEPS_HZ);
+              const rateTarget = pickFlashPollRateTarget(rateCurrent, liveStatus.supportedPollingRates ?? control.RATE_STEPS_HZ);
               if (rateTarget === null) {
                 legs.push({ setting: "Poll rate", current: `${rateCurrent.toLocaleString()} Hz`, target: "—", status: "skip", detail: t(locale, "hw.noRestorableTarget") });
               } else {
@@ -343,19 +338,19 @@ export function HardwareTestPage({ snapshot }: { snapshot: ControlSnapshot }): R
                   target: `${rateTarget.toLocaleString()} Hz`,
                   currentRaw: rateCurrent,
                   targetRaw: rateTarget,
-                  stageTarget: () => { control.applyPollingRate(rateTarget); return true; },
-                  stageRestore: () => { control.applyPollingRate(rateCurrent); return true; },
-                  read: () => control.getSnapshot().status?.pollingRateHz ?? null,
+                  stageTarget: () => control.applyPollingRate(rateTarget),
+                  stageRestore: () => control.applyPollingRate(rateCurrent, { force: true }),
+                  read: (status) => status?.pollingRateHz ?? null,
                 }));
               }
             }
 
             // Setting 3: Lift-off distance — round-trip.
-            const lodCurrent = live.status.liftOffDistance;
+            const lodCurrent = liveStatus.liftOffDistance;
             if (lodCurrent === null) {
               legs.push({ setting: "Lift-off", current: "—", target: "—", status: "skip", detail: "no lift-off distance is reported on this device." });
             } else {
-              const lodTarget = pickFlashLiftOffTarget(lodCurrent, live.status.supportedLiftOffDistances);
+              const lodTarget = pickFlashLiftOffTarget(lodCurrent, liveStatus.supportedLiftOffDistances);
               if (lodTarget === null) {
                 legs.push({ setting: "Lift-off", current: lodCurrent, target: "—", status: "skip", detail: "no alternate lift-off distance is available." });
               } else {
@@ -365,9 +360,9 @@ export function HardwareTestPage({ snapshot }: { snapshot: ControlSnapshot }): R
                   target: lodTarget,
                   currentRaw: lodCurrent,
                   targetRaw: lodTarget,
-                  stageTarget: () => { control.applyLiftOffDistance(lodTarget); return true; },
-                  stageRestore: () => { control.applyLiftOffDistance(lodCurrent); return true; },
-                  read: () => control.getSnapshot().status?.liftOffDistance ?? null,
+                  stageTarget: () => control.applyLiftOffDistance(lodTarget),
+                  stageRestore: () => control.applyLiftOffDistance(lodCurrent, { force: true }),
+                  read: (status) => status?.liftOffDistance ?? null,
                 }));
               }
             }

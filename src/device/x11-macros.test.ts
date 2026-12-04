@@ -10,7 +10,9 @@ test("X11 recording fits a long release at capacity and refuses additional press
   session.units = X11_MACRO_LIMIT - 2;
   assert.equal(recordX11MacroEvent(session, 4, true, 0), true);
   assert.equal(recordX11MacroEvent(session, 5, true, 10), false);
+  assert.equal(session.shortenedRelease, false);
   assert.equal(recordX11MacroEvent(session, 4, false, 2_000), true);
+  assert.equal(session.shortenedRelease, true);
   const steps = finishX11MacroRecording(session);
   assert.equal(x11MacroUnits(steps), 2);
   assert.equal(x11MacroBalanced(steps), true);

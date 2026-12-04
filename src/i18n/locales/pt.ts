@@ -7,6 +7,7 @@ export const pt: Record<I18nKey, string> = {
   "x11.macroRecording": "Prima teclas ou botões do rato. Prima Esc para parar.",
   "x11.macroCapacity": "{n} de {max} unidades de ação usadas. Atrasos superiores a 1270 ms usam duas.",
   "x11.macroBalance": "Cada pressão precisa da libertação correspondente. Verifique a ordem dos passos.",
+  "x11.macroShortenedRelease": "O gravador encurtou um atraso de liberação para respeitar o limite da macro. Confira o tempo de cada etapa.",
   "x11.macroStorage": "Não foi possível atualizar a biblioteca de macros neste navegador.",
   "x11.loadSettings": "Carregar definições do X11",
   "x11.deepSleep": "Suspensão profunda",

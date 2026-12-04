@@ -2871,6 +2871,43 @@ export async function flashPendingChanges(): Promise<FlashResult> {
   return flashStagedChanges();
 }
 
+/** Restore a hardware test's temporary setting even if the device lost its write acknowledgment. */
+export async function flashHardwareTestSetting(owner: GameProfileOwner | null, leg: {
+  currentRaw: unknown;
+  targetRaw: unknown;
+  stageTarget: () => void;
+  stageRestore: () => void;
+  read: (status: MouseStatus | null) => unknown;
+}): Promise<"changed" | "rejected" | "writeUnconfirmed" | "restoreUnconfirmed" | "readbackMismatch" | "restored"> {
+  if (!isGameProfileOwner(owner) || settingInProgress || gameProfileDraft || hasPendingChanges()
+    || latestDeviceStatus?.ui?.settingsReady === false || leg.read(latestDeviceStatus) !== leg.currentRaw) return "changed";
+  leg.stageTarget();
+  const [temporary] = pendingChanges();
+  if (!temporary) return "rejected";
+
+  const written = await flashPendingChanges().catch(() => "failed" as const);
+  const targetRead = leg.read(latestDeviceStatus) === leg.targetRaw;
+  if (!isGameProfileOwner(owner) || settingInProgress) return "restoreUnconfirmed";
+  // The failed target may still be staged. Replace only this test's own edit.
+  const staged = pendingChanges();
+  if (gameProfileDraft || staged.some((change) => change !== temporary)) {
+    if (staged.includes(temporary)) dropPendingChange(temporary.key);
+    return "restoreUnconfirmed";
+  }
+  leg.stageRestore();
+  const [restore] = pendingChanges();
+  if (!restore || restore === temporary || restore.key !== temporary.key) {
+    if (restore === temporary) dropPendingChange(temporary.key);
+    return "restoreUnconfirmed";
+  }
+  const restored = await flashPendingChanges().catch(() => "failed" as const);
+  if (restored !== "written" || !isGameProfileOwner(owner) || leg.read(latestDeviceStatus) !== leg.currentRaw) {
+    return "restoreUnconfirmed";
+  }
+  if (written !== "written") return "writeUnconfirmed";
+  return targetRead ? "restored" : "readbackMismatch";
+}
+
 /** Writes every staged change. "Apply now" calls it directly to write a game profile draft. */
 async function flashStagedChanges(): Promise<FlashResult> {
   const owner = getGameProfileOwner();
@@ -5004,7 +5041,7 @@ export function cancelCustomDpi(dpi?: number): void {
   emit();
 }
 
-export function applyDpiValue(dpi: number): boolean {
+export function applyDpiValue(dpi: number, options?: { force?: boolean }): boolean {
   if (!hasActiveClient() || !dpiOptions.includes(dpi)) return false;
   stageChange({
     key: "dpi",
@@ -5024,7 +5061,7 @@ export function applyDpiValue(dpi: number): boolean {
     apply: async () => {
       await requireClientMethod("setDpi", "DPI").setDpi(dpi);
     },
-  });
+  }, options);
   return true;
 }
 
@@ -6670,7 +6707,7 @@ export function setProfileReportRate(link: "wireless" | "wired", hz: number): vo
   });
 }
 
-export function applyPollingRate(rate: number): void {
+export function applyPollingRate(rate: number, options?: { force?: boolean }): void {
   if (!hasActiveClient()) return;
   // The slider only offers device-advertised rates (or RATE_STEPS_HZ); anything
   // else arrives from an imported profile key, so reject it before staging.
@@ -6694,10 +6731,10 @@ export function applyPollingRate(rate: number): void {
         await requireClientMethod("setPollingRate", "the polling rate").setPollingRate(rate);
       }
     },
-  });
+  }, options);
 }
 
-export function applyLiftOffDistance(lod: LiftOffLevel): void {
+export function applyLiftOffDistance(lod: LiftOffLevel, options?: { force?: boolean }): void {
   if (!hasActiveClient()) return;
   stageChange({
     key: "lift-off-distance",
@@ -6711,7 +6748,7 @@ export function applyLiftOffDistance(lod: LiftOffLevel): void {
     apply: async () => {
       await requireClientMethod("setLiftOffDistance", "the lift-off distance").setLiftOffDistance(lod);
     },
-  });
+  }, options);
 }
 
 export function applyLiftOffMode(mode: "single" | "asymmetric"): void {
