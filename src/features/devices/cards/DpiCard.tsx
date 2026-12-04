@@ -207,16 +207,19 @@ function DpiStageEditor({
   // Switching the editor pill rebuilds the rows from the other mode's source
   // (single DPI reads presets, stages read the device stage table).
   const lastModeRef = useRef(mode);
+  const flushRef = useRef<() => void>(() => undefined);
   useEffect(() => {
     if (mode === lastModeRef.current) return;
     lastModeRef.current = mode;
-    if (timerRef.current) clearTimeout(timerRef.current);
-    timerRef.current = null;
+    flushRef.current();
     editedStages.current.clear();
     setRows(initRows());
     if (singleFillsStages && status?.dpi) {
       const dpi = stageEditor?.stageLimits ? closestDpiOption(options, status.dpi) : status.dpi;
-      if (dpi !== null && stagesDifferFrom(dpi)) applySingleDpi(dpi);
+      if (dpi !== null && stagesDifferFrom(dpi)) {
+        setRows((current) => current.map((row) => row.enabled ? { ...row, value: String(dpi) } : row));
+        applySingleDpi(dpi);
+      }
     }
     if (mode === "stage" && fillsStageTable) restoreStagesBeforeSingle();
     // initRows is recreated each render on purpose so it always reads fresh snapshot data.
@@ -337,6 +340,9 @@ function DpiStageEditor({
     timerRef.current = null;
     commit(rowsRef.current);
   };
+  useEffect(() => {
+    flushRef.current = flushEdit;
+  });
 
   const setEnabled = (index: number, enabled: boolean): void => {
     let next = rows.map((row, i) => (i === index ? { ...row, enabled: !row.enabled } : row));
