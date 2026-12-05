@@ -3917,7 +3917,7 @@ export async function paintLogitechZones(session: unknown, colors: Extract<Keybo
 export async function runKeyboardCommand(command: KeyboardCommand, session?: unknown): Promise<boolean> {
   const client = activeKeyboard;
   if (!client || keyboardBusy || (session !== undefined && client !== session)) return false;
-  const telemetry = command.kind === "keychronKeyTravel";
+  const telemetry = command.kind === "keychronKeyTravel" || command.kind === "m484Travel";
   keyboardBusy = true;
   if (!telemetry) keyboardStatusText = st("kb.applying");
   emit();

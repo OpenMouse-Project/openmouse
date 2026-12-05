@@ -1,5 +1,6 @@
 import type { ArbiterCommand, ArbiterWorkspace } from './arbiter-workspace.ts';
 import type { GloriousCommand, GloriousWorkspace } from './glorious-workspace.ts';
+import type { M484Command } from './m484-keyboard.ts';
 import type { MchoseCommand, MchoseWorkspace } from './mchose-workspace.ts';
 import type { WuqueGlobalState, WuqueKeyState, WuqueLightingState } from '@openmouse/keyboard-protocol/drivers';
 import type { KeyboardStatus } from '@openmouse/keyboard-protocol/drivers';
@@ -75,7 +76,8 @@ export type KeyboardCommand =
   | { kind: 'adc'; row: number }
   | ArbiterCommand
   | GloriousCommand
-  | MchoseCommand;
+  | MchoseCommand
+  | M484Command;
 
 function integer(value: number, max: number): void {
   if (!Number.isInteger(value) || value < 0 || value > max) throw new RangeError(`Expected a whole number from 0 to ${max}.`);
