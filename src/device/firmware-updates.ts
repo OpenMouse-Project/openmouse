@@ -54,10 +54,27 @@ export interface FirmwareManifestEntry {
    * bootloader entity from being compared against the mouse's latest.
    */
   firmwareName?: string;
+  /**
+   * For elements that carry a raw code instead of a version: the text after
+   * `firmwareName` (lowercase, e.g. "0x0318") to the vendor's version name.
+   * A code missing from the list leaves the version unknown.
+   */
+  versionNames?: Record<string, string>;
+  /** Makes the entry a package whose version follows from the versions of its parts. */
+  packageOf?: FirmwarePackage;
   latestVersion: string;
   required?: boolean;
   downloadUrl?: string;
   releaseNotes?: string;
+}
+
+export interface FirmwarePackage {
+  /** What the package runs on; the card names its row after it. */
+  device: "mouse" | "receiver";
+  /** The `firmwareName` of each part entry, in the order `versions` joins them. */
+  parts: string[];
+  /** Part versions joined with "," to the package version, e.g. "1.0.3,1.1.1" to "1.6". */
+  versions: Record<string, string>;
 }
 
 export interface FirmwareManifest {
@@ -156,11 +173,17 @@ export function matchManifestEntry(
 ): FirmwareManifestEntry | null {
   for (const entry of manifest.devices) {
     // Entity-specific entries are evaluated in getDfuInfo's entity pass,
-    // never as device-level fallbacks.
-    if (entry.firmwareName) continue;
+    // packages in describeFirmware; neither is a device-level fallback.
+    if (entry.firmwareName || entry.packageOf) continue;
     if (deviceMatches(entry, device)) return entry;
   }
   return null;
+}
+
+function elementVersion(entry: FirmwareManifestEntry, element: string): string | null {
+  if (!entry.versionNames) return extractVersionToken(element);
+  const code = element.slice(entry.firmwareName?.length ?? 0).trim().toLowerCase();
+  return entry.versionNames[code] ?? null;
 }
 
 /** Per-element readout, so multi-entity firmware like
@@ -181,7 +204,6 @@ export function describeFirmwareEntities(
   manifest: FirmwareManifest,
 ): FirmwareEntityInfo[] {
   return device.firmware.map((element, index) => {
-    const version = extractVersionToken(element);
     const lowered = element.toLowerCase();
     const entityEntry = manifest.devices.find(
       (entry) =>
@@ -190,6 +212,7 @@ export function describeFirmwareEntities(
         lowered.startsWith(entry.firmwareName.toLowerCase()),
     );
     const entry = entityEntry ?? (index === 0 ? matchManifestEntry(device, manifest) : null);
+    const version = entry ? elementVersion(entry, element) : extractVersionToken(element);
     if (!entry || !version) {
       return { element, version, latestVersion: null, entryId: entry?.id ?? null, available: null, required: false };
     }
@@ -223,7 +246,7 @@ export function getDfuInfo(device: FirmwareDeviceRef, manifest: FirmwareManifest
       item.toLowerCase().startsWith(entry.firmwareName!.toLowerCase()),
     );
     if (!element) continue;
-    const current = extractVersionToken(element);
+    const current = elementVersion(entry, element);
     if (!current) continue;
     const available = compareVersions(current, entry.latestVersion) < 0;
     entityInfos.push({
@@ -255,6 +278,63 @@ export function getDfuInfo(device: FirmwareDeviceRef, manifest: FirmwareManifest
     releaseNotes: entry.releaseNotes,
     history: entry.history,
   };
+}
+
+/** One row of the Firmware card: the device itself, or a package such as its receiver. */
+export interface FirmwareRow {
+  device: "mouse" | "receiver";
+  /** Null when the version is unknown or the manifest has no entry. */
+  info: DfuInfo | null;
+  /** A package's parts as the device reports them, each with its version name when known. */
+  parts: Array<{ element: string; version: string | null }>;
+}
+
+function packageRow(entry: FirmwareManifestEntry, pkg: FirmwarePackage, device: FirmwareDeviceRef, manifest: FirmwareManifest): FirmwareRow | null {
+  const parts: FirmwareRow["parts"] = [];
+  const versions: Array<string | null> = [];
+  for (const name of pkg.parts) {
+    const prefix = name.toLowerCase();
+    const element = device.firmware.find((item) => item.toLowerCase().startsWith(prefix));
+    const partEntry = manifest.devices.find(
+      (candidate) => candidate.firmwareName?.toLowerCase() === prefix && deviceMatches(candidate, device),
+    );
+    const version = element && partEntry ? elementVersion(partEntry, element) : null;
+    if (element) parts.push({ element, version });
+    versions.push(version);
+  }
+  if (parts.length === 0) return null;
+  const current = versions.every((version) => version !== null) ? pkg.versions[versions.join(",")] ?? null : null;
+  if (!current) return { device: pkg.device, info: null, parts };
+  const available = compareVersions(current, entry.latestVersion) < 0;
+  return {
+    device: pkg.device,
+    info: {
+      currentVersion: current,
+      latestVersion: entry.latestVersion,
+      dfuAvailable: available,
+      dfuRequired: available && entry.required === true,
+      downloadUrl: entry.downloadUrl,
+      releaseNotes: entry.releaseNotes,
+      history: entry.history,
+    },
+    parts,
+  };
+}
+
+/**
+ * The Firmware card's rows. A device that reports parts of a package gets one
+ * row per such package; any other device gets one row from getDfuInfo. USB ids
+ * can be shared between brands, so a matching id alone never picks packages.
+ * The device's own row always comes first.
+ */
+export function describeFirmware(device: FirmwareDeviceRef, manifest: FirmwareManifest): FirmwareRow[] {
+  const rows = manifest.devices
+    .filter((entry) => entry.packageOf && deviceMatches(entry, device))
+    .map((entry) => packageRow(entry, entry.packageOf!, device, manifest))
+    .filter((row): row is FirmwareRow => row !== null);
+  if (rows.length === 0) return [{ device: "mouse", info: getDfuInfo(device, manifest), parts: [] }];
+  if (!rows.some((row) => row.device === "mouse")) rows.unshift({ device: "mouse", info: null, parts: [] });
+  return rows.sort((a, b) => Number(a.device !== "mouse") - Number(b.device !== "mouse"));
 }
 
 interface ManifestCache {

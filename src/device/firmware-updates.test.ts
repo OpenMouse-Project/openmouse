@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   compareVersions,
   currentFirmwareVersion,
+  describeFirmware,
   describeFirmwareEntities,
   extractVersionToken,
   getDfuInfo,
@@ -281,4 +282,47 @@ test("Cooler Master MM711 entry matches by interfaceId and compares version", ()
 
   const current = getDfuInfo({ ...ref, firmware: ["1.05.00"] }, m);
   assert.equal(current?.dfuAvailable, false);
+});
+
+const coded: FirmwareManifest = {
+  manifestVersion: 3,
+  updatedAt: "2026-12-05T00:00:00.000Z",
+  source: "test",
+  devices: [
+    { id: "main", interfaceIds: ["1234_0001"], firmwareName: "Main", versionNames: { "0x0002": "2.0", "0x0003": "3.0" }, latestVersion: "3.0" },
+    { id: "radio", interfaceIds: ["1234_0001"], firmwareName: "Radio", versionNames: { "0x10": "1.0" }, latestVersion: "1.0" },
+    {
+      id: "mouse",
+      interfaceIds: ["1234_0001"],
+      packageOf: { device: "mouse", parts: ["Main", "Radio"], versions: { "2.0,1.0": "1.1", "3.0,1.0": "1.2" } },
+      latestVersion: "1.2",
+    },
+  ],
+};
+const codedRef = (firmware: string[]): FirmwareDeviceRef => ({ brand: "Any", name: "Any", firmware, interfaceId: "1234_0001" });
+
+test("versionNames turns a raw code into the vendor's version", () => {
+  const [main] = describeFirmwareEntities(codedRef(["Main 0x0002"]), coded);
+  assert.equal(main?.version, "2.0");
+  assert.equal(main?.available, true);
+  assert.equal(describeFirmwareEntities(codedRef(["Main 0x0009"]), coded)[0]?.version, null);
+});
+
+test("describeFirmware names a package from the versions of all its parts", () => {
+  const [row] = describeFirmware(codedRef(["Main 0x0002", "Radio 0x10"]), coded);
+  assert.equal(row?.info?.currentVersion, "1.1");
+  assert.equal(row?.info?.dfuAvailable, true);
+  assert.deepEqual(row?.parts, [{ element: "Main 0x0002", version: "2.0" }, { element: "Radio 0x10", version: "1.0" }]);
+
+  const [partial] = describeFirmware(codedRef(["Main 0x0002"]), coded);
+  assert.equal(partial?.info, null);
+  assert.equal(partial?.parts.length, 1);
+});
+
+test("package entries are never a device-level match", () => {
+  assert.equal(matchManifestEntry(codedRef(["Main 0x0002"]), coded), null);
+});
+
+test("describeFirmware gives a device without packages its getDfuInfo row", () => {
+  assert.deepEqual(describeFirmware(device(), manifest), [{ device: "mouse", info: getDfuInfo(device(), manifest), parts: [] }]);
 });

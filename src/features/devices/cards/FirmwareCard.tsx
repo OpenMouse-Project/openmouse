@@ -1,13 +1,14 @@
 import { displayText } from "../../../i18n/index";
 import { useEffect, useState, type ReactNode } from "react";
 import {
+  describeFirmware,
   dismissDfuVersion,
   dismissKeyFor,
-  getDfuInfo,
   isDfuDismissed,
   loadFirmwareManifest,
   type DfuInfo,
   type FirmwareManifest,
+  type FirmwareRow,
 } from "../../../device/firmware-updates";
 import type { ControlSnapshot } from "../../../device/types";
 import * as control from "../../../device/controller";
@@ -81,8 +82,9 @@ export function FirmwareCard({ snapshot }: { snapshot: ControlSnapshot }): React
 
   // Re-read dismissals after a Later click (same render pass otherwise).
   void dismissTick;
-  const mouseDfu: DfuInfo | null = manifest ? getDfuInfo(ref, manifest) : null;
-  const mouseVisible = mouseDfu !== null && !isDfuDismissed(deviceKey, mouseDfu.latestVersion) ? mouseDfu : null;
+  const rows: FirmwareRow[] = manifest ? describeFirmware(ref, manifest) : [];
+  const rowKey = (row: FirmwareRow): string => (row.device === "mouse" ? deviceKey : `${deviceKey}:${row.device}`);
+  const visible = rows.map((row) => (row.info !== null && !isDfuDismissed(rowKey(row), row.info.latestVersion) ? row.info : null));
 
   const receiver = snapshot.receiverFirmware;
   // Both MCU readouts are bootloader identifiers (proven static across a
@@ -93,7 +95,7 @@ export function FirmwareCard({ snapshot }: { snapshot: ControlSnapshot }): React
   // is informational until an app-firmware source exists.
   const receiverMcus = receiver?.mcus ?? [];
 
-  const available = [mouseVisible].filter((info) => info?.dfuAvailable);
+  const available = visible.filter((info) => info?.dfuAvailable);
   const download = available.find((info) => info?.downloadUrl) ?? null;
 
   let pill: string;
@@ -101,7 +103,7 @@ export function FirmwareCard({ snapshot }: { snapshot: ControlSnapshot }): React
     pill = t(locale, "fw.checking");
   } else if (available.length > 0) {
     pill = t(locale, "fw.available");
-  } else if (mouseVisible) {
+  } else if (visible.some((info) => info !== null)) {
     pill = t(locale, "fw.upToDate");
   } else {
     pill = t(locale, "fw.unknown");
@@ -109,8 +111,25 @@ export function FirmwareCard({ snapshot }: { snapshot: ControlSnapshot }): React
   const pillBadge = available.length > 0 ? "fw-badge-available" : undefined;
 
   function dismissAll(): void {
-    if (mouseVisible) dismissDfuVersion(deviceKey, mouseVisible.latestVersion);
+    rows.forEach((row, index) => {
+      const info = visible[index];
+      if (info) dismissDfuVersion(rowKey(row), info.latestVersion);
+    });
     setDismissTick((n) => n + 1);
+  }
+
+  function partList(row: FirmwareRow): ReactNode {
+    if (row.parts.length === 0) return null;
+    return (
+      <>
+        {row.info ? <small className="setting-note">{tp(locale, "fw.current", { version: row.info.currentVersion ?? "" })}</small> : null}
+        <ul className="fw-history">
+          {row.parts.map((part) => (
+            <li key={part.element}>{displayText(locale, part.version ? `${part.element} · v${part.version}` : part.element)}</li>
+          ))}
+        </ul>
+      </>
+    );
   }
 
   function rowBadge(info: DfuInfo | null): ReactNode {
@@ -181,13 +200,16 @@ export function FirmwareCard({ snapshot }: { snapshot: ControlSnapshot }): React
         </small>
       ) : (
         <>
-          <div className="fw-device">
-            <div className="setting-heading compact">
-              <div><span>{status.name}</span></div>
-              {rowBadge(mouseVisible)}
+          {rows.map((row, index) => (
+            <div className="fw-device" key={row.device}>
+              <div className="setting-heading compact">
+                <div><span>{row.device === "mouse" ? status.name : t(locale, "hw.receiver")}</span></div>
+                {rowBadge(visible[index] ?? null)}
+              </div>
+              {deviceDetails(visible[index] ?? null, row.info?.currentVersion ?? null)}
+              {partList(row)}
             </div>
-            {deviceDetails(mouseVisible, mouseDfu?.currentVersion ?? null)}
-          </div>
+          ))}
           {receiverMcus.length > 0 ? (
             <div className="fw-device">
               <div className="setting-heading compact">
