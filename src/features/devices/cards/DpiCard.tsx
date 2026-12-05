@@ -11,6 +11,7 @@ import { isNoirE1Status, isNoirKsnakeStatus, isNoirS1Status, NOIR_DPI_STAGE_COLO
 import { closestDpiOption, dpiPresetValues } from "../../../device/dpi-presets";
 import { t, tp } from "../../../i18n/index";
 import { LiftOffDistance, hasLiftOff } from "./PerformanceCards";
+import { ResetButton, ResetConfirm } from "./PageReset";
 
 const MAX_EDITOR_ROWS = 4;
 /** G HUB's Host profile has five DPI slots. */
@@ -681,11 +682,19 @@ export function SlotLiftOffPanel({ snapshot }: { snapshot: ControlSnapshot }): R
   );
 }
 
-export function DpiCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNode {
+export function DpiCard({
+  snapshot,
+  pageReset,
+}: {
+  snapshot: ControlSnapshot;
+  /** The whole page's factory reset; the card only offers it when supplied. */
+  pageReset?: () => void;
+}): ReactNode {
   // A table with one value in every stage is what Single saved, so reopen in that view.
   const [editorView, setEditorView] = useState<"stage" | "single">(() => (
     singleFillsStageTable(snapshot) && isUniform(snapshot.deviceStatus?.dpiStages) ? "single" : "stage"
   ));
+  const [confirmReset, setConfirmReset] = useState(false);
   const status = snapshot.status;
   const deviceStatus = snapshot.deviceStatus;
   const locale = snapshot.preferences.locale;
@@ -699,6 +708,10 @@ export function DpiCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNode 
   const slotsAvailable = snapshot.profile.slotsAvailable;
   const slotLods = snapshot.profileFormat ? capabilitiesForFormat(snapshot.profileFormat.id).supportedLods : [];
   const showLiftOff = slotsAvailable ? slotLods.length > 0 : hasLiftOff(snapshot);
+  // The LOD panel is hidden under surface calibration even though the model
+  // supports it; keep the two-column class in sync so the card does not leave
+  // an empty 260px column on ASUS models.
+  const liftPanelVisible = showLiftOff && snapshot.status?.ui?.surfaceCalibration !== true;
   // Mice whose DPI card holds multiple values get the Slots/Single or
   // Stages/Single pill so they can collapse down to a plain single-DPI editor.
   // Logitech slot mice write the live DPI via the extended DPI feature in
@@ -713,12 +726,20 @@ export function DpiCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNode 
   // the Stages/Single pill and the custom-value box have nothing to edit.
   const hideSingleDpi = status.ui?.hideSingleDpi === true;
   const singleDpiAvailable = !hideSingleDpi && !isNoirS1Status(status) && !isNoirE1Status(status);
+  const canResetPage = pageReset !== undefined;
+
+  // The page reset itself lives at the call site; the card only owns the
+  // confirm step, the same way every other reset row does.
+  const resetPerformancePage = (): void => {
+    pageReset?.();
+    setConfirmReset(false);
+  };
 
   const label = (source: typeof status): string => `${source.dpi.toLocaleString()} DPI`;
 
   return (
     <article
-      className={`setting-card dpi-card${staged ? " is-staged" : ""}${showLiftOff ? " has-lift-off" : ""}`}
+      className={`setting-card dpi-card${staged ? " is-staged" : ""}${liftPanelVisible ? " has-lift-off" : ""}`}
       data-pending-key="dpi dpi-stage-count dpi-active-stage logitech-dpi-slots lift-off-distance"
     >
       <div className="dpi-card-main">
@@ -790,8 +811,27 @@ export function DpiCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNode 
             >
               {displayText(locale, snapshot.customDpiEditing ? t(locale, "common.apply") : t(locale, "common.custom"))}
             </button>
+            {canResetPage ? (
+              <ResetButton
+                locale={locale}
+                disabled={snapshot.settingsPending}
+                expanded={confirmReset}
+                controls="dpi-reset-confirm"
+                onClick={() => setConfirmReset(true)}
+              />
+            ) : null}
           </div>
         </div>
+
+        {confirmReset ? (
+          <ResetConfirm
+            locale={locale}
+            id="dpi-reset-confirm"
+            disabled={snapshot.settingsPending}
+            onConfirm={resetPerformancePage}
+            onCancel={() => setConfirmReset(false)}
+          />
+        ) : null}
 
         <DpiStageEditor
           // Remount per device and profile so rows and their link state never carry over.
@@ -807,7 +847,7 @@ export function DpiCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNode 
         </div>
       </div>
 
-      {showLiftOff ? (
+      {liftPanelVisible ? (
         <div className="dpi-card-lift">
           {slotsAvailable ? <SlotLiftOffPanel snapshot={snapshot} /> : <LiftOffDistance snapshot={snapshot} />}
         </div>

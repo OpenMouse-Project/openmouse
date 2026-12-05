@@ -321,6 +321,36 @@ input[type="range"]:disabled { opacity: 0.45; cursor: default; }
 .stepper-slider-scale { display: flex; justify-content: space-between; padding-inline: 38px; color: var(--text-4); font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
 .stepper-slider-scale i { font-style: normal; }
 
+/* Semicircular angle dial, modelled on Gear Link's angle page. */
+.angle-dial { display: grid; gap: 8px; min-width: 0; }
+.angle-dial-labels { display: flex; justify-content: center; flex-wrap: wrap; gap: 2px 12px; color: var(--text-3); font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
+.angle-dial-labels .is-active { color: var(--text-1); font-weight: 650; }
+.angle-dial-stage { position: relative; width: 100%; aspect-ratio: 360 / 240; border-radius: var(--r-md); outline: none; cursor: pointer; touch-action: none; }
+.angle-dial-stage:focus-visible { box-shadow: var(--focus); }
+.angle-dial-stage svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.angle-dial-arc { fill: none; stroke: var(--accent-line); stroke-width: 1.5; }
+.angle-dial-tick { stroke: var(--line-3); stroke-width: 1; }
+.angle-dial-pointer { stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 4 5; }
+.angle-dial-device {
+  position: absolute; left: 50%; bottom: 3%;
+  width: auto; height: 56%; max-width: 46%;
+  object-fit: contain;
+  transform: translateX(-50%);
+  transform-origin: 50% 50%;
+  transition: transform 90ms linear;
+  pointer-events: none;
+}
+.angle-dial-mark {
+  position: absolute; display: grid; place-items: center;
+  width: 18px; height: 18px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.angle-dial-mark i { width: 9px; height: 9px; border: 1.5px solid var(--text-2); border-radius: 50%; background: var(--surface-1); }
+.angle-dial-mark.is-active i { width: 13px; height: 13px; border-color: var(--accent); background: var(--accent); box-shadow: 0 0 0 4px rgb(var(--accent-rgb) / 0.18); }
+.angle-dial-value { display: flex; justify-content: center; align-items: flex-start; color: var(--text-1); font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; }
+/* The degree sign hangs past the numeral so the numeral stays on the dial axis. */
+.angle-dial-degree { margin-inline-end: -0.72em; }
 .rate-slider { display: grid; gap: 8px; min-width: 0; }
 .rate-slider-head { display: flex; justify-content: space-between; align-items: baseline; font-weight: 550; }
 .rate-slider-head output { font-weight: 650; font-variant-numeric: tabular-nums; }
@@ -403,6 +433,11 @@ details[open].egg-collapsible > summary > i, details[open].egg-experimental > su
   white-space: nowrap;
 }
 .setting-heading output.fw-badge-available { color: var(--ok); background: color-mix(in srgb, var(--ok) 13%, transparent); }
+
+/* Page reset: a heading button plus the inline confirm row it opens. */
+.card-reset-confirm { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--well); }
+.card-reset-confirm .setting-note { margin: 0; }
+.card-reset-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 
 .setting-note, .field-note {
   display: block;

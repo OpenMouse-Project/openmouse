@@ -1,8 +1,10 @@
 import { displayText } from "../../../i18n/index";
 import { useEffect, useState, type ReactNode } from "react";
 import {
+  compareVersions,
   dismissDfuVersion,
   dismissKeyFor,
+  extractVersionToken,
   getDfuInfo,
   isDfuDismissed,
   loadFirmwareManifest,
@@ -24,7 +26,14 @@ function formatDate(locale: string, iso: string | null): string {
   }
 }
 
-export function FirmwareCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNode {
+export function FirmwareCard({
+  snapshot,
+  baseline = null,
+}: {
+  snapshot: ControlSnapshot;
+  /** Firmware this fork knows better than the upstream manifest; off by default. */
+  baseline?: { latestVersion: string; updateUrl: string; releaseNotes: string } | null;
+}): ReactNode {
   const status = snapshot.status;
   const locale = snapshot.preferences.locale;
 
@@ -81,8 +90,33 @@ export function FirmwareCard({ snapshot }: { snapshot: ControlSnapshot }): React
 
   // Re-read dismissals after a Later click (same render pass otherwise).
   void dismissTick;
-  const mouseDfu: DfuInfo | null = manifest ? getDfuInfo(ref, manifest) : null;
-  const mouseVisible = mouseDfu !== null && !isDfuDismissed(deviceKey, mouseDfu.latestVersion) ? mouseDfu : null;
+  // A caller-supplied baseline wins over the manifest: some vendors publish no
+  // manifest entry, so the known-latest version keeps the card honest and links
+  // to the official updater without touching the shared manifest pipeline.
+  const localMouse = baseline
+    ? (status.firmware ?? []).find((entry) => entry.toLowerCase().startsWith("mouse "))
+    : undefined;
+  const localVersion = localMouse ? extractVersionToken(localMouse) : null;
+  const localDfu: DfuInfo | null = baseline && localVersion
+    ? {
+      currentVersion: localVersion,
+      latestVersion: baseline.latestVersion,
+      dfuAvailable: compareVersions(localVersion, baseline.latestVersion) < 0,
+      dfuRequired: false,
+      downloadUrl: baseline.updateUrl,
+      releaseNotes: baseline.releaseNotes,
+      entityName: "Mouse",
+    }
+    : null;
+  const mouseDfu: DfuInfo | null = localDfu ?? (manifest ? getDfuInfo(ref, manifest) : null);
+  // Without a local baseline a dismissed row stays hidden, exactly as upstream.
+  // A local baseline only keeps an *up-to-date* row visible (that row has no
+  // update to postpone); a row with an available update is still hidden by
+  // Later, so the dismiss button keeps working.
+  const mouseVisible = mouseDfu !== null
+    && ((localDfu !== null && !mouseDfu.dfuAvailable) || !isDfuDismissed(deviceKey, mouseDfu.latestVersion))
+    ? mouseDfu
+    : null;
 
   const receiver = snapshot.receiverFirmware;
   // Both MCU readouts are bootloader identifiers (proven static across a
@@ -95,9 +129,13 @@ export function FirmwareCard({ snapshot }: { snapshot: ControlSnapshot }): React
 
   const available = [mouseVisible].filter((info) => info?.dfuAvailable);
   const download = available.find((info) => info?.downloadUrl) ?? null;
+  // The local ASUS baseline also offers the official page when already current.
+  const officialUrl = localDfu?.downloadUrl ?? null;
+  const linkUrl = download?.downloadUrl ?? officialUrl;
+  const hasFirmwareData = manifest !== null || localDfu !== null;
 
   let pill: string;
-  if (checking && !manifest) {
+  if (checking && !manifest && !localDfu) {
     pill = t(locale, "fw.checking");
   } else if (available.length > 0) {
     pill = t(locale, "fw.available");
@@ -175,7 +213,7 @@ export function FirmwareCard({ snapshot }: { snapshot: ControlSnapshot }): React
       </summary>
       {error ? (
         <small className="setting-note">{t(locale, "fw.failed")}</small>
-      ) : !manifest ? (
+      ) : !hasFirmwareData ? (
         <small className="setting-note">
           {displayText(locale, checking ? t(locale, "fw.checking") : t(locale, "fw.unknownDetail"))}
         </small>
@@ -206,17 +244,17 @@ export function FirmwareCard({ snapshot }: { snapshot: ControlSnapshot }): React
           ) : null}
         </>
       )}
-      {(download?.downloadUrl || available.length > 0) ? (
+      {(linkUrl || available.length > 0) ? (
         <div className="setting-action">
           <span>
-            {download?.downloadUrl ? (
+            {linkUrl ? (
               <button
                 type="button"
                 className="om-btn is-primary"
-                onClick={() => window.open(download.downloadUrl, "_blank", "noopener,noreferrer")}
+                onClick={() => window.open(linkUrl, "_blank", "noopener,noreferrer")}
                 title={t(locale, "fw.comingSoon")}
               >
-                {t(locale, "fw.download")}
+                {download ? t(locale, "fw.download") : t(locale, "fw.officialUpdate")}
               </button>
             ) : null}{' '}
             {available.length > 0 ? (

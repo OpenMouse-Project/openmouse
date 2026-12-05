@@ -59,6 +59,11 @@ import {
   tmrStepsToMm,
 } from "../../../device/finalmouse-slx.ts";
 import { lunafurySettingLabel, lunafuryTrackingVisible } from "../../../device/lunafury-labels.ts";
+import { ResetButton, ResetConfirm } from "./PageReset";
+import {
+  HARPE_ACE_MINI_LOW_BATTERY,
+  HARPE_ACE_MINI_SLEEP_MINUTES,
+} from "../../../device/asus-model";
 import * as control from "../../../device/controller";
 import {
   LEOBOG_MACRO_DOM_BUTTON,
@@ -410,6 +415,100 @@ export function LowPowerCard({ snapshot }: { snapshot: ControlSnapshot }): React
   );
 }
 
+export function PowerSettingsCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNode {
+  const status = snapshot.status;
+  const settings = status?.ui?.powerSettings;
+  const [confirmReset, setConfirmReset] = useState(false);
+  if (!status || !settings) return null;
+  const locale = snapshot.preferences.locale;
+  const staged = snapshot.pending.keys.includes("power-config");
+  const minutes = status.sleepTimeout == null ? 0 : Math.round(status.sleepTimeout / 60);
+  const disabled = snapshot.settingsPending;
+  // Page reset: the Harpe Ace Mini factory sleep, warning and charge-light
+  // values. Only fields the device advertises are sent, and the button follows
+  // Gear Link's ASUS power page — the only place those values were captured.
+  const resetPowerPage = (): void => {
+    const change: Parameters<typeof control.applyPowerConfig>[0] = {};
+    if (settings.sleepMinutes.includes(HARPE_ACE_MINI_SLEEP_MINUTES) && minutes !== HARPE_ACE_MINI_SLEEP_MINUTES) {
+      change.sleepMinutes = HARPE_ACE_MINI_SLEEP_MINUTES;
+    }
+    if (settings.lowBatteryWarnings.includes(HARPE_ACE_MINI_LOW_BATTERY)
+      && status.lowBatteryWarning !== HARPE_ACE_MINI_LOW_BATTERY) {
+      change.lowBatteryWarning = HARPE_ACE_MINI_LOW_BATTERY;
+    }
+    if (status.fullChargeEffect !== true) change.fullChargeEffect = true;
+    if (Object.keys(change).length > 0) control.applyPowerConfig(change, true);
+    setConfirmReset(false);
+  };
+
+  return (
+    <article id="power-settings" className={`setting-card${staged ? " is-staged" : ""}`} data-pending-key="power-config">
+      <div className="setting-heading compact">
+        <div><h2>{t(locale, "power.title")}</h2></div>
+        {status.ui?.powerSettings != null ? (
+          <ResetButton
+            locale={locale}
+            disabled={disabled}
+            expanded={confirmReset}
+            controls="power-reset-confirm"
+            onClick={() => setConfirmReset(true)}
+          />
+        ) : null}
+      </div>
+      {confirmReset ? (
+        <ResetConfirm
+          locale={locale}
+          id="power-reset-confirm"
+          disabled={disabled}
+          onConfirm={resetPowerPage}
+          onCancel={() => setConfirmReset(false)}
+        />
+      ) : null}
+      <div className="field-label">
+        <span>{t(locale, "power.lowBattery")}</span>
+        <OptionMenu
+          id="power-low-battery-select"
+          ariaLabel={t(locale, "power.lowBattery")}
+          options={settings.lowBatteryWarnings.map((value) => ({
+            value,
+            label: value === 0 ? t(locale, "common.off") : `${value}%`,
+          }))}
+          value={status.lowBatteryWarning ?? 0}
+          disabled={disabled}
+          onChange={(next) => control.applyPowerConfig({ lowBatteryWarning: next })}
+        />
+        <small className="setting-note">{t(locale, "power.warningNote")}</small>
+      </div>
+      <div className="field-label">
+        <span>{t(locale, "power.sleep")}</span>
+        <OptionMenu
+          id="power-sleep-select"
+          ariaLabel={t(locale, "power.sleep")}
+          options={[
+            ...settings.sleepMinutes.map((value) => ({ value, label: sleepLabel(value * 60, locale) })),
+            { value: 0, label: t(locale, "sleep.never") },
+          ]}
+          value={minutes}
+          disabled={disabled}
+          onChange={(next) => control.applyPowerConfig({ sleepMinutes: next === 0 ? null : next })}
+        />
+        <small className="setting-note">{t(locale, "power.idleNote")}</small>
+      </div>
+      <div className="field-label">
+        <span>{t(locale, "power.fullCharge")}</span>
+        <SwitchButton
+          id="power-full-charge-toggle"
+          label={t(locale, "power.fullCharge")}
+          value={status.fullChargeEffect === true}
+          disabled={disabled}
+          onChange={(next) => control.applyPowerConfig({ fullChargeEffect: next })}
+        />
+        <small className="setting-note">{t(locale, "power.fullChargeNote")}</small>
+      </div>
+    </article>
+  );
+}
+
 export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNode {
   const status = snapshot.status;
   if (!status) return null;
@@ -562,7 +661,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
         hidden={status.longRangeMode == null}
         onChange={(next) => control.applyPulsarToggle("longRangeMode", next)}
       />
-      {angleTuning != null ? (
+      {angleTuning != null && status.ui?.hideAdvancedAngleTuning !== true ? (
         status.atkSensorMode != null ? (
           <>
             <StepperSlider
@@ -582,7 +681,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
             <small className="setting-note">{displayText(locale, "Precise horizontal movement regardless of mouse grip style. Rotation writes touch calibration and stay locked pending a USB capture — calibrate in ATK HUB for now.")}</small>
           </>
         ) : capabilities?.angleTuningWritable
-          ? <AngleTuningControl value={angleTuning} label={displayText(locale, angleLabel)} disabled={snapshot.settingInProgress} />
+          ? <AngleTuningControl value={angleTuning} label={displayText(locale, angleLabel)} disabled={snapshot.settingInProgress} min={status.ui?.angleTuningRange?.min} max={status.ui?.angleTuningRange?.max} />
           : (
             <StepperSlider
               id="angle-tune-slider"
@@ -652,19 +751,19 @@ function AtkAntiMistouchControl({ milliseconds, busy, locale }: { milliseconds: 
   );
 }
 
-function AngleTuningControl({ value, label, disabled }: { value: number; label: string; disabled?: boolean }): ReactNode {
+function AngleTuningControl({ value, label, disabled, min = -30, max = 30 }: { value: number; label: string; disabled?: boolean; min?: number; max?: number }): ReactNode {
   const __uiLocale = useUiLocale();
-  const apply = (next: number): void => control.applyAngleTuning(Math.max(-30, Math.min(30, next)));
+  const apply = (next: number): void => control.applyAngleTuning(Math.max(min, Math.min(max, next)));
 
   return (
     <StepperSlider
       id="angle-tune-slider"
       label={displayText(__uiLocale, label)}
       value={value}
-      min={-30}
-      max={30}
+      min={min}
+      max={max}
       step={1}
-      scale={["−30°", "0°", "+30°"]}
+      scale={[`${min}°`, "0°", `+${max}°`]}
       formatValue={(shown) => `${shown > 0 ? "+" : ""}${shown}°`}
       pendingKey="angle-tuning"
       disabled={disabled}
@@ -1806,14 +1905,17 @@ export function PulsarProCard({ snapshot }: { snapshot: ControlSnapshot }): Reac
  * stays brand-agnostic — unlike the Logitech onboard-profile editor, which
  * edits profile *contents* rather than just selecting one.
  */
-export function OnboardProfileCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNode {
+export function OnboardProfileCard({ snapshot, children }: {
+  snapshot: ControlSnapshot;
+  children?: ReactNode;
+}): ReactNode {
   const status = snapshot.status;
   if (!status || !status.profileCount || status.activeProfile == null) return null;
   const locale = snapshot.preferences.locale;
   return (
     <article id="onboard-profile-settings" className="setting-card">
       <div className="setting-heading compact"><div><h2>{t(locale, "prof.onboardTitle")}</h2></div></div>
-      <div className="field-label spaced">
+      <div className="field-label spaced onboard-profile-field">
         <span>{t(locale, "prof.activeProfile")}</span>
         <OptionMenu
           id="onboard-profile-select"
@@ -1827,9 +1929,12 @@ export function OnboardProfileCard({ snapshot }: { snapshot: ControlSnapshot }):
           onChange={(next) => control.applyProfileSelection(next)}
         />
       </div>
-      <p className="field-note">
-        {t(locale, "prof.profileStores")}
-      </p>
+      {children}
+      <div className="profile-card-footer">
+        <p className="field-note">
+          {t(locale, "prof.profileStores")}
+        </p>
+      </div>
     </article>
   );
 }

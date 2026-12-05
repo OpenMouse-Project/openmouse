@@ -15,6 +15,8 @@ import type { ControlSnapshot, LiftOffLevel } from "../../../device/types";
 import { t, tp } from "../../../i18n/index";
 import type { InterfaceLocale } from "../../settings/interface-preferences";
 import { RateSlider, Segmented, SwitchButton } from "../../../shared/ui";
+import { AngleDial } from "../../../shared/AngleDial";
+import { deviceImage } from "../../../shared/device-images";
 import { fullChargeHoursAt } from "../battery-history";
 
 const LOD_LEVELS: readonly LiftOffLevel[] = ["Low", "Medium", "High"];
@@ -629,6 +631,38 @@ export function DynamicSensitivityCard({ snapshot }: { snapshot: ControlSnapshot
         </div>
         <small className="setting-note">{t(locale, "perf.dynSensReportingNote")}</small>
       </div>
+    </article>
+  );
+}
+
+export function AngleTuningCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNode {
+  const status = snapshot.status;
+  if (!status || status.angleTuning == null || status.ui?.angleTuningOnPerformance !== true) return null;
+  const locale = snapshot.preferences.locale;
+  const min = status.ui?.angleTuningRange?.min ?? -20;
+  const max = status.ui?.angleTuningRange?.max ?? 20;
+  const label = t(locale, "adv.angleTune");
+  const formatValue = (shown: number): string => `${shown > 0 ? "+" : ""}${shown}°`;
+  const onCommit = (next: number): void => control.applyAngleTuning(Math.max(min, Math.min(max, next)));
+
+  return (
+    <article id="angle-tuning-card" className="setting-card">
+      <div className="setting-heading compact">
+        <div><h2>{label}</h2></div>
+      </div>
+      <AngleDial
+        id="angle-tune-performance"
+        label={label}
+        value={status.angleTuning}
+        min={min}
+        max={max}
+        step={1}
+        formatValue={formatValue}
+        imageSrc={deviceImage(null, status.name)}
+        disabled={snapshot.settingInProgress}
+        pendingKey="angle-tuning"
+        onCommit={onCommit}
+      />
     </article>
   );
 }

@@ -1,7 +1,7 @@
 import {
-  Activity, BatteryLow, Cog, Command, Cpu, Crosshair, Disc3, FlaskConical, Gauge, Hand, Layers, Lightbulb, Magnet,
+  Activity, Battery, BatteryLow, Cog, Command, Cpu, Crosshair, Disc3, FlaskConical, Gauge, Hand, Layers, Lightbulb, Magnet,
   Moon, Mouse, MousePointerClick, Palette, Radar, Rocket, ScanEye, ShieldCheck, SlidersHorizontal, Sparkles,
-  Spline, Timer, ToggleRight, Usb, Wifi, Zap, Link, RotateCcw, type LucideIcon,
+  Spline, Timer, ToggleRight, Usb, Wifi, Zap, Link, RotateCcw, RotateCw, type LucideIcon,
 } from "lucide-react";
 import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
 import { FEATURE_ICONS } from "./ui";
@@ -51,6 +51,12 @@ const GLYPHS: Readonly<Record<string, LucideIcon>> = {
   "atk-receiver": Usb,
   "atk-dongle": Usb,
   "onboard-profile": Layers,
+  "angle-tuning": RotateCw,
+  // Surface calibration adjusts the sensor's tracking surface, so it reuses the
+  // upstream sensor glyph instead of the profile layers.
+  "surface-calibration": ScanEye,
+  // Power settings cover sleep, low-battery warning and charge lighting.
+  power: Battery,
   "dpi-indicator": Palette,
   pulsarpro: Sparkles,
   "keychron-dynamic": Activity,
