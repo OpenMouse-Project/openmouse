@@ -1929,6 +1929,7 @@ export const ru: Record<I18nKey, string> = {
   "ov.pollingRate": "Частота опроса",
   "ov.upTo": "До {v}",
   "ov.batteryLabel": "Батарея",
+  "ov.spareBattery": "Запасная батарея",
   "ov.onboardProfile": "Встроенный профиль",
   "ov.setupTitle": "Текущая настройка",
   "ov.setupMeta": "Прочитано с устройства",

@@ -1937,6 +1937,7 @@ export const es: Record<I18nKey, string> = {
   "ov.pollingRate": "Tasa de sondeo",
   "ov.upTo": "Hasta {v}",
   "ov.batteryLabel": "Batería",
+  "ov.spareBattery": "Batería de repuesto",
   "ov.onboardProfile": "Perfil integrado",
   "ov.setupTitle": "Configuración actual",
   "ov.setupMeta": "Leído del dispositivo",

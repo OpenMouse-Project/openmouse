@@ -1,4 +1,4 @@
-import { connectionText, displayText, t, tp, type I18nKey } from "../../i18n/index";
+import { batteryStateText, connectionText, displayText, t, tp, type I18nKey } from "../../i18n/index";
 import { ChevronRight, ImageUp, Lock, Unplug } from "lucide-react";
 import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import * as control from "../../device/controller";
@@ -6,6 +6,7 @@ import { cachedBatterySamples, type BatterySample } from "./battery-history";
 import type { ControlSnapshot, WorkspaceTab } from "../../device/types";
 import { deviceImage, isUnknownDevice, placeholderImage } from "../../shared/device-images";
 import { ConnectionIcon } from "./DeviceStats";
+import { BatteryIcon } from "../../shared/ui";
 
 const ARTWORK_DISCUSSION_URL =
   "https://github.com/OpenMouse-Project/openmouse/discussions/new?category=artwork-request";
@@ -143,7 +144,7 @@ export function CurrentSetupPanel({ snapshot }: { snapshot: ControlSnapshot }): 
   const stages = Array.isArray(status.dpiStages) ? status.dpiStages.filter((value) => value > 0) : [];
   const activeStage = typeof status.activeDpiStage === "number" ? status.activeDpiStage : -1;
   const maxRate = status.supportedPollingRates?.length ? Math.max(...status.supportedPollingRates) : null;
-  const figures: Array<{ key: string; label: string; value: string; unit?: string; sub?: string }> = [];
+  const figures: Array<{ key: string; label: string; value: string; unit?: string; sub?: string; icon?: ReactNode }> = [];
   if (status.dpi > 0) {
     figures.push({
       key: "dpi",
@@ -173,6 +174,16 @@ export function CurrentSetupPanel({ snapshot }: { snapshot: ControlSnapshot }): 
   } else if (status.ui?.forceShowBattery === true) {
     figures.push({ key: "battery", label: t(locale, "ov.batteryLabel"), value: "–" });
   }
+  if (status.spareBattery) {
+    figures.push({
+      key: "spare-battery",
+      label: t(locale, "ov.spareBattery"),
+      value: String(status.spareBattery.percent),
+      unit: "%",
+      sub: batteryStateText(locale, status.spareBattery.state),
+      icon: <BatteryIcon percent={status.spareBattery.percent} state={status.spareBattery.state} />,
+    });
+  }
   if (status.activeProfile != null) {
     figures.push({ key: "profile", label: t(locale, "ov.onboardProfile"), value: String(status.activeProfile) });
   }
@@ -187,7 +198,7 @@ export function CurrentSetupPanel({ snapshot }: { snapshot: ControlSnapshot }): 
         {figures.map((figure) => (
           <div key={figure.key} className="om-setup-figure">
             <span className="om-label">{figure.label}</span>
-            <span className="om-fig">{figure.value}{figure.unit ? <span className="om-unit">{figure.unit}</span> : null}</span>
+            <span className="om-fig">{figure.icon}{figure.value}{figure.unit ? <span className="om-unit">{figure.unit}</span> : null}</span>
             {figure.sub ? <span className="om-meta">{figure.sub}</span> : null}
           </div>
         ))}

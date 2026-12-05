@@ -1929,6 +1929,7 @@ export const ja: Record<I18nKey, string> = {
   "ov.pollingRate": "ポーリングレート",
   "ov.upTo": "最大 {v}",
   "ov.batteryLabel": "バッテリー",
+  "ov.spareBattery": "予備バッテリー",
   "ov.onboardProfile": "オンボードプロファイル",
   "ov.setupTitle": "現在の設定",
   "ov.setupMeta": "デバイスから読み取り",

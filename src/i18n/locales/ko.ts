@@ -1929,6 +1929,7 @@ export const ko: Record<I18nKey, string> = {
   "ov.pollingRate": "폴링 레이트",
   "ov.upTo": "최대 {v}",
   "ov.batteryLabel": "배터리",
+  "ov.spareBattery": "예비 배터리",
   "ov.onboardProfile": "온보드 프로필",
   "ov.setupTitle": "현재 설정",
   "ov.setupMeta": "장치에서 읽음",

@@ -1927,6 +1927,7 @@ export const tr: Record<I18nKey, string> = {
   "ov.pollingRate": "Yoklama hızı",
   "ov.upTo": "En fazla {v}",
   "ov.batteryLabel": "Pil",
+  "ov.spareBattery": "Yedek pil",
   "ov.onboardProfile": "Dahili profil",
   "ov.setupTitle": "Güncel kurulum",
   "ov.setupMeta": "Cihazdan okundu",

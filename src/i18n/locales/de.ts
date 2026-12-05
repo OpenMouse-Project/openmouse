@@ -1957,6 +1957,7 @@ export const de: Record<I18nKey, string> = {
   "ov.pollingRate": "Abfragerate",
   "ov.upTo": "Bis zu {v}",
   "ov.batteryLabel": "Akku",
+  "ov.spareBattery": "Ersatzakku",
   "ov.onboardProfile": "Onboard-Profil",
   "ov.setupTitle": "Aktuelles Setup",
   "ov.setupMeta": "Vom Gerät gelesen",

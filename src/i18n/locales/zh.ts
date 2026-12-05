@@ -1929,6 +1929,7 @@ export const zh: Record<I18nKey, string> = {
   "ov.pollingRate": "回报率",
   "ov.upTo": "最高 {v}",
   "ov.batteryLabel": "电量",
+  "ov.spareBattery": "备用电池",
   "ov.onboardProfile": "板载配置",
   "ov.setupTitle": "当前设置",
   "ov.setupMeta": "从设备读取",

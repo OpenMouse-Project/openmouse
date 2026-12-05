@@ -1927,6 +1927,7 @@ export const ar: Record<I18nKey, string> = {
   "ov.pollingRate": "معدل الاستقصاء",
   "ov.upTo": "حتى {v}",
   "ov.batteryLabel": "البطارية",
+  "ov.spareBattery": "البطارية الاحتياطية",
   "ov.onboardProfile": "الملف المدمج",
   "ov.setupTitle": "الإعداد الحالي",
   "ov.setupMeta": "مقروء من الجهاز",

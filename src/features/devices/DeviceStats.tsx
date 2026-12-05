@@ -47,6 +47,13 @@ export function DeviceStats({
           <span className="om-muted">{"–"}</span>
         </span>
       ) : null}
+      {status.spareBattery ? (
+        <span className="om-stat">
+          <BatteryIcon percent={status.spareBattery.percent} state={status.spareBattery.state} />
+          <span className="om-muted">{t(locale, "ov.spareBattery")}</span>
+          <b>{status.spareBattery.percent}%</b>
+        </span>
+      ) : null}
       {status.pollingRateHz > 0 ? (
         <span className="om-stat">
           <Gauge strokeWidth={1.8} aria-hidden="true" />

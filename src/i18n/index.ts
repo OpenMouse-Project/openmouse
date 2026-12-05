@@ -128,6 +128,7 @@ const en = {
   "ov.pollingRate": "Polling rate",
   "ov.upTo": "Up to {v}",
   "ov.batteryLabel": "Battery",
+  "ov.spareBattery": "Spare battery",
   "ov.onboardProfile": "Onboard profile",
   "ov.setupTitle": "Current setup",
   "ov.setupMeta": "Read from the device",

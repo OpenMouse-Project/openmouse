@@ -1929,6 +1929,7 @@ export const fr: Record<I18nKey, string> = {
   "ov.pollingRate": "Taux de rapport",
   "ov.upTo": "Jusqu'à {v}",
   "ov.batteryLabel": "Batterie",
+  "ov.spareBattery": "Batterie de rechange",
   "ov.onboardProfile": "Profil embarqué",
   "ov.setupTitle": "Configuration actuelle",
   "ov.setupMeta": "Lu depuis l'appareil",

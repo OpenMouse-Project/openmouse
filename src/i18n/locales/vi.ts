@@ -1934,6 +1934,7 @@ export const vi: Record<I18nKey, string> = {
   "ov.pollingRate": "Tần số báo cáo",
   "ov.upTo": "Tối đa {v}",
   "ov.batteryLabel": "Pin",
+  "ov.spareBattery": "Pin dự phòng",
   "ov.onboardProfile": "Hồ sơ trên thiết bị",
   "ov.setupTitle": "Thiết lập hiện tại",
   "ov.setupMeta": "Đọc từ thiết bị",
