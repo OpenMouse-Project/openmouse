@@ -105,6 +105,9 @@ const BY_FAMILY: Readonly<Record<string, Partial<DriverTraits>>> = {
   // Model O/D Wireless: the protocol driver already implements MXW's
   // per-profile debounce command through setDebounceTime.
   "glorious-classic": { advancedSection: true, debounce: true },
+  // The original wired Model I reads and writes debounce through the same
+  // combined performance write as its DPI table; no sleep or signal command.
+  "glorious-model-i": { advancedSection: true, debounce: true },
   // Incott supports a 0-30 ms debounce and a 1-900 s sleep timer over its own
   // vendor protocol, not the CompX direct-mode transport, so it takes the
   // plain flags rather than DIRECT_MODE (its advancedSection already comes
