@@ -458,9 +458,9 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
     && (status.pollingRateHz ?? 0) >= 8000;
   const angleLabel = t(locale, status.brand === "LunaFury" ? "luna.sensorAngle" : "adv.angleTune");
 
-  const performanceLabel = lunafurySettingLabel(status, locale, "performanceMode") ?? (status.brand === "CRDRAKO"
+  const performanceLabel = lunafurySettingLabel(status, locale, "performanceMode") ?? (status.brand === "VAXEE"
     ? t(locale, "adv.competitive")
-    : status.brand === "Teevolution" ? t(locale, "adv.highestPerf") : t(locale, "adv.perfMode"));
+    : status.brand === "CRDRAKO" ? t(locale, "adv.competitive") : status.brand === "Teevolution" ? t(locale, "adv.highestPerf") : t(locale, "adv.perfMode"));
 
   const hyperModeControl = (
     <SwitchRow
@@ -560,6 +560,21 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
         disabled={locked}
         onChange={(next) => control.applyPulsarToggle("performanceMode", next)}
       />
+      {status.brand === "VAXEE" && status.trackingTrajectory != null ? (
+        <div id="vaxee-trajectory-row" className="field-label spaced">
+          <span>{t(locale, "luna.trackingMode")}</span>
+          <OptionMenu
+            id="vaxee-trajectory"
+            ariaLabel={t(locale, "luna.trackingMode")}
+            options={[
+              { value: "Smooth", label: "Smooth" },
+              { value: "Stable", label: t(locale, "kb.mchRtStable") },
+            ]}
+            value={status.trackingTrajectory}
+            onChange={(next) => control.applyTrackingTrajectory(next as "Smooth" | "Stable")}
+          />
+        </div>
+      ) : null}
       {status.brand !== "LunaFury" ? hyperModeControl : null}
       <SwitchRow
         id="turbo-mode-toggle"

@@ -7560,6 +7560,22 @@ export function applySensorMode(mode: NonNullable<MouseStatus["sensorMode"]>): v
     },
   });
 }
+
+export function applyTrackingTrajectory(value: NonNullable<MouseStatus["trackingTrajectory"]>): void {
+  if (!hasActiveClient()) return;
+  stageChange({
+    key: "tracking-trajectory",
+    label: `Trajectory ${value}`,
+    command: `Set trajectory to ${value}`,
+    progress: `Setting trajectory to ${value}.`,
+    preview: (status) => {
+      status.trackingTrajectory = value;
+    },
+    apply: async () => {
+      await requireClientMethod("setTrackingTrajectory", "the trajectory").setTrackingTrajectory(value);
+    },
+  });
+}
 export function applyTeevolutionPerformanceDuration(duration: number): void {
   if (!teevolutionClient()) return;
   const label = sleepLabel(duration * 10, interfacePreferences.locale);
