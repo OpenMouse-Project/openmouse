@@ -7,6 +7,11 @@ import { atkSupportsMacroBindings } from "./atk-capabilities.ts";
 
 export interface CardAvailability {
   keychronReceiver: boolean;
+  wlmouseReceiver: boolean;
+  wlmouseSensor: boolean;
+  wlmouseDynamicDpi: boolean;
+  wlmouseMacros: boolean;
+  wlmouseReset: boolean;
   dpi: boolean;
   polling: boolean;
   sensor: boolean;
@@ -69,6 +74,11 @@ export interface CardAvailability {
 
 const NOTHING: CardAvailability = {
   keychronReceiver: false,
+  wlmouseReceiver: false,
+  wlmouseSensor: false,
+  wlmouseDynamicDpi: false,
+  wlmouseMacros: false,
+  wlmouseReset: false,
   dpi: false,
   polling: false,
   sensor: false,
@@ -164,9 +174,14 @@ function computeCardAvailability(snapshot: ControlSnapshot): CardAvailability {
     && selectableValues(capabilities.razerLowPowerOptions, status.lowBatteryWarning) !== null;
 
   return {
-    keychronReceiver: Boolean(status.keychronReceiver || ui?.receiverControls
+    keychronReceiver: Boolean(status.keychronReceiver || (ui?.receiverControls && status.brand === "Keychron")
       || snapshot.devices?.some(device => device.selected
         && device.vendorId === 0x3434 && device.productId === 0xd05a)),
+    wlmouseReceiver: Boolean(status.wlmouse?.dongleScreen),
+    wlmouseSensor: Boolean(status.wlmouse && (status.wlmouse.lodMode != null || status.wlmouse.bhopWheel != null || status.wlmouse.sensorPosition != null)),
+    wlmouseDynamicDpi: Boolean(status.wlmouse?.dynamicDpi),
+    wlmouseMacros: Boolean(status.wlmouse && status.wlmouse.macroSlots > 0),
+    wlmouseReset: Boolean(status.wlmouse),
     dpi: ready,
     // The Attack Shark X11's settings channel is native-only (settingsReady
     // stays false), but its polling rate is still controllable through
