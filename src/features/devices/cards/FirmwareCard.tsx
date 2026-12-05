@@ -1,13 +1,14 @@
 import { displayText } from "../../../i18n/index";
 import { useEffect, useState, type ReactNode } from "react";
 import {
+  describeFirmware,
   dismissDfuVersion,
   dismissKeyFor,
-  getDfuInfo,
   isDfuDismissed,
   loadFirmwareManifest,
   type DfuInfo,
   type FirmwareManifest,
+  type FirmwareRow,
 } from "../../../device/firmware-updates";
 import type { ControlSnapshot } from "../../../device/types";
 import * as control from "../../../device/controller";
@@ -33,6 +34,7 @@ export function FirmwareCard({ snapshot }: { snapshot: ControlSnapshot }): React
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dismissTick, setDismissTick] = useState(0);
+  const [expanded, setExpanded] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
@@ -81,8 +83,11 @@ export function FirmwareCard({ snapshot }: { snapshot: ControlSnapshot }): React
 
   // Re-read dismissals after a Later click (same render pass otherwise).
   void dismissTick;
-  const mouseDfu: DfuInfo | null = manifest ? getDfuInfo(ref, manifest) : null;
-  const mouseVisible = mouseDfu !== null && !isDfuDismissed(deviceKey, mouseDfu.latestVersion) ? mouseDfu : null;
+  const rows: FirmwareRow[] = manifest
+    ? describeFirmware(ref, manifest)
+    : [{ device: "mouse", info: null, parts: ref.firmware.map((element) => ({ element, name: null, version: null })) }];
+  const rowKey = (row: FirmwareRow): string => (row.device === "mouse" ? deviceKey : `${deviceKey}:${row.device}`);
+  const visible = rows.map((row) => (row.info !== null && !isDfuDismissed(rowKey(row), row.info.latestVersion) ? row.info : null));
 
   const receiver = snapshot.receiverFirmware;
   // Both MCU readouts are bootloader identifiers (proven static across a
@@ -93,7 +98,7 @@ export function FirmwareCard({ snapshot }: { snapshot: ControlSnapshot }): React
   // is informational until an app-firmware source exists.
   const receiverMcus = receiver?.mcus ?? [];
 
-  const available = [mouseVisible].filter((info) => info?.dfuAvailable);
+  const available = visible.filter((info) => info?.dfuAvailable);
   const download = available.find((info) => info?.downloadUrl) ?? null;
 
   let pill: string;
@@ -101,7 +106,8 @@ export function FirmwareCard({ snapshot }: { snapshot: ControlSnapshot }): React
     pill = t(locale, "fw.checking");
   } else if (available.length > 0) {
     pill = t(locale, "fw.available");
-  } else if (mouseVisible) {
+  } else if (visible.length > 0 && visible.every((info) => info !== null)) {
+    // Every section known and current; an unknown or dismissed section keeps the pill at Unknown.
     pill = t(locale, "fw.upToDate");
   } else {
     pill = t(locale, "fw.unknown");
@@ -109,8 +115,22 @@ export function FirmwareCard({ snapshot }: { snapshot: ControlSnapshot }): React
   const pillBadge = available.length > 0 ? "fw-badge-available" : undefined;
 
   function dismissAll(): void {
-    if (mouseVisible) dismissDfuVersion(deviceKey, mouseVisible.latestVersion);
+    rows.forEach((row, index) => {
+      const info = visible[index];
+      if (info?.dfuAvailable) dismissDfuVersion(rowKey(row), info.latestVersion);
+    });
     setDismissTick((n) => n + 1);
+  }
+
+  function partList(row: FirmwareRow): ReactNode {
+    if (row.parts.length === 0) return null;
+    return (
+      <ul className="fw-history">
+        {row.parts.map((part) => (
+          <li key={part.element}>{displayText(locale, part.version ? `${part.name ?? part.element} v${part.version}` : part.element)}</li>
+        ))}
+      </ul>
+    );
   }
 
   function rowBadge(info: DfuInfo | null): ReactNode {
@@ -126,9 +146,11 @@ export function FirmwareCard({ snapshot }: { snapshot: ControlSnapshot }): React
     return (
       <details className="fw-details" open={info.dfuAvailable || undefined}>
         <summary className="fw-transition">
-          {displayText(locale, info.dfuAvailable
-            ? tp(locale, "fw.versions", { current: current ?? "?", latest: info.latestVersion })
-            : t(locale, "fw.history"))}
+          {displayText(locale, !info.dfuAvailable
+            ? t(locale, "fw.history")
+            : current
+              ? tp(locale, "fw.versions", { current, latest: info.latestVersion })
+              : tp(locale, "fw.latestOnly", { latest: info.latestVersion }))}
         </summary>
         {notes ? (<><span className="setting-eyebrow">{t(locale, "fw.changelog")}</span><p>{displayText(locale, notes)}</p></>) : null}
         {past.length > 0 ? (
@@ -144,8 +166,8 @@ export function FirmwareCard({ snapshot }: { snapshot: ControlSnapshot }): React
     );
   }
 
-  // The whole section is one collapsed dropdown: header row (title,
-  // state pill, Check) always visible, device rows behind the toggle. The
+  // The whole section is one dropdown, open by default: header row (title,
+  // state pill, Check) always visible, device sections behind the toggle. The
   // Check button stops its click reaching the summary, otherwise every
   // check would also collapse the card.
   function stopToggle(event: { preventDefault: () => void; stopPropagation: () => void }): void {
@@ -155,7 +177,7 @@ export function FirmwareCard({ snapshot }: { snapshot: ControlSnapshot }): React
 
   return (
     <article id="firmware-update" className="setting-card">
-      <details className="fw-collapse">
+      <details className="fw-collapse" open={expanded} onToggle={(event) => setExpanded(event.currentTarget.open)}>
       <summary>
       <div className="fw-summary-row">
         <h2 className="fw-title">{t(locale, "fw.sectionLabel")}</h2>
@@ -171,8 +193,20 @@ export function FirmwareCard({ snapshot }: { snapshot: ControlSnapshot }): React
           </button>
         </span>
       </div>
-      <span className="fw-current"><span>{status.name}</span><strong>{displayText(locale, status.firmware.join(" · "))}</strong></span>
       </summary>
+      {rows.map((row, index) => (
+        <div className="fw-device" key={row.device}>
+          <div className="setting-heading compact">
+            <div>
+              <span>{row.device === "mouse" ? status.name : t(locale, "hw.receiver")}</span>
+              {row.info?.currentVersion ? <small>{displayText(locale, `v${row.info.currentVersion}`)}</small> : null}
+            </div>
+            {rowBadge(visible[index] ?? null)}
+          </div>
+          {deviceDetails(visible[index] ?? null, row.info?.currentVersion ?? null)}
+          {partList(row)}
+        </div>
+      ))}
       {error ? (
         <small className="setting-note">{t(locale, "fw.failed")}</small>
       ) : !manifest ? (
@@ -181,13 +215,6 @@ export function FirmwareCard({ snapshot }: { snapshot: ControlSnapshot }): React
         </small>
       ) : (
         <>
-          <div className="fw-device">
-            <div className="setting-heading compact">
-              <div><span>{status.name}</span></div>
-              {rowBadge(mouseVisible)}
-            </div>
-            {deviceDetails(mouseVisible, mouseDfu?.currentVersion ?? null)}
-          </div>
           {receiverMcus.length > 0 ? (
             <div className="fw-device">
               <div className="setting-heading compact">

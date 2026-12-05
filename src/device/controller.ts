@@ -36,7 +36,7 @@ import {
   retrySharedLightspeedDevice,
   SharedLightspeedDevice,
 } from "./shared-lightspeed.ts";
-import { closestDpiOption } from "./dpi-presets";
+import { closestDpiOption, dpiOptionsForStage } from "./dpi-presets";
 import {
   RIVAL650_FACTORY_MAPPING,
   editRival650ButtonDraft,
@@ -89,7 +89,7 @@ import {
   type InterfacePreferences,
   type InterfaceTheme,
 } from "../features/settings/interface-preferences";
-import { displayText, displayTemplate, batteryStateText, connectionText, ensureDisplayLocale, layerLabel, t, tp, type I18nKey } from "../i18n/index";
+import { displayText, displayTemplate, batteryStateText, connectionLink, connectionText, ensureDisplayLocale, layerLabel, t, tp, type I18nKey } from "../i18n/index";
 import type {
   EggButtonIndex,
   EggButtonMapping,
@@ -176,7 +176,7 @@ import { VENDOR_ID } from "@openmouse/protocol/drivers/vendors";
 import { RAZER_PRODUCTS } from "@openmouse/protocol/razer-devices";
 import { parsePreviewMode, previewsEnabled, type FixturePreviewMode, type KeyboardPreviewMode, type PreviewMode } from "./preview/preview-modes";
 import { sleepLabel } from "./options";
-import { traitsFor } from "./traits";
+import { traitsFor, verifiedDeviceSettings } from "./traits";
 import type { SlxStatus } from "./finalmouse-slx.ts";
 import type {
   AnalogTuning,
@@ -429,6 +429,8 @@ let lastDiagnosticError: string | null = null;
 let reconnectInFlight = false;
 let activationInProgress = false;
 let activationQueue: Promise<void> = Promise.resolve();
+let x11ConnectionReadStarted = false;
+let x11SettingsRead: Promise<boolean> | null = null;
 let sidebarHidden = false;
 let interfaceSettingsOpen = false;
 let activeWorkspaceTab: WorkspaceTab = "overview";
@@ -1794,7 +1796,7 @@ function stageChange(change: PendingChange, { force = false } = {}): void {
       emit();
       return;
     }
-    setReadStatus(st("ctl.stagedFlash", { label: change.label }));
+    setReadStatus(st(latestDeviceStatus?.ui?.receiverOnly ? "ctl.stagedFlashReceiver" : "ctl.stagedFlash", { label: change.label }));
   });
 }
 
@@ -2876,8 +2878,66 @@ export async function flashPendingChanges(): Promise<FlashResult> {
   return flashStagedChanges();
 }
 
+/** Restore a hardware test's temporary setting even if the device lost its write acknowledgment. */
+export async function flashHardwareTestSetting(owner: GameProfileOwner | null, leg: {
+  currentRaw: unknown;
+  targetRaw: unknown;
+  stageTarget: () => void;
+  stageRestore: () => void;
+  read: (status: MouseStatus | null) => unknown;
+  isCancelled?: () => boolean;
+}): Promise<"cancelled" | "changed" | "writeNotSent" | "writeUnconfirmed" | "restoreUnconfirmed" | "readbackMismatch" | "restored"> {
+  if (leg.isCancelled?.()) return "cancelled";
+  const readVerified = (): unknown => leg.read(verifiedDeviceSettings(latestDeviceStatus));
+  const baselineMatches = (): boolean => {
+    const status = verifiedDeviceSettings(latestDeviceStatus);
+    return status !== null && status.ui?.settingsReady !== false && leg.read(status) === leg.currentRaw;
+  };
+  if (!isGameProfileOwner(owner) || settingInProgress || gameProfileDraft || hasPendingChanges()
+    || !baselineMatches()) return "changed";
+  leg.stageTarget();
+  const [temporary] = pendingChanges();
+  if (!temporary) return "writeNotSent";
+
+  let targetDispatched = false;
+  const written = await flashStagedChanges(() => {
+    targetDispatched = !leg.isCancelled?.() && baselineMatches();
+    return targetDispatched;
+  }).catch(() => "failed" as const);
+  if (!targetDispatched) {
+    if (isGameProfileOwner(owner) && pendingChanges().includes(temporary)) dropPendingChange(temporary.key);
+    if (leg.isCancelled?.()) {
+      if (isGameProfileOwner(owner)) setReadStatus(st("hw.stateStopped"));
+      return "cancelled";
+    }
+    if (written === "failed") return "writeNotSent";
+    if (isGameProfileOwner(owner)) setReadStatus(st("hw.testSettingsChanged"));
+    return "changed";
+  }
+  const targetRead = readVerified() === leg.targetRaw;
+  if (!isGameProfileOwner(owner) || settingInProgress) return "restoreUnconfirmed";
+  // The failed target may still be staged. Replace only this test's own edit.
+  const staged = pendingChanges();
+  if (gameProfileDraft || staged.some((change) => change !== temporary)) {
+    if (staged.includes(temporary)) dropPendingChange(temporary.key);
+    return "restoreUnconfirmed";
+  }
+  leg.stageRestore();
+  const [restore] = pendingChanges();
+  if (!restore || restore === temporary || restore.key !== temporary.key) {
+    if (restore === temporary) dropPendingChange(temporary.key);
+    return "restoreUnconfirmed";
+  }
+  const restored = await flashPendingChanges().catch(() => "failed" as const);
+  if (restored !== "written" || !isGameProfileOwner(owner) || readVerified() !== leg.currentRaw) {
+    return "restoreUnconfirmed";
+  }
+  if (written !== "written") return "writeUnconfirmed";
+  return targetRead ? "restored" : "readbackMismatch";
+}
+
 /** Writes every staged change. "Apply now" calls it directly to write a game profile draft. */
-async function flashStagedChanges(): Promise<FlashResult> {
+async function flashStagedChanges(canWrite?: () => boolean): Promise<FlashResult> {
   const owner = getGameProfileOwner();
   if (!owner) return "stale";
   const batches = pendingChangeBatches();
@@ -2891,6 +2951,7 @@ async function flashStagedChanges(): Promise<FlashResult> {
   pendingBusy = true;
   emit();
   let written = 0;
+  let skipped = false;
   let failure: string | null = null;
   // HID++ replies are matched by feature and function only, so a profile read
   // still running in the background would take the write's sector reads and
@@ -2922,6 +2983,10 @@ async function flashStagedChanges(): Promise<FlashResult> {
         for (const change of group) recordDiagnosticCommand(change.command);
       });
       if (!isGameProfileOwner(owner)) break;
+      if (canWrite?.() === false) {
+        skipped = true;
+        break;
+      }
       await writer.apply();
       if (!isGameProfileOwner(owner)) break;
       batch(() => {
@@ -2933,8 +2998,8 @@ async function flashStagedChanges(): Promise<FlashResult> {
     recordDiagnosticError(error, st("ctl.unableFlash"));
     failure = error instanceof Error ? error.message : "Unable to flash the staged changes.";
   }
-  await flashPause(FLASH_SETTLE_MS);
-  const client = isGameProfileOwner(owner) ? activeSettingsClient() : null;
+  if (written || !skipped) await flashPause(FLASH_SETTLE_MS);
+  const client = !skipped && isGameProfileOwner(owner) ? activeSettingsClient() : null;
   const status = client ? await statusAfterWrite(client).catch(() => null) : null;
   if (status && isGameProfileOwner(owner)) applyStatus(status);
   endDeviceWrite();
@@ -2950,6 +3015,11 @@ async function flashStagedChanges(): Promise<FlashResult> {
     pushToast("error", st("ctl.flashFailed"), failure);
     return written > 0 ? "partial" : "failed";
   }
+  if (skipped) {
+    flashQueued = false;
+    pendingStatusText = null;
+    return "unchanged";
+  }
   if (flashQueued) {
     flashQueued = false;
     if (hasPendingChanges()) {
@@ -2958,9 +3028,10 @@ async function flashStagedChanges(): Promise<FlashResult> {
     }
   }
   pendingStatusText = null;
+  const receiverOnly = latestDeviceStatus?.ui?.receiverOnly === true;
   const flashed = written === 1
-    ? st("ctl.flashedOne")
-    : st("ctl.flashedMany", { n: written });
+    ? st(receiverOnly ? "ctl.flashedOneReceiver" : "ctl.flashedOne")
+    : st(receiverOnly ? "ctl.flashedManyReceiver" : "ctl.flashedMany", { n: written });
   setReadStatus(flashed);
   pushToast("success", flashed);
   track("pending_changes_applied", { change_count: written });
@@ -3425,8 +3496,13 @@ function applyStatusInner(deviceStatus: MouseStatus, statusKey?: string): void {
   // paths (activation, connect/disconnect), not on every status poll.
   // Refreshing it here would re-enumerate HID and rebuild entries on every
   // status poll, racing the content above which just rendered from this status.
+  // Only the open entry's name follows the status, e.g. a receiver whose mouse comes back.
   if (activeDevice) {
     recordDeviceStatus(activeDevice, deviceStatus);
+    const listed = sidebarDevices.find((entry) => entry.selected && entry.kind !== "keyboard");
+    if (listed && listed.name !== deviceStatus.name) {
+      sidebarDevices = sidebarDevices.map((entry) => (entry === listed ? { ...entry, name: deviceStatus.name } : entry));
+    }
   }
   deviceStatusText = st("ctl.connected");
 
@@ -3526,7 +3602,7 @@ async function sidebarEntries(devices: HIDDevice[]): Promise<SidebarDevice[]> {
           ? client.displayName()
           : (device.productName ?? `${await deviceBrand(client)} mouse`));
     const detail = slot?.isOnline === false ? `Logitech · ${st("ctl.notConnected")}`
-      : status ? `${status.brand} · ${connectionText(interfacePreferences.locale, status.connectionType, "ctl.connected")}`
+      : status ? `${status.brand} · ${connectionText(interfacePreferences.locale, connectionLink(status), "ctl.connected")}`
       : `${await deviceBrand(client)} · Available`;
     entries.push({
       index,
@@ -4038,6 +4114,8 @@ function clearActiveClients(): void {
   }
   gameProfileOwner = null;
   active = null;
+  x11ConnectionReadStarted = false;
+  x11SettingsRead = null;
 }
 
 /** Close and reset the keyboard view so no stale trigger data survives a switch. */
@@ -4539,6 +4617,7 @@ function activateClient(target: SupportedClient | KeyboardClient, autoConnect = 
     } finally {
       activationInProgress = false;
     }
+    maybeLoadX11ConnectionSettings();
   });
   activationQueue = run.then(() => undefined, () => undefined);
   return run;
@@ -4980,17 +5059,24 @@ export function startCustomDpi(): void {
   emit();
 }
 
+function activeDpiOptions(): number[] {
+  const stagedStatus = latestDeviceStatus ? withPendingChanges(latestDeviceStatus) : null;
+  return dpiOptionsForStage(dpiOptions, stagedStatus, stagedStatus?.activeDpiStage);
+}
+
 export function setCustomDpiText(value: string): void {
   const digits = value.replace(/\D/g, "");
-  const max = dpiOptions.length > 0 ? Math.max(...dpiOptions) : null;
+  const options = activeDpiOptions();
+  const max = options.length > 0 ? Math.max(...options) : null;
   customDpiText = max !== null && digits !== "" && Number(digits) > max ? String(max) : digits;
   emit();
 }
 
 export function commitCustomDpi(): void {
   const dpi = Number(customDpiText.replace(/[^\d]/g, ""));
-  if (!Number.isInteger(dpi) || !dpiOptions.includes(dpi)) {
-    const closest = Number.isInteger(dpi) && dpi > 0 ? closestDpiOption(dpiOptions, dpi) : null;
+  const options = activeDpiOptions();
+  if (!Number.isInteger(dpi) || !options.includes(dpi)) {
+    const closest = Number.isInteger(dpi) && dpi > 0 ? closestDpiOption(options, dpi) : null;
     setReadStatus(closest === null
       ? st("ctl.dpiUnsupported")
       : st("ctl.closestStep", { dpi: dpi.toLocaleString(), closest: closest.toLocaleString() }));
@@ -5006,8 +5092,8 @@ export function cancelCustomDpi(dpi?: number): void {
   emit();
 }
 
-export function applyDpiValue(dpi: number): boolean {
-  if (!hasActiveClient() || !dpiOptions.includes(dpi)) return false;
+export function applyDpiValue(dpi: number, options?: { force?: boolean }): boolean {
+  if (!hasActiveClient() || !activeDpiOptions().includes(dpi)) return false;
   stageChange({
     key: "dpi",
     label: `DPI ${dpi.toLocaleString()}`,
@@ -5026,7 +5112,7 @@ export function applyDpiValue(dpi: number): boolean {
     apply: async () => {
       await requireClientMethod("setDpi", "DPI").setDpi(dpi);
     },
-  });
+  }, options);
   return true;
 }
 
@@ -5129,8 +5215,9 @@ export function applyDpiStageValue(stage: number, rawDpi: number): void {
   const stagedStatus = latestDeviceStatus ? withPendingChanges(latestDeviceStatus) : null;
   const stages = stagedStatus?.dpiStages ?? latestDeviceStatus?.dpiStages;
   if (!stages || !Number.isInteger(stage) || stage < 0 || stage >= stages.length) return;
-  const dpi = closestDpiOption(dpiOptions, rawDpi) ?? rawDpi;
-  if (!dpiOptions.includes(dpi)) {
+  const options = dpiOptionsForStage(dpiOptions, stagedStatus, stage);
+  const dpi = closestDpiOption(options, rawDpi) ?? rawDpi;
+  if (!options.includes(dpi)) {
     setReadStatus(st("ctl.dpiNotSupported", { dpi: rawDpi.toLocaleString() }));
     emit();
     return;
@@ -6672,7 +6759,7 @@ export function setProfileReportRate(link: "wireless" | "wired", hz: number): vo
   });
 }
 
-export function applyPollingRate(rate: number): void {
+export function applyPollingRate(rate: number, options?: { force?: boolean }): void {
   if (!hasActiveClient()) return;
   // The slider only offers device-advertised rates (or RATE_STEPS_HZ); anything
   // else arrives from an imported profile key, so reject it before staging.
@@ -6696,10 +6783,10 @@ export function applyPollingRate(rate: number): void {
         await requireClientMethod("setPollingRate", "the polling rate").setPollingRate(rate);
       }
     },
-  });
+  }, options);
 }
 
-export function applyLiftOffDistance(lod: LiftOffLevel): void {
+export function applyLiftOffDistance(lod: LiftOffLevel, options?: { force?: boolean }): void {
   if (!hasActiveClient()) return;
   stageChange({
     key: "lift-off-distance",
@@ -6713,7 +6800,7 @@ export function applyLiftOffDistance(lod: LiftOffLevel): void {
     apply: async () => {
       await requireClientMethod("setLiftOffDistance", "the lift-off distance").setLiftOffDistance(lod);
     },
-  });
+  }, options);
 }
 
 export function applyLiftOffMode(mode: "single" | "asymmetric"): void {
@@ -6886,6 +6973,19 @@ export function toggleSleep(enabled: boolean): void {
   applyPulsarValue("sleep", enabled ? lastSleepSeconds : WLMOUSE_SLEEP_NEVER);
 }
 
+export function applyDeepSleep(minutes: number): void {
+  if (latestDeviceStatus?.deepSleepMinutes == null) return;
+  const label = `${st("x11.deepSleep")} ${sleepLabel(minutes * 60, interfacePreferences.locale)}`;
+  stageChange({
+    key: "deep-sleep",
+    label,
+    command: label,
+    progress: label,
+    preview: (status) => { status.deepSleepMinutes = minutes; },
+    apply: () => callClientMethod("setDeepSleepTimeout", label, minutes),
+  });
+}
+
 export function applyKeychronDynamicDpi(value: NonNullable<NonNullable<MouseStatus["keychronMouse"]>["dynamicDpi"]>): void {
   if (!latestDeviceStatus?.keychronMouse?.dynamicDpi) return;
   const next = structuredClone(value);
@@ -6920,6 +7020,72 @@ export async function refreshKeychronReceiver(): Promise<void> {
     if (activeSettingsClient() === client && activeDevice === device) toastForError("Receiver", error);
   }
   finally { refreshInProgress = false; }
+}
+
+function maybeLoadX11ConnectionSettings(): void {
+  // A wireless receiver may identify the mouse after the first status read.
+  if (!x11ConnectionReadStarted && latestDeviceStatus?.ui?.x11AutoReadReady) {
+    void loadX11Settings();
+  }
+}
+
+export function loadX11Settings(): Promise<boolean> {
+  if (x11SettingsRead) return x11SettingsRead;
+  const client = activeSettingsClient();
+  if (!client || !("readX11Configuration" in client) || !latestDeviceStatus?.ui?.x11ConfigurationAvailable
+    || settingInProgress || activationInProgress || hasPendingChanges() || gameProfileDraft) return Promise.resolve(false);
+  const device = activeDevice;
+  const label = st("x11.loadSettings");
+  const stillActive = (): boolean => x11SettingsRead === result && activeSettingsClient() === client && activeDevice === device;
+  const load = async (): Promise<boolean> => {
+    const deadline = Date.now() + REFRESH_WAIT_TIMEOUT_MS;
+    while (refreshInProgress && stillActive() && Date.now() <= deadline) await wait(25);
+    if (!stillActive() || refreshInProgress || settingInProgress || activationInProgress
+      || hasPendingChanges() || gameProfileDraft) return false;
+    // Count the read attempt before sending reports, including if it times out.
+    x11ConnectionReadStarted = true;
+    refreshInProgress = true;
+    settingInProgress = true;
+    setReadStatus(label);
+    try {
+      const status = await client.readX11Configuration();
+      if (!stillActive()) return false;
+      applyStatus(status);
+      return true;
+    } catch (error) {
+      if (stillActive()) {
+        // Earlier reports in a stopped scan can still contain valid settings.
+        const partial = await client.readStatus().catch(() => null);
+        if (stillActive()) {
+          if (partial) applyStatus(partial);
+          toastForError(label, error);
+        }
+      }
+      return false;
+    } finally {
+      refreshInProgress = false;
+      settingInProgress = false;
+      emit();
+    }
+  };
+  const request = async (): Promise<boolean> => {
+    try {
+      if (!navigator.locks) return await load();
+      return await navigator.locks.request("openmouse.x11-settings", { ifAvailable: true }, async (lock) => {
+        if (lock) return load();
+        if (stillActive()) setReadStatus(st("ctl.waitRefresh"));
+        return false;
+      });
+    } catch (error) {
+      if (stillActive()) toastForError(label, error);
+      return false;
+    }
+  };
+  const result = Promise.resolve().then(request).finally(() => {
+    if (x11SettingsRead === result) x11SettingsRead = null;
+  });
+  x11SettingsRead = result;
+  return result;
 }
 
 export function applyKeychronReceiverLighting(value: MouseLighting): void {
@@ -7147,13 +7313,15 @@ export function applyLighting(
     return;
   }
   stageChange({
-    key: `lighting-${zoneIndex}`,
+    // Keyed by zone name: the zone list can change under a staged edit (a receiver whose mouse comes back).
+    key: `lighting-${staged.zone}`,
     label: `${staged.zone} lighting ${staged.mode.toLowerCase()}`,
     command: `Set ${staged.zone} lighting to ${describeLighting(staged)}`,
     progress: `Setting ${staged.mode.toLowerCase()} lighting…`,
     preview: (status) => {
-      if (status.lightingZones?.[zoneIndex]) status.lightingZones[zoneIndex] = { ...staged };
-      if (zoneIndex === 0 && status.lighting) status.lighting = { ...status.lighting, ...staged } as MouseLighting;
+      const at = status.lightingZones?.findIndex((zone) => zone.zone === staged.zone) ?? -1;
+      if (at >= 0) status.lightingZones![at] = { ...staged };
+      if (status.lighting?.zone === staged.zone) status.lighting = { ...status.lighting, ...staged } as MouseLighting;
     },
     apply: async () => {
       await requireClientMethod("setLighting", "the lighting").setLighting(staged as MouseLighting & GloriousLighting);
@@ -8138,6 +8306,47 @@ export function incottMacroDeviceKey(): string | null {
   return activeDevice ? receiverKey(activeDevice) : null;
 }
 
+export function applyX11Macro(
+  button: string,
+  name: string,
+  events: readonly { usage: number; down: boolean; delayMs: number }[],
+  playback: number,
+  repeats: number,
+): void {
+  if (!latestDeviceStatus?.ui?.x11MacroBindings || !activeDevice || gameProfileDraft) return;
+  const device = activeDevice;
+  const steps = events.map((event) => ({ ...event }));
+  const label = `${displayText(interfacePreferences.locale, button)} → ${name}`;
+  stageChange({
+    key: `button-${button}`,
+    label,
+    command: label,
+    progress: label,
+    preview: (status) => { if (status.buttonMappings) status.buttonMappings[button] = "Macro"; },
+    apply: async () => {
+      if (activeDevice !== device) throw new Error(st("ctl.gone"));
+      await requireClientMethod("assignX11Macro", "the X11 macro").assignX11Macro(button, steps, playback, repeats, name);
+    },
+  }, { force: true });
+}
+
+export function applyX11Shortcut(button: string, modifiers: number, usage: number, shortcut: string): void {
+  if (!latestDeviceStatus?.ui?.x11MacroBindings || !activeDevice || gameProfileDraft) return;
+  const device = activeDevice;
+  const label = `${button}: ${shortcut}`;
+  stageChange({
+    key: `button-${button}`,
+    label,
+    command: label,
+    progress: label,
+    preview: (status) => { if (status.buttonMappings) status.buttonMappings[button] = shortcut; },
+    apply: async () => {
+      if (activeDevice !== device) throw new Error(st("ctl.gone"));
+      await requireClientMethod("setX11KeyboardShortcut", "the X11 keyboard shortcut").setX11KeyboardShortcut(button, modifiers, usage);
+    },
+  });
+}
+
 /**
  * Incott's 2.4 GHz receiver LED (0 connect & polling rate, 1 battery status,
  * 2 battery warning). Wireless only — the driver omits the field entirely
@@ -8299,6 +8508,7 @@ async function refreshStatus(): Promise<void> {
   } finally {
     refreshInProgress = false;
   }
+  maybeLoadX11ConnectionSettings();
 }
 
 async function loadPreviewEntries(): Promise<void> {
@@ -8509,6 +8719,93 @@ function steelseriesStagePreviewClient(initial: MouseStatus): SupportedClient {
   return client as unknown as SupportedClient;
 }
 
+/**
+ * Angry Miao Infinity .100 preview: the real AM30 prototype supplies the driver's own option lists
+ * (DPI steps, debounce stops, sleep presets); writes land on an in-memory status instead of the mouse.
+ */
+function angryMiaoPreviewClient(initial: MouseStatus): SupportedClient {
+  const status = structuredClone(initial);
+  // The mouse keeps all eight stages; the count only picks how many the DPI button cycles.
+  const table = [...(status.dpiStages ?? [])];
+  const colors = [...(status.dpiStageColors ?? [])];
+  let count = table.length;
+  const sync = (): void => {
+    status.dpiStages = table.slice(0, count);
+    status.dpiStageColors = colors.slice(0, count);
+    const activeStage = Math.min(status.activeDpiStage ?? 0, count - 1);
+    status.activeDpiStage = activeStage;
+    status.dpi = table[activeStage] ?? status.dpi;
+    status.dpiY = status.dpi;
+  };
+  const writeStage = (stage: number, dpi: number): number => {
+    table[stage] = dpi;
+    sync();
+    return dpi;
+  };
+  const set = <K extends keyof MouseStatus>(key: K) => async (value: MouseStatus[K]): Promise<MouseStatus[K]> => {
+    status[key] = value;
+    return value;
+  };
+  const setLighting = async (lighting: MouseLighting): Promise<void> => {
+    status.lightingZones = status.lightingZones?.map((zone) => (zone.zone === lighting.zone ? { ...lighting } : zone));
+    if (status.lighting?.zone === lighting.zone) status.lighting = { ...lighting };
+  };
+  return Object.assign(Object.create(C().AngryMiaoAm30HidClient.prototype) as object, {
+    device: {} as HIDDevice,
+    open: async () => undefined,
+    close: async () => undefined,
+    readStatus: async () => structuredClone(status),
+    setPollingRate: set("pollingRateHz"),
+    setReportRate: set("pollingRateHz"),
+    setLiftOffDistance: set("liftOffDistance"),
+    setAngleSnapping: set("angleSnapping"),
+    setRippleControl: set("rippleControl"),
+    setMotionSync: set("motionSync"),
+    setTurboMode: set("turboMode"),
+    setDebounceTime: set("debounceMs"),
+    setSleepTimeout: set("sleepTimeout"),
+    setDpi: async (dpi: number) => writeStage(status.activeDpiStage ?? 0, dpi),
+    setDpiStageValue: async (stage: number, dpi: number) => writeStage(stage, dpi),
+    setDpiForStage: async (x: number, _y: number, stage: number) => writeStage(stage, x),
+    setActiveDpiStage: async (stage: number) => {
+      status.activeDpiStage = stage;
+      sync();
+      return stage;
+    },
+    setDpiStageCount: async (next: number) => {
+      count = next;
+      sync();
+      return next;
+    },
+    setDpiStageColor: async (stage: number, color: string) => {
+      colors[stage] = color.toLowerCase();
+      sync();
+      return colors[stage];
+    },
+    setLighting,
+    setReceiverLight: setLighting,
+  }) as unknown as SupportedClient;
+}
+
+/** .97 / .100R2 preview on the real read-only AM35 prototype: its option lists, and no write reaches anything. */
+function angryMiaoReadOnlyPreviewClient(
+  cls: DriverModules["AngryMiaoAm35HidClient"],
+  initial: MouseStatus,
+): SupportedClient {
+  const status = structuredClone(initial);
+  return Object.assign(Object.create(cls.prototype) as object, {
+    device: {} as HIDDevice,
+    queue: Promise.resolve(),
+    settingsQueue: Promise.resolve(),
+    open: async () => undefined,
+    close: async () => undefined,
+    readStatus: async () => structuredClone(status),
+    send: async (): Promise<never> => {
+      throw new Error(st("ctl.previewNoMouse"));
+    },
+  }) as unknown as SupportedClient;
+}
+
 function showSlotsPreview(): void {
   dpiOptions = [100, 200, 400, 800, 1600, 3200, 6400, 8000, 16000, 32000];
   const stages = [
@@ -8654,7 +8951,10 @@ function showG703PreviewProfiles(): void {
   active = previewClient();
 }
 
-const PREVIEW_SHELF: readonly FixturePreviewMode[] = ["razer", "pulsar-pro", "g703", "egg-op1", "nape-pro"];
+const PREVIEW_SHELF: readonly FixturePreviewMode[] = [
+  "razer", "pulsar-pro", "g703", "egg-op1", "nape-pro",
+  "angry-miao-infinity-100", "angry-miao-infinity-97", "angry-miao-infinity-100r2",
+];
 let previewShelfKeys: readonly FixturePreviewMode[] = [];
 
 function previewShelfEntry(index: number, name: string, selected: boolean): SidebarDevice {
@@ -8712,6 +9012,15 @@ async function showFixturePreview(name: Exclude<PreviewMode, KeyboardPreviewMode
   dpiOptions = [100, 200, 400, 800, 1600, 3200, 6400, 12800, 25600, 32000];
   if (name === "g703") showG703PreviewProfiles();
   if (name === "steelseries-gen2") active = steelseriesStagePreviewClient(fixture.status);
+  if (name === "angry-miao-infinity-100") {
+    active = angryMiaoPreviewClient(fixture.status);
+    dpiOptions = await active.getDpiOptions();
+  }
+  if (name === "angry-miao-infinity-97" || name === "angry-miao-infinity-100r2") {
+    const cls = name === "angry-miao-infinity-97" ? C().AngryMiaoAm35HidClient : C().AngryMiaoAm30R2HidClient;
+    active = angryMiaoReadOnlyPreviewClient(cls, fixture.status);
+    dpiOptions = await active.getDpiOptions();
+  }
   // Populate brand capabilities so preview cards that gate on capabilities still render.
   capabilities = readCapabilities();
   if (name === "finalmouse" || name === "finalmouse-slx") active = finalmousePreviewClient(fixture.status);

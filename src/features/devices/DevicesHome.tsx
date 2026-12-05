@@ -159,7 +159,7 @@ function DeviceBlock({ snapshot, device }: { snapshot: ControlSnapshot; device: 
         <DeviceMenu snapshot={snapshot} device={device} />
       </header>
       <span className="om-device-block-meta">
-        {[brand, device.kind === "keyboard" ? t(locale, "home.keyboard") : t(locale, "home.mouse"), device.transport === "bridge" ? t(locale, "bridge.title") : null]
+        {[brand, device.kind === "keyboard" ? t(locale, "home.keyboard") : status?.ui?.receiverOnly ? t(locale, "home.receiver") : t(locale, "home.mouse"), device.transport === "bridge" ? t(locale, "bridge.title") : null]
           .filter(Boolean)
           .join(" · ")}
       </span>
