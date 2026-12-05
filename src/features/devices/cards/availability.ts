@@ -195,7 +195,7 @@ function computeCardAvailability(snapshot: ControlSnapshot): CardAvailability {
       && !(snapshot.gameProfileDraft && ui?.family === "steelseries-rival650"),
     // Gear Link's remap page. The mouse cannot read the mapping back, so the
     // card keeps its own record instead of exposing `buttonMappings`.
-    asusButtons: Boolean(status.asusButtons),
+    asusButtons: !mouseDisconnected && Boolean(status.asusButtons),
     // K-snake/M2-NEX exposes the macro write/commit path. The editor starts
     // with local slots because this firmware does not expose a reliable macro
     // read through the browser.

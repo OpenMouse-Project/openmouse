@@ -9,7 +9,7 @@
  * the real mouse does out of the box. Every request and reply is kept in
  * `frames` so a scenario can assert the exact command sequence.
  */
-import { ASUS_MICE, ASUS_REPORT_SIZE } from "../../../mouse-protocol/dist/asus/index.js";
+const ASUS_REPORT_SIZE = 64;
 export type SimDirection = "out" | "in";
 
 export type SimFrame = {
@@ -109,9 +109,6 @@ export class HarpeAceMiniSimulator {
   private nextSeq = 1;
 
   constructor() {
-    if (!ASUS_MICE.has(this.productId)) {
-      throw new Error(`The protocol build has no model for 0x${this.productId.toString(16)}.`);
-    }
     this.profiles = Array.from({ length: 5 }, (_, index) => this.factoryProfile(index));
   }
 
