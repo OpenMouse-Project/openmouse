@@ -226,7 +226,7 @@ export function DebounceCard({ snapshot }: { snapshot: ControlSnapshot }): React
               id="atk-debounce-toggle"
               label={t(locale, "adv.keyDebounce")}
               value={ms > 0}
-              disabled={snapshot.settingInProgress}
+              disabled={snapshot.settingInProgress || snapshot.settingsPending}
               onChange={(next) => control.applyPulsarValue("debounce", next ? 1 : 0)}
             />
           }
@@ -236,7 +236,7 @@ export function DebounceCard({ snapshot }: { snapshot: ControlSnapshot }): React
           step={1}
           scale={["0 ms", "10 ms", "20 ms"]}
           formatValue={(shown) => `${shown} ms`}
-          disabled={snapshot.settingInProgress}
+          disabled={snapshot.settingInProgress || snapshot.settingsPending}
           pendingKey="debounce"
           onCommit={(next) => control.applyPulsarValue("debounce", next)}
         />
@@ -263,7 +263,7 @@ export function DebounceCard({ snapshot }: { snapshot: ControlSnapshot }): React
           disabled: offered != null && !offered.includes(ms),
         }))}
         value={status.debounceMs}
-        disabled={status.debounceMs === null || status.debounceMs === undefined}
+        disabled={status.debounceMs === null || status.debounceMs === undefined || snapshot.settingsPending}
         onChange={(next) => control.applyPulsarValue("debounce", next)}
       />
     </article>
@@ -314,6 +314,7 @@ export function SleepCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNod
             id="sleep-toggle"
             label={t(locale, "adv.autoSleep")}
             value={asleep}
+            disabled={snapshot.settingsPending}
             onChange={(next) => control.toggleSleep(next)}
           />
         ) : null}
@@ -330,7 +331,7 @@ export function SleepCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNod
           ariaLabel={t(locale, "adv.sleepTimeout")}
           options={options.map(([value, label]) => ({ value, label }))}
           value={status.sleepTimeout}
-          disabled={!asleep}
+          disabled={!asleep || snapshot.settingsPending}
           onChange={(next) => control.applyPulsarValue("sleep", next)}
         />
       )}
@@ -432,6 +433,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
   const ui = status.ui;
   const { traits, capabilities } = snapshot;
   const teevolutionProfile = capabilities?.teevolutionProfile;
+  const locked = snapshot.settingsPending;
 
   const sensorUi = traits.teevolution && teevolutionProfile && status.connectionType
     ? teevolutionSensorModeUi({
@@ -466,6 +468,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
       label={displayText(locale, hyperLabel)}
       value={status.hyperMode}
       hidden={status.hyperMode == null}
+      disabled={locked}
       onChange={(next) => control.applyPulsarToggle("hyperMode", next)}
     />
   );
@@ -484,7 +487,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
               .filter((mode) => mode === "Ultra" || teevolutionProfile.sensorModes.includes(mode))
               .map((mode) => ({ value: mode, label: mode }))}
             value={sensorUi.mode}
-            disabled={!sensorUi.editable}
+            disabled={!sensorUi.editable || locked}
             onChange={(next) => control.applyTeevolutionSensorMode(
               next as NonNullable<typeof status.sensorMode>,
             )}
@@ -505,7 +508,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
             ariaLabel={t(locale, "adv.sensorSampling")}
             options={(["Eco", "High", "Ultra"] as const).map((mode) => ({ value: mode, label: mode }))}
             value={status.sensorMode}
-            disabled={status.sensorModeEditable === false}
+            disabled={status.sensorModeEditable === false || locked}
             onChange={(next) => control.applySensorMode(
               next as NonNullable<typeof status.sensorMode>,
             )}
@@ -518,7 +521,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
         label={displayText(locale, lunafurySettingLabel(status, locale, "motionSync") ?? "Motion Sync")}
         value={status.motionSync}
         hidden={ui?.hideMotionSync === true}
-        disabled={motionSyncBlocked}
+        disabled={motionSyncBlocked || locked}
         onChange={(next) => control.applyPulsarToggle("motionSync", next)}
       />
       {motionSyncBlocked ? (
@@ -529,6 +532,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
         label={displayText(locale, angleSnappingLabel)}
         value={status.angleSnapping}
         hidden={ui?.hideAngleSnapping === true || traits.finalmouse}
+        disabled={locked}
         onChange={(next) => control.applyPulsarToggle("angleSnapping", next)}
       />
       <SwitchRow
@@ -536,12 +540,13 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
         label={displayText(locale, lunafurySettingLabel(status, locale, "rippleControl") ?? "Ripple control")}
         value={status.rippleControl}
         hidden={ui?.hideRippleControl === true || traits.finalmouse}
+        disabled={locked}
         onChange={(next) => control.applyPulsarToggle("rippleControl", next)}
       />
       {status.atkAntiMistouchMs != null ? (
         <AtkAntiMistouchControl
           milliseconds={status.atkAntiMistouchMs}
-          busy={snapshot.settingInProgress}
+          busy={snapshot.settingInProgress || locked}
           locale={locale}
         />
       ) : null}
@@ -552,6 +557,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
         label={displayText(locale, performanceLabel)}
         value={status.performanceMode}
         hidden={status.performanceMode == null || traits.eggFamily || traits.finalmouse || !lunafuryTrackingVisible(status)}
+        disabled={locked}
         onChange={(next) => control.applyPulsarToggle("performanceMode", next)}
       />
       {status.brand !== "LunaFury" ? hyperModeControl : null}
@@ -560,7 +566,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
         label={t(locale, "adv.turboMode")}
         value={status.turboMode}
         hidden={status.turboMode == null}
-        disabled={status.hyperMode === false}
+        disabled={status.hyperMode === false || locked}
         onChange={(next) => control.applyPulsarToggle("turboMode", next)}
       />
       <SwitchRow
@@ -568,6 +574,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
         label={t(locale, "adv.buttonCombos")}
         value={status.buttonCombination}
         hidden={status.buttonCombination == null}
+        disabled={locked}
         onChange={(next) => control.applyPulsarToggle("buttonCombination", next)}
       />
       <SwitchRow
@@ -575,6 +582,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
         label={t(locale, "adv.ultraRange")}
         value={status.longRangeMode}
         hidden={status.longRangeMode == null}
+        disabled={locked}
         onChange={(next) => control.applyPulsarToggle("longRangeMode", next)}
       />
       {angleTuning != null ? (
@@ -597,7 +605,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
             <small className="setting-note">{displayText(locale, "Precise horizontal movement regardless of mouse grip style. Rotation writes touch calibration and stay locked pending a USB capture — calibrate in ATK HUB for now.")}</small>
           </>
         ) : capabilities?.angleTuningWritable
-          ? <AngleTuningControl value={angleTuning} label={displayText(locale, angleLabel)} disabled={snapshot.settingInProgress} />
+          ? <AngleTuningControl value={angleTuning} label={displayText(locale, angleLabel)} disabled={snapshot.settingInProgress || locked} />
           : (
             <StepperSlider
               id="angle-tune-slider"
@@ -626,7 +634,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
               label: sleepLabel(value * 10, locale),
             }))}
             value={status.performanceDuration ?? null}
-            disabled={status.performanceMode !== true}
+            disabled={status.performanceMode !== true || locked}
             onChange={(next) => control.applyTeevolutionPerformanceDuration(next)}
           />
         </div>
