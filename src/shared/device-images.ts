@@ -138,6 +138,13 @@ function computeDeviceImageFilename(displayName: string): string {
   if (/\bmaya\s*x\b/i.test(displayName)) return "lamzu-maya-x.png";
   // The original Maya shares its ids with the Atlantis family; the driver names it.
   if (/\blamzu\s+maya$/i.test(displayName)) return "lamzu-maya.png";
+  // Scyrox shares CompX's vendor id, and the V6 sits on the V8's product ids
+  // (0x3554:0xf5f6/0xf5f7), so only the name the driver reads from the mouse's
+  // handshake tells the models apart. V8S before V8, so "V8S" never lands on
+  // the V8's render; the receiver's own name ("SCYROX 8K Dongle") matches none.
+  if (/\bscyrox\s*v8s\b/i.test(displayName)) return "scyrox-v8s.png";
+  if (/\bscyrox\s*v8\b/i.test(displayName)) return "scyrox-v8.png";
+  if (/\bscyrox\s*v6\b/i.test(displayName)) return "scyrox-v6.png";
   // Zaopin receivers are shared across models; the driver names the model from its handshake.
   if (/\bzaopin\s+z1\s+pro$/i.test(displayName)) return "zaopin-z1-pro.png";
   if (/\bnoir\s*s1\b/i.test(displayName)) return "noir-s1.png";
@@ -250,6 +257,9 @@ const LOCAL_OVERRIDES: Readonly<Record<string, string>> = {
   "redragon-m991.png": "/devices/redragon-m991.png",
   "logitech-g915-x-tkl.png": "/devices/logitech-g915-x-tkl.png",
   "steelseries-aerox-3-wireless.png": "/devices/steelseries-aerox-3-wireless.png",
+  "scyrox-v6.png": "/devices/scyrox-v6.png",
+  "scyrox-v8.png": "/devices/scyrox-v8.png",
+  "scyrox-v8s.png": "/devices/scyrox-v8s.png",
 };
 
 export type DeviceImageKind = "mouse" | "keyboard";
