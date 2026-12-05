@@ -1016,6 +1016,7 @@ export const pt: Record<I18nKey, string> = {
   "key.layerName": "Camada {n}",
   "conn.wired": "Com fio",
   "conn.wireless": "Sem fio",
+  "conn.bluetooth": "Bluetooth",
   "light.noEffect": "Sem efeito",
   "light.speedN": "velocidade {n}",
   "page.locale": "Idioma",

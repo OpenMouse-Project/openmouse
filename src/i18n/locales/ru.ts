@@ -1015,6 +1015,7 @@ export const ru: Record<I18nKey, string> = {
   "key.layerName": "Слой {n}",
   "conn.wired": "Проводное",
   "conn.wireless": "Беспроводное",
+  "conn.bluetooth": "Bluetooth",
   "light.noEffect": "Без эффекта",
   "light.speedN": "скорость {n}",
   "page.locale": "Язык",

@@ -1016,6 +1016,7 @@ export const ko: Record<I18nKey, string> = {
   "key.layerName": "레이어 {n}",
   "conn.wired": "유선",
   "conn.wireless": "무선",
+  "conn.bluetooth": "블루투스",
   "light.noEffect": "효과 없음",
   "light.speedN": "속도 {n}",
   "page.locale": "언어",

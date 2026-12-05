@@ -1016,6 +1016,7 @@ export const zh: Record<I18nKey, string> = {
   "key.layerName": "按键层 {n}",
   "conn.wired": "有线",
   "conn.wireless": "无线",
+  "conn.bluetooth": "蓝牙",
   "light.noEffect": "无效果",
   "light.speedN": "速度 {n}",
   "page.locale": "语言",

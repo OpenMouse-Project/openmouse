@@ -1016,6 +1016,7 @@ export const de: Record<I18nKey, string> = {
   "key.layerName": "Ebene {n}",
   "conn.wired": "Kabelgebunden",
   "conn.wireless": "Kabellos",
+  "conn.bluetooth": "Bluetooth",
   "light.noEffect": "Kein Effekt",
   "light.speedN": "Geschwindigkeit {n}",
   "page.locale": "Sprache",

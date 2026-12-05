@@ -89,7 +89,7 @@ import {
   type InterfacePreferences,
   type InterfaceTheme,
 } from "../features/settings/interface-preferences";
-import { displayText, displayTemplate, batteryStateText, connectionText, ensureDisplayLocale, layerLabel, t, tp, type I18nKey } from "../i18n/index";
+import { displayText, displayTemplate, batteryStateText, connectionLink, connectionText, ensureDisplayLocale, layerLabel, t, tp, type I18nKey } from "../i18n/index";
 import type {
   EggButtonIndex,
   EggButtonMapping,
@@ -3596,7 +3596,7 @@ async function sidebarEntries(devices: HIDDevice[]): Promise<SidebarDevice[]> {
           ? client.displayName()
           : (device.productName ?? `${await deviceBrand(client)} mouse`));
     const detail = slot?.isOnline === false ? `Logitech · ${st("ctl.notConnected")}`
-      : status ? `${status.brand} · ${connectionText(interfacePreferences.locale, status.connectionType, "ctl.connected")}`
+      : status ? `${status.brand} · ${connectionText(interfacePreferences.locale, connectionLink(status), "ctl.connected")}`
       : `${await deviceBrand(client)} · Available`;
     entries.push({
       index,

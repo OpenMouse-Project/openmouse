@@ -958,6 +958,7 @@ export const vi: Record<I18nKey, string> = {
   "key.layerName": "Layer {n}",
   "conn.wired": "Có dây",
   "conn.wireless": "Không dây",
+  "conn.bluetooth": "Bluetooth",
   "light.noEffect": "Không hiệu ứng",
   "light.speedN": "tốc độ {n}",
   "page.locale": "Ngôn ngữ",

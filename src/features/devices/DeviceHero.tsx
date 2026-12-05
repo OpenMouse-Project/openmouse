@@ -1,4 +1,4 @@
-import { batteryStateText, connectionText, displayText, t, tp, type I18nKey } from "../../i18n/index";
+import { batteryStateText, connectionLink, connectionText, displayText, t, tp, type I18nKey } from "../../i18n/index";
 import { ChevronRight, ImageUp, Lock, Unplug } from "lucide-react";
 import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import * as control from "../../device/controller";
@@ -72,8 +72,8 @@ export function DeviceHero({
           </span>
           {status?.connectionType ? (
             <span className="om-device-fact" title={status.connectionDetail ? displayText(locale, status.connectionDetail) : undefined}>
-              <ConnectionIcon type={status.connectionType} />
-              {connectionText(locale, status.connectionType)}
+              <ConnectionIcon type={connectionLink(status)} />
+              {connectionText(locale, connectionLink(status))}
             </span>
           ) : null}
           {receiverOnly || readOnly ? (

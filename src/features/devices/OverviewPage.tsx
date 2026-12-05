@@ -18,7 +18,7 @@ import { lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
 import * as control from "../../device/controller";
 import { isNoirE1Status, isNoirKsnakeStatus, isNoirS1Status, noirBrandLabel } from "../../device/noir.ts";
 import type { ControlSnapshot, WorkspaceTab } from "../../device/types";
-import { t, tp, connectionText, type I18nKey } from "../../i18n/index";
+import { t, tp, connectionLink, connectionText, type I18nKey } from "../../i18n/index";
 import { Diagnostics, LogitechDetails } from "./Diagnostics";
 import { KeychronNapeLayers } from "./KeychronNapeLayers";
 import { Profiles } from "../profiles/Profiles";
@@ -301,7 +301,7 @@ export function DeviceShowcaseSidebar({ snapshot }: { snapshot: ControlSnapshot 
         {t(locale, "side.connected")}
         {status.connectionType ? (
           <span className="device-showcase-status-detail">
-            {displayText(locale, " · ")}{displayText(locale, connectionText(locale, status.connectionType))}
+            {displayText(locale, " · ")}{displayText(locale, connectionText(locale, connectionLink(status)))}
           </span>
         ) : null}
         {status.batteryPercent !== null ? (

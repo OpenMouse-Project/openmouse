@@ -1016,6 +1016,7 @@ export const ja: Record<I18nKey, string> = {
   "key.layerName": "レイヤー{n}",
   "conn.wired": "有線",
   "conn.wireless": "無線",
+  "conn.bluetooth": "Bluetooth",
   "light.noEffect": "エフェクトなし",
   "light.speedN": "速度{n}",
   "page.locale": "言語",

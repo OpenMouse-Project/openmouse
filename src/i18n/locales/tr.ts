@@ -1004,6 +1004,7 @@ export const tr: Record<I18nKey, string> = {
   "key.layerName": "Katman {n}",
   "conn.wired": "Kablolu",
   "conn.wireless": "Kablosuz",
+  "conn.bluetooth": "Bluetooth",
   "light.noEffect": "Efekt yok",
   "light.speedN": "hız {n}",
   "page.locale": "Dil",

@@ -1015,6 +1015,7 @@ export const ar: Record<I18nKey, string> = {
   "key.layerName": "الطبقة {n}",
   "conn.wired": "سلكي",
   "conn.wireless": "لاسلكي",
+  "conn.bluetooth": "بلوتوث",
   "light.noEffect": "بلا تأثير",
   "light.speedN": "السرعة {n}",
   "page.locale": "اللغة",
