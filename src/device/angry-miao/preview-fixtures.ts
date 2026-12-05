@@ -3,7 +3,7 @@ import {
   ANGRY_MIAO_INFINITY_100R2_MODEL,
   ANGRY_MIAO_INFINITY_97_MODEL,
 } from "@openmouse/protocol/angry-miao";
-import type { PreviewFixture } from "./preview-fixtures.ts";
+import type { PreviewFixture } from "../preview/preview-fixtures.ts";
 
 export type AngryMiaoPreviewMode = "angry-miao-infinity-100" | "angry-miao-infinity-97" | "angry-miao-infinity-100r2";
 

@@ -1,7 +1,7 @@
 import type { MouseLighting, MouseStatus } from "@openmouse/protocol/drivers/mouse-types";
 import { LUNAFURY_BUTTON_ACTIONS } from "@openmouse/protocol/lamzu";
 import { PREVIEW_KEYS, type FixturePreviewMode } from "./preview-modes.ts";
-import { ANGRY_MIAO_FIXTURES } from "./angry-miao-fixtures.ts";
+import { ANGRY_MIAO_FIXTURES } from "../angry-miao/preview-fixtures.ts";
 
 export { PREVIEW_KEYS };
 

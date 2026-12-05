@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ANGRY_MIAO_FIXTURES } from "./angry-miao-fixtures.ts";
-import { PREVIEW_FIXTURES } from "./preview-fixtures.ts";
+import { ANGRY_MIAO_FIXTURES } from "./preview-fixtures.ts";
+import { PREVIEW_FIXTURES } from "../preview/preview-fixtures.ts";
 import { familyOf, traitsFor } from "../traits.ts";
 import { cardAvailability } from "../../features/devices/cards/availability.ts";
 import type { ControlSnapshot } from "../types.ts";
