@@ -1,4 +1,12 @@
 import { emptyKeyboardWorkspace } from "./keyboard-workspace.ts";
+import {
+  copyAsusProfile,
+  factoryResetAsusProfiles as resetAllAsusProfiles,
+  resetActiveAsusProfile,
+} from "./asus-profile-ops.ts";
+import { runAsusCommand, asusButtonClient, asusProfileOpsClient, type AsusDeps } from "./asus-actions.ts";
+import { asusWorkspaceView } from "./asus-workspace.ts";
+import { asusButtonPreviewClient } from "./asus-preview.ts";
 import { track, deviceProps, scrubError } from "../platform/analytics";
 import type { KeyboardCommand } from "./keyboard-workspace.ts";
 import type { KeyboardKeyReport } from "./keyboard-client.ts";
@@ -36,7 +44,7 @@ import {
   rival650ButtonStatus,
   type Rival650ButtonDraft,
 } from "./rival650-buttons.ts";
-import { forgetMouseReceiver, receiverKey, rememberMouseReceiver } from "./mouse-receivers";
+import { forgetMouseReceiver, persistableDeviceKey, receiverKey, rememberMouseReceiver } from "./mouse-receivers";
 import { rememberDeviceName, rememberedDeviceName } from "./device-names";
 import { lunafurySettingLabel, lunafurySettingPriority } from "./lunafury-labels.ts";
 import { lunaFuryLightningPriority, stageLunaFuryProfile } from "./lunafury-profile.ts";
@@ -80,6 +88,7 @@ import {
   type InterfaceTheme,
 } from "../features/settings/interface-preferences";
 import { displayText, displayTemplate, batteryStateText, connectionText, ensureDisplayLocale, layerLabel, t, tp, type I18nKey } from "../i18n/index";
+import { diffStatus, type StatusNotifyState } from "./status-notifications";
 import type {
   EggButtonIndex,
   EggButtonMapping,
@@ -107,7 +116,13 @@ import {
 } from "./profile-key";
 import { hasCapturedFactoryProfiles } from "./logitech-factory";
 import { ensureDriverModules, driverModules, type DriverModules } from "./driver-classes";
-import type { MagneticButtonStatus, MouseLighting, MouseStatus } from "@openmouse/protocol/drivers/mouse-types";
+import type {
+  AsusButtonAction,
+  AsusButtonName,
+  MagneticButtonStatus,
+  MouseLighting,
+  MouseStatus,
+} from "@openmouse/protocol/drivers/mouse-types";
 import type { KsnakeMacroProfile } from "@openmouse/protocol/ksnake";
 import type { WallhackCurvePoint, WallhackMacroStep } from "@openmouse/protocol/wallhack";
 import type { XiaomiBinding, XiaomiMacroEvent } from "@openmouse/protocol/xiaomi";
@@ -382,6 +397,9 @@ let refreshTimer: number | null = null;
 let refreshInProgress = false;
 let dpiOptions: number[] = [];
 let settingInProgress = false;
+// Profile actions can rewrite the browser-local records for buttons, lighting
+// and calibration; cards watch this so they re-read storage without a reload.
+let deviceRecordsRevision = 0;
 // While the Games page edits a game profile, staged changes are a draft of
 // that profile rather than edits to the mouse: nothing is flashed, and the
 // user's own unflashed changes wait in `stash` until the draft ends.
@@ -412,6 +430,11 @@ function recordDeviceStatus(device: HIDDevice, status: MouseStatus): void {
 let latestDiagnosticsSnapshot: Record<string, unknown> | null = null;
 let latestDiagnosticStatus: MouseStatus | null = null;
 let latestDeviceStatus: MouseStatus | null = null;
+// Toast baseline for status changes reported by polling. Our own writes update
+// it too, but are skipped so a setting the user just made does not echo back.
+let statusNotifyState: StatusNotifyState | null = null;
+let statusNotifySuppressUntil = 0;
+const STATUS_NOTIFY_SUPPRESS_MS = 10_000;
 let lastDiagnosticCommand: string | null = null;
 let lastDiagnosticError: string | null = null;
 let reconnectInFlight = false;
@@ -689,6 +712,12 @@ function buildSnapshot(): ControlSnapshot {
     deviceStatus,
     status,
     keyboard: buildKeyboardView(),
+    // ASUS surfaces come from the real device too: a preview fixture must not
+    // claim a remap page or a profile action the driver cannot serve.
+    asus: asusWorkspaceView(deviceStatus, {
+      buttonWrites: asusButtonClient(active) !== null,
+      profileOperations: asusProfileOpsClient(active) !== null,
+    }),
     // Capability traits come from the real device status: previews mirror
     // staged values onto a copy, which must never gate card visibility.
     traits: traitsFor(deviceStatus),
@@ -704,6 +733,8 @@ function buildSnapshot(): ControlSnapshot {
     devices: sidebarDevices,
     hasActiveDevice: activeDevice !== null,
     activeDeviceKey: activeDeviceKey(),
+    activeDeviceRecordKey: activeDeviceRecordKey(),
+    deviceRecordsRevision,
     deviceArtwork: deviceArtwork(status),
     settingInProgress,
     atkR1SePlusPairingAvailable: isVxeR1SePlusReceiver(activeDevice),
@@ -2900,6 +2931,7 @@ async function flashStagedChanges(): Promise<FlashResult> {
     failure = error instanceof Error ? error.message : "Unable to flash the staged changes.";
   }
   await flashPause(FLASH_SETTLE_MS);
+  if (!failure) statusNotifySuppressUntil = Date.now() + STATUS_NOTIFY_SUPPRESS_MS;
   const client = isGameProfileOwner(owner) ? activeSettingsClient() : null;
   const status = client ? await statusAfterWrite(client).catch(() => null) : null;
   if (status && isGameProfileOwner(owner)) applyStatus(status);
@@ -3372,8 +3404,29 @@ function applyStatusInner(deviceStatus: MouseStatus, statusKey?: string): void {
       [deviceStatus.connectionType === "Wireless" ? "pollingRateWirelessHz" : "pollingRateWiredHz"]: deviceStatus.pollingRateHz,
     };
   }
+  const notification = diffStatus(statusNotifyState, activeDevice, {
+    dpi: deviceStatus.dpi,
+    batteryPercent: deviceStatus.batteryPercent,
+  });
+  statusNotifyState = notification.state;
   latestDeviceStatus = deviceStatus;
   latestDiagnosticStatus = deviceStatus;
+  if (!settingInProgress && !pendingBusy && !flashQueued
+    && Date.now() >= statusNotifySuppressUntil
+    && interfacePreferences.deviceNotifications) {
+    for (const event of notification.events) {
+      if (event.kind === "dpi") {
+        pushToast("info", st("notify.dpiChanged"), st("notify.dpiChangedBody", {
+          from: event.from.toLocaleString(),
+          to: event.to.toLocaleString(),
+        }));
+      } else if (event.kind === "battery-critical") {
+        pushToast("error", st("notify.batteryCritical"), st("notify.batteryCriticalBody", { percent: event.percent }));
+      } else {
+        pushToast("warning", st("notify.batteryLow"), st("notify.batteryLowBody", { percent: event.percent }));
+      }
+    }
+  }
   // Battery samples are recorded at device-update cadence; renders read the
   // cache via batteryDetail instead of touching storage on every frame.
   const sampleMode = batteryMode(deviceStatus.batteryState);
@@ -3527,6 +3580,16 @@ async function refreshSidebar(devices?: HIDDevice[]): Promise<void> {
 
 function deviceStorageKey(device: HIDDevice): string {
   return [device.vendorId, device.productId, device.productName || "unknown"].join(":");
+}
+
+/**
+ * The key the write-only record cards (surface calibration, Harpe Ace Mini
+ * button map) store under. Bridge's stable device key separates two identical
+ * mice; everything else keeps the identity key the app has always used, so the
+ * other per-device records and their saved data are untouched.
+ */
+function activeDeviceRecordKey(): string | null {
+  return activeDevice ? persistableDeviceKey(activeDevice) ?? deviceStorageKey(activeDevice) : null;
 }
 
 function storedActiveDeviceKey(): string | null {
@@ -4356,6 +4419,7 @@ async function activateKeyboardClientNow(client: KeyboardClient): Promise<void> 
       keyboardStatusText = null;
       activeKeyboard = null;
       activeDevice = null;
+      statusNotifyState = null;
       deviceStatusText = st("ctl.opening");
       readStatus = st("ctl.reading", { name: statusNameForClient(receiverMouse) });
       emit();
@@ -4485,6 +4549,7 @@ function showDisconnectedState(): void {
   clearActiveClients();
   clearActiveKeyboard();
   activeDevice = null;
+  statusNotifyState = null;
   latestReceiverFirmware = null;
   onboardProfiles = null;
   editedNapeLayer = null;
@@ -6585,6 +6650,32 @@ export function applyLiftOffDistance(lod: LiftOffLevel): void {
   });
 }
 
+/**
+ * Gear Link's manual surface calibration. Unlike a setting change this is an
+ * action: the firmware only answers after the user has moved the mouse, and the
+ * driver commits the result with `50 03` once it does. It runs inside the
+ * shared write lock so status polling and other writes queue behind it instead
+ * of interleaving with the sampling window.
+ */
+export async function calibrateSurface(): Promise<Uint8Array> {
+  const client = requireClientMethod("calibrateSurface", "surface calibration");
+  if (settingInProgress) throw new Error(st("ctl.waitFlash"));
+  if (hasPendingChanges()) throw new Error(st("calib.pendingBlock"));
+  settingInProgress = true;
+  readStatus = st("calib.running");
+  emit();
+  try {
+    return await client.calibrateSurface();
+  } finally {
+    // The driver writes Low lift-off before sampling, so the card's read-back
+    // numbers are stale even when the sample fails; refresh once it is free.
+    settingInProgress = false;
+    lastRenderedStatusKey = null;
+    emit();
+    void refreshStatus();
+  }
+}
+
 export function applyLiftOffMode(mode: "single" | "asymmetric"): void {
   if (!latestDeviceStatus) return;
   const status = withPendingChanges(latestDeviceStatus);
@@ -6851,6 +6942,51 @@ export function applyLowPowerThreshold(percent: number): void {
 }
 
 /**
+ * Gear Link's power page writes the whole block (sleep, warning, charge effect)
+ * in one command. The driver keeps whatever field is not being changed.
+ */
+/**
+ * The mouse takes sleep, warning and full-charge in one write, so all three
+ * share a single pending entry: every edit must re-send the values staged by
+ * the earlier edits or switching one field would silently revert another.
+ */
+const POWER_CONFIG_KEY = "power-config";
+let stagedPowerConfig: {
+  sleepMinutes?: number | null;
+  lowBatteryWarning?: number;
+  fullChargeEffect?: boolean;
+  batteryType?: 0 | 1;
+} = {};
+
+export function applyPowerConfig(change: {
+  sleepMinutes?: number | null;
+  lowBatteryWarning?: number;
+  fullChargeEffect?: boolean;
+  batteryType?: 0 | 1;
+}, force = false): void {
+  if (!latestDeviceStatus?.ui?.powerSettings) return;
+
+  stagedPowerConfig = { ...stagedPowerConfig, ...change };
+  stageChange({
+    key: POWER_CONFIG_KEY,
+    label: "Power settings",
+    command: "Set power settings",
+    progress: "Setting power settings…",
+    preview: (status) => {
+      const staged = stagedPowerConfig;
+      if (staged.sleepMinutes !== undefined) {
+        status.sleepTimeout = staged.sleepMinutes === null ? 0 : staged.sleepMinutes * 60;
+      }
+      if (staged.lowBatteryWarning !== undefined) status.lowBatteryWarning = staged.lowBatteryWarning;
+      if (staged.fullChargeEffect !== undefined) status.fullChargeEffect = staged.fullChargeEffect;
+    },
+    apply: async () => {
+      await requireClientMethod("setPowerConfig", "power settings").setPowerConfig(stagedPowerConfig);
+    },
+  }, { force });
+}
+
+/**
  * Only the base `RazerHidClient` carries the class `0x02` button commands —
  * the Viper Mini, Viper and Cobra siblings claim their own single product ids
  * and have never been checked against it.
@@ -6956,6 +7092,26 @@ export function applyLighting(
       await requireClientMethod("setLighting", "the lighting").setLighting(staged as MouseLighting & GloriousLighting);
     },
   });
+}
+
+export function setLightingSync(enabled: boolean, force = false, onApplied?: () => void): void {
+  if (!hasActiveClient() || latestDeviceStatus?.lighting?.sync === undefined) return;
+  stageChange({
+    key: "lighting-sync",
+    label: `Lighting sync ${enabled ? "on" : "off"}`,
+    command: `Turn lighting sync ${enabled ? "on" : "off"}`,
+    progress: `Turning lighting sync ${enabled ? "on" : "off"}…`,
+    preview: (status) => {
+      if (status.lighting) status.lighting = { ...status.lighting, sync: enabled };
+      if (status.lightingZones) {
+        status.lightingZones = status.lightingZones.map((zone) => ({ ...zone, sync: enabled }));
+      }
+    },
+    apply: async () => {
+      await callClientMethod("setLightingSync", "lighting sync", enabled);
+      onApplied?.();
+    },
+  }, { force });
 }
 
 export function applyNinjutsoSetting(
@@ -7533,6 +7689,50 @@ export function restoreDefaultButtonMappings(): void {
   });
 }
 
+/** Wires the ASUS actions to this module's state; rebuilt per call so it cannot hold a stale client. */
+function asusDeps(): AsusDeps {
+  return {
+    active,
+    settingInProgress,
+    setSettingInProgress: (value) => { settingInProgress = value; },
+    setLastRenderedStatusKey: (value) => { lastRenderedStatusKey = value; },
+    writeReadStatus: (text) => { readStatus = text; },
+    setReadStatus,
+    emit,
+    pushToast,
+    st,
+    hasPendingChanges,
+    gameProfileDraft: gameProfileDraft !== null,
+    refreshStatus,
+    bumpDeviceRecordsRevision: () => { deviceRecordsRevision += 1; },
+    activeDeviceKey,
+    activeDeviceRecordKey,
+    copyAsusProfile,
+    resetActiveAsusProfile,
+    factoryResetAsusProfiles: resetAllAsusProfiles,
+  };
+}
+
+export function applyAsusButtonBinding(button: AsusButtonName, action: AsusButtonAction): Promise<boolean> {
+  return runAsusCommand(asusDeps(), { kind: "asusButtonBind", button, action });
+}
+
+export function resetAsusButtonBindings(): Promise<boolean> {
+  return runAsusCommand(asusDeps(), { kind: "asusButtonReset" });
+}
+
+export function copyAsusProfileTo(target: number): Promise<boolean> {
+  return runAsusCommand(asusDeps(), { kind: "asusProfileCopy", target });
+}
+
+export function resetAsusProfileDefaults(): Promise<boolean> {
+  return runAsusCommand(asusDeps(), { kind: "asusProfileResetDefaults" });
+}
+
+export function factoryResetAsusProfiles(): Promise<boolean> {
+  return runAsusCommand(asusDeps(), { kind: "asusFactoryReset" });
+}
+
 /**
  * Switch a numbered onboard profile on any driver that exposes `setProfile`.
  * The device's DPI and polling belong to the profile, so the panel re-reads
@@ -8026,27 +8226,34 @@ function startAutomaticRefresh(): void {
   }, interval);
 }
 
-async function refreshStatus(): Promise<void> {
+async function refreshStatus(): Promise<MouseStatus | null> {
   const client = activeSettingsClient();
-  if (!client || refreshInProgress || settingInProgress || activationInProgress) return;
-  if ("pollIntervalMs" in client && Number((client as { pollIntervalMs: number }).pollIntervalMs) <= 0) return;
+  if (!client || refreshInProgress || settingInProgress || activationInProgress) return null;
+  if ("pollIntervalMs" in client && Number((client as { pollIntervalMs: number }).pollIntervalMs) <= 0) return null;
   refreshInProgress = true;
   markHidActivity(BACKGROUND, { transient: true });
   try {
     const dm = dmClient();
     const status = dm && client === dm ? await dm.readStatus(true) : await client.readStatus();
     const currentClient = activeSettingsClient();
-    if (client !== currentClient || client.device !== activeDevice) return;
+    if (client !== currentClient || client.device !== activeDevice) return null;
     const key = JSON.stringify(status);
     if (key !== lastRenderedStatusKey) applyStatus(status, key);
+    return status;
   } catch (error) {
     lastRenderedStatusKey = null;
     deviceStatusText = st("ctl.waitingRefresh");
     readStatus = error instanceof Error ? error.message : st("ctl.unableRefresh");
     emit();
+    return null;
   } finally {
     refreshInProgress = false;
   }
+}
+
+/** Re-reads the active device on demand, used by the firmware card's Check button. */
+export async function refreshDeviceStatus(): Promise<MouseStatus | null> {
+  return refreshStatus();
 }
 
 async function loadPreviewEntries(): Promise<void> {
@@ -8463,6 +8670,7 @@ async function showFixturePreview(name: Exclude<PreviewMode, KeyboardPreviewMode
   // Populate brand capabilities so preview cards that gate on capabilities still render.
   capabilities = readCapabilities();
   if (name === "finalmouse" || name === "finalmouse-slx") active = finalmousePreviewClient(fixture.status);
+  else if (name === "asus-mini") active = asusButtonPreviewClient(fixture.status);
   else if (fixture.status.magneticButtons) active = magneticPreviewClient(fixture.status);
   applyStatus(fixture.status);
   if (name === "nape-pro") {
@@ -8481,6 +8689,9 @@ export function start(): void {
     if (!isPendingChange(BUNNY_HOP_KEY)) stagedBunnyHopMs = null;
     if (!isPendingChange(PROFILE_RATE_KEY)) stagedProfileRates = { wireless: null, wired: null };
     if (!isPendingChange(PROFILE_NAME_KEY)) stagedProfileName = null;
+    // Applying or reverting the power entry must forget the merged fields, or a
+    // later edit would re-send a value the user already took back.
+    if (!isPendingChange(POWER_CONFIG_KEY)) stagedPowerConfig = {};
     // A remap dropped from the pending bar (reverted, or the group flashed)
     // must leave the side map, or its select stays on the staged value and a
     // later flash would write a mapping the user took back.

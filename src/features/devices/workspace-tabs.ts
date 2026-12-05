@@ -8,7 +8,7 @@ export function availableWorkspaceTabs(
 ): readonly WorkspaceTab[] {
   if (!connected) return WORKSPACE_TAB_ORDER.filter(tab => tab !== "receiver");
   const hasButtons = has.eggButtons || has.eggHanded || has.razerButtons || has.mxMasterButtons || has.atkButtons
-    || has.buttonMapping || has.debounce || has.lightforce || has.eggSpdt || has.superstrike || has.magnetic
+    || has.buttonMapping || has.asusButtons || has.debounce || has.lightforce || has.eggSpdt || has.superstrike || has.magnetic
     || has.ksnakeScroll || has.lunafuryButtons || has.lunafuryWheelGuard || has.tmrDs;
   const hasProfiles = has.profiles || has.keychronNapeLayers || has.atkProfile
     || has.onboardProfiles || has.pulsarPro;

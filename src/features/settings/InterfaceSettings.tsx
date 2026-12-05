@@ -204,6 +204,7 @@ export function InterfaceSettings({ snapshot }: { snapshot: ControlSnapshot }): 
       <SettingsGroup id="settings-behaviour" title={t(locale, "set.groupBehaviour")}>
         {toggle("interface-instant-flash", t(locale, "set.instantFlash"), t(locale, "set.instantFlashBody"), preferences.instantFlash, set("instantFlash"))}
         {toggle("interface-sounds", t(locale, "set.soundTitle"), t(locale, "set.soundDescription"), preferences.enabledSounds, set("enabledSounds"))}
+        {toggle("interface-device-notifications", t(locale, "set.deviceNotifications"), t(locale, "set.deviceNotificationsBody"), preferences.deviceNotifications, set("deviceNotifications"))}
         {toggle("interface-expand-sections", t(locale, "set.advancedEditors"), t(locale, "set.advancedEditorsBody"), preferences.expandSections, set("expandSections"))}
         {toggle("interface-show-experimental", t(locale, "set.experimentalTitle"), t(locale, "set.experimentalBody"), preferences.showExperimental, set("showExperimental"))}
         {analyticsReady
@@ -252,6 +253,7 @@ export function InterfaceSettings({ snapshot }: { snapshot: ControlSnapshot }): 
             <a className="om-icon-btn" href={GITHUB_URL} target="_blank" rel="noreferrer" title={displayText(locale, "OpenMouse on GitHub")} aria-label={displayText(locale, "OpenMouse on GitHub")}><GitHubIcon /></a>
           </span>
         </SettingRow>
+        <SettingRow title={t(locale, "set.legalTitle")} description={t(locale, "set.legalBody")}>{null}</SettingRow>
         <SettingRow title={t(locale, "set.reset")} description={t(locale, "set.resetBody")}>
           <button id="reset-interface-settings" className="om-btn is-danger" type="button" onClick={control.resetInterfacePreferences}>
             <RotateCcw strokeWidth={1.9} aria-hidden="true" />

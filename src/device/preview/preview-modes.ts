@@ -51,6 +51,7 @@ export const PREVIEW_KEYS = [
   "glorious-gmmk2-65-iso",
   "glorious-gmmk3-he-75",
   "mchose-ace68-air",
+  "asus-mini",
 ] as const;
 
 export type PreviewMode = typeof PREVIEW_KEYS[number];
@@ -113,6 +114,7 @@ export function parsePreviewMode(value: string | null): PreviewMode | null {
     case "glorious-gmmk2-65-iso": return "glorious-gmmk2-65-iso";
     case "glorious-gmmk3-he-75": return "glorious-gmmk3-he-75";
     case "mchose-ace68-air": return "mchose-ace68-air";
+    case "asus-mini": return "asus-mini";
     default: return null;
   }
 }

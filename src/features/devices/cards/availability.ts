@@ -51,6 +51,7 @@ export interface CardAvailability {
   pulsarPro: boolean;
   onboardProfiles: boolean;
   buttonMapping: boolean;
+  asusButtons: boolean;
   ksnakeMacros: boolean;
   xiaomiMacros: boolean;
   leobogMacros: boolean;
@@ -110,6 +111,7 @@ const NOTHING: CardAvailability = {
   pulsarPro: false,
   onboardProfiles: false,
   buttonMapping: false,
+  asusButtons: false,
   ksnakeMacros: false,
   xiaomiMacros: false,
   leobogMacros: false,
@@ -183,6 +185,9 @@ function computeCardAvailability(snapshot: ControlSnapshot): CardAvailability {
     onboardProfiles: (status.profileCount ?? 0) > 1 && status.activeProfile != null,
     buttonMapping: Boolean(status.buttonMappings) && Boolean(status.buttonOptions?.length)
       && !(snapshot.gameProfileDraft && ui?.family === "steelseries-rival650"),
+    // Gear Link's remap page. The mouse cannot read the mapping back, so the
+    // card keeps its own record instead of exposing `buttonMappings`.
+    asusButtons: Boolean(status.asusButtons),
     // K-snake/M2-NEX exposes the macro write/commit path. The editor starts
     // with local slots because this firmware does not expose a reliable macro
     // read through the browser.

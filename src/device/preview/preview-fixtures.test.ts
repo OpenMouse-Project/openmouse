@@ -155,6 +155,17 @@ test("steelseries-gen2 fixture pairs its stage table with the Y table", () => {
   assert.notDeepEqual(status.dpiStagesY, status.dpiStages);
 });
 
+test("asus-mini fixture opens the write-only remap card, not the shared remapper", () => {
+  const snapshot = snapshotFor("asus-mini");
+  const has = cardAvailability({ ...snapshot, settingsPending: false } as ControlSnapshot);
+  assert.equal(has.asusButtons, true);
+  assert.equal(has.buttonMapping, false);
+  const { status } = PREVIEW_FIXTURES["asus-mini"];
+  assert.deepEqual(status.asusButtons?.fixedButtons, ["left"]);
+  assert.ok(status.asusButtons?.buttons.includes("wheelDown"));
+  assert.ok(status.asusButtons?.multimediaActions.includes("volumeUp"));
+});
+
 test("incott fixture opens the receiver card and the macro card", () => {
   const has = cardAvailability(snapshotFor("incott"));
   assert.equal(has.incott, true);
