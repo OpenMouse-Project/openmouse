@@ -24,6 +24,8 @@ function KeySettingsCard({ locale, state, selected, label, disabled }: {
   const ranges = m484TriggerRanges(travelLimits);
   const rapid = selected.every(key => key.mode !== M484_TRIGGER_MODE.off);
   const mixedRapid = selected.some(key => key.mode !== M484_TRIGGER_MODE.off) && !rapid;
+  const linked = selected.every(key => key.mode === M484_TRIGGER_MODE.linked);
+  const mixedLinked = !linked && selected.some(key => key.mode === M484_TRIGGER_MODE.linked);
   const formatter = new Intl.NumberFormat(locale, { style: "unit", unit: "millimeter", maximumFractionDigits: 3 });
   const format = (steps: number) => formatter.format(steps * travelLimits.stepMm);
   const session = control.keyboardSession();
@@ -33,8 +35,10 @@ function KeySettingsCard({ locale, state, selected, label, disabled }: {
   const sliders = [
     { field: "actuationSteps", label: t(locale, "kb.travel"), min: ranges.actuationMin, max: ranges.actuationMax,
       editable: writable && selected.every(key => key.actuationSteps === key.secondaryActuationSteps) },
-    { field: "rapidPressSteps", label: t(locale, "kb.rapidTriggerPress"), min: ranges.rapidMin, max: ranges.rapidMax, editable: writable },
-    { field: "rapidReleaseSteps", label: t(locale, "kb.rapidTriggerRelease"), min: ranges.rapidMin, max: ranges.rapidMax, editable: writable },
+    { field: "rapidPressSteps", label: t(locale, linked ? "kb.mchRapidBoth" : "kb.rapidTriggerPress"), min: ranges.rapidMin, max: ranges.rapidMax,
+      editable: writable && !mixedLinked },
+    { field: "rapidReleaseSteps", label: t(locale, "kb.rapidTriggerRelease"), min: ranges.rapidMin, max: ranges.rapidMax,
+      editable: writable && !mixedLinked },
   ] as const;
 
   return (
@@ -42,9 +46,13 @@ function KeySettingsCard({ locale, state, selected, label, disabled }: {
       {writable ? <SwitchRow id="m484-rapid-trigger" label={mixedRapid ? `${t(locale, "kb.rapidGroup")} · ${t(locale, "kb.wootingMixed")}` : t(locale, "kb.rapidGroup")} value={rapid}
         disabled={disabled} onChange={rapidTrigger => void write({ rapidTrigger })} /> :
         <dl className="keyboard-identity"><div><dt>{t(locale, "kb.rapidGroup")}</dt><dd>{t(locale, rapid ? "common.on" : "common.off")}</dd></div></dl>}
-      {sliders.filter(setting => setting.field === "actuationSteps" || rapid).map(setting => {
+      {writable && rapid ? <SwitchRow id="m484-rapid-linked"
+        label={mixedLinked ? `${t(locale, "kb.mchRapidLinked")} · ${t(locale, "kb.wootingMixed")}` : t(locale, "kb.mchRapidLinked")}
+        value={linked} disabled={disabled} onChange={rapidLinked => void write({ rapidLinked })} /> : null}
+      {sliders.filter(setting => setting.field === "actuationSteps" || (rapid && (!linked || setting.field === "rapidPressSteps"))).map(setting => {
         const value = anchor[setting.field];
-        const mixed = selected.some(key => key[setting.field] !== value);
+        const mixed = selected.some(key => key[setting.field] !== value
+          || (linked && setting.field === "rapidPressSteps" && key.rapidReleaseSteps !== value));
         return setting.editable && value >= setting.min && value <= setting.max && setting.min < setting.max
           ? <StepperSlider key={setting.field} id={`m484-${setting.field}`} label={setting.label} badge={mixed ? t(locale, "kb.wootingMixed") : undefined} value={value}
               min={setting.min} max={setting.max} step={1} scale={[format(setting.min), "", format(setting.max)]}
