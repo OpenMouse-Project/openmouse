@@ -795,6 +795,7 @@ function buildSnapshot(): ControlSnapshot {
     diagnostics: { ...diagnosticsView, downloadStatus: diagnosticDownloadStatus },
     diagnosticsOpen,
     captureAvailable: logitechClient() !== null && latestDeviceStatus?.brand === "Logitech",
+    onboardSaveAvailable: clientHasMethod("saveOnboardSettings"),
     resetProfilesAvailable: logitechClient() !== null
       && latestDeviceStatus?.brand === "Logitech"
       && C().supportsFactoryReset(latestDeviceStatus?.onboardProfileFormat?.id ?? null),
@@ -5983,6 +5984,23 @@ export async function reloadOnboardProfiles(): Promise<boolean> {
   }
 }
 
+export async function saveOnboardSettings(): Promise<void> {
+  const client = active as (SupportedClient & { saveOnboardSettings?: () => Promise<void> }) | null;
+  if (!client?.saveOnboardSettings || settingInProgress || hasPendingChanges() || blockedByGameProfileDraft()) return;
+  settingInProgress = true;
+  emit();
+  try {
+    await client.saveOnboardSettings();
+    pushToast("success", st("adv.onboardSaved"));
+  } catch (error) {
+    const message = st("adv.onboardSaveFailed");
+    recordDiagnosticError(error, message);
+    pushToast("error", message, error instanceof Error ? error.message : undefined);
+  } finally {
+    endDeviceWrite();
+  }
+}
+
 function reportProfileStatus(): void {
   if (!onboardProfiles) return;
   if (onboardProfiles.length === 0) {
@@ -7287,15 +7305,18 @@ export function applyLighting(
   const pendingStatus = withPendingChanges(deviceStatus);
   const stagedSource = pendingStatus.lightingZones?.[zoneIndex] ?? pendingStatus.lighting!;
   const staged = { ...stagedSource, ...patch } as MouseLighting;
-  if (!staged.mode) {
+  const brightnessOnly = patch.brightness != null && !staged.mode && clientHasMethod("setLightingBrightness");
+  if (!staged.mode && !brightnessOnly) {
     setReadStatus(st("ctl.pickEffect"));
     return;
   }
   stageChange({
     key: `lighting-${zoneIndex}`,
-    label: `${staged.zone} lighting ${staged.mode.toLowerCase()}`,
-    command: `Set ${staged.zone} lighting to ${describeLighting(staged)}`,
-    progress: `Setting ${staged.mode.toLowerCase()} lighting…`,
+    label: `${staged.zone} lighting ${staged.mode?.toLowerCase() ?? `${staged.brightness}%`}`,
+    command: brightnessOnly
+      ? `${st("light.brightness")} ${staged.brightness}%`
+      : `Set ${staged.zone} lighting to ${describeLighting(staged)}`,
+    progress: staged.mode ? `Setting ${staged.mode.toLowerCase()} lighting…` : st("light.brightness"),
     preview: (status) => {
       if (status.lightingZones?.[zoneIndex]) status.lightingZones[zoneIndex] = { ...staged };
       if (zoneIndex === 0 && status.lighting) status.lighting = { ...status.lighting, ...staged } as MouseLighting;
