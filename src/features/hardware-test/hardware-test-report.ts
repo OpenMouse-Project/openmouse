@@ -95,6 +95,13 @@ export function brandedName(brand: string | null, name: string): string {
   return `${brand} ${name}`;
 }
 
+/** One line per device: drivers prefix receiver entries with "Receiver" or "Dongle". */
+export function firmwareLines(firmware: readonly string[]): string[] {
+  const receiver = firmware.filter((entry) => /^(receiver|dongle)\b/i.test(entry));
+  const mouse = firmware.filter((entry) => !receiver.includes(entry));
+  return [mouse, receiver].filter((entries) => entries.length > 0).map((entries) => entries.join(", "));
+}
+
 /** Extracts everything the suite needs to know about the connected device. */
 export function deviceInfoFromSnapshot(snapshot: ControlSnapshot): HardwareDeviceInfo {
   const status = snapshot.status;

@@ -6,6 +6,7 @@ import {
   automaticChecks,
   brandedName,
   deviceInfoFromSnapshot,
+  firmwareLines,
   flashWriteResult,
   formatHexId,
   pickFlashDpiTarget,
@@ -86,6 +87,15 @@ test("brandedName adds the brand only when the name lacks it", () => {
   assert.equal(brandedName("Angry Miao", "Angry Miao Infinity .100"), "Angry Miao Infinity .100");
   assert.equal(brandedName("Razer", "razer viper"), "razer viper");
   assert.equal(brandedName(null, "G23 Pro"), "G23 Pro");
+});
+
+test("firmwareLines puts the mouse and the receiver on their own lines", () => {
+  assert.deepEqual(
+    firmwareLines(["Mouse SoC 0x0318", "Receiver USB 0x0008", "Receiver RF 0xf0", "Receiver LED 0x0109", "PixArt PAW3950"]),
+    ["Mouse SoC 0x0318, PixArt PAW3950", "Receiver USB 0x0008, Receiver RF 0xf0, Receiver LED 0x0109"],
+  );
+  assert.deepEqual(firmwareLines(["Dongle v1.2", "Mouse v3.4"]), ["Mouse v3.4", "Dongle v1.2"]);
+  assert.deepEqual(firmwareLines(["v1.2.3"]), ["v1.2.3"]);
 });
 
 test("automatic checks fail connection and skip the rest without a device", () => {

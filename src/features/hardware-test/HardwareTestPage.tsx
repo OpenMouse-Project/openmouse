@@ -12,6 +12,7 @@ import { brandChecks } from "./hardware-brand-checks";
 import {
   automaticChecks,
   deviceInfoFromSnapshot,
+  firmwareLines,
   flashWriteResult,
   formatHexId,
   isFlashBaseline,
@@ -763,7 +764,11 @@ export function HardwareTestPage({ snapshot }: { snapshot: ControlSnapshot }): R
                 {info.firmware && (
                   <div className="mouse-test-device-row">
                     <span className="mouse-test-device-key">{t(locale, "test.firmware")}</span>
-                    <span className="mouse-test-device-val">{info.firmware.join(", ")}</span>
+                    <span className="mouse-test-device-val">
+                      {firmwareLines(info.firmware).map((line) => (
+                        <span key={line} className="mouse-test-firmware-line">{line}</span>
+                      ))}
+                    </span>
                   </div>
                 )}
                 {info.deviceMode && (
