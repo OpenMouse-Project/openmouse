@@ -3804,7 +3804,7 @@ export function ButtonMappingCard({ snapshot }: { snapshot: ControlSnapshot }): 
           ) : null}
         </div>
       ) : null}
-      {!selectedM2NexProfile && !isRival650 ? (
+      {!selectedM2NexProfile && !isRival650 && options.includes("Default") ? (
         <p className="field-note">{t(locale, "map.defaultNote")}</p>
       ) : null}
     </article>
