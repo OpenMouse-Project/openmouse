@@ -68,6 +68,8 @@ const SidebarDeviceRow = memo(function SidebarDeviceRow({
   live,
   batteryPercent,
   batteryState,
+  sparePercent,
+  spareState,
   collapsed,
   open,
 }: {
@@ -75,6 +77,8 @@ const SidebarDeviceRow = memo(function SidebarDeviceRow({
   live: boolean;
   batteryPercent: number | null;
   batteryState: MouseStatus["batteryState"];
+  sparePercent: number | null;
+  spareState: MouseStatus["batteryState"];
   collapsed: boolean;
   open: (index: number) => void;
   // Bumps when a lazy locale table resolves; row text otherwise keeps the
@@ -113,9 +117,16 @@ const SidebarDeviceRow = memo(function SidebarDeviceRow({
                 <BatteryIcon percent={batteryPercent} state={batteryState} />
                 <span>{batteryPercent}%</span>
               </>
-            ) : (
+            ) : sparePercent == null ? (
               <span>{live ? t(locale, "side.connected") : t(locale, "home.notConnected")}</span>
-            )}
+            ) : null}
+            {sparePercent != null ? (
+              <span className="om-side-device-spare">
+                <span>{t(locale, "side.spare")}</span>
+                <BatteryIcon percent={sparePercent} state={spareState} />
+                <span>{sparePercent}%</span>
+              </span>
+            ) : null}
           </span>
         </span>
       </button>
@@ -144,6 +155,8 @@ function SidebarDeviceRowOutlet({
       live={live}
       batteryPercent={status?.batteryPercent ?? null}
       batteryState={status?.batteryState ?? "Unknown"}
+      sparePercent={status?.spareBattery?.percent ?? null}
+      spareState={status?.spareBattery?.state ?? "Unknown"}
       collapsed={collapsed}
       open={open}
       localeTableRevision={snapshot.localeTableRevision}

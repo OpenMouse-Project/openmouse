@@ -1,4 +1,5 @@
 import type { ControlSnapshot } from "../../device/types";
+import { verifiedDeviceSettings } from "../../device/traits.ts";
 import { formatHz } from "./polling-stats.ts";
 import type { SupportedDevicesCrosscheck } from "./supported-devices-crosscheck.ts";
 
@@ -42,6 +43,8 @@ export interface HardwareDeviceInfo {
   receiverOnline?: boolean | null;
   receiverRfId?: string | null;
   pairingInProgress?: boolean;
+  /** Receiver detected, Mouse disconnected **/
+  receiverOnly?: boolean;
 }
 
 export interface HardwareTestReport {
@@ -86,6 +89,19 @@ export function formatHexId(value: number): string {
   return `0x${value.toString(16).toUpperCase().padStart(4, "0")}`;
 }
 
+/** "Angry Miao Infinity .100", not "Angry Miao Angry Miao Infinity .100". */
+export function brandedName(brand: string | null, name: string): string {
+  if (!brand || name.toLowerCase().startsWith(brand.toLowerCase())) return name;
+  return `${brand} ${name}`;
+}
+
+/** One line per device: drivers prefix receiver entries with "Receiver" or "Dongle". */
+export function firmwareLines(firmware: readonly string[]): string[] {
+  const receiver = firmware.filter((entry) => /^(receiver|dongle)\b/i.test(entry));
+  const mouse = firmware.filter((entry) => !receiver.includes(entry));
+  return [mouse, receiver].filter((entries) => entries.length > 0).map((entries) => entries.join(", "));
+}
+
 /** Extracts everything the suite needs to know about the connected device. */
 export function deviceInfoFromSnapshot(snapshot: ControlSnapshot): HardwareDeviceInfo {
   const status = snapshot.status;
@@ -95,7 +111,7 @@ export function deviceInfoFromSnapshot(snapshot: ControlSnapshot): HardwareDevic
   // driver whose settings read failed (settingsReady: false) or that has no
   // read-back (valuesVerified: false) still fills them with defaults, so drop
   // them here and the read-back checks fail instead of passing on those.
-  const settings = (status?.ui?.valuesVerified ?? status?.ui?.settingsReady !== false) ? status : null;
+  const settings = verifiedDeviceSettings(status);
   return {
     present: status !== null,
     brand: status?.brand ?? null,
@@ -121,6 +137,7 @@ export function deviceInfoFromSnapshot(snapshot: ControlSnapshot): HardwareDevic
     receiverOnline: receiver != null ? receiver.online : null,
     receiverRfId: receiver?.rfId ?? null,
     pairingInProgress: receiver != null ? receiver.pairingStatus === 1 : false,
+    receiverOnly: status?.ui?.receiverOnly === true,
   };
 }
 
@@ -182,7 +199,7 @@ export function automaticChecks(info: HardwareDeviceInfo): HardwareTestResult[] 
     key: "identity",
     label: "Device identity",
     status: identityOk ? "pass" : "fail",
-    detail: identityOk ? `${info.brand ?? ""} ${info.name}`.trim() : "The device did not answer the identity query.",
+    detail: identityOk ? brandedName(info.brand, info.name!) : "The device did not answer the identity query.",
   });
 
   const driver = info.driverFamily ? `${info.brand ?? ""} ${info.driverFamily}`.trim() : (info.brand ?? null);
@@ -261,6 +278,13 @@ export function automaticChecks(info: HardwareDeviceInfo): HardwareTestResult[] 
   // where the driver exposes receiver telemetry the link must be online.
   if (info.connectionType !== "Wireless") {
     results.push({ key: "link", label: "Wireless link (receiver)", status: "skip", detail: null });
+  } else if (info.receiverOnly) {
+    results.push({
+      key: "link",
+      label: "Wireless link (receiver)",
+      status: "fail",
+      detail: "receiver cannot detect mouse.",
+    });
   } else if (info.receiverOnline === null) {
     results.push({
       key: "link",
@@ -329,12 +353,12 @@ export function verdictFor(run: { results: HardwareTestResult[]; incomplete: boo
  * smallest available value. Returns null when there is nothing to write.
  */
 export function pickFlashDpiTarget(current: number | null, options: readonly number[]): number | null {
-  if (current === null || options.length === 0) return null;
+  if (!isFlashBaseline(current) || !options.includes(current)) return null;
   const candidates = [800, 1600, 2400, 3200, current * 2, Math.round(current / 2)];
   for (const candidate of candidates) {
     if (candidate !== current && candidate > 0 && candidate <= MAX_PLAUSIBLE_DPI && options.includes(candidate)) return candidate;
   }
-  const alternate = options.find((option) => option !== current);
+  const alternate = options.find((option) => option !== current && isFlashBaseline(option) && option <= MAX_PLAUSIBLE_DPI);
   return alternate ?? null;
 }
 
@@ -345,13 +369,17 @@ export function pickFlashDpiTarget(current: number | null, options: readonly num
  * value. Returns null when there is nothing to write.
  */
 export function pickFlashPollRateTarget(current: number | null, options: readonly number[]): number | null {
-  if (current === null || options.length === 0) return null;
+  if (!isFlashBaseline(current) || !options.includes(current)) return null;
   const candidates = [current * 2, Math.round(current / 2), 125, 250, 500, 1000, 2000, 4000, 8000];
   for (const candidate of candidates) {
     if (candidate !== current && candidate > 0 && options.includes(candidate)) return candidate;
   }
-  const alternate = options.find((option) => option !== current);
+  const alternate = options.find((option) => option !== current && isFlashBaseline(option));
   return alternate ?? null;
+}
+
+export function isFlashBaseline(value: number | null): value is number {
+  return value !== null && Number.isInteger(value) && value > 0;
 }
 
 /**

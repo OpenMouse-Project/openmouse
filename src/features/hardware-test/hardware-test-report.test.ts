@@ -4,7 +4,9 @@ import test from "node:test";
 import type { ControlSnapshot } from "../../device/types.ts";
 import {
   automaticChecks,
+  brandedName,
   deviceInfoFromSnapshot,
+  firmwareLines,
   flashWriteResult,
   formatHexId,
   pickFlashDpiTarget,
@@ -78,6 +80,22 @@ test("deviceInfoFromSnapshot reports no device when nothing is connected", () =>
 test("formatHexId pads to four hex digits and uppercases", () => {
   assert.equal(formatHexId(0xc07d), "0xC07D");
   assert.equal(formatHexId(0x5), "0x0005");
+});
+
+test("brandedName adds the brand only when the name lacks it", () => {
+  assert.equal(brandedName("Acme", "MaxPoint One"), "Acme MaxPoint One");
+  assert.equal(brandedName("Angry Miao", "Angry Miao Infinity .100"), "Angry Miao Infinity .100");
+  assert.equal(brandedName("Razer", "razer viper"), "razer viper");
+  assert.equal(brandedName(null, "G23 Pro"), "G23 Pro");
+});
+
+test("firmwareLines puts the mouse and the receiver on their own lines", () => {
+  assert.deepEqual(
+    firmwareLines(["Mouse SoC 0x0318", "Receiver USB 0x0008", "Receiver RF 0xf0", "Receiver LED 0x0109", "PixArt PAW3950"]),
+    ["Mouse SoC 0x0318, PixArt PAW3950", "Receiver USB 0x0008, Receiver RF 0xf0, Receiver LED 0x0109"],
+  );
+  assert.deepEqual(firmwareLines(["Dongle v1.2", "Mouse v3.4"]), ["Mouse v3.4", "Dongle v1.2"]);
+  assert.deepEqual(firmwareLines(["v1.2.3"]), ["v1.2.3"]);
 });
 
 test("automatic checks fail connection and skip the rest without a device", () => {
@@ -155,6 +173,19 @@ test("the wireless-link check fails when the receiver reports the mouse offline"
   const link = results.find((result) => result.key === "link");
   assert.equal(link?.status, "fail");
   assert.match(link?.detail ?? "", /offline/);
+});
+
+test("the wireless-link check fails when only the receiver answered", () => {
+  const info = deviceInfoFromSnapshot(
+    snapshotFor({
+      status: mouseStatus({ connectionType: "Wireless", ui: { settingsReady: false, receiverOnly: true } }),
+      devices: [],
+    }),
+  );
+  assert.equal(info.receiverOnly, true);
+  const link = automaticChecks(info).find((result) => result.key === "link");
+  assert.equal(link?.status, "fail");
+  assert.match(link?.detail ?? "", /receiver cannot detect mouse/);
 });
 
 test("automatic checks flag a polling rate outside the supported set", () => {
@@ -274,6 +305,17 @@ test("pickFlashLiftOffTarget prefers Medium, falling back to Low", () => {
   assert.equal(pickFlashLiftOffTarget("Low", ["Low", "High"]), "High");
   assert.equal(pickFlashLiftOffTarget("High", ["Low", "High"]), "Low");
   assert.equal(pickFlashLiftOffTarget("Low", ["Low"]), null);
+});
+
+test("flash targets require a reported value that can be restored", () => {
+  for (const baseline of [0, -1, 0.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+    assert.equal(pickFlashDpiTarget(baseline, [baseline, 800]), null);
+    assert.equal(pickFlashPollRateTarget(baseline, [baseline, 500]), null);
+  }
+  assert.equal(pickFlashDpiTarget(3600, [800, 1600]), null);
+  assert.equal(pickFlashPollRateTarget(1000, [125, 500]), null);
+  assert.equal(pickFlashDpiTarget(3600, [800, 3600]), 800);
+  assert.equal(pickFlashPollRateTarget(1000, [125, 500, 1000]), 500);
 });
 
 test("flashWriteResult scores the round-trip legs — DPI, poll rate, lift-off", () => {

@@ -112,10 +112,10 @@ function DeviceMenu({ snapshot, device }: { snapshot: ControlSnapshot; device: S
             <Settings2 strokeWidth={1.8} aria-hidden="true" />
             {t(locale, "home.configure")}
           </button>
-          <button type="button" role="menuitem" className="om-device-menu-item is-danger" onClick={() => setMode("confirm")}>
+          {device.canForget !== false && <button type="button" role="menuitem" className="om-device-menu-item is-danger" onClick={() => setMode("confirm")}>
             <Trash2 strokeWidth={1.8} aria-hidden="true" />
             {t(locale, "home.remove")}
-          </button>
+          </button>}
         </div>
       ) : null}
       {mode === "confirm" ? (
@@ -159,7 +159,7 @@ function DeviceBlock({ snapshot, device }: { snapshot: ControlSnapshot; device: 
         <DeviceMenu snapshot={snapshot} device={device} />
       </header>
       <span className="om-device-block-meta">
-        {[brand, device.kind === "keyboard" ? t(locale, "home.keyboard") : t(locale, "home.mouse"), device.transport === "bridge" ? t(locale, "bridge.title") : null]
+        {[brand, device.kind === "keyboard" ? t(locale, "home.keyboard") : status?.ui?.receiverOnly ? t(locale, "home.receiver") : t(locale, "home.mouse"), device.transport === "bridge" ? t(locale, "bridge.title") : null]
           .filter(Boolean)
           .join(" · ")}
       </span>

@@ -1,5 +1,7 @@
 import type { MouseLighting, MouseStatus } from "@openmouse/protocol/drivers/mouse-types";
+import { LUNAFURY_BUTTON_ACTIONS } from "@openmouse/protocol/lamzu";
 import { PREVIEW_KEYS, type FixturePreviewMode } from "./preview-modes.ts";
+import { ANGRY_MIAO_FIXTURES } from "../angry-miao/preview-fixtures.ts";
 
 export { PREVIEW_KEYS };
 
@@ -292,6 +294,37 @@ const LAMZU: MouseStatus = {
   debounceMs: 3,
   sleepTimeout: 30,
   firmware: ["1.1.4"],
+};
+
+const LUNAFURY: MouseStatus = {
+  ...LAMZU,
+  brand: "LunaFury",
+  name: "LUNA33",
+  ui: { ...LAMZU.ui, family: "lunafury",
+    dpiStageEditor: { maxStages: 6, countEditable: true, minDpi: 50, maxDpi: 30000, stepDpi: 50 } },
+  dpi: 800,
+  dpiY: 1600,
+  dpiStages: [400, 800, 1600, 3200, 6400, 30000],
+  dpiStagesY: [800, 1600, 3200, 3200, 6400, 30000],
+  activeDpiStage: 1,
+  activeProfile: 2,
+  profileCount: 3,
+  pollingRateHz: 8000,
+  supportedPollingRates: [125, 250, 500, 1000, 2000, 4000, 8000],
+  buttonMappings: { Left: "Left Click", Right: "Right Click", Middle: "Middle Click", Back: "Back", Forward: "Macro:16:1" },
+  buttonOptions: [...LUNAFURY_BUTTON_ACTIONS],
+  fixedButtons: ["Left", "Forward"],
+  angleSnapping: false,
+  rippleControl: false,
+  hyperMode: true,
+  performanceMode: true,
+  lunafury: {
+    buttonPollingRateHz: 4000, supportedButtonPollingRates: [1000, 2000, 4000, 8000],
+    bottomButtonMode: 2, receiverLightMode: 6, separateDpiAxes: true,
+    lightningMode: 1, leftDebounceMs: 3, rightDebounceMs: 7, middleDebounceMs: 10,
+    wheelGuard: { enabled: true, windowMs: 100 },
+  },
+  firmware: ["Synthetic preview"],
 };
 
 const CRDRAKO: MouseStatus = {
@@ -1239,6 +1272,7 @@ export const PREVIEW_FIXTURES: Record<FixturePreviewMode, PreviewFixture> = {
   "egg-xm2we": { label: "Endgame Gear XM2we", status: EGG_XM2WE },
   wlmouse: { label: "WLMouse BEAST X", status: WLMOUSE },
   lamzu: { label: "Lamzu Atlantis OG V2", status: LAMZU },
+  lunafury: { label: "LunaFury LUNA33 (synthetic)", status: LUNAFURY },
   "attack-shark": { label: "Attack Shark R5 Ultra", status: ATTACKSHARK },
   kilonova: { label: "Cosmic Byte Kilonova 3335IC", status: KILONOVA },
   crdrako: { label: "CRDRAKO KO-ONE", status: CRDRAKO },
@@ -1291,4 +1325,5 @@ export const PREVIEW_FIXTURES: Record<FixturePreviewMode, PreviewFixture> = {
   "logitech-legacy": { label: "Logitech G402 (legacy DPI)", status: LOGITECH_LEGACY },
   "steelseries-gen2": { label: "SteelSeries Rival 3 Wireless Gen 2", status: STEELSERIES_GEN2 },
   incott: { label: "Incott G23 Pro", status: INCOTT },
+  ...ANGRY_MIAO_FIXTURES,
 };

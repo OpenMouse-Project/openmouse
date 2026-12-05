@@ -2,14 +2,15 @@ import { displayText } from "../../../i18n/index";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   compareVersions,
+  describeFirmware,
   dismissDfuVersion,
   dismissKeyFor,
   extractVersionToken,
-  getDfuInfo,
   isDfuDismissed,
   loadFirmwareManifest,
   type DfuInfo,
   type FirmwareManifest,
+  type FirmwareRow,
 } from "../../../device/firmware-updates";
 import type { ControlSnapshot } from "../../../device/types";
 import * as control from "../../../device/controller";
@@ -42,6 +43,7 @@ export function FirmwareCard({
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dismissTick, setDismissTick] = useState(0);
+  const [expanded, setExpanded] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
@@ -90,9 +92,13 @@ export function FirmwareCard({
 
   // Re-read dismissals after a Later click (same render pass otherwise).
   void dismissTick;
-  // A caller-supplied baseline wins over the manifest: some vendors publish no
-  // manifest entry, so the known-latest version keeps the card honest and links
-  // to the official updater without touching the shared manifest pipeline.
+  const rows: FirmwareRow[] = manifest
+    ? describeFirmware(ref, manifest)
+    : [{ device: "mouse", info: null, parts: ref.firmware.map((element) => ({ element, name: null, version: null })) }];
+  const rowKey = (row: FirmwareRow): string => (row.device === "mouse" ? deviceKey : `${deviceKey}:${row.device}`);
+  // A caller-supplied baseline wins over the manifest for the mouse row: some
+  // vendors publish no manifest entry, so the known-latest version keeps the
+  // card honest and links to the official updater.
   const localMouse = baseline
     ? (status.firmware ?? []).find((entry) => entry.toLowerCase().startsWith("mouse "))
     : undefined;
@@ -108,15 +114,13 @@ export function FirmwareCard({
       entityName: "Mouse",
     }
     : null;
-  const mouseDfu: DfuInfo | null = localDfu ?? (manifest ? getDfuInfo(ref, manifest) : null);
-  // Without a local baseline a dismissed row stays hidden, exactly as upstream.
-  // A local baseline only keeps an *up-to-date* row visible (that row has no
-  // update to postpone); a row with an available update is still hidden by
-  // Later, so the dismiss button keeps working.
-  const mouseVisible = mouseDfu !== null
-    && ((localDfu !== null && !mouseDfu.dfuAvailable) || !isDfuDismissed(deviceKey, mouseDfu.latestVersion))
-    ? mouseDfu
-    : null;
+  const visible = rows.map((row) => {
+    if (row.info === null) return null;
+    // A baseline that is already current has no update to postpone, so a stale
+    // Later must not hide the row: it is the only link to the official updater.
+    if (row.device === "mouse" && localDfu !== null && !localDfu.dfuAvailable) return localDfu;
+    return isDfuDismissed(rowKey(row), row.info.latestVersion) ? null : row.info;
+  });
 
   const receiver = snapshot.receiverFirmware;
   // Both MCU readouts are bootloader identifiers (proven static across a
@@ -127,7 +131,7 @@ export function FirmwareCard({
   // is informational until an app-firmware source exists.
   const receiverMcus = receiver?.mcus ?? [];
 
-  const available = [mouseVisible].filter((info) => info?.dfuAvailable);
+  const available = visible.filter((info) => info?.dfuAvailable);
   const download = available.find((info) => info?.downloadUrl) ?? null;
   // The local ASUS baseline also offers the official page when already current.
   const officialUrl = localDfu?.downloadUrl ?? null;
@@ -139,7 +143,8 @@ export function FirmwareCard({
     pill = t(locale, "fw.checking");
   } else if (available.length > 0) {
     pill = t(locale, "fw.available");
-  } else if (mouseVisible) {
+  } else if (visible.length > 0 && visible.every((info) => info !== null)) {
+    // Every section known and current; an unknown or dismissed section keeps the pill at Unknown.
     pill = t(locale, "fw.upToDate");
   } else {
     pill = t(locale, "fw.unknown");
@@ -147,8 +152,22 @@ export function FirmwareCard({
   const pillBadge = available.length > 0 ? "fw-badge-available" : undefined;
 
   function dismissAll(): void {
-    if (mouseVisible) dismissDfuVersion(deviceKey, mouseVisible.latestVersion);
+    rows.forEach((row, index) => {
+      const info = visible[index];
+      if (info?.dfuAvailable) dismissDfuVersion(rowKey(row), info.latestVersion);
+    });
     setDismissTick((n) => n + 1);
+  }
+
+  function partList(row: FirmwareRow): ReactNode {
+    if (row.parts.length === 0) return null;
+    return (
+      <ul className="fw-history">
+        {row.parts.map((part) => (
+          <li key={part.element}>{displayText(locale, part.version ? `${part.name ?? part.element} v${part.version}` : part.element)}</li>
+        ))}
+      </ul>
+    );
   }
 
   function rowBadge(info: DfuInfo | null): ReactNode {
@@ -164,9 +183,11 @@ export function FirmwareCard({
     return (
       <details className="fw-details" open={info.dfuAvailable || undefined}>
         <summary className="fw-transition">
-          {displayText(locale, info.dfuAvailable
-            ? tp(locale, "fw.versions", { current: current ?? "?", latest: info.latestVersion })
-            : t(locale, "fw.history"))}
+          {displayText(locale, !info.dfuAvailable
+            ? t(locale, "fw.history")
+            : current
+              ? tp(locale, "fw.versions", { current, latest: info.latestVersion })
+              : tp(locale, "fw.latestOnly", { latest: info.latestVersion }))}
         </summary>
         {notes ? (<><span className="setting-eyebrow">{t(locale, "fw.changelog")}</span><p>{displayText(locale, notes)}</p></>) : null}
         {past.length > 0 ? (
@@ -182,8 +203,8 @@ export function FirmwareCard({
     );
   }
 
-  // The whole section is one collapsed dropdown: header row (title,
-  // state pill, Check) always visible, device rows behind the toggle. The
+  // The whole section is one dropdown, open by default: header row (title,
+  // state pill, Check) always visible, device sections behind the toggle. The
   // Check button stops its click reaching the summary, otherwise every
   // check would also collapse the card.
   function stopToggle(event: { preventDefault: () => void; stopPropagation: () => void }): void {
@@ -193,7 +214,7 @@ export function FirmwareCard({
 
   return (
     <article id="firmware-update" className="setting-card">
-      <details className="fw-collapse">
+      <details className="fw-collapse" open={expanded} onToggle={(event) => setExpanded(event.currentTarget.open)}>
       <summary>
       <div className="fw-summary-row">
         <h2 className="fw-title">{t(locale, "fw.sectionLabel")}</h2>
@@ -209,8 +230,20 @@ export function FirmwareCard({
           </button>
         </span>
       </div>
-      <span className="fw-current"><span>{status.name}</span><strong>{displayText(locale, status.firmware.join(" · "))}</strong></span>
       </summary>
+      {rows.map((row, index) => (
+        <div className="fw-device" key={row.device}>
+          <div className="setting-heading compact">
+            <div>
+              <span>{row.device === "mouse" ? status.name : t(locale, "hw.receiver")}</span>
+              {row.info?.currentVersion ? <small>{displayText(locale, `v${row.info.currentVersion}`)}</small> : null}
+            </div>
+            {rowBadge(visible[index] ?? null)}
+          </div>
+          {deviceDetails(visible[index] ?? null, row.info?.currentVersion ?? null)}
+          {partList(row)}
+        </div>
+      ))}
       {error ? (
         <small className="setting-note">{t(locale, "fw.failed")}</small>
       ) : !hasFirmwareData ? (
@@ -219,13 +252,6 @@ export function FirmwareCard({
         </small>
       ) : (
         <>
-          <div className="fw-device">
-            <div className="setting-heading compact">
-              <div><span>{status.name}</span></div>
-              {rowBadge(mouseVisible)}
-            </div>
-            {deviceDetails(mouseVisible, mouseDfu?.currentVersion ?? null)}
-          </div>
           {receiverMcus.length > 0 ? (
             <div className="fw-device">
               <div className="setting-heading compact">

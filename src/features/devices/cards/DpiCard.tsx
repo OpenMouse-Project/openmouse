@@ -8,7 +8,7 @@ import {
 import * as control from "../../../device/controller";
 import type { ControlSnapshot, LiftOffLevel } from "../../../device/types";
 import { isNoirE1Status, isNoirKsnakeStatus, isNoirS1Status, NOIR_DPI_STAGE_COLORS } from "../../../device/noir.ts";
-import { closestDpiOption, dpiPresetValues } from "../../../device/dpi-presets";
+import { closestDpiOption, dpiOptionsForStage, dpiPresetValues, dpiStageEditor } from "../../../device/dpi-presets";
 import { t, tp } from "../../../i18n/index";
 import { LiftOffDistance, hasLiftOff } from "./PerformanceCards";
 import { ResetButton, ResetConfirm } from "./PageReset";
@@ -44,10 +44,10 @@ function DpiStageEditor({
 }): ReactNode {
   const status = snapshot.status;
   const locale = snapshot.preferences.locale;
-  const options = snapshot.dpiOptions;
+  const options = dpiOptionsForStage(snapshot.dpiOptions, status);
 
   const isLogitech = snapshot.profile.slotsAvailable && snapshot.dpiSlotPlan !== null;
-  const stageEditor = status?.ui?.dpiStageEditor;
+  const stageEditor = dpiStageEditor(status);
   const isStage = Boolean(stageEditor) && Array.isArray(status?.dpiStages) && (status?.dpiStages?.length ?? 0) > 0;
   // A driver may publish the stage table without being able to write it (the
   // classic Razer driver never sends the unverified `0x04`/`0x06` write), so
@@ -82,6 +82,8 @@ function DpiStageEditor({
 
   const countCap = isLogitech ? (limits?.maxStages ?? 1) : stageEditor?.maxStages ?? 1;
   const rowCap = mode === "generic" ? genericRows : countCap;
+  const fixedStageCount = mode === "stage" && stageEditor?.countEditable !== true;
+  const fixedNumericStages = fixedStageCount && !stageAxesEditable;
 
   const initRows = (): StageRow[] => {
     if (mode === "logitech" && snapshot.dpiSlotPlan) {
@@ -138,7 +140,13 @@ function DpiStageEditor({
     });
   };
 
-  const [rows, setRows] = useState<StageRow[]>(initRows);
+  const [localRows, setRows] = useState<StageRow[]>(initRows);
+  const editedStages = useRef(new Set<number>());
+  // Fixed rows keep their hardware index. Only a row with an unfinished edit
+  // should show a local value; otherwise show what the controller will save.
+  const rows = fixedNumericStages
+    ? initRows().map((row, index) => editedStages.current.has(index) ? localRows[index] ?? row : row)
+    : localRows;
   const rowsRef = useRef(rows);
   rowsRef.current = rows;
   const touchedRef = useRef(0);
@@ -150,7 +158,6 @@ function DpiStageEditor({
     };
   }, []);
 
-  const fixedStageCount = mode === "stage" && stageEditor?.countEditable !== true;
   const fillsStageTable = singleFillsStageTable(snapshot);
   const singleFillsStages = mode === "generic" && fillsStageTable;
 
@@ -192,6 +199,7 @@ function DpiStageEditor({
   useEffect(() => {
     if (sourceSig === lastSigRef.current) return;
     lastSigRef.current = sourceSig;
+    if (fixedNumericStages) return;
     if (Date.now() - touchedRef.current > 1500 || (mode === "logitech" && !timerRef.current)) setRows(initRows());
     // initRows is recreated each render on purpose so it always reads fresh snapshot data.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -200,11 +208,20 @@ function DpiStageEditor({
   // Switching the editor pill rebuilds the rows from the other mode's source
   // (single DPI reads presets, stages read the device stage table).
   const lastModeRef = useRef(mode);
+  const flushRef = useRef<() => void>(() => undefined);
   useEffect(() => {
     if (mode === lastModeRef.current) return;
     lastModeRef.current = mode;
+    flushRef.current();
+    editedStages.current.clear();
     setRows(initRows());
-    if (singleFillsStages && status?.dpi && stagesDifferFrom(status.dpi)) applySingleDpi(status.dpi);
+    if (singleFillsStages && status?.dpi) {
+      const dpi = stageEditor?.stageLimits ? closestDpiOption(options, status.dpi) : status.dpi;
+      if (dpi !== null && stagesDifferFrom(dpi)) {
+        setRows((current) => current.map((row) => row.enabled ? { ...row, value: String(dpi) } : row));
+        applySingleDpi(dpi);
+      }
+    }
     if (mode === "stage" && fillsStageTable) restoreStagesBeforeSingle();
     // initRows is recreated each render on purpose so it always reads fresh snapshot data.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -229,6 +246,17 @@ function DpiStageEditor({
   };
 
   const commit = (next: StageRow[]): void => {
+    if (fixedNumericStages) {
+      const edited = [...editedStages.current];
+      editedStages.current.clear();
+      for (const stage of edited) {
+        const row = next[stage];
+        const value = row?.enabled ? parseRow(row.value) : null;
+        if (value !== null) control.applyDpiStageValue(stage, value);
+      }
+      setRows(initRows());
+      return;
+    }
     if (mode === "logitech") {
       // Lift-off lives in the slot plan itself now (edited from the dedicated
       // side panel), so a DPI-value commit must not clobber it with the local
@@ -308,11 +336,14 @@ function DpiStageEditor({
   };
 
   const flushEdit = (): void => {
-    if (!timerRef.current) return;
-    clearTimeout(timerRef.current);
+    if (!timerRef.current && editedStages.current.size === 0) return;
+    if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = null;
     commit(rowsRef.current);
   };
+  useEffect(() => {
+    flushRef.current = flushEdit;
+  });
 
   const setEnabled = (index: number, enabled: boolean): void => {
     let next = rows.map((row, i) => (i === index ? { ...row, enabled: !row.enabled } : row));
@@ -356,6 +387,16 @@ function DpiStageEditor({
       : row));
     setRows(next);
     rowsRef.current = next;
+    if (fixedNumericStages) {
+      editedStages.current.add(index);
+      // Finish typed input on blur or Enter so a pause between digits cannot
+      // save a partial value. Sliders and steppers can still debounce.
+      if (delay === TYPING_DELAY) {
+        if (timerRef.current) clearTimeout(timerRef.current);
+        timerRef.current = null;
+        return;
+      }
+    }
     markEdited(next, delay);
   };
 
@@ -410,14 +451,15 @@ function DpiStageEditor({
     setEnabled(index, !rows[index].enabled);
   };
 
-  const sliderFor = (row: StageRow): { min: number; max: number; step: number; pos: number } => {
+  const sliderFor = (row: StageRow, index: number): { min: number; max: number; step: number; pos: number } => {
     if (mode === "logitech" && limits) {
       const value = Math.min(limits.maxDpi, Math.max(limits.minDpi, parseRow(row.value) ?? limits.minDpi));
       return { min: limits.minDpi, max: limits.maxDpi, step: limits.stepDpi, pos: value };
     }
     if (mode === "stage" && stageEditor) {
-      const value = Math.min(stageEditor.maxDpi, Math.max(stageEditor.minDpi, parseRow(row.value) ?? stageEditor.minDpi));
-      return { min: stageEditor.minDpi, max: stageEditor.maxDpi, step: stageEditor.stepDpi, pos: value };
+      const { minDpi, maxDpi, stepDpi } = stageEditor.stageLimits?.[index] ?? stageEditor;
+      const value = Math.min(maxDpi, Math.max(minDpi, parseRow(row.value) ?? minDpi));
+      return { min: minDpi, max: maxDpi, step: stepDpi, pos: value };
     }
     const target = parseRow(row.value) ?? status?.dpi ?? 0;
     const pos = options.length > 0 ? closestDpiOption(options, target) ?? 0 : 0;
@@ -469,7 +511,7 @@ function DpiStageEditor({
       ) : null}
       <div id="dpi-editor-list" className="dpi-editor-list">
         {rows.map((row, index) => {
-          const slider = sliderFor(row);
+          const slider = sliderFor(row, index);
           const isActive = mode === "stage" ? compactIndex(index) === (status?.activeDpiStage ?? 0) : null;
           const isStarting = mode === "logitech" && snapshot.dpiSlotPlan
             ? compactIndex(index) === snapshot.dpiSlotPlan.defaultIndex

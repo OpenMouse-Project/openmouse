@@ -26,6 +26,7 @@ export interface KeyboardClient {
   probeKeys?(): Promise<readonly number[]>;
   /** Keys reported as they move (MCHOSE debug mode), by matrix index. Returns a function that stops watching. */
   watchKeys?(listener: (report: KeyboardKeyReport) => void, depth?: boolean): () => void;
+  watchBrightness?(listener: (value: number) => void): () => void;
   readPolling?(): Promise<KeyboardPollingView>;
   setPollingRate?(hz: number): Promise<KeyboardPollingView>;
   readTrigger?(): Promise<{ matrix: readonly (readonly number[])[]; keys: KeyboardTriggerKey[] }>;

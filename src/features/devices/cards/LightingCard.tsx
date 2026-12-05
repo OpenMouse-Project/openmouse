@@ -56,8 +56,10 @@ export function LightingCard({
   );
   const activeZoneIndex = zones ? Math.min(selectedZone, zones.length - 1) : zoneIndex;
   const lighting = zones?.[activeZoneIndex] ?? suppliedLighting ?? snapshot.status?.lighting;
+  if (!lighting) return null;
   const prefix = `${variant === "advanced" ? "lighting" : "lighting-tab"}-${activeZoneIndex}`;
-  const disabled = snapshot.settingsPending;
+  // Disabled in Read-Only mode; the Receiver light stays usable when Receiver cannot detect mouse.
+  const disabled = snapshot.settingsPending && snapshot.status?.ui?.receiverOnly !== true;
   // The sync row below is capability-gated by the driver: `lighting.sync` is
   // only reported when the model declares `lightingSync`, so the block renders
   // for the ASUS mice that have it and stays `undefined` everywhere else.
@@ -69,7 +71,7 @@ export function LightingCard({
     ? profileLightingDefaults[activeProfile] ?? null
     : null;
   const effectRecordKey = recordDeviceKey
-    ? lightingEffectRecordKey(recordDeviceKey, lighting?.zone ?? "", activeProfile)
+    ? lightingEffectRecordKey(recordDeviceKey, lighting.zone, activeProfile)
     : "";
   // The device has no read command for the sync switch, so the driver reports
   // "device" after a reload. The last choice this browser sent wins until that
@@ -78,13 +80,15 @@ export function LightingCard({
   // A staged sync change previews status.lighting.sync, so trust it until the
   // change is applied or reverted; the record only fills the post-reload gap.
   const syncStaged = snapshot.pending.keys.includes("lighting-sync");
-  const syncEnabled = syncStaged ? (lighting?.sync ?? false) : (storedSync ?? lighting?.sync ?? false);
+  const syncEnabled = syncStaged ? (lighting.sync ?? false) : (storedSync ?? lighting.sync ?? false);
   const effectDisabled = disabled || syncEnabled;
-  const mode = lighting?.mode ?? null;
-  const usesColor = lighting !== undefined && mode !== null && lighting.colorModes.includes(mode);
-  const usesColor2 = lighting !== undefined && mode !== null && lighting.dualColorModes.includes(mode);
-  const usesSpeed = lighting !== undefined && mode !== null && lighting.reactiveModes.includes(mode);
-  const brightnessLevels = lighting?.brightnessLevels ?? [];
+  const mode = lighting.mode;
+  const usesColor = mode !== null && lighting.colorModes.includes(mode);
+  const usesColor2 = mode !== null && lighting.dualColorModes.includes(mode);
+  const usesSpeed = mode !== null && lighting.reactiveModes.includes(mode);
+  const brightnessLevels = !lighting.brightnessModes || (mode !== null && lighting.brightnessModes.includes(mode))
+    ? lighting.brightnessLevels ?? []
+    : [];
   const pendingKey = `lighting-${activeZoneIndex}`;
   const staged = snapshot.pending.keys.includes(pendingKey);
   const sliderSpeeds = (lighting?.speeds.length ?? 0) > 8;

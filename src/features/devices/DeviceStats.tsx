@@ -2,7 +2,7 @@ import { Bluetooth, Cable, Crosshair, Gauge, Layers, Usb, Wifi } from "lucide-re
 import type { ReactNode } from "react";
 import type { MouseStatus } from "@openmouse/protocol/drivers/mouse-types";
 import * as control from "../../device/controller";
-import { connectionText, t } from "../../i18n/index";
+import { connectionLink, connectionText, t } from "../../i18n/index";
 import type { InterfaceLocale } from "../settings/interface-preferences";
 import { BatteryIcon } from "../../shared/ui";
 
@@ -31,8 +31,8 @@ export function DeviceStats({
     <div className="om-stats" aria-label={t(locale, "dev.status")}>
       {status.connectionType ? (
         <span className="om-stat" title={status.connectionDetail ?? undefined}>
-          <ConnectionIcon type={status.connectionType} transport={transport} />
-          <span>{connectionText(locale, status.connectionType)}</span>
+          <ConnectionIcon type={connectionLink(status)} transport={transport} />
+          <span>{connectionText(locale, connectionLink(status))}</span>
         </span>
       ) : null}
       {status.batteryPercent !== null ? (
@@ -45,6 +45,13 @@ export function DeviceStats({
         <span className="om-stat">
           <BatteryIcon percent={null} state={status.batteryState} />
           <span className="om-muted">{"–"}</span>
+        </span>
+      ) : null}
+      {status.spareBattery ? (
+        <span className="om-stat">
+          <BatteryIcon percent={status.spareBattery.percent} state={status.spareBattery.state} />
+          <span className="om-muted">{t(locale, "ov.spareBattery")}</span>
+          <b>{status.spareBattery.percent}%</b>
         </span>
       ) : null}
       {status.pollingRateHz > 0 ? (

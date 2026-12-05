@@ -8,6 +8,7 @@ import {
   type IncottMacroLoop,
   type IncottMacroStep,
 } from "@openmouse/protocol/incott";
+import { HID_KEY_USAGES, hidKeyUsage } from "../shared/hid-keys.ts";
 
 /**
  * Local store for Incott macros: a library of named macros, plus which button
@@ -325,20 +326,10 @@ export const INCOTT_MACRO_DEFAULT_ACTION: Readonly<Record<IncottButtonName, stri
  * key table names. A key outside it would upload as a code the editor cannot
  * show, so the recorder ignores it instead.
  */
-const KEY_BY_CODE = new Map<string, number>([
-  ...Array.from({ length: 26 }, (_, i) => [`Key${String.fromCharCode(65 + i)}`, 0x04 + i] as const),
-  ...Array.from({ length: 9 }, (_, i) => [`Digit${i + 1}`, 0x1e + i] as const),
-  ["Digit0", 0x27],
-  ...Array.from({ length: 12 }, (_, i) => [`F${i + 1}`, 0x3a + i] as const),
-  ["Enter", 0x28], ["Escape", 0x29], ["Backspace", 0x2a], ["Tab", 0x2b], ["Space", 0x2c],
-  ["Insert", 0x49], ["Delete", 0x4c], ["Home", 0x4a], ["End", 0x4d],
-  ["PageUp", 0x4b], ["PageDown", 0x4e],
-  ["ArrowUp", 0x52], ["ArrowDown", 0x51], ["ArrowLeft", 0x50], ["ArrowRight", 0x4f],
-  ["CapsLock", 0x39], ["NumLock", 0x53], ["ScrollLock", 0x47],
-  ["PrintScreen", 0x46], ["Pause", 0x48], ["ContextMenu", 0x65],
-  ["ControlLeft", 0xe0], ["ShiftLeft", 0xe1], ["AltLeft", 0xe2], ["MetaLeft", 0xe3],
-  ["ControlRight", 0xe4], ["ShiftRight", 0xe5], ["AltRight", 0xe6], ["MetaRight", 0xe7],
-]);
+export function incottMacroKeyForCode(code: string): number | null {
+  const usage = hidKeyUsage(code);
+  return usage !== null && HID_KEY_USAGES.includes(usage) ? usage : null;
+}
 
 /** `MouseEvent.button` -> macro key. Only the three buttons the table has. */
 const MOUSE_BY_BUTTON = new Map<number, number>([
@@ -346,10 +337,6 @@ const MOUSE_BY_BUTTON = new Map<number, number>([
   [1, INCOTT_MACRO_MOUSE_KEYS.middle],
   [2, INCOTT_MACRO_MOUSE_KEYS.right],
 ]);
-
-export function incottMacroKeyForCode(code: string): number | null {
-  return KEY_BY_CODE.get(code) ?? null;
-}
 
 export function incottMacroKeyForMouseButton(button: number): number | null {
   return MOUSE_BY_BUTTON.get(button) ?? null;
@@ -362,5 +349,5 @@ export function incottMacroKeyName(key: number): string {
 /** Every key a step can be set to: mouse buttons first, then the keyboard. */
 export const INCOTT_MACRO_KEY_CHOICES: Readonly<{ mouse: readonly number[]; keyboard: readonly number[] }> = {
   mouse: [INCOTT_MACRO_MOUSE_KEYS.left, INCOTT_MACRO_MOUSE_KEYS.right, INCOTT_MACRO_MOUSE_KEYS.middle],
-  keyboard: [...KEY_BY_CODE.values()],
+  keyboard: [...HID_KEY_USAGES],
 };

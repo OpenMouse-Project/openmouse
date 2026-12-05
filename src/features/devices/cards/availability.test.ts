@@ -79,6 +79,24 @@ test("unknown LunaFury controls are hidden without losing basic debounce", () =>
   assert.equal(middleOnly.debounce, true);
 });
 
+test("LunaFury optional controls follow successful reads, including receiver off", () => {
+  const cards = (brand: MouseStatus["brand"], lunafury: MouseStatus["lunafury"]) => cardAvailability(snapshot({
+    status: { brand, ui: { family: "lunafury" }, lunafury },
+  }));
+  const reported = { buttonPollingRateHz: 1000 as const, supportedButtonPollingRates: [1000 as const],
+    receiverLightMode: 0 as const, bottomButtonMode: 1 as const };
+  const available = cards("LunaFury", reported);
+  assert.equal(available.lunafuryButtons, true);
+  assert.equal(available.lunafuryReceiverLight, true);
+  assert.equal(available.lunafuryBottomButton, true);
+  for (const missing of [cards("LunaFury", {}), cards("Lamzu", reported)]) {
+    assert.equal(missing.lunafuryButtons, false);
+    assert.equal(missing.lunafuryReceiverLight, false);
+    assert.equal(missing.lunafuryBottomButton, false);
+  }
+  assert.equal(cards("LunaFury", { buttonPollingRateHz: 1000 }).lunafuryButtons, false);
+});
+
 test("LunaFury-specific cards are not offered to another CompX brand", () => {
   const has = cardAvailability(snapshot({ status: {
     brand: "Attack Shark", ui: { family: "attack-shark" },
@@ -858,4 +876,36 @@ test("Rival 650 shows the button editor only outside game profile drafts", () =>
     buttonMappings: { button1: "adv.leftButton" }, buttonOptions: ["adv.leftButton"] };
   assert.equal(cardAvailability(snapshot({ status })).buttonMapping, true);
   assert.equal(cardAvailability(snapshot({ status, gameProfileDraft: true })).buttonMapping, false);
+});
+
+test("a receiver whose mouse is away keeps only the receiver's own cards", () => {
+  const receiverLight = {
+    zone: "Receiver", modes: ["Off", "Static"], mode: "Static", color: "#ffffff", color2: null,
+    colorModes: ["Static"], dualColorModes: [], reactiveModes: [], speeds: [], speed: null,
+  } as const;
+  const status: Partial<MouseStatus> = {
+    brand: "Angry Miao",
+    name: "Angry Miao Receiver",
+    ui: { family: "angry-miao", settingsReady: false, receiverOnly: true, separateLightingZones: true },
+    dpi: 0,
+    pollingRateHz: 0,
+    batteryPercent: null,
+    debounceMs: 10,
+    motionSync: false,
+    lightingZones: [receiverLight],
+    buttonMappings: { Left: "Left Click" },
+    buttonOptions: ["Left Click"],
+    profileCount: 2,
+    activeProfile: 1,
+  };
+  const has = cardAvailability(snapshot({ settingsPending: true, status }));
+  assert.equal(has.lighting, true);
+  for (const card of ["dpi", "polling", "sleep", "debounce", "processing", "buttonMapping", "onboardProfiles"] as const) {
+    assert.equal(has[card], false, card);
+  }
+  // The same status with the mouse answering keeps those cards, so the receiver-only guard is what hides them.
+  const withMouse = cardAvailability(snapshot({ settingsPending: true, status: { ...status, ui: { ...status.ui, receiverOnly: false } } }));
+  for (const card of ["sleep", "debounce", "processing", "buttonMapping", "onboardProfiles"] as const) {
+    assert.equal(withMouse[card], true, card);
+  }
 });

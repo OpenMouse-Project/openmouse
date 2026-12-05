@@ -1,22 +1,24 @@
+import type { LogitechKeyboardState } from "@openmouse/keyboard-protocol/logitech";
 import { WORKSPACE_TAB_ORDER, type WorkspaceTab } from "../../device/types.ts";
 import type { CardAvailability } from "./cards/availability.ts";
 
 export function availableWorkspaceTabs(
   connected: boolean,
   has: CardAvailability,
-  options: { hideLighting?: boolean } = {},
+  options: { hideLighting?: boolean; gameProfile?: boolean } = {},
 ): readonly WorkspaceTab[] {
   if (!connected) return WORKSPACE_TAB_ORDER.filter(tab => tab !== "receiver");
   const hasButtons = has.eggButtons || has.eggHanded || has.razerButtons || has.mxMasterButtons || has.atkButtons
     || has.buttonMapping || has.asusButtons || has.debounce || has.lightforce || has.eggSpdt || has.superstrike || has.magnetic
-    || has.ksnakeScroll || has.lunafuryButtons || has.lunafuryWheelGuard || has.tmrDs;
+    || has.ksnakeScroll || has.lunafuryButtons || has.lunafuryWheelGuard
+    || (!options.gameProfile && has.lunafuryBottomButton) || has.tmrDs;
   const hasProfiles = has.profiles || has.keychronNapeLayers || has.atkProfile
     || has.onboardProfiles || has.pulsarPro;
   return WORKSPACE_TAB_ORDER.filter((tab) => {
     if (tab === "receiver") return has.keychronReceiver;
     if (tab === "lighting") return !options.hideLighting && (has.lighting || has.teevolutionDpiLighting);
     if (tab === "buttons") return hasButtons;
-    if (tab === "macro") return has.ksnakeMacros || has.wallhackMacros || has.incottMacros || has.xiaomiMacros || has.leobogMacros || has.atkMacros;
+    if (tab === "macro") return has.ksnakeMacros || has.wallhackMacros || has.incottMacros || has.xiaomiMacros || has.leobogMacros || has.atkMacros || has.x11Macros;
     if (tab === "profiles") return hasProfiles;
     return true;
   });
@@ -29,12 +31,32 @@ export function availableWorkspaceTab(
   return tabs.includes(current) ? current : "overview";
 }
 
-export function availableKeyboardWorkspaceTabs(family?: string): readonly WorkspaceTab[] {
+type LogitechPerformanceValues = Pick<LogitechKeyboardState, "pollingRateHz" | "supportedPollingRates" | "analog">;
+
+export function logitechPerformanceControls(status?: LogitechPerformanceValues | null) {
+  const hz = status?.pollingRateHz;
+  const rates = status?.supportedPollingRates ?? [];
+  return {
+    polling: hz != null && rates.includes(hz) ? { hz, rates } : null,
+    rapidTrigger: status?.analog?.rapidTrigger ?? null,
+    keyPriority: status?.analog?.keyPriority ?? null,
+  };
+}
+
+export function availableKeyboardWorkspaceTabs(family?: string, logitech?: LogitechPerformanceValues & Pick<LogitechKeyboardState, "gameMode" | "onboardMemory"> | null): readonly WorkspaceTab[] {
   if (family === "kochi") return ["overview"];
   if (family === "keychron") return ["overview", "performance", "buttons", "profiles", "advanced"];
   if (family === "wooting") return ["overview", "performance", "lighting", "profiles", "advanced"];
   if (family === "razer") return ["overview", "performance", "lighting"];
-  if (family === "logitech") return ["overview", "performance", "lighting"];
+  if (family === "logitech") {
+    const { polling, rapidTrigger, keyPriority } = logitechPerformanceControls(logitech);
+    const tabs: WorkspaceTab[] = ["overview"];
+    if (polling || rapidTrigger !== null || keyPriority !== null) tabs.push("performance");
+    tabs.push("lighting");
+    if (logitech?.gameMode) tabs.push("gameMode");
+    if (logitech?.onboardMemory) tabs.push("profiles");
+    return tabs;
+  }
   if (family === "steelseries") return ["overview", "performance", "lighting", "profiles"];
   if (family === "arbiter") return ["overview", "performance", "buttons", "lighting"];
   if (family === "glorious") return ["overview", "performance", "buttons", "macro"];
