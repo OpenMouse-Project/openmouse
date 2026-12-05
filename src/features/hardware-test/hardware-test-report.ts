@@ -43,6 +43,8 @@ export interface HardwareDeviceInfo {
   receiverOnline?: boolean | null;
   receiverRfId?: string | null;
   pairingInProgress?: boolean;
+  /** Receiver detected, Mouse disconnected **/
+  receiverOnly?: boolean;
 }
 
 export interface HardwareTestReport {
@@ -122,6 +124,7 @@ export function deviceInfoFromSnapshot(snapshot: ControlSnapshot): HardwareDevic
     receiverOnline: receiver != null ? receiver.online : null,
     receiverRfId: receiver?.rfId ?? null,
     pairingInProgress: receiver != null ? receiver.pairingStatus === 1 : false,
+    receiverOnly: status?.ui?.receiverOnly === true,
   };
 }
 
@@ -262,6 +265,13 @@ export function automaticChecks(info: HardwareDeviceInfo): HardwareTestResult[] 
   // where the driver exposes receiver telemetry the link must be online.
   if (info.connectionType !== "Wireless") {
     results.push({ key: "link", label: "Wireless link (receiver)", status: "skip", detail: null });
+  } else if (info.receiverOnly) {
+    results.push({
+      key: "link",
+      label: "Wireless link (receiver)",
+      status: "fail",
+      detail: "receiver cannot detect mouse.",
+    });
   } else if (info.receiverOnline === null) {
     results.push({
       key: "link",

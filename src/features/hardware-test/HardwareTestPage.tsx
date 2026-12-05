@@ -310,8 +310,10 @@ export function HardwareTestPage({ snapshot }: { snapshot: ControlSnapshot }): R
             flashResult = flashWriteResult({ skipped: true, skippedReason: t(locale, "hw.x11ReadFailed") });
           } else if (!liveStatus) {
             flashResult = flashWriteResult({ skipped: true, skippedReason: "no live device status — cannot round-trip a write." });
-          } else if (live.settingsPending || live.pending.count > 0 || live.gameProfileDraft) {
+          } else if (live.pending.count > 0 || live.gameProfileDraft) {
             flashResult = flashWriteResult({ skipped: true, skippedReason: "you have staged, unapplied changes — apply or revert them first." });
+          } else if (live.settingsPending) {
+            flashResult = flashWriteResult({ skipped: true, skippedReason: "driver is set to read-only; it needs more testing before writes can be checked." });
           } else {
             const legs: FlashSettingRoundTrip[] = [];
             const settings = verifiedDeviceSettings(liveStatus);

@@ -157,6 +157,19 @@ test("the wireless-link check fails when the receiver reports the mouse offline"
   assert.match(link?.detail ?? "", /offline/);
 });
 
+test("the wireless-link check fails when only the receiver answered", () => {
+  const info = deviceInfoFromSnapshot(
+    snapshotFor({
+      status: mouseStatus({ connectionType: "Wireless", ui: { settingsReady: false, receiverOnly: true } }),
+      devices: [],
+    }),
+  );
+  assert.equal(info.receiverOnly, true);
+  const link = automaticChecks(info).find((result) => result.key === "link");
+  assert.equal(link?.status, "fail");
+  assert.match(link?.detail ?? "", /receiver cannot detect mouse/);
+});
+
 test("automatic checks flag a polling rate outside the supported set", () => {
   const snapshot = snapshotFor({
     status: mouseStatus({ pollingRateHz: 333, supportedPollingRates: [125, 250, 500, 1000] }),
