@@ -20,10 +20,10 @@ import { isNoirE1Status, isNoirKsnakeStatus, isNoirS1Status, noirBrandLabel } fr
 import type { ControlSnapshot, WorkspaceTab } from "../../device/types";
 import { t, tp, connectionText, type I18nKey } from "../../i18n/index";
 import { Diagnostics, LogitechDetails } from "./Diagnostics";
-import { KeychronNapeLayers } from "./KeychronNapeLayers";
-import { Profiles } from "../profiles/Profiles";
-import { MagneticButtons } from "./MagneticButtons";
-import { Superstrike } from "../superstrike/Superstrike";
+const KeychronNapeLayers = lazy(() => import("./KeychronNapeLayers").then((m) => ({ default: m.KeychronNapeLayers })));
+const Profiles = lazy(() => import("../profiles/Profiles").then((m) => ({ default: m.Profiles })));
+const MagneticButtons = lazy(() => import("./MagneticButtons").then((m) => ({ default: m.MagneticButtons })));
+const Superstrike = lazy(() => import("../superstrike/Superstrike").then((m) => ({ default: m.Superstrike })));
 import { ButtonMap, buttonMapAvailable } from "../buttons/ButtonMap";
 import { DpiCard } from "./cards/DpiCard";
 import { KeyboardPanel } from "./cards/KeyboardPanel";
@@ -503,9 +503,9 @@ export function Workspace({
         </section>
       ) : null}
 
-      {showProfiles ? <Profiles snapshot={snapshot} onShareProfile={onShareProfile} /> : null}
+      {showProfiles ? <Suspense fallback={null}><Profiles snapshot={snapshot} onShareProfile={onShareProfile} /></Suspense> : null}
       {showTeevolutionProfiles ? <TeevolutionProfileCard snapshot={snapshot} /> : null}
-      {showNapeLayers ? <KeychronNapeLayers snapshot={snapshot} /> : null}
+      {showNapeLayers ? <Suspense fallback={null}><KeychronNapeLayers snapshot={snapshot} /></Suspense> : null}
       {showReceiver ? <section className="settings-grid receiver-settings device-data" role="tabpanel" aria-labelledby="workspace-tab-receiver">
         {status.keychronReceiver ? slotCards([
           <KeychronReceiverButtonsCard key="keychron-receiver-buttons" snapshot={snapshot} />,
@@ -514,7 +514,7 @@ export function Workspace({
         <button type="button" className="om-btn" disabled={snapshot.settingInProgress}
           onClick={() => void control.refreshKeychronReceiver()}>{t(locale, "magnetic.refreshReceiver")}</button>
       </section> : null}
-      {showMagnetic ? <MagneticButtons snapshot={snapshot} /> : null}
+      {showMagnetic ? <Suspense fallback={null}><MagneticButtons snapshot={snapshot} /></Suspense> : null}
 
       {performance.length > 0 || showSuperstrike || showButtonMap ? (
         <section
@@ -536,7 +536,7 @@ export function Workspace({
           ) : null}
           <div className="performance-main">
             {/* The HITS card keeps its own card chrome, first, beside the mouse panel. */}
-            {showSuperstrike ? <Superstrike snapshot={snapshot} /> : null}
+            {showSuperstrike ? <Suspense fallback={null}><Superstrike snapshot={snapshot} /></Suspense> : null}
             {showButtonMap ? <ButtonMap snapshot={snapshot} /> : null}
             {performance.length > 0 ? (
               <div className={`performance-controls card-flow${status.keychronMouse ? " keychron-performance" : ""}`}>
