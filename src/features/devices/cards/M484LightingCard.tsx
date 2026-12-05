@@ -2,11 +2,11 @@ import { useState, type ReactNode } from "react";
 import type { KeyboardStatus } from "@openmouse/keyboard-protocol/drivers";
 import { m484LightingEffectControls, m484WritableLighting, type M484LightingPatch, type M484Rgb } from "@openmouse/keyboard-protocol/m484";
 import * as control from "../../../device/controller";
-import { t, tp } from "../../../i18n/index";
+import { t } from "../../../i18n/index";
 import { ColorPicker } from "../../../shared/ColorPicker";
 import { OptionMenu, StepperSlider, SwitchRow } from "../../../shared/ui";
 import type { InterfaceLocale } from "../../settings/interface-preferences";
-import { m484LightingEffectLabel } from "./m484-lighting.ts";
+import { m484LightingDirectionLabel, m484LightingEffectLabel } from "./m484-lighting.ts";
 
 function colorValue({ r, g, b }: M484Rgb): string {
   return `#${[r, g, b].map(channel => channel.toString(16).padStart(2, "0")).join("").toUpperCase()}`;
@@ -30,6 +30,12 @@ export function M484LightingCard({ state, locale, session, disabled }: {
   const verified = (field: keyof M484LightingPatch) => lighting.raw.length === 12 && capabilities.fields.includes(field);
   const effectOptions = lightingModes.effects.filter(effect => capabilities.effects.includes(effect))
     .map(effect => ({ value: effect, label: m484LightingEffectLabel(locale, effect) }));
+  const currentEffectLabel = m484LightingEffectLabel(locale, lighting.effect);
+  const displayedEffects = effectOptions.some(option => option.value === lighting.effect)
+    ? effectOptions : [{ value: lighting.effect, label: currentEffectLabel, disabled: true }, ...effectOptions];
+  const directionOptions = affordances.directions.map(direction => ({
+    value: direction, label: m484LightingDirectionLabel(locale, lighting.effect, direction),
+  }));
   const numberFormat = new Intl.NumberFormat(locale);
   const edit = async (patch: M484LightingPatch) => {
     await control.runKeyboardCommand({ kind: "m484Lighting", patch }, session);
@@ -55,30 +61,30 @@ export function M484LightingCard({ state, locale, session, disabled }: {
       {verified("enabled") ? (
         <SwitchRow id="m484-lighting-enabled" label={labels.enabled} value={lighting.enabled} disabled={disabled}
           onChange={enabled => void edit({ enabled })} />
-      ) : row(labels.enabled, t(locale, lighting.enabled && lighting.brightness > 0 ? "common.on" : "common.off"))}
-      {verified("effect") && effectOptions.some(option => option.value === lighting.effect) ? (
-        <OptionMenu id="m484-effect" ariaLabel={labels.effect} options={effectOptions} value={lighting.effect} disabled={disabled}
+      ) : row(labels.enabled, t(locale, lighting.enabled ? "common.on" : "common.off"))}
+      {verified("effect") && effectOptions.length > 0 ? (
+        <OptionMenu id="m484-effect" ariaLabel={labels.effect} options={displayedEffects} value={lighting.effect} disabled={disabled}
           onChange={effect => void edit({ effect })} />
-      ) : row(labels.effect, m484LightingEffectLabel(locale, lighting.effect))}
+      ) : row(labels.effect, currentEffectLabel)}
       {verified("brightness") && lightingModes.maxBrightness > 0 && lighting.brightness <= lightingModes.maxBrightness
         ? slider("brightness", lightingModes.maxBrightness) : row(labels.brightness, numberFormat.format(lighting.brightness))}
-      {affordances.speed && verified("speed") && lightingModes.maxSpeed > 0 && lighting.speed <= lightingModes.maxSpeed
-        ? slider("speed", lightingModes.maxSpeed) : row(labels.speed, numberFormat.format(lighting.speed))}
-      {affordances.directions.length > 0 ? (verified("direction")
+      {affordances.speed ? (verified("speed") && lightingModes.maxSpeed > 0 && lighting.speed <= lightingModes.maxSpeed
+        ? slider("speed", lightingModes.maxSpeed) : row(labels.speed, numberFormat.format(lighting.speed))) : null}
+      {directionOptions.length > 0 ? (verified("direction")
         ? <OptionMenu id="m484-lighting-direction" ariaLabel={labels.direction} value={lighting.direction} disabled={disabled}
-            options={affordances.directions.map(direction => ({ value: direction,
-              label: tp(locale, "kb.m484.directionNumber", { n: numberFormat.format(direction + 1) }) }))}
+            options={directionOptions}
             onChange={direction => void edit({ direction })} />
-        : row(labels.direction, numberFormat.format(lighting.direction))) : null}
+        : row(labels.direction, directionOptions.find(option => option.value === lighting.direction)?.label ?? "–")) : null}
       {affordances.multicolor && verified("multicolor") ? (
         <SwitchRow id="m484-lighting-multicolor" label={t(locale, "kb.m484.multicolor")} value={lighting.colorMode === 1}
           disabled={disabled} onChange={multicolor => void edit({ multicolor })} />
       ) : null}
       {(["foreground", "background"] as const).map(field => {
+        if (!affordances[field]) return null;
         const color = colorValue(lighting[field]);
         return (
           <div key={field}>
-            {affordances[field] && verified(field) ? (
+            {verified(field) ? (
               <>
                 <div className="setting-heading"><h3>{labels[field]}</h3></div>
                 <ColorPicker key={`${field}-${color}-${colorRevision}`} id={`m484-${field}`}

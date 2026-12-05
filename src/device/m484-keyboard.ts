@@ -1,5 +1,5 @@
 import type { KeyboardStatus } from "@openmouse/keyboard-protocol/drivers";
-import type { M484KeyPatch, M484LightingPatch, M484TravelSample } from "@openmouse/keyboard-protocol/m484";
+import type { M484KeyPatch, M484LightingPatch, M484SettingsBackup, M484TravelSample } from "@openmouse/keyboard-protocol/m484";
 import { M484HidClient } from "@openmouse/keyboard-protocol/drivers/m484/hid";
 import type { KeyboardClient } from "./keyboard-client.ts";
 import type { KeyboardCommand, KeyboardWorkspace } from "./keyboard-workspace.ts";
@@ -9,6 +9,7 @@ export type M484Command =
   | { kind: "m484KeySettings"; indices: readonly number[]; patch: M484KeyPatch }
   | { kind: "m484Polling"; hz: number }
   | { kind: "m484Lighting"; patch: M484LightingPatch }
+  | { kind: "m484RestoreSettings"; backup: M484SettingsBackup }
   | { kind: "m484Travel"; indices: readonly number[]; signal: AbortSignal; listener: (sample: M484TravelSample) => void };
 
 export class M484KeyboardClient implements KeyboardClient {
@@ -50,7 +51,8 @@ export class M484KeyboardClient implements KeyboardClient {
       await this.client.monitorTravel(command.indices, command.signal, command.listener);
       return {};
     }
-    if (command.kind !== "m484KeySettings" && command.kind !== "m484Lighting" && command.kind !== "m484Polling") {
+    if (command.kind !== "m484KeySettings" && command.kind !== "m484Lighting" && command.kind !== "m484Polling"
+      && command.kind !== "m484RestoreSettings") {
       throw new Error("This command is not supported by the M484 keyboard.");
     }
     const status = this.status;
@@ -65,9 +67,11 @@ export class M484KeyboardClient implements KeyboardClient {
         configuration = { ...configuration, keys: configuration.keys.map(key => replacements.get(key.index) ?? key) };
       } else if (command.kind === "m484Polling") {
         configuration = { ...configuration, pollingRateHz: await this.client.setPollingRate(command.hz) };
-      } else {
+      } else if (command.kind === "m484Lighting") {
         const lighting = await this.client.updateLighting(command.patch);
         configuration = { ...configuration, lighting };
+      } else {
+        configuration = await this.client.restoreSettings(command.backup);
       }
     } catch (error) {
       this.status = this.client.faulted ? null : await this.client.readStatus().catch(() => null);

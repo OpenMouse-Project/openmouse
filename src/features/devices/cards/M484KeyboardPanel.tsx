@@ -6,6 +6,7 @@ import type { ControlSnapshot } from "../../../device/types";
 import { displayText, t, tp } from "../../../i18n/index";
 import { RateSlider, StepperSlider, SwitchRow } from "../../../shared/ui";
 import type { InterfaceLocale } from "../../settings/interface-preferences";
+import { M484BackupCard } from "./M484BackupCard";
 import { M484LightingCard } from "./M484LightingCard";
 
 type M484State = NonNullable<KeyboardStatus["m484"]>;
@@ -175,7 +176,7 @@ export function M484KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): 
   return (
     <section className="keyboard-panel" data-workspace-host role="tabpanel" aria-labelledby={`workspace-tab-${workspaceTab}`}>
       {keyboard.trigger.statusText ? <output className="keyboard-status" role="status">{displayText(locale, keyboard.trigger.statusText)}</output> : null}
-      {workspaceTab === "overview" ? (
+      {workspaceTab === "overview" ? <>
         <article className="setting-card keyboard-identity-card">
           <div className="setting-heading"><h2>{keyboard.name}</h2></div>
           <dl className="keyboard-identity">
@@ -186,7 +187,8 @@ export function M484KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): 
             {t(locale, "kb.refresh")}
           </button>
         </article>
-      ) : null}
+        {state ? <M484BackupCard state={state} locale={locale} session={session} disabled={disabled} /> : null}
+      </> : null}
       {workspaceTab === "performance" && config && layout ? <>
         {config.pollingRateHz !== null ? <article className="setting-card keyboard-workspace-card">
           {pollingOptions.includes(config.pollingRateHz)
