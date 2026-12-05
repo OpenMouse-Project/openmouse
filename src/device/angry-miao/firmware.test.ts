@@ -62,7 +62,7 @@ test("the mouse package needs both mouse parts, so only the cable names it", () 
 
   const [overReceiver] = rows(["Mouse SoC 0x0318", ...RECEIVER]);
   assert.equal(overReceiver?.info, null);
-  assert.deepEqual(overReceiver?.parts, [{ element: "Mouse SoC 0x0318", version: "1.1.1" }]);
+  assert.deepEqual(overReceiver?.parts, [{ element: "Mouse SoC 0x0318", name: "Mouse SoC", version: "1.1.1" }]);
 });
 
 test("the receiver package is compared with the vendor's latest receiver package", () => {
@@ -78,7 +78,17 @@ test("an unlisted code leaves its package unknown", () => {
 });
 
 test("another mouse never matches the Angry Miao entries", () => {
-  assert.deepEqual(rows(CABLE, "046d_c094"), [{ device: "mouse", info: null, parts: [] }]);
+  assert.deepEqual(rows(CABLE, "046d_c094"), [{
+    device: "mouse",
+    info: null,
+    parts: CABLE.map((element) => ({ element, name: null, version: null })),
+  }]);
+});
+
+test("elements outside a package go under the mouse", () => {
+  const [mouse, receiver] = rows(["Mouse SoC 0x0318", ...RECEIVER, "PixArt PAW3950"]);
+  assert.deepEqual(mouse?.parts.map((part) => part.element), ["Mouse SoC 0x0318", "PixArt PAW3950"]);
+  assert.deepEqual(receiver?.parts.map((part) => part.element), RECEIVER);
 });
 
 test("another brand on a shared USB id keeps its own entry", () => {

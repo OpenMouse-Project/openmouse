@@ -312,7 +312,7 @@ test("describeFirmware names a package from the versions of all its parts", () =
   const [row] = describeFirmware(codedRef(["Main 0x0002", "Radio 0x10"]), coded);
   assert.equal(row?.info?.currentVersion, "1.1");
   assert.equal(row?.info?.dfuAvailable, true);
-  assert.deepEqual(row?.parts, [{ element: "Main 0x0002", version: "2.0" }, { element: "Radio 0x10", version: "1.0" }]);
+  assert.deepEqual(row?.parts, [{ element: "Main 0x0002", name: "Main", version: "2.0" }, { element: "Radio 0x10", name: "Radio", version: "1.0" }]);
 
   const [partial] = describeFirmware(codedRef(["Main 0x0002"]), coded);
   assert.equal(partial?.info, null);
@@ -324,5 +324,10 @@ test("package entries are never a device-level match", () => {
 });
 
 test("describeFirmware gives a device without packages its getDfuInfo row", () => {
-  assert.deepEqual(describeFirmware(device(), manifest), [{ device: "mouse", info: getDfuInfo(device(), manifest), parts: [] }]);
+  const ref = device();
+  assert.deepEqual(describeFirmware(ref, manifest), [{
+    device: "mouse",
+    info: getDfuInfo(ref, manifest),
+    parts: ref.firmware.map((element) => ({ element, name: null, version: null })),
+  }]);
 });

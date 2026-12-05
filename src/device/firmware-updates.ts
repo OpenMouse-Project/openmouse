@@ -280,13 +280,13 @@ export function getDfuInfo(device: FirmwareDeviceRef, manifest: FirmwareManifest
   };
 }
 
-/** One row of the Firmware card: the device itself, or a package such as its receiver. */
+/** One section of the Firmware card: the device itself, or a package such as its receiver. */
 export interface FirmwareRow {
   device: "mouse" | "receiver";
   /** Null when the version is unknown or the manifest has no entry. */
   info: DfuInfo | null;
-  /** A package's parts as the device reports them, each with its version name when known. */
-  parts: Array<{ element: string; version: string | null }>;
+  /** Firmware elements as the device reports them; a package part also has its name and, when known, its version. */
+  parts: Array<{ element: string; name: string | null; version: string | null }>;
 }
 
 function packageRow(entry: FirmwareManifestEntry, pkg: FirmwarePackage, device: FirmwareDeviceRef, manifest: FirmwareManifest): FirmwareRow | null {
@@ -299,7 +299,7 @@ function packageRow(entry: FirmwareManifestEntry, pkg: FirmwarePackage, device: 
       (candidate) => candidate.firmwareName?.toLowerCase() === prefix && deviceMatches(candidate, device),
     );
     const version = element && partEntry ? elementVersion(partEntry, element) : null;
-    if (element) parts.push({ element, version });
+    if (element) parts.push({ element, name, version });
     versions.push(version);
   }
   if (parts.length === 0) return null;
@@ -322,19 +322,30 @@ function packageRow(entry: FirmwareManifestEntry, pkg: FirmwarePackage, device: 
 }
 
 /**
- * The Firmware card's rows. A device that reports parts of a package gets one
- * row per such package; any other device gets one row from getDfuInfo. USB ids
- * can be shared between brands, so a matching id alone never picks packages.
- * The device's own row always comes first.
+ * The Firmware card's sections. A device that reports parts of a package gets
+ * one section per such package, and every other element goes under the device
+ * itself; any other device gets one section from getDfuInfo. USB ids can be
+ * shared between brands, so a matching id alone never picks packages. The
+ * device's own section always comes first.
  */
 export function describeFirmware(device: FirmwareDeviceRef, manifest: FirmwareManifest): FirmwareRow[] {
   const rows = manifest.devices
     .filter((entry) => entry.packageOf && deviceMatches(entry, device))
     .map((entry) => packageRow(entry, entry.packageOf!, device, manifest))
     .filter((row): row is FirmwareRow => row !== null);
-  if (rows.length === 0) return [{ device: "mouse", info: getDfuInfo(device, manifest), parts: [] }];
-  if (!rows.some((row) => row.device === "mouse")) rows.unshift({ device: "mouse", info: null, parts: [] });
+  if (rows.length === 0) return [{ device: "mouse", info: getDfuInfo(device, manifest), parts: rawParts(device.firmware) }];
+  let mouse = rows.find((row) => row.device === "mouse");
+  if (!mouse) {
+    mouse = { device: "mouse", info: null, parts: [] };
+    rows.unshift(mouse);
+  }
+  const claimed = new Set(rows.flatMap((row) => row.parts.map((part) => part.element)));
+  mouse.parts.push(...rawParts(device.firmware.filter((element) => !claimed.has(element))));
   return rows.sort((a, b) => Number(a.device !== "mouse") - Number(b.device !== "mouse"));
+}
+
+function rawParts(firmware: readonly string[]): FirmwareRow["parts"] {
+  return firmware.map((element) => ({ element, name: null, version: null }));
 }
 
 interface ManifestCache {
