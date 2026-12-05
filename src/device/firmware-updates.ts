@@ -246,12 +246,21 @@ export function getDfuInfo(device: FirmwareDeviceRef, manifest: FirmwareManifest
   const current = currentFirmwareVersion(device.firmware);
   if (!current) return null;
   const available = compareVersions(current, entry.latestVersion) < 0;
+  let downloadUrl: string | undefined;
+  if (typeof entry.downloadUrl === "string" && entry.downloadUrl.trim()) {
+    try {
+      const parsed = new URL(entry.downloadUrl.trim());
+      if (parsed.protocol === "https:") downloadUrl = parsed.href;
+    } catch {
+      downloadUrl = undefined;
+    }
+  }
   return {
     currentVersion: current,
     latestVersion: entry.latestVersion,
     dfuAvailable: available,
     dfuRequired: available && entry.required === true,
-    downloadUrl: entry.downloadUrl,
+    downloadUrl,
     releaseNotes: entry.releaseNotes,
     history: entry.history,
   };

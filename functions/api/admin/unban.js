@@ -14,6 +14,7 @@
 //                 variables); unset disables the route entirely.
 
 import { isAdminRequest } from "../../_lib/admin.js";
+import { clientIp, strike } from "../../_middleware.js";
 
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -25,6 +26,7 @@ export async function onRequest({ request, env }) {
   if (request.method !== "POST") return json({ message: "Method not allowed." }, 405);
 
   if (!isAdminRequest(request, env)) {
+    if (env.SECURITY_KV) await strike(env.SECURITY_KV, clientIp(request));
     return json({ message: "Unauthorized." }, 401);
   }
 
