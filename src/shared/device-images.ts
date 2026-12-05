@@ -145,6 +145,8 @@ function computeDeviceImageFilename(displayName: string): string {
   if (/\bscyrox\s*v8s\b/i.test(displayName)) return "scyrox-v8s.png";
   if (/\bscyrox\s*v8\b/i.test(displayName)) return "scyrox-v8.png";
   if (/\bscyrox\s*v6\b/i.test(displayName)) return "scyrox-v6.png";
+  // Zaopin receivers are shared across models; the driver names the model from its handshake.
+  if (/\bzaopin\s+z1\s+pro$/i.test(displayName)) return "zaopin-z1-pro.png";
   if (/\bnoir\s*s1\b/i.test(displayName)) return "noir-s1.png";
   if (/k[\s-]*snake/i.test(displayName)) return "ksnake-x11.png";
   if (/\bf1\s*v2\b/i.test(displayName)) return "atk-f1-v2-ultra-max.png";

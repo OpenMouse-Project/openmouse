@@ -83,6 +83,9 @@ const BY_FAMILY: Readonly<Record<string, Partial<DriverTraits>>> = {
   // CompX direct-mode driver — it publishes its own debounce/sleep option
   // lists, so it takes the plain flags.
   gearhub: { advancedSection: true, sleep: true, debounce: true },
+  // Angry Miao's own Yichip driver: the same option block cards, read and
+  // written with its own layout.
+  "angry-miao": { advancedSection: true, sleep: true, debounce: true },
   // MCHOSE reads debounce and sleep from its config blob and writes both, but
   // it is not a direct-mode (CompX) driver, so it takes the plain flags.
   mchose: { advancedSection: true, sleep: true, debounce: true },
@@ -102,6 +105,9 @@ const BY_FAMILY: Readonly<Record<string, Partial<DriverTraits>>> = {
   // Model O/D Wireless: the protocol driver already implements MXW's
   // per-profile debounce command through setDebounceTime.
   "glorious-classic": { advancedSection: true, debounce: true },
+  // The original wired Model I reads and writes debounce through the same
+  // combined performance write as its DPI table; no sleep or signal command.
+  "glorious-model-i": { advancedSection: true, debounce: true },
   // Incott supports a 0-30 ms debounce and a 1-900 s sleep timer over its own
   // vendor protocol, not the CompX direct-mode transport, so it takes the
   // plain flags rather than DIRECT_MODE (its advancedSection already comes

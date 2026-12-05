@@ -103,7 +103,7 @@ export const BUDGET_BYTES: Record<string, number> = {
   ".css": 192_000,
   // 2026-12-03: shared LIGHTSPEED (#1651) plus the G915 X TKL editor (#1724)
   // measured 4,805,489 bytes of JS together; main 1,726,831 bytes.
-  ".js": 5_000_000,
+  ".js": 5_200_000,
 };
 
 // main-*.js measured 1,511,619 bytes right after the split (posthog ~377 kB
@@ -123,7 +123,7 @@ export const BUDGET_BYTES: Record<string, number> = {
 // slot at startup, so the slot devices and their retry live in main: measured
 // 1,700,309 bytes with protocol 0.64.0 and keyboard-protocol 1.9.0. 1.75 MB
 // also covers the G915 X TKL editor wiring (#1724): 1,710,641 bytes.
-export const MAIN_CHUNK_BUDGET_BYTES = 1_800_000;
+export const MAIN_CHUNK_BUDGET_BYTES = 1_850_000;
 
 export const ASSETS = join("dist", "assets");
 

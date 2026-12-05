@@ -817,6 +817,29 @@ test("the Glorious Model O2 Pro 4K/8K opens debounce, Motion Sync and the profil
   assert.equal(cards.signal, false);
 });
 
+test("the original Glorious Model I opens debounce and the profile card, but not processing, sleep or signal", () => {
+  const cards = cardAvailability(snapshot({
+    status: {
+      brand: "Glorious",
+      ui: {
+        family: "glorious-model-i",
+        showAdvancedSection: true,
+        hideProcessingCard: true,
+        hideSleepCard: true,
+        hideSignalCard: true,
+      },
+      debounceMs: 0,
+      activeProfile: 1,
+      profileCount: 3,
+    },
+  }));
+  assert.equal(cards.debounce, true);
+  assert.equal(cards.onboardProfiles, true);
+  assert.equal(cards.processing, false);
+  assert.equal(cards.sleep, false);
+  assert.equal(cards.signal, false);
+});
+
 /**
  * The GM3 publishes both settings from its vendor configuration block. Its
  * advanced section comes from `ui.showAdvancedSection`, but the cards are
@@ -876,4 +899,36 @@ test("Rival 650 shows the button editor only outside game profile drafts", () =>
     buttonMappings: { button1: "adv.leftButton" }, buttonOptions: ["adv.leftButton"] };
   assert.equal(cardAvailability(snapshot({ status })).buttonMapping, true);
   assert.equal(cardAvailability(snapshot({ status, gameProfileDraft: true })).buttonMapping, false);
+});
+
+test("a receiver whose mouse is away keeps only the receiver's own cards", () => {
+  const receiverLight = {
+    zone: "Receiver", modes: ["Off", "Static"], mode: "Static", color: "#ffffff", color2: null,
+    colorModes: ["Static"], dualColorModes: [], reactiveModes: [], speeds: [], speed: null,
+  } as const;
+  const status: Partial<MouseStatus> = {
+    brand: "Angry Miao",
+    name: "Angry Miao Receiver",
+    ui: { family: "angry-miao", settingsReady: false, receiverOnly: true, separateLightingZones: true },
+    dpi: 0,
+    pollingRateHz: 0,
+    batteryPercent: null,
+    debounceMs: 10,
+    motionSync: false,
+    lightingZones: [receiverLight],
+    buttonMappings: { Left: "Left Click" },
+    buttonOptions: ["Left Click"],
+    profileCount: 2,
+    activeProfile: 1,
+  };
+  const has = cardAvailability(snapshot({ settingsPending: true, status }));
+  assert.equal(has.lighting, true);
+  for (const card of ["dpi", "polling", "sleep", "debounce", "processing", "buttonMapping", "onboardProfiles"] as const) {
+    assert.equal(has[card], false, card);
+  }
+  // The same status with the mouse answering keeps those cards, so the receiver-only guard is what hides them.
+  const withMouse = cardAvailability(snapshot({ settingsPending: true, status: { ...status, ui: { ...status.ui, receiverOnly: false } } }));
+  for (const card of ["sleep", "debounce", "processing", "buttonMapping", "onboardProfiles"] as const) {
+    assert.equal(withMouse[card], true, card);
+  }
 });
