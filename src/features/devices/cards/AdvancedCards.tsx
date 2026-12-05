@@ -59,7 +59,6 @@ import {
   tmrStepsToMm,
 } from "../../../device/finalmouse-slx.ts";
 import { lunafurySettingLabel, lunafuryTrackingVisible } from "../../../device/lunafury-labels.ts";
-import { ResetButton, ResetConfirm } from "./PageReset";
 import * as control from "../../../device/controller";
 import {
   LEOBOG_MACRO_DOM_BUTTON,
@@ -407,95 +406,6 @@ export function LowPowerCard({ snapshot }: { snapshot: ControlSnapshot }): React
           ? tp(locale, "adv.lowPowerCeiling", { max: ceiling.toLocaleString() })
           : t(locale, "adv.lowPowerNote"))}
       </small>
-    </article>
-  );
-}
-
-export function PowerSettingsCard({ snapshot, pageReset }: {
-  snapshot: ControlSnapshot;
-  /** The device's own factory values for this page; the card offers no reset without it. */
-  pageReset?: () => void;
-}): ReactNode {
-  const status = snapshot.status;
-  const settings = status?.ui?.powerSettings;
-  const [confirmReset, setConfirmReset] = useState(false);
-  if (!status || !settings) return null;
-  const locale = snapshot.preferences.locale;
-  const staged = snapshot.pending.keys.includes("power-config");
-  const minutes = status.sleepTimeout == null ? 0 : Math.round(status.sleepTimeout / 60);
-  const disabled = snapshot.settingsPending;
-  // The factory values live with the device that captured them; the card only
-  // owns the confirm step when a page reset is supplied.
-  const canResetPage = pageReset !== undefined;
-  const resetPowerPage = (): void => {
-    pageReset?.();
-    setConfirmReset(false);
-  };
-
-  return (
-    <article id="power-settings" className={`setting-card${staged ? " is-staged" : ""}`} data-pending-key="power-config">
-      <div className="setting-heading compact">
-        <div><h2>{t(locale, "power.title")}</h2></div>
-        {canResetPage ? (
-          <ResetButton
-            locale={locale}
-            disabled={disabled}
-            expanded={confirmReset}
-            controls="power-reset-confirm"
-            onClick={() => setConfirmReset(true)}
-          />
-        ) : null}
-      </div>
-      {confirmReset ? (
-        <ResetConfirm
-          locale={locale}
-          id="power-reset-confirm"
-          disabled={disabled}
-          onConfirm={resetPowerPage}
-          onCancel={() => setConfirmReset(false)}
-        />
-      ) : null}
-      <div className="field-label">
-        <span>{t(locale, "power.lowBattery")}</span>
-        <OptionMenu
-          id="power-low-battery-select"
-          ariaLabel={t(locale, "power.lowBattery")}
-          options={settings.lowBatteryWarnings.map((value) => ({
-            value,
-            label: value === 0 ? t(locale, "common.off") : `${value}%`,
-          }))}
-          value={status.lowBatteryWarning ?? 0}
-          disabled={disabled}
-          onChange={(next) => control.applyPowerConfig({ lowBatteryWarning: next })}
-        />
-        <small className="setting-note">{t(locale, "power.warningNote")}</small>
-      </div>
-      <div className="field-label">
-        <span>{t(locale, "power.sleep")}</span>
-        <OptionMenu
-          id="power-sleep-select"
-          ariaLabel={t(locale, "power.sleep")}
-          options={[
-            ...settings.sleepMinutes.map((value) => ({ value, label: sleepLabel(value * 60, locale) })),
-            { value: 0, label: t(locale, "sleep.never") },
-          ]}
-          value={minutes}
-          disabled={disabled}
-          onChange={(next) => control.applyPowerConfig({ sleepMinutes: next === 0 ? null : next })}
-        />
-        <small className="setting-note">{t(locale, "power.idleNote")}</small>
-      </div>
-      <div className="field-label">
-        <span>{t(locale, "power.fullCharge")}</span>
-        <SwitchButton
-          id="power-full-charge-toggle"
-          label={t(locale, "power.fullCharge")}
-          value={status.fullChargeEffect === true}
-          disabled={disabled}
-          onChange={(next) => control.applyPowerConfig({ fullChargeEffect: next })}
-        />
-        <small className="setting-note">{t(locale, "power.fullChargeNote")}</small>
-      </div>
     </article>
   );
 }
