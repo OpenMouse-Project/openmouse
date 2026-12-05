@@ -181,21 +181,6 @@ library. Its codec entry points remain transport-independent, while its
 application-facing status conversion. OpenMouse consumes the same public
 exports that external consumers use.
 
-## Trademarks and affiliation
-
-OpenMouse is an independent, unofficial project. It is not affiliated with,
-endorsed by, or sponsored by ASUSTeK Computer Inc. or any other manufacturer.
-
-ROG, ASUS, Aura Sync, Armoury Crate, Gear Link, Omni and other product names
-and marks are trademarks or registered trademarks of their respective owners.
-They are used only to identify compatible hardware and to describe
-interoperability. Product images remain the property of their respective
-owners; open an issue if you are a rights holder and want an asset removed.
-
-The ASUS support in this repository is implemented for interoperability from
-public HID captures. No vendor firmware is distributed, and no signature or
-authentication check is bypassed.
-
 ## Adding a vendor
 
 Codec and driver contributions belong in the `mouse-protocol` repository.
