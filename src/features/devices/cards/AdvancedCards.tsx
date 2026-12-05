@@ -1630,9 +1630,8 @@ export function RazerButtonCard({ snapshot }: { snapshot: ControlSnapshot }): Re
   const [capturing, setCapturing] = useState<{ control: RazerButtonControl; layer: number } | null>(null);
   useEffect(() => {
     setCapturing(null);
-    // A different mouse has its own layers; never carry the switch across.
-    if (!snapshot.status?.razerHypershiftMappings) setLayer(0);
-  }, [snapshot.activeDeviceKey, snapshot.status?.razerHypershiftMappings]);
+    setLayer(0);
+  }, [snapshot.activeDeviceKey]);
   useEffect(() => {
     if (!capturing) return undefined;
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -1670,6 +1669,7 @@ export function RazerButtonCard({ snapshot }: { snapshot: ControlSnapshot }): Re
     // On Hypershift a control nobody has written to yet is unknown, not absent:
     // keep the row so it can be set, and show it as unread.
     if (!current && layer === 0) continue;
+    if (layer === 1 && con === RAZER_LOCKED_BUTTON_CONTROL) continue;
     rows.push({
       key: `razer-button-${con}`,
       name: RAZER_BUTTON_CONTROL_LABEL[con],

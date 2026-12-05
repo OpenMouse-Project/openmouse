@@ -7204,8 +7204,8 @@ export function applyRazerButtonMapping(
     command: `Change ${name} mapping`,
     progress: `Changing ${name} mapping…`,
     preview: (status) => {
-      const map = layer === 1 ? status.razerHypershiftMappings : status.razerButtonMappings;
-      if (map) map[control] = mapping;
+      if (layer === 1) status.razerHypershiftMappings = { ...status.razerHypershiftMappings, [control]: mapping };
+      else if (status.razerButtonMappings) status.razerButtonMappings[control] = mapping;
     },
     apply: async () => {
       const client = razerButtonClient();
@@ -7235,8 +7235,8 @@ export function applyRazerKeyMapping(
     command: `Change ${name} mapping`,
     progress: `Changing ${name} mapping…`,
     preview: (status) => {
-      const map = layer === 1 ? status.razerHypershiftMappings : status.razerButtonMappings;
-      if (map) map[control] = label;
+      if (layer === 1) status.razerHypershiftMappings = { ...status.razerHypershiftMappings, [control]: label };
+      else if (status.razerButtonMappings) status.razerButtonMappings[control] = label;
     },
     apply: async () => {
       const client = razerKeyClient();
