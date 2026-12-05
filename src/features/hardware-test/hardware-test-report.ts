@@ -89,6 +89,12 @@ export function formatHexId(value: number): string {
   return `0x${value.toString(16).toUpperCase().padStart(4, "0")}`;
 }
 
+/** "Angry Miao Infinity .100", not "Angry Miao Angry Miao Infinity .100". */
+export function brandedName(brand: string | null, name: string): string {
+  if (!brand || name.toLowerCase().startsWith(brand.toLowerCase())) return name;
+  return `${brand} ${name}`;
+}
+
 /** Extracts everything the suite needs to know about the connected device. */
 export function deviceInfoFromSnapshot(snapshot: ControlSnapshot): HardwareDeviceInfo {
   const status = snapshot.status;
@@ -186,7 +192,7 @@ export function automaticChecks(info: HardwareDeviceInfo): HardwareTestResult[] 
     key: "identity",
     label: "Device identity",
     status: identityOk ? "pass" : "fail",
-    detail: identityOk ? `${info.brand ?? ""} ${info.name}`.trim() : "The device did not answer the identity query.",
+    detail: identityOk ? brandedName(info.brand, info.name!) : "The device did not answer the identity query.",
   });
 
   const driver = info.driverFamily ? `${info.brand ?? ""} ${info.driverFamily}`.trim() : (info.brand ?? null);

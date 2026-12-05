@@ -4,6 +4,7 @@ import test from "node:test";
 import type { ControlSnapshot } from "../../device/types.ts";
 import {
   automaticChecks,
+  brandedName,
   deviceInfoFromSnapshot,
   flashWriteResult,
   formatHexId,
@@ -78,6 +79,13 @@ test("deviceInfoFromSnapshot reports no device when nothing is connected", () =>
 test("formatHexId pads to four hex digits and uppercases", () => {
   assert.equal(formatHexId(0xc07d), "0xC07D");
   assert.equal(formatHexId(0x5), "0x0005");
+});
+
+test("brandedName adds the brand only when the name lacks it", () => {
+  assert.equal(brandedName("Acme", "MaxPoint One"), "Acme MaxPoint One");
+  assert.equal(brandedName("Angry Miao", "Angry Miao Infinity .100"), "Angry Miao Infinity .100");
+  assert.equal(brandedName("Razer", "razer viper"), "razer viper");
+  assert.equal(brandedName(null, "G23 Pro"), "G23 Pro");
 });
 
 test("automatic checks fail connection and skip the rest without a device", () => {
