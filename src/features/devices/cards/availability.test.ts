@@ -817,6 +817,29 @@ test("the Glorious Model O2 Pro 4K/8K opens debounce, Motion Sync and the profil
   assert.equal(cards.signal, false);
 });
 
+test("the original Glorious Model I opens debounce and the profile card, but not processing, sleep or signal", () => {
+  const cards = cardAvailability(snapshot({
+    status: {
+      brand: "Glorious",
+      ui: {
+        family: "glorious-model-i",
+        showAdvancedSection: true,
+        hideProcessingCard: true,
+        hideSleepCard: true,
+        hideSignalCard: true,
+      },
+      debounceMs: 0,
+      activeProfile: 1,
+      profileCount: 3,
+    },
+  }));
+  assert.equal(cards.debounce, true);
+  assert.equal(cards.onboardProfiles, true);
+  assert.equal(cards.processing, false);
+  assert.equal(cards.sleep, false);
+  assert.equal(cards.signal, false);
+});
+
 /**
  * The GM3 publishes both settings from its vendor configuration block. Its
  * advanced section comes from `ui.showAdvancedSection`, but the cards are
