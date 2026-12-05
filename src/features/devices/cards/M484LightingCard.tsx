@@ -25,7 +25,7 @@ export function M484LightingCard({ state, locale, session, disabled }: {
 }): ReactNode {
   const [colorRevision, setColorRevision] = useState(0);
   const { lighting, lightingModes } = state.configuration;
-  const capabilities = m484WritableLighting(state.identity);
+  const capabilities = m484WritableLighting(state.identity, lighting.effect);
   const affordances = m484LightingEffectControls(lighting.effect);
   const verified = (field: keyof M484LightingPatch) => lighting.raw.length === 12 && capabilities.fields.includes(field);
   const effectOptions = lightingModes.effects.filter(effect => capabilities.effects.includes(effect))
