@@ -283,7 +283,7 @@ export const vi: Record<I18nKey, string> = {
   "set.instantFlash": "Ghi tức thì",
   "set.instantFlashBody": "Ghi từng thay đổi vào chuột ngay khi bạn thực hiện, thay vì đưa vào hàng chờ trên thanh ghi.",
   "set.analytics": "Chia sẻ chẩn đoán ẩn danh",
-  "set.analyticsBody": "Gửi báo cáo ẩn danh về mức sử dụng và lỗi thiết bị để cải thiện thiết bị được hỗ trợ nhanh hơn. Không gửi địa chỉ IP, số sê-ri hay dữ liệu cá nhân.",
+  "set.analyticsBody": "Gửi báo cáo ẩn danh về mức sử dụng và lỗi đến PostHog: một ID trình duyệt ngẫu nhiên lưu trong localStorage, thông tin cơ bản về trình duyệt/hệ điều hành, ID nhà sản xuất/sản phẩm và thương hiệu thiết bị đã kết nối, số lượt dùng tính năng (cài đặt đã áp dụng, kết quả kiểm tra phần cứng, tải chẩn đoán và thao tác khóa hồ sơ) cùng thông báo sự cố hoặc lỗi thiết bị đã lọc sạch. Chỉ dùng để xem thiết bị và tính năng nào được dùng, phát hiện lỗi kết nối hoặc trình điều khiển và sửa lỗi nhanh hơn. Không bao giờ gửi địa chỉ IP, số sê-ri, tên thiết bị tùy chỉnh hay dữ liệu cá nhân của bạn.",
   "set.flashImmediately": "Ghi ngay",
   "set.sections": "CÁC MỤC",
   "set.advancedEditors": "Trình chỉnh sửa nâng cao",

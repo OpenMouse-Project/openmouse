@@ -339,7 +339,7 @@ export const fr: Record<I18nKey, string> = {
   "set.instantFlash": "Gravure instantanée",
   "set.instantFlashBody": "Écrit chaque modification sur la souris dès que vous la faites, au lieu de la préparer pour la barre de gravure.",
   "set.analytics": "Partager des diagnostics anonymes",
-  "set.analyticsBody": "Envoie des rapports anonymes d'utilisation et d'erreurs d'appareil pour corriger plus vite les appareils pris en charge. Aucune adresse IP, aucun numéro de série ni donnée personnelle n'est envoyé.",
+  "set.analyticsBody": "Envoie des rapports anonymes d'utilisation et d'erreurs à PostHog : un identifiant aléatoire de navigateur stocké dans localStorage, des informations de base sur le navigateur/OS, les identifiants fournisseur/produit et la marque de l'appareil connecté, des compteurs d'utilisation des fonctions (réglages appliqués, résultats des tests matériels, diagnostics et actions de clé de profil) et des messages d'erreurs ou de plantages nettoyés. Utilisé uniquement pour voir quels appareils et fonctions sont utilisés, repérer les échecs de connexion ou de pilote et corriger les bugs plus vite. N'envoie jamais votre adresse IP, vos numéros de série, les noms personnalisés d'appareils ni aucune donnée personnelle.",
   "set.flashImmediately": "Graver immédiatement",
   "set.sections": "SECTIONS",
   "set.advancedEditors": "Éditeurs avancés",
