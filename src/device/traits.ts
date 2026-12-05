@@ -1,5 +1,10 @@
 import type { MouseStatus } from "@openmouse/protocol/drivers/mouse-types";
 
+/** Drivers can expose controls while their status still contains unverified defaults. */
+export function verifiedDeviceSettings(status: MouseStatus | null): MouseStatus | null {
+  return (status?.ui?.valuesVerified ?? status?.ui?.settingsReady !== false) ? status : null;
+}
+
 export interface DriverTraits {
   advancedSection: boolean;
   signal: boolean;
@@ -78,6 +83,9 @@ const BY_FAMILY: Readonly<Record<string, Partial<DriverTraits>>> = {
   // CompX direct-mode driver — it publishes its own debounce/sleep option
   // lists, so it takes the plain flags.
   gearhub: { advancedSection: true, sleep: true, debounce: true },
+  // Angry Miao's own Yichip driver: the same option block cards, read and
+  // written with its own layout.
+  "angry-miao": { advancedSection: true, sleep: true, debounce: true },
   // MCHOSE reads debounce and sleep from its config blob and writes both, but
   // it is not a direct-mode (CompX) driver, so it takes the plain flags.
   mchose: { advancedSection: true, sleep: true, debounce: true },
@@ -120,6 +128,9 @@ const BY_FAMILY: Readonly<Record<string, Partial<DriverTraits>>> = {
   // advancedSection already comes from ui.showAdvancedSection, but the cards
   // never render without these flags, exactly like incott above.
   "leobog-gm3": { advancedSection: true, sleep: true, debounce: true },
+  // Delux M800 Pro (XCTECH M802, 248a:5b2f) exposes write-only 0-30 ms
+  // debounce and 3-10 minute auto-sleep controls via its own option lists.
+  "delux-m800-pro": { advancedSection: true, sleep: true, debounce: true },
   // The Iris stores an 8-32 ms button response in each onboard profile and
   // publishes that list; it has no sleep timer.
   thermaltake: { advancedSection: true, debounce: true },
@@ -157,6 +168,7 @@ export function traitsFor(status: MouseStatus | null): DriverTraits {
   return {
     ...traits,
     advancedSection: traits.advancedSection || egg || ui?.showAdvancedSection === true,
+    debounce: traits.debounce || (family === "attackshark" && status.debounceMs != null),
     signal: traits.signal && ui?.hideSignalCard !== true,
     sleep: traits.sleep && ui?.hideSleepCard !== true,
     eggControls: egg,

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { batteryStateText, connectLabelText, ensureLocale, missingTranslations, t, tp } from "./index.ts";
+import { batteryStateText, connectionLink, connectionText, connectLabelText, ensureLocale, missingTranslations, t, tp } from "./index.ts";
 import { tr } from "./locales/tr.ts";
 
 test("i18n falls back to English until the locale table resolves", async () => {
@@ -23,6 +23,12 @@ test("i18n maps known connect labels and passes dynamic ones through", () => {
   assert.equal(connectLabelText("pt", "Add device"), "Adicionar dispositivo");
   assert.equal(connectLabelText("en", "Add device"), "Add device");
   assert.equal(connectLabelText("pt", "Use Add device if lost"), "Use Add device if lost");
+});
+
+test("a Bluetooth link reads as Bluetooth, a 2.4 GHz one as wireless", () => {
+  assert.equal(connectionText("en", connectionLink({ connectionType: "Wireless", connectionDetail: "Bluetooth" })), "Bluetooth");
+  assert.equal(connectionText("en", connectionLink({ connectionType: "Wireless", connectionDetail: "2.4 GHz" })), "Wireless");
+  assert.equal(connectionText("en", connectionLink({ connectionType: "Wired", connectionDetail: "USB" })), "Wired");
 });
 
 test("every locale translates every key", async () => {

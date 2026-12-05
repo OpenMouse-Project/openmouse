@@ -14,11 +14,11 @@ import {
   Usb,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
 import * as control from "../../device/controller";
 import { isNoirE1Status, isNoirKsnakeStatus, isNoirS1Status, noirBrandLabel } from "../../device/noir.ts";
 import type { ControlSnapshot, WorkspaceTab } from "../../device/types";
-import { t, tp, connectionText, type I18nKey } from "../../i18n/index";
+import { t, tp, connectionLink, connectionText, type I18nKey } from "../../i18n/index";
 import { Diagnostics, LogitechDetails } from "./Diagnostics";
 import { KeychronNapeLayers } from "./KeychronNapeLayers";
 import { Profiles } from "../profiles/Profiles";
@@ -30,7 +30,7 @@ import { KeyboardPanel } from "./cards/KeyboardPanel";
 import { FirmwareCard } from "./cards/FirmwareCard";
 import { DynamicSensitivityCard, LightforceCard, PollingCard, SensorCard, SensorScanningCard } from "./cards/PerformanceCards";
 import { LightingCard } from "./cards/LightingCard";
-import { LunaFuryButtonsCard, LunaFuryWheelCard } from "./cards/LunaFuryCards";
+import { LunaFuryBottomButtonCard, LunaFuryButtonsCard, LunaFuryReceiverLightCard, LunaFuryWheelCard } from "./cards/LunaFuryCards";
 import { MxMasterButtonsCard, MxMasterCards } from "./cards/MxMasterCards";
 import { AtkButtonCard, AtkDongleCard, AtkMacroCard, AtkProfileCard, AtkReceiverCard, AtkSensorCard } from "./cards/AtkCards";
 import {
@@ -67,6 +67,7 @@ import {
   TmrDsCard,
 } from "./cards/AdvancedCards";
 import { IncottMacroCard } from "./cards/IncottMacroCard";
+import { X11ShortcutCard } from "./cards/X11ShortcutCard";
 import { cardAvailability } from "./cards/availability";
 import { TeevolutionProfileCard } from "./cards/teevolution/ProfileCard";
 import { deviceImage } from "../../shared/device-images";
@@ -74,6 +75,8 @@ import { BatteryIcon } from "../../shared/ui";
 import { BatteryHistoryPanel, CurrentSetupPanel, DeviceHero } from "./DeviceHero";
 import { DevicesHome } from "./DevicesHome";
 import { availableKeyboardWorkspaceTabs, availableWorkspaceTab, availableWorkspaceTabs } from "./workspace-tabs";
+
+const X11MacroCard = lazy(() => import("./cards/X11MacroCard").then(({ X11MacroCard }) => ({ default: X11MacroCard })));
 
 function on(tab: WorkspaceTab, tabs: readonly WorkspaceTab[]): boolean {
   return tabs.includes(tab);
@@ -83,6 +86,7 @@ const TAB_ICON: Record<WorkspaceTab, LucideIcon> = {
   overview: Gauge,
   performance: BarChart3,
   lighting: Lightbulb,
+  gameMode: Keyboard,
   buttons: MousePointerClick,
   macro: Keyboard,
   profiles: Layers,
@@ -297,7 +301,7 @@ export function DeviceShowcaseSidebar({ snapshot }: { snapshot: ControlSnapshot 
         {t(locale, "side.connected")}
         {status.connectionType ? (
           <span className="device-showcase-status-detail">
-            {displayText(locale, " · ")}{displayText(locale, connectionText(locale, status.connectionType))}
+            {displayText(locale, " · ")}{displayText(locale, connectionText(locale, connectionLink(status)))}
           </span>
         ) : null}
         {status.batteryPercent !== null ? (
@@ -406,9 +410,13 @@ export function Workspace({
     show(has.atkButtons, ["buttons"]) ? <AtkButtonCard key="atk-buttons" snapshot={snapshot} /> : null,
     show(has.buttonMapping && !snapshot.traits.teevolution, ["buttons"])
       ? <ButtonMappingCard key="button-mapping" snapshot={snapshot} /> : null,
+    show(has.x11Macros, ["buttons"]) ? <X11ShortcutCard key="x11-shortcut" snapshot={snapshot} /> : null,
     show(has.debounce, ["buttons"]) ? <DebounceCard key="debounce" snapshot={snapshot} /> : null,
     show(has.ksnakeScroll, ["buttons"])
       ? <KsnakeScrollCard key="ksnake-scroll" snapshot={snapshot} /> : null,
+    show(has.lunafuryButtons, ["buttons"]) ? <LunaFuryButtonsCard key="lunafury-buttons" snapshot={snapshot} /> : null,
+    show(has.lunafuryWheelGuard, ["buttons"]) ? <LunaFuryWheelCard key="lunafury-wheel" snapshot={snapshot} /> : null,
+    device && show(has.lunafuryBottomButton, ["buttons"]) ? <LunaFuryBottomButtonCard key="lunafury-bottom-button" snapshot={snapshot} /> : null,
     show(status.keychronMouse?.dynamicDpi != null, ["performance"]) ? <KeychronDynamicDpiCard key="keychron-dynamic" snapshot={snapshot} /> : null,
   ].filter((node) => node !== null);
 
@@ -416,6 +424,11 @@ export function Workspace({
     show(has.ksnakeMacros, ["macro"]) ? <KsnakeMacroCard key="ksnake-macros" snapshot={snapshot} /> : null,
     show(has.wallhackMacros, ["macro"]) ? <WallhackMacroCard key="wallhack-macros" snapshot={snapshot} /> : null,
     show(has.incottMacros, ["macro"]) ? <IncottMacroCard key="incott-macros" snapshot={snapshot} /> : null,
+    show(has.x11Macros, ["macro"]) ? (
+      <Suspense key="x11-macros" fallback={<p className="field-note">{t(locale, "macro.loading")}</p>}>
+        <X11MacroCard snapshot={snapshot} />
+      </Suspense>
+    ) : null,
     show(has.xiaomiMacros, ["macro"]) ? <XiaomiMacroCard key="xiaomi-macros" snapshot={snapshot} /> : null,
     show(has.leobogMacros, ["macro"]) ? <LeobogMacroCard key="leobog-macros" snapshot={snapshot} /> : null,
     show(has.atkMacros, ["macro"]) ? <AtkMacroCard key="atk-macros" snapshot={snapshot} /> : null,
@@ -433,8 +446,7 @@ export function Workspace({
     show(has.finalmouse, ["advanced"]) ? <FinalmouseCard key="finalmouse" snapshot={snapshot} /> : null,
     show(has.finalmouseProfiles, ["advanced"]) ? <FinalmouseProfilesCard key="finalmouse-profiles" snapshot={snapshot} /> : null,
     show(has.incott, ["advanced"]) ? <IncottCard key="incott" snapshot={snapshot} /> : null,
-    show(has.lunafuryButtons, ["buttons"]) ? <LunaFuryButtonsCard key="lunafury-buttons" snapshot={snapshot} /> : null,
-    show(has.lunafuryWheelGuard, ["buttons"]) ? <LunaFuryWheelCard key="lunafury-wheel" snapshot={snapshot} /> : null,
+    device && show(has.lunafuryReceiverLight, ["advanced"]) ? <LunaFuryReceiverLightCard key="lunafury-receiver-light" snapshot={snapshot} /> : null,
     device && show(has.dongleLed, ["advanced"]) ? <DongleLedCard key="dongle-led" snapshot={snapshot} /> : null,
     show(has.atkProfile, ["profiles"]) ? <AtkProfileCard key="atk-profile" snapshot={snapshot} /> : null,
     device && show(has.atkReceiver, ["advanced"]) ? <AtkReceiverCard key="atk-receiver" snapshot={snapshot} /> : null,
@@ -445,9 +457,14 @@ export function Workspace({
   ].filter((node) => node !== null);
 
   const lightingZones = status.lightingZones?.length ? status.lightingZones : status.lighting ? [status.lighting] : [];
+  const lightingCards = !show(has.lighting, ["lighting"]) ? []
+    : status.ui?.separateLightingZones
+      ? lightingZones.map((zone, index) => (
+        <LightingCard key={`lighting-tab-${index}`} snapshot={snapshot} variant="tab" lighting={zone} zoneIndex={index} />
+      ))
+      : [<LightingCard key="lighting-tab" snapshot={snapshot} variant="tab" zones={lightingZones} />];
   const lighting = [
-    show(has.lighting, ["lighting"])
-      ? <LightingCard key="lighting-tab" snapshot={snapshot} variant="tab" zones={lightingZones} /> : null,
+    ...lightingCards,
     !powerOverview && show(has.teevolutionDpiLighting, ["lighting"])
       ? <DpiLightingCard key="dpi-indicator" snapshot={snapshot} /> : null,
   ].filter((node) => node !== null);
@@ -607,9 +624,10 @@ export function OverviewPage({
   const panel = useRef<HTMLElement>(null);
   const { preferences } = snapshot;
 
-  const tabs = snapshot.keyboard ? availableKeyboardWorkspaceTabs(snapshot.keyboard.family) : availableWorkspaceTabs(status !== null, cardAvailability(snapshot), {
-    hideLighting: isNoirKsnakeStatus(status),
-  });
+  const keyboard = snapshot.keyboard;
+  const tabs = keyboard
+    ? availableKeyboardWorkspaceTabs(keyboard.family, keyboard.workspace.vendorStatus?.logitech)
+    : availableWorkspaceTabs(status !== null, cardAvailability(snapshot), { hideLighting: isNoirKsnakeStatus(status) });
   const workspaceTab = availableWorkspaceTab(snapshot.workspaceTab, tabs);
   const workspaceSnapshot = workspaceTab === snapshot.workspaceTab
     ? snapshot

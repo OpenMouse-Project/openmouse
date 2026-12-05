@@ -19,6 +19,7 @@ export const PREVIEW_KEYS = [
   "egg-xm2we",
   "wlmouse",
   "lamzu",
+  "lunafury",
   "attack-shark",
   "kilonova",
   "crdrako",
@@ -46,6 +47,9 @@ export const PREVIEW_KEYS = [
   "logitech-legacy",
   "steelseries-gen2",
   "incott",
+  "angry-miao-infinity-100",
+  "angry-miao-infinity-97",
+  "angry-miao-infinity-100r2",
   "arbiter-polar-65-pro",
   "arbiter-polar-65",
   "glorious-gmmk2-65-iso",
@@ -79,6 +83,7 @@ export function parsePreviewMode(value: string | null): PreviewMode | null {
     case "egg-xm2we": return "egg-xm2we";
     case "wlmouse": return "wlmouse";
     case "lamzu": return "lamzu";
+    case "lunafury": return "lunafury";
     case "attack-shark": return "attack-shark";
     case "kilonova": return "kilonova";
     case "crdrako": return "crdrako";
@@ -108,6 +113,13 @@ export function parsePreviewMode(value: string | null): PreviewMode | null {
     case "logitech-legacy": return "logitech-legacy";
     case "steelseries-gen2": return "steelseries-gen2";
     case "incott": return "incott";
+    case "angry-miao-infinity":
+    case "am30":
+    case "angry-miao-infinity-100": return "angry-miao-infinity-100";
+    case "am35":
+    case "angry-miao-infinity-97": return "angry-miao-infinity-97";
+    case "am30r2":
+    case "angry-miao-infinity-100r2": return "angry-miao-infinity-100r2";
     case "arbiter-polar-65-pro": return "arbiter-polar-65-pro";
     case "arbiter-polar-65": return "arbiter-polar-65";
     case "glorious-gmmk2-65-iso": return "glorious-gmmk2-65-iso";

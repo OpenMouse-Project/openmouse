@@ -41,17 +41,17 @@ test("Logitech adapter accepts keyboard HID++ only, never mouse product IDs", ()
 test("Initial refresh exposes actual Logitech status and identity without extra read", async () => {
   const client = new LogitechKeyboardClient(device);
   const current = status();
-  let reads = 0;
-  driverOf(client).readStatus = async () => { reads += 1; return current; };
+  const reads: unknown[] = [];
+  driverOf(client).readStatus = async (options?: unknown) => { reads.push(options); return current; };
   assert.deepEqual(await client.readIdentity(), {
     brand: "Logitech", name: "PRO X 60", firmwareVersion: "1.2", serial: "ABC",
     boardId: null, capabilities: null, appVersion: null, pcbVersion: null,
   });
   assert.deepEqual(await client.readPolling(), { currentHz: 1000, supportedHz: [125, 1000] });
   assert.equal((await client.command({ kind: "refresh" })).vendorStatus, current);
-  assert.equal(reads, 1);
+  assert.deepEqual(reads, [undefined]);
   assert.equal((await client.command({ kind: "logitechRefresh" })).vendorStatus, current);
-  assert.equal(reads, 2);
+  assert.deepEqual(reads, [undefined, { refreshFeatures: true }]);
 });
 
 test("Status-gated writes use the protocol's verified methods then reread status", async () => {
@@ -86,4 +86,48 @@ test("Unadvertised RGB modes and unavailable analog state never write", async ()
   inner.setRgbEffect = async () => { throw new Error("Unexpected RGB write"); };
   await assert.rejects(client.command({ kind: "logitechRapidTrigger", enabled: true }), /not available/);
   await assert.rejects(client.command({ kind: "logitechRgbEffect", mode: "Cycling" }), /not advertised/);
+});
+
+test("Lighting writes target the advertised cluster, addressable keys and firmware timers", async () => {
+  const client = new LogitechKeyboardClient(device);
+  const current = status();
+  const lighting = current.logitech?.lighting;
+  assert.ok(lighting);
+  const calls: unknown[][] = [];
+  const inner = driverOf(client);
+  inner.readStatus = async () => current;
+  for (const method of ["setRgbEffect", "setRgbTimers", "setZoneColors"]) {
+    inner[method] = async (...args: unknown[]) => { calls.push([method, ...args]); };
+  }
+  const effect = { kind: "logitechRgbEffect", mode: "Wave", cluster: 0, target: "idle", periodMs: 3120 } as const;
+  const timers = { dimAfterSeconds: 30, offAfterDimSeconds: null };
+  await assert.rejects(client.command(effect), /did not report inactivity settings/);
+  await assert.rejects(client.command({ kind: "logitechRgbTimers", timers }), /did not report inactivity settings/);
+  lighting.timers = { dimAfterSeconds: 60, offAfterDimSeconds: 300 };
+  await assert.rejects(client.command({ ...effect, cluster: 1 }), /not advertised/);
+  await client.command(effect);
+  const colors = [{ zone: 2, red: 5, green: 10, blue: 20 }];
+  await client.command({ kind: "logitechZoneColors", colors });
+  await client.command({ kind: "logitechRgbTimers", timers });
+  assert.deepEqual(calls, [
+    ["setRgbEffect", "Wave", undefined, 3120, { cluster: 0, target: "idle" }],
+    ["setZoneColors", colors],
+    ["setRgbTimers", timers],
+  ]);
+});
+
+test("Logitech startup settings require readable device colors and preserve both values", async () => {
+  const client = new LogitechKeyboardClient(device);
+  const current = status();
+  const lighting = current.logitech?.lighting;
+  assert.ok(lighting);
+  const inner = driverOf(client);
+  inner.readStatus = async () => current;
+  const settings = { enabled: true, primary: { red: 0, green: 255, blue: 255 }, secondary: { red: 128, green: 0, blue: 255 } };
+  const writes: unknown[] = [];
+  inner.setStartupLighting = async (value: unknown) => { writes.push(value); };
+  await assert.rejects(client.command({ kind: "logitechStartupLighting", settings }), /did not report two-color/);
+  lighting.startup = settings;
+  await client.command({ kind: "logitechStartupLighting", settings });
+  assert.deepEqual(writes, [settings]);
 });
