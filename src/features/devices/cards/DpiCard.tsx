@@ -8,7 +8,7 @@ import {
 import * as control from "../../../device/controller";
 import type { ControlSnapshot, LiftOffLevel } from "../../../device/types";
 import { isNoirE1Status, isNoirKsnakeStatus, isNoirS1Status, NOIR_DPI_STAGE_COLORS } from "../../../device/noir.ts";
-import { closestDpiOption, dpiOptionsForStage, dpiPresetValues, dpiStageEditor } from "../../../device/dpi-presets";
+import { closestDpiOption, dpiOptionsForStage, dpiPresetValues, dpiStageEditor, storedDpiStages } from "../../../device/dpi-presets";
 import { t, tp } from "../../../i18n/index";
 import { LiftOffDistance, hasLiftOff } from "./PerformanceCards";
 
@@ -42,6 +42,7 @@ function DpiStageEditor({
   editorView?: "stage" | "single";
 }): ReactNode {
   const status = snapshot.status;
+  const stored = storedDpiStages(status);
   const locale = snapshot.preferences.locale;
   const options = dpiOptionsForStage(snapshot.dpiOptions, status);
 
@@ -63,9 +64,10 @@ function DpiStageEditor({
   const stageAxesEditable = mode === "stage"
     && snapshot.capabilities?.dpiStageAxesWritable === true
     && Array.isArray(status?.dpiStagesY);
+  const stageAxesLinkable = stageAxesEditable && status?.ui?.family === "mchose";
   const slotAxesEditable = mode === "logitech" && status?.supportsSeparateDpiAxes === true;
   const hostAxesEditable = mode === "generic" && snapshot.traits.logitech && status?.supportsSeparateDpiAxes === true;
-  const axesLinkable = slotAxesEditable || hostAxesEditable;
+  const axesLinkable = stageAxesLinkable || slotAxesEditable || hostAxesEditable;
   const showAxes = stageAxesEditable || slotAxesEditable || hostAxesEditable;
   const genericRows = hostAxesEditable ? MAX_HOST_ROWS : MAX_EDITOR_ROWS;
   const stageColors = mode === "stage"
@@ -102,8 +104,14 @@ function DpiStageEditor({
         value: String(value),
         valueY: String(stagesY?.[index] ?? value),
         lod: DEFAULT_LOD,
+        linked: (stagesY?.[index] ?? value) === value,
       }));
-      while (rows.length < rowCap) rows.push({ enabled: false, value: String(last), valueY: String(last), lod: DEFAULT_LOD });
+      while (rows.length < rowCap) {
+        const index = rows.length;
+        const x = stored.x?.[index] ?? last;
+        const y = stored.y?.[index] ?? x;
+        rows.push({ enabled: false, value: String(x), valueY: String(y), lod: DEFAULT_LOD, linked: x === y });
+      }
       return rows;
     }
     const savedSlots = hostAxesEditable ? control.loadHostDpiSlots() : null;
@@ -289,16 +297,22 @@ function DpiStageEditor({
       enabled.forEach((row, position) => {
         const value = parseRow(row.value);
         const valueY = parseRow(row.valueY);
+        const storedX = current[position] ?? stored.x?.[position];
+        const storedY = currentY[position] ?? stored.y?.[position];
         if (stageAxesEditable) {
+          if (stageAxesLinkable && row.linked !== false) {
+            if (value !== null && (storedX !== value || storedY !== value)) control.applyDpiStageAxes(position, { x: value, y: value });
+            return;
+          }
           // Send only the axes the user actually moved, so the untouched one
           // stays whatever the mouse holds.
           const edit: { x?: number; y?: number } = {};
-          if (value !== null && current[position] !== value) edit.x = value;
-          if (valueY !== null && currentY[position] !== valueY) edit.y = valueY;
+          if (value !== null && storedX !== value) edit.x = value;
+          if (valueY !== null && storedY !== valueY) edit.y = valueY;
           if (edit.x !== undefined || edit.y !== undefined) control.applyDpiStageAxes(position, edit);
           return;
         }
-        if (value === null || current[position] === value) return;
+        if (value === null || storedX === value) return;
         control.applyDpiStageValue(position, value);
       });
       return;
