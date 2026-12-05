@@ -11,7 +11,8 @@
     "size": "node build/check-bundle-size.ts",
     "sync:devices": "node scripts/sync-supported-devices.mjs",
     "check": "npm run build && npm run size && npm test",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "postinstall": "patch-package"
   },
   "dependencies": {
     "@openmouse/keyboard-protocol": "1.10.0",
@@ -21,6 +22,7 @@
     "preact": "^10.29.8"
   },
   "devDependencies": {
+    "patch-package": "^8.0.1",
     "picomatch": "file:vendor/picomatch-safe",
     "typescript": "^5.8.3",
     "vite": "^6.3.5"
