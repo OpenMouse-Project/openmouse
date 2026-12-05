@@ -71,6 +71,9 @@
 .om-setup-figure .om-fig { font-size: var(--fs-figure); line-height: 32px; }
 .om-setup-figure .om-fig .om-unit { line-height: 1; }
 .om-setup-figure .om-fig .battery-icon { display: inline-block; width: 26px; height: 13px; margin-inline-end: 8px; vertical-align: 0.1em; }
+.om-setup-spare { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin-top: 2px; color: var(--text-3); font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
+.om-setup-spare b { color: var(--text-2); font-weight: 600; }
+.om-setup-spare .battery-icon { width: 16px; height: 8px; }
 .om-setup-stages {
   display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
   padding: 14px var(--panel-pad) var(--panel-pad);

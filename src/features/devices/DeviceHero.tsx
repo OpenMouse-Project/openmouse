@@ -144,7 +144,8 @@ export function CurrentSetupPanel({ snapshot }: { snapshot: ControlSnapshot }): 
   const stages = Array.isArray(status.dpiStages) ? status.dpiStages.filter((value) => value > 0) : [];
   const activeStage = typeof status.activeDpiStage === "number" ? status.activeDpiStage : -1;
   const maxRate = status.supportedPollingRates?.length ? Math.max(...status.supportedPollingRates) : null;
-  const figures: Array<{ key: string; label: string; value: string; unit?: string; sub?: string; icon?: ReactNode }> = [];
+  const spare = status.spareBattery ?? null;
+  const figures: Array<{ key: string; label: string; value: string; unit?: string; sub?: string; icon?: ReactNode; extra?: ReactNode }> = [];
   if (status.dpi > 0) {
     figures.push({
       key: "dpi",
@@ -164,24 +165,34 @@ export function CurrentSetupPanel({ snapshot }: { snapshot: ControlSnapshot }): 
     });
   }
   if (status.batteryPercent !== null) {
+    // A spare battery joins the mouse's figure as a secondary line, so the mouse stays first.
     figures.push({
       key: "battery",
       label: t(locale, "ov.batteryLabel"),
       value: String(status.batteryPercent),
       unit: "%",
       sub: displayText(locale, status.batteryState),
+      icon: spare ? <BatteryIcon percent={status.batteryPercent} state={status.batteryState} /> : undefined,
+      extra: spare ? (
+        <span className="om-setup-spare">
+          <BatteryIcon percent={spare.percent} state={spare.state} />
+          <span>{t(locale, "side.spare")}</span>
+          <b>{spare.percent}%</b>
+          <span>{batteryStateText(locale, spare.state)}</span>
+        </span>
+      ) : undefined,
     });
   } else if (status.ui?.forceShowBattery === true) {
     figures.push({ key: "battery", label: t(locale, "ov.batteryLabel"), value: "–" });
   }
-  if (status.spareBattery) {
+  if (spare && status.batteryPercent === null) {
     figures.push({
       key: "spare-battery",
       label: t(locale, "ov.spareBattery"),
-      value: String(status.spareBattery.percent),
+      value: String(spare.percent),
       unit: "%",
-      sub: batteryStateText(locale, status.spareBattery.state),
-      icon: <BatteryIcon percent={status.spareBattery.percent} state={status.spareBattery.state} />,
+      sub: batteryStateText(locale, spare.state),
+      icon: <BatteryIcon percent={spare.percent} state={spare.state} />,
     });
   }
   if (status.activeProfile != null) {
@@ -200,6 +211,7 @@ export function CurrentSetupPanel({ snapshot }: { snapshot: ControlSnapshot }): 
             <span className="om-label">{figure.label}</span>
             <span className="om-fig">{figure.icon}{figure.value}{figure.unit ? <span className="om-unit">{figure.unit}</span> : null}</span>
             {figure.sub ? <span className="om-meta">{figure.sub}</span> : null}
+            {figure.extra}
           </div>
         ))}
       </div>

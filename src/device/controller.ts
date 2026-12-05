@@ -1796,7 +1796,7 @@ function stageChange(change: PendingChange, { force = false } = {}): void {
       emit();
       return;
     }
-    setReadStatus(st("ctl.stagedFlash", { label: change.label }));
+    setReadStatus(st(latestDeviceStatus?.ui?.receiverOnly ? "ctl.stagedFlashReceiver" : "ctl.stagedFlash", { label: change.label }));
   });
 }
 
@@ -3028,9 +3028,10 @@ async function flashStagedChanges(canWrite?: () => boolean): Promise<FlashResult
     }
   }
   pendingStatusText = null;
+  const receiverOnly = latestDeviceStatus?.ui?.receiverOnly === true;
   const flashed = written === 1
-    ? st("ctl.flashedOne")
-    : st("ctl.flashedMany", { n: written });
+    ? st(receiverOnly ? "ctl.flashedOneReceiver" : "ctl.flashedOne")
+    : st(receiverOnly ? "ctl.flashedManyReceiver" : "ctl.flashedMany", { n: written });
   setReadStatus(flashed);
   pushToast("success", flashed);
   track("pending_changes_applied", { change_count: written });
@@ -3495,8 +3496,13 @@ function applyStatusInner(deviceStatus: MouseStatus, statusKey?: string): void {
   // paths (activation, connect/disconnect), not on every status poll.
   // Refreshing it here would re-enumerate HID and rebuild entries on every
   // status poll, racing the content above which just rendered from this status.
+  // Only the open entry's name follows the status, e.g. a receiver whose mouse comes back.
   if (activeDevice) {
     recordDeviceStatus(activeDevice, deviceStatus);
+    const listed = sidebarDevices.find((entry) => entry.selected && entry.kind !== "keyboard");
+    if (listed && listed.name !== deviceStatus.name) {
+      sidebarDevices = sidebarDevices.map((entry) => (entry === listed ? { ...entry, name: deviceStatus.name } : entry));
+    }
   }
   deviceStatusText = st("ctl.connected");
 
