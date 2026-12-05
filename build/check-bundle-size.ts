@@ -102,12 +102,14 @@ export const BUDGET_BYTES: Record<string, number> = {
   // cards (#1153) add 105 bytes of CSS (189,953 -> 190,058).
   // 2026-12-06: the ROG Harpe Ace Mini remap page, surface calibration and
   // profile panels add 20,603 bytes of CSS (190,870 -> 211,473), measured
-  // against upstream main on the same protocol 0.69.0. 212 kB.
-  ".css": 212_000,
+  // against upstream main on the same protocol 0.69.0. The Razer Hypershift
+  // layer in main's #1805 does not touch CSS, so the delta is unchanged. 214 kB
+  // leaves the same kind of margin upstream keeps on its own 192 kB.
+  ".css": 214_000,
   // 2026-12-03: shared LIGHTSPEED (#1651) plus the G915 X TKL editor (#1724)
   // measured 4,805,489 bytes of JS together; main 1,726,831 bytes.
-  // 2026-12-06: the ROG Harpe Ace Mini brings the .js total to 5,153,299, still
-  // inside 5.2 MB; the device delta over upstream main is 151,083 bytes.
+  // 2026-12-06: the ROG Harpe Ace Mini brings the .js total to 5,159,614, still
+  // inside 5.2 MB; the device delta over upstream main (5,005,580) is 154,034.
   ".js": 5_200_000,
 };
 
@@ -129,9 +131,10 @@ export const BUDGET_BYTES: Record<string, number> = {
 // 1,700,309 bytes with protocol 0.64.0 and keyboard-protocol 1.9.0. 1.75 MB
 // also covers the G915 X TKL editor wiring (#1724): 1,710,641 bytes.
 // 2026-12-06: the ROG Harpe Ace Mini cards and their strings load with the
-// main chunk: 1,852,882 bytes, of which 64,940 is the device (upstream main
-// measures 1,787,942 on the same tree and protocol). 1.855 MB.
-export const MAIN_CHUNK_BUDGET_BYTES = 1_855_000;
+// main chunk: 1,854,987 bytes, of which 65,931 is the device (upstream main
+// 85c89c4 measures 1,789,056 on the same tree and protocol). 1.87 MB keeps a
+// margin for the next upstream merge instead of riding 13 bytes from the edge.
+export const MAIN_CHUNK_BUDGET_BYTES = 1_870_000;
 
 export const ASSETS = join("dist", "assets");
 

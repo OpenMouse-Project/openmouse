@@ -45,6 +45,15 @@ test("Razer Orochi V2 resolves by name", () => {
   assert.equal(deviceImage(dev(0x1532, 0x0094), "Razer Orochi V2"), CDN + "razer-orochi-v2.png");
 });
 
+test("Scyrox V6, V8 and V8S resolve by the name read from the mouse", () => {
+  // The V6 and V8 share the 8K dongle's ids; only the reported name differs.
+  assert.equal(deviceImage(dev(0x3554, 0xf5f7), "Scyrox V6"), "/devices/scyrox-v6.png");
+  assert.equal(deviceImage(dev(0x3554, 0xf5f7), "Scyrox V8"), "/devices/scyrox-v8.png");
+  assert.equal(deviceImage(dev(0x3554, 0xf515), "Scyrox V8S"), "/devices/scyrox-v8s.png");
+  // Before the handshake names the mouse, the receiver keeps the placeholder.
+  assert.equal(deviceImage(dev(0x3554, 0xf5f7), "SCYROX 8K Dongle"), CDN + "unknown-device.png");
+});
+
 test("Corsair NIGHTSWORD RGB falls back to the placeholder until art exists", () => {
   assert.equal(deviceImage(dev(0x1b1c, 0x1b5c), "Corsair NIGHTSWORD RGB"), CDN + "unknown-device.png");
   assert.equal(deviceImage(null, "CORSAIR NIGHTSWORD RGB Gaming Mouse"), CDN + "unknown-device.png");
