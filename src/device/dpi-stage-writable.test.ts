@@ -70,7 +70,7 @@ test("enabling a DPI stage previews its stored X/Y values", () => {
   const status = {
     name: "L7 Ultra", dpi: 4000, dpiY: 4000, dpiStages: [4000], dpiStagesY: [4000],
     dpiStoredStages: [4000, 40000, 2000, 3200, 6400, 42000],
-    dpiStoredStagesY: [4000, 40000, 2000, 3200, 6400, 42000],
+    dpiStoredStagesY: [4000, 24000, 2000, 3200, 6400, 42000],
     activeDpiStage: 0, pollingRateHz: 4000,
     ui: { dpiStageEditor: { maxStages: 6, countEditable: true } },
   };
@@ -78,7 +78,7 @@ test("enabling a DPI stage previews its stored X/Y values", () => {
   control.applyDpiStageCount(2);
   const preview = pending.withPendingChanges(status as any);
   assert.deepEqual(Array.from(preview.dpiStages ?? []), [4000, 40000]);
-  assert.deepEqual(Array.from(preview.dpiStagesY ?? []), [4000, 40000]);
+  assert.deepEqual(Array.from(preview.dpiStagesY ?? []), [4000, 24000]);
 });
 
 test("axis editing is exposed only when the device reports that capability", () => {
