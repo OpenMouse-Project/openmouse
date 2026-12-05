@@ -68,7 +68,7 @@ import {
 } from "./cards/AdvancedCards";
 import {
   asusLightingExtras,
-  firmwareBaselineFor,
+  firmwareManifestEntries,
   hasAsusPageDefaults,
   ProfileOperationsSection,
   PowerSettingsCard,
@@ -345,7 +345,7 @@ function OverviewContent({ snapshot }: {
       <div className={`om-overview-grid${status.batteryPercent === null ? " is-single" : ""}`}>
         <BatteryHistoryPanel snapshot={snapshot} />
         <section id="firmware-update-settings" className="device-data" aria-label={displayText(__uiLocale, "Firmware update")}>
-          <FirmwareCard snapshot={snapshot} baseline={firmwareBaselineFor(snapshot)} />
+          <FirmwareCard snapshot={snapshot} manifestEntries={firmwareManifestEntries(snapshot)} />
         </section>
       </div>
       {powerOverview && (has.teevolutionDpiLighting || has.sleep) ? (

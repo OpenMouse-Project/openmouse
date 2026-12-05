@@ -40,6 +40,7 @@ import {
   HARPE_ACE_MINI_SLEEP_MINUTES,
   isHarpeAceMini,
 } from "../../../device/asus-model";
+import type { FirmwareManifestEntry } from "../../../device/firmware-updates";
 
 /**
  * What Gear Link's onboard profile actually carries: the settings that live in
@@ -635,11 +636,12 @@ export function resetAsusPowerPage(snapshot: ControlSnapshot): void {
 }
 
 /**
- * The firmware baseline this fork knows for the Harpe Ace Mini; ASUS publishes
- * no manifest entry, so the shared card would otherwise report "unknown".
+ * The firmware entries this fork knows for the Harpe Ace Mini; ASUS publishes
+ * no depot for the generated manifest, so the shared card would otherwise
+ * report "unknown".
  */
-export function firmwareBaselineFor(snapshot: ControlSnapshot): typeof HARPE_ACE_MINI_FIRMWARE | null {
-  return isHarpeAceMini(snapshot) ? HARPE_ACE_MINI_FIRMWARE : null;
+export function firmwareManifestEntries(snapshot: ControlSnapshot): readonly FirmwareManifestEntry[] {
+  return isHarpeAceMini(snapshot) ? [HARPE_ACE_MINI_FIRMWARE] : [];
 }
 
 /**

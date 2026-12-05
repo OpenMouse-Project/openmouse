@@ -1,15 +1,14 @@
 import { displayText } from "../../../i18n/index";
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  compareVersions,
   describeFirmware,
   dismissDfuVersion,
   dismissKeyFor,
-  extractVersionToken,
   isDfuDismissed,
   loadFirmwareManifest,
   type DfuInfo,
   type FirmwareManifest,
+  type FirmwareManifestEntry,
   type FirmwareRow,
 } from "../../../device/firmware-updates";
 import type { ControlSnapshot } from "../../../device/types";
@@ -29,11 +28,11 @@ function formatDate(locale: string, iso: string | null): string {
 
 export function FirmwareCard({
   snapshot,
-  baseline = null,
+  manifestEntries = [],
 }: {
   snapshot: ControlSnapshot;
-  /** Firmware this fork knows better than the upstream manifest; off by default. */
-  baseline?: { latestVersion: string; updateUrl: string; releaseNotes: string } | null;
+  /** Extra entries for vendors the generated manifest has no depot for. */
+  manifestEntries?: readonly FirmwareManifestEntry[];
 }): ReactNode {
   const status = snapshot.status;
   const locale = snapshot.preferences.locale;
@@ -92,35 +91,24 @@ export function FirmwareCard({
 
   // Re-read dismissals after a Later click (same render pass otherwise).
   void dismissTick;
-  const rows: FirmwareRow[] = manifest
-    ? describeFirmware(ref, manifest)
+  // Entries the caller knows better than the downloaded manifest: vendors with
+  // no depot to generate from. They match through the same name/model rules and
+  // stay available when the fetch fails, which is when the card has nothing else.
+  const mergedManifest: FirmwareManifest | null = manifestEntries.length > 0
+    ? {
+      manifestVersion: manifest?.manifestVersion ?? 0,
+      updatedAt: manifest?.updatedAt ?? "",
+      source: manifest?.source ?? "local",
+      devices: [...manifestEntries, ...(manifest?.devices ?? [])],
+    }
+    : manifest;
+  const rows: FirmwareRow[] = mergedManifest
+    ? describeFirmware(ref, mergedManifest)
     : [{ device: "mouse", info: null, parts: ref.firmware.map((element) => ({ element, name: null, version: null })) }];
   const rowKey = (row: FirmwareRow): string => (row.device === "mouse" ? deviceKey : `${deviceKey}:${row.device}`);
-  // A caller-supplied baseline wins over the manifest for the mouse row: some
-  // vendors publish no manifest entry, so the known-latest version keeps the
-  // card honest and links to the official updater.
-  const localMouse = baseline
-    ? (status.firmware ?? []).find((entry) => entry.toLowerCase().startsWith("mouse "))
-    : undefined;
-  const localVersion = localMouse ? extractVersionToken(localMouse) : null;
-  const localDfu: DfuInfo | null = baseline && localVersion
-    ? {
-      currentVersion: localVersion,
-      latestVersion: baseline.latestVersion,
-      dfuAvailable: compareVersions(localVersion, baseline.latestVersion) < 0,
-      dfuRequired: false,
-      downloadUrl: baseline.updateUrl,
-      releaseNotes: baseline.releaseNotes,
-      entityName: "Mouse",
-    }
-    : null;
-  const visible = rows.map((row) => {
-    if (row.info === null) return null;
-    // A baseline that is already current has no update to postpone, so a stale
-    // Later must not hide the row: it is the only link to the official updater.
-    if (row.device === "mouse" && localDfu !== null && !localDfu.dfuAvailable) return localDfu;
-    return isDfuDismissed(rowKey(row), row.info.latestVersion) ? null : row.info;
-  });
+  const visible = rows.map((row) => (
+    row.info !== null && !isDfuDismissed(rowKey(row), row.info.latestVersion) ? row.info : null
+  ));
 
   const receiver = snapshot.receiverFirmware;
   // Both MCU readouts are bootloader identifiers (proven static across a
@@ -133,13 +121,11 @@ export function FirmwareCard({
 
   const available = visible.filter((info) => info?.dfuAvailable);
   const download = available.find((info) => info?.downloadUrl) ?? null;
-  // The local ASUS baseline also offers the official page when already current.
-  const officialUrl = localDfu?.downloadUrl ?? null;
-  const linkUrl = download?.downloadUrl ?? officialUrl;
-  const hasFirmwareData = manifest !== null || localDfu !== null;
+  const linkUrl = download?.downloadUrl ?? null;
+  const hasFirmwareData = mergedManifest !== null;
 
   let pill: string;
-  if (checking && !manifest && !localDfu) {
+  if (checking && mergedManifest === null) {
     pill = t(locale, "fw.checking");
   } else if (available.length > 0) {
     pill = t(locale, "fw.available");

@@ -1,3 +1,4 @@
+import type { FirmwareManifestEntry } from "./firmware-updates";
 import type { ControlSnapshot } from "./types";
 
 /**
@@ -29,12 +30,20 @@ export const HARPE_ACE_MINI_LOW_BATTERY = 20;
  * version from `12 00` but cannot flash; the card links to ASUS support so the
  * user updates in Armoury Crate / Gear Link. Bump this when ASUS ships a newer
  * mouse firmware.
+ *
+ * Shaped as a manifest entry so the shared firmware card reads it through the
+ * same matcher as every generated entry instead of a fork-only code path.
  */
-export const HARPE_ACE_MINI_FIRMWARE = {
+export const HARPE_ACE_MINI_FIRMWARE: FirmwareManifestEntry = {
+  id: "asus-rog-harpe-ace-mini-mouse",
+  brand: "ASUS",
+  nameMatch: ["ROG Harpe Ace Mini"],
+  firmwareName: "Mouse",
   latestVersion: "1.00.15",
-  updateUrl: "https://www.asus.com/wa/supportonly/rog%20harpe%20ace%20mini/helpdesk_download/",
+  required: false,
+  downloadUrl: "https://www.asus.com/wa/supportonly/rog%20harpe%20ace%20mini/helpdesk_download/",
   releaseNotes: "1.00.15 confirmed latest in the Gear Link web driver on 2026-12-02. Update in Armoury Crate or Gear Link; OpenMouse cannot flash firmware.",
-} as const;
+};
 
 export function isHarpeAceMini(snapshot: ControlSnapshot): boolean {
   const key = (snapshot.activeDeviceRecordKey ?? snapshot.activeDeviceKey ?? "").toLowerCase();
