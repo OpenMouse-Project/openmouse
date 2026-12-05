@@ -69,6 +69,7 @@ import {
 import {
   asusLightingExtras,
   firmwareBaselineFor,
+  hasAsusPageDefaults,
   ProfileOperationsSection,
   PowerSettingsCard,
   resetAsusPerformancePage,
@@ -396,7 +397,7 @@ export function Workspace({
       ? <DpiCard
         key="dpi"
         snapshot={snapshot}
-        pageReset={has.asusButtons ? () => resetAsusPerformancePage(snapshot) : undefined}
+        pageReset={hasAsusPageDefaults(snapshot) ? () => resetAsusPerformancePage(snapshot) : undefined}
       /> : null,
     show(has.polling, ["performance"]) ? <PollingCard key="polling" snapshot={snapshot} /> : null,
     show(status.angleTuning != null && status.ui?.angleTuningOnPerformance === true, ["performance"])
@@ -464,7 +465,7 @@ export function Workspace({
       ? <PowerSettingsCard
         key="power"
         snapshot={snapshot}
-        pageReset={has.asusButtons ? () => resetAsusPowerPage(snapshot) : undefined}
+        pageReset={hasAsusPageDefaults(snapshot) ? () => resetAsusPowerPage(snapshot) : undefined}
       /> : null,
     device && show(status.ui?.surfaceCalibration === true, ["advanced"])
       ? <SurfaceCalibrationCard key="surface-calibration" snapshot={snapshot} /> : null,
@@ -479,7 +480,7 @@ export function Workspace({
     show(has.atkF1Dongle, ["advanced"]) ? <AtkDongleCard key="atk-dongle" snapshot={snapshot} /> : null,
     show(has.onboardProfiles && !snapshot.traits.teevolution, ["profiles"])
       ? <OnboardProfileCard key="onboard-profile" snapshot={snapshot}>
-        {has.asusButtons && <ProfileOperationsSection snapshot={snapshot} />}
+        {snapshot.asus?.profileOperations && <ProfileOperationsSection snapshot={snapshot} />}
       </OnboardProfileCard> : null,
     show(has.pulsarPro, ["profiles"]) ? <PulsarProCard key="pulsarpro" snapshot={snapshot} /> : null,
   ].filter((node) => node !== null);

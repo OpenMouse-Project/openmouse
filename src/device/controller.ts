@@ -724,7 +724,10 @@ function buildSnapshot(): ControlSnapshot {
     // claim a remap page or a profile action the driver cannot serve.
     asus: asusWorkspaceView(deviceStatus, {
       buttonWrites: asusButtonClient(active) !== null,
-      profileOperations: asusProfileOpsClient(active) !== null,
+      // Every ASUS model shares the per-profile writes through one client class,
+      // so the client check alone is not enough: the panel also needs the model
+      // to accept "reset every profile" (`50 04` + `51 36`).
+      profileOperations: asusProfileOpsClient(active) !== null && deviceStatus?.asusFactoryReset === true,
     }),
     // Capability traits come from the real device status: previews mirror
     // staged values onto a copy, which must never gate card visibility.

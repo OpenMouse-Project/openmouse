@@ -1254,6 +1254,7 @@ const ASUS_HARPE_ACE_MINI: MouseStatus = {
     ],
     multimediaActions: ["volumeUp", "volumeDown", "mute", "playPause", "previous", "next", "stop"],
   },
+  asusFactoryReset: true,
 };
 
 /**

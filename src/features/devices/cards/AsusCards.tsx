@@ -641,3 +641,12 @@ export function resetAsusPowerPage(snapshot: ControlSnapshot): void {
 export function firmwareBaselineFor(snapshot: ControlSnapshot): typeof HARPE_ACE_MINI_FIRMWARE | null {
   return isHarpeAceMini(snapshot) ? HARPE_ACE_MINI_FIRMWARE : null;
 }
+
+/**
+ * Whether this fork holds the factory values the performance and power resets
+ * write back. They were captured from one model, so the buttons stay off for
+ * any ASUS mouse whose defaults we have not read.
+ */
+export function hasAsusPageDefaults(snapshot: ControlSnapshot): boolean {
+  return isHarpeAceMini(snapshot);
+}
