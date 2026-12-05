@@ -877,3 +877,30 @@ test("Rival 650 shows the button editor only outside game profile drafts", () =>
   assert.equal(cardAvailability(snapshot({ status })).buttonMapping, true);
   assert.equal(cardAvailability(snapshot({ status, gameProfileDraft: true })).buttonMapping, false);
 });
+
+test("a receiver whose mouse is away keeps only the receiver's own cards", () => {
+  const receiverLight = {
+    zone: "Receiver", modes: ["Off", "Static"], mode: "Static", color: "#ffffff", color2: null,
+    colorModes: ["Static"], dualColorModes: [], reactiveModes: [], speeds: [], speed: null,
+  } as const;
+  const has = cardAvailability(snapshot({
+    settingsPending: true,
+    status: {
+      brand: "Angry Miao",
+      name: "Angry Miao Receiver",
+      ui: { family: "angry-miao", settingsReady: false, receiverOnly: true, separateLightingZones: true },
+      dpi: 0,
+      pollingRateHz: 0,
+      batteryPercent: null,
+      lightingZones: [receiverLight],
+      buttonMappings: { Left: "Left Click" },
+      buttonOptions: ["Left Click"],
+      profileCount: 2,
+      activeProfile: 1,
+    },
+  }));
+  assert.equal(has.lighting, true);
+  for (const card of ["dpi", "polling", "sleep", "debounce", "processing", "buttonMapping", "onboardProfiles"] as const) {
+    assert.equal(has[card], false, card);
+  }
+});

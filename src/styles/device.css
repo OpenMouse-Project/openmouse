@@ -14,6 +14,7 @@
 .om-device-status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; color: var(--text-2); font-size: var(--fs-connection); }
 .om-device-fact { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .om-device-fact > svg { width: 15px; height: 15px; color: var(--text-3); }
+.om-device-fact.is-note { white-space: normal; }
 .om-device-art { position: relative; width: var(--rail-art-stacked); aspect-ratio: 1 / 1; margin-top: 12px; }
 .om-device-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .om-device-artreq { justify-self: start; }

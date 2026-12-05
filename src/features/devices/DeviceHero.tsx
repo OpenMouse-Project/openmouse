@@ -1,5 +1,5 @@
 import { connectionText, displayText, t, tp, type I18nKey } from "../../i18n/index";
-import { ChevronRight, ImageUp } from "lucide-react";
+import { ChevronRight, ImageUp, Lock, Unplug } from "lucide-react";
 import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import * as control from "../../device/controller";
 import { cachedBatterySamples, type BatterySample } from "./battery-history";
@@ -38,6 +38,8 @@ export function DeviceHero({
     status.name,
   )));
   const artworkHref = `${ARTWORK_DISCUSSION_URL}${name ? `&title=${encodeURIComponent(`Artwork request: ${name}`)}` : ""}`;
+  const receiverOnly = status?.ui?.receiverOnly === true;
+  const readOnly = !receiverOnly && snapshot.settingsPending && status?.ui?.valuesVerified === true;
 
   const onTabKey = (event: KeyboardEvent<HTMLButtonElement>, current: WorkspaceTab): void => {
     const index = tabs.indexOf(current);
@@ -71,6 +73,12 @@ export function DeviceHero({
             <span className="om-device-fact" title={status.connectionDetail ? displayText(locale, status.connectionDetail) : undefined}>
               <ConnectionIcon type={status.connectionType} />
               {connectionText(locale, status.connectionType)}
+            </span>
+          ) : null}
+          {receiverOnly || readOnly ? (
+            <span className="om-device-fact is-note">
+              {receiverOnly ? <Unplug strokeWidth={1.9} aria-hidden="true" /> : <Lock strokeWidth={1.9} aria-hidden="true" />}
+              {t(locale, receiverOnly ? "dev.receiverOnly" : "dev.readOnly")}
             </span>
           ) : null}
         </p>

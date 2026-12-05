@@ -29,7 +29,8 @@ export function LightingCard({
   const lighting = zones?.[activeZoneIndex] ?? suppliedLighting ?? snapshot.status?.lighting;
   if (!lighting) return null;
   const prefix = `${variant === "advanced" ? "lighting" : "lighting-tab"}-${activeZoneIndex}`;
-  const disabled = snapshot.settingsPending;
+  // Disabled in Read-Only mode; the Receiver light stays usable when Receiver cannot detect mouse.
+  const disabled = snapshot.settingsPending && snapshot.status?.ui?.receiverOnly !== true;
   const mode = lighting.mode;
   const usesColor = mode !== null && lighting.colorModes.includes(mode);
   const usesColor2 = mode !== null && lighting.dualColorModes.includes(mode);
