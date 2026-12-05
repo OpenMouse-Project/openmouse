@@ -73,9 +73,6 @@ function computeDeviceImageFilename(displayName: string): string {
   // R2 shares PID 0x402D with the Lingbao M5 Pro, so it can only be told apart
   // by the name the gearhub driver reads back from the device id.
   if (/\battack\s*shark\s*r2\b/i.test(displayName)) return "attackshark-r2.png";
-  // Same shared GearHub-V5 PIDs; the gearhub driver names it from device id 2222.
-  // "AM" is Angry Miao's own short form, as in the Bridge label "AM Infinity 8K Mouse".
-  if (/\b(?:angry\s*miao|am)\s*infinity\b/i.test(displayName)) return "angry-miao-infinity.png";
   if (/\bdelux\b.*\bm800/i.test(displayName) || /\bm800\s*(mini|pro)?\b/i.test(displayName)) {
     return "delux-m800-mini.png";
   }
