@@ -1,0 +1,300 @@
+diff --git a/node_modules/@openmouse/protocol/dist/drivers/hitscan/hid.d.ts b/node_modules/@openmouse/protocol/dist/drivers/hitscan/hid.d.ts
+index c7eeb78..4529651 100644
+--- a/node_modules/@openmouse/protocol/dist/drivers/hitscan/hid.d.ts
++++ b/node_modules/@openmouse/protocol/dist/drivers/hitscan/hid.d.ts
+@@ -13,8 +13,11 @@ type LiftOffDistance = NonNullable<MouseStatus["liftOffDistance"]>;
+  *
+  * Settings are checksummed records in a flash image, so every setter writes
+  * one record and reads it back. Only settings whose meaning was traced to a
+- * named UI handler in Hitscan Utility 1.0.2 are exposed; sleep, sensor mode
+- * and the LED fields stay raw. Nothing here has run on hardware yet.
++ * named UI handler in Hitscan Utility 1.0.2 are exposed; sensor mode and the
++ * LED fields stay raw. Record layouts, button order, sleep units and battery
++ * bytes are checked against Hyperlight captures, and the client has run on a
++ * Hyperlight wired and through its receiver: reads, polling, sleep and button
++ * writes, with settings kept across a power cycle. The 8K receiver is untested.
+  */
+ export declare class HitscanHidClient {
+     readonly device: HIDDevice;
+@@ -28,6 +31,8 @@ export declare class HitscanHidClient {
+     private readonly notify?;
+     private lastStatus;
+     private firmware;
++    /** Cleared when a wired mouse leaves the battery query unanswered. */
++    private wiredBattery;
+     constructor(device: HIDDevice, options?: HitscanClientOptions);
+     static isSupported(device: HIDDevice): boolean;
+     private readonly onInput;
+@@ -58,6 +63,7 @@ export declare class HitscanHidClient {
+     getDpiOptions(): number[];
+     getSupportedPollingRates(): number[];
+     getDebounceMaxMs(): number;
++    getSleepOptions(): number[];
+     readStatus(live?: boolean): Promise<MouseStatus>;
+     private readLiveStatus;
+     /** Polling rate, stage count and active stage: the first three records. */
+@@ -65,8 +71,9 @@ export declare class HitscanHidClient {
+     /** Unqueued: callers hold the queue. A corrupt record fails rather than guessing stage 1. */
+     private readActiveStage;
+     /**
+-     * Wireless only. The reply layout is inferred from CompX, so an unanswered
+-     * or unrecognized query reports an unknown battery instead of failing the read.
++     * An unanswered or unrecognized query reports an unknown battery instead of
++     * failing the read. A Hyperlight answers on the cable too (charging flag set);
++     * a wired mouse that does not answer is not asked again, so polls stay fast.
+      */
+     private readBattery;
+     private liftOffScale;
+@@ -83,6 +90,8 @@ export declare class HitscanHidClient {
+     setLiftOffDistance(value: LiftOffDistance): Promise<LiftOffDistance>;
+     setLiftOffScale(code: number): Promise<number>;
+     setDebounceTime(milliseconds: number): Promise<number>;
++    /** Writes only 0xB7, as the utility does; the auto-sleep switch is left alone. */
++    setSleepTimeout(seconds: number): Promise<number>;
+     setMotionSync(enabled: boolean): Promise<boolean>;
+     setAngleSnapping(enabled: boolean): Promise<boolean>;
+     setRippleControl(enabled: boolean): Promise<boolean>;
+diff --git a/node_modules/@openmouse/protocol/dist/drivers/hitscan/hid.js b/node_modules/@openmouse/protocol/dist/drivers/hitscan/hid.js
+index cecf855..52d53d0 100644
+--- a/node_modules/@openmouse/protocol/dist/drivers/hitscan/hid.js
++++ b/node_modules/@openmouse/protocol/dist/drivers/hitscan/hid.js
+@@ -1,4 +1,4 @@
+-import { HITSCAN_REPORT_ID, HITSCAN_PAYLOAD_LENGTH, HITSCAN_COMMAND, HITSCAN_CONFIG_LENGTH, HITSCAN_VENDOR_ID, HITSCAN_PRODUCTS, HITSCAN_MODELS, HITSCAN_ADDRESS, HITSCAN_SETTING_ADDRESS, HITSCAN_3395_DPI_VALUES, HITSCAN_DEBOUNCE_MAX_MS, HITSCAN_LIFT_OFF_MILLIMETRES, HITSCAN_BUTTON_NAMES, HITSCAN_BUTTON_OPTIONS, HitscanConfig, hitscanChecksumIsValid, hitscanMatchesResponse, hitscanParseReadResponse, hitscanBuildCommand, hitscanBuildReadChunks, hitscanBuildWriteChunks, hitscanEncodeRecord, hitscanEncodeScalar, hitscanEncodePollingRate, hitscanDecodePollingRate, hitscanEncode3395Dpi, hitscanDecode3395Dpi, hitscanDecodeLiftOff, hitscanPollingRatesFor, hitscanEncodeButton, hitscanDecodeButton, hitscanButtonActionForLabel, hitscanButtonLabel, hitscanDecodeBattery, hitscanDecodeVersion, hitscanFormatVersion, } from "@openmouse/protocol/hitscan";
++import { HITSCAN_REPORT_ID, HITSCAN_PAYLOAD_LENGTH, HITSCAN_COMMAND, HITSCAN_CONFIG_LENGTH, HITSCAN_VENDOR_ID, HITSCAN_PRODUCTS, HITSCAN_MODELS, HITSCAN_ADDRESS, HITSCAN_SETTING_ADDRESS, HITSCAN_3395_DPI_VALUES, HITSCAN_DEBOUNCE_MAX_MS, HITSCAN_SLEEP_SECONDS, HITSCAN_SLEEP_UNIT_SECONDS, HITSCAN_LIFT_OFF_MILLIMETRES, HITSCAN_BUTTON_NAMES, HITSCAN_BUTTON_OPTIONS, HitscanConfig, hitscanChecksumIsValid, hitscanMatchesResponse, hitscanParseReadResponse, hitscanBuildCommand, hitscanBuildReadChunks, hitscanBuildWriteChunks, hitscanEncodeRecord, hitscanEncodeScalar, hitscanEncodePollingRate, hitscanDecodePollingRate, hitscanEncode3395Dpi, hitscanDecode3395Dpi, hitscanDecodeLiftOff, hitscanPollingRatesFor, hitscanEncodeButton, hitscanDecodeButton, hitscanButtonActionForLabel, hitscanButtonLabel, hitscanDecodeBattery, hitscanDecodeVersion, hitscanFormatVersion, } from "@openmouse/protocol/hitscan";
+ /** Every shipped model profile (MID 1 and 2) is the same 3395 configuration. */
+ const MODEL = HITSCAN_MODELS.get(1);
+ const STAGE_STRIDE = 4;
+@@ -10,8 +10,11 @@ const LIFT_OFF_STOPS = { 1: "Low", 2: "High" };
+  *
+  * Settings are checksummed records in a flash image, so every setter writes
+  * one record and reads it back. Only settings whose meaning was traced to a
+- * named UI handler in Hitscan Utility 1.0.2 are exposed; sleep, sensor mode
+- * and the LED fields stay raw. Nothing here has run on hardware yet.
++ * named UI handler in Hitscan Utility 1.0.2 are exposed; sensor mode and the
++ * LED fields stay raw. Record layouts, button order, sleep units and battery
++ * bytes are checked against Hyperlight captures, and the client has run on a
++ * Hyperlight wired and through its receiver: reads, polling, sleep and button
++ * writes, with settings kept across a power cycle. The 8K receiver is untested.
+  */
+ export class HitscanHidClient {
+     device;
+@@ -25,6 +28,8 @@ export class HitscanHidClient {
+     notify;
+     lastStatus = null;
+     firmware = null;
++    /** Cleared when a wired mouse leaves the battery query unanswered. */
++    wiredBattery = true;
+     constructor(device, options = {}) {
+         this.device = device;
+         this.timeoutMs = options.replyTimeoutMs ?? 100;
+@@ -207,6 +212,9 @@ export class HitscanHidClient {
+     getDebounceMaxMs() {
+         return HITSCAN_DEBOUNCE_MAX_MS;
+     }
++    getSleepOptions() {
++        return [...HITSCAN_SLEEP_SECONDS];
++    }
+     readStatus(live = false) {
+         return this.run(async () => {
+             if (live && this.lastStatus)
+@@ -256,10 +264,11 @@ export class HitscanHidClient {
+                     family: "hitscan",
+                     hideUnsupportedPollingRates: true,
+                     hideSignalCard: true,
+-                    hideSleepCard: true,
+                     showAdvancedSection: true,
+                     ...(wireless ? { forceShowBattery: true } : {}),
+-                    statusNote: "Hitscan support was recovered from the vendor utility and has not been tested on hardware yet.",
++                    ...(HITSCAN_PRODUCTS.get(this.device.productId)?.verified ? {} : {
++                        statusNote: "Hitscan support was recovered from the vendor utility and has not been tested on hardware yet.",
++                    }),
+                     dpiStageEditor: {
+                         maxStages: MODEL.maxDpiStages,
+                         countEditable: true,
+@@ -281,6 +290,10 @@ export class HitscanHidClient {
+                 connectionType: wireless ? "Wireless" : "Wired",
+                 connectionDetail: wireless ? (this.transport() === "8k-receiver" ? "8K receiver" : "2.4 GHz receiver") : "Wired USB",
+                 debounceMs: config.scalar(HITSCAN_SETTING_ADDRESS.debounce),
++                // Off (0xB5 = 0) or an unreadable record leaves the timeout unknown.
++                sleepTimeout: flag(HITSCAN_SETTING_ADDRESS.autoSleep) === true
++                    ? (config.scalar(HITSCAN_SETTING_ADDRESS.sleepSelection) ?? 0) * HITSCAN_SLEEP_UNIT_SECONDS || null
++                    : null,
+                 liftOffDistance: liftOffCode === null ? null : LIFT_OFF_STOPS[liftOffCode],
+                 supportedLiftOffDistances: ["Low", "High"],
+                 liftOffScale: liftOffCode === null ? null : this.liftOffScale(liftOffCode),
+@@ -325,14 +338,20 @@ export class HitscanHidClient {
+         return stage;
+     }
+     /**
+-     * Wireless only. The reply layout is inferred from CompX, so an unanswered
+-     * or unrecognized query reports an unknown battery instead of failing the read.
++     * An unanswered or unrecognized query reports an unknown battery instead of
++     * failing the read. A Hyperlight answers on the cable too (charging flag set);
++     * a wired mouse that does not answer is not asked again, so polls stay fast.
+      */
+     async readBattery() {
+-        if (!this.isWireless())
++        const wired = !this.isWireless();
++        if (wired && !this.wiredBattery)
+             return null;
+         return await this.exchangeNow(hitscanBuildCommand(HITSCAN_COMMAND.battery))
+-            .then(reply => hitscanDecodeBattery(reply), () => null);
++            .then(reply => hitscanDecodeBattery(reply), () => {
++            if (wired)
++                this.wiredBattery = false;
++            return null;
++        });
+     }
+     liftOffScale(code) {
+         return {
+@@ -459,6 +478,18 @@ export class HitscanHidClient {
+             return milliseconds;
+         });
+     }
++    /** Writes only 0xB7, as the utility does; the auto-sleep switch is left alone. */
++    setSleepTimeout(seconds) {
++        return this.run(async () => {
++            if (!HITSCAN_SLEEP_SECONDS.includes(seconds)) {
++                throw new Error(`Auto sleep must be one of ${HITSCAN_SLEEP_SECONDS.join(", ")} seconds.`);
++            }
++            await this.writeScalar(HITSCAN_SETTING_ADDRESS.sleepSelection, seconds / HITSCAN_SLEEP_UNIT_SECONDS);
++            if (this.lastStatus?.sleepTimeout !== null)
++                this.patch({ sleepTimeout: seconds });
++            return seconds;
++        });
++    }
+     setMotionSync(enabled) {
+         return this.setFlag(HITSCAN_SETTING_ADDRESS.motionSync, "motionSync", enabled);
+     }
+diff --git a/node_modules/@openmouse/protocol/dist/hitscan/buttons.d.ts b/node_modules/@openmouse/protocol/dist/hitscan/buttons.d.ts
+index b9cf640..643d256 100644
+--- a/node_modules/@openmouse/protocol/dist/hitscan/buttons.d.ts
++++ b/node_modules/@openmouse/protocol/dist/hitscan/buttons.d.ts
+@@ -45,10 +45,10 @@ export declare function hitscanEncodeButton(action: HitscanButtonAction): Hitsca
+ export declare function hitscanDecodeButton(values: ArrayLike<number>): HitscanButtonAction;
+ /**
+  * Physical buttons, in key-record order (`0x60 + 4*i`). `KeyNumber=6` in the
+- * shipped Config.ini. The order follows the CompX key table this layout shares
+- * with Teevolution; shipped defaults corroborate Left, Right and Back.
++ * shipped Config.ini. A Hyperlight's factory flash holds Forward (`01 10 00`)
++ * at 0x6c and Back (`01 08 00`) at 0x70, so Forward comes before Back.
+  */
+-export declare const HITSCAN_BUTTON_NAMES: readonly ["Left", "Right", "Middle", "Back", "Forward", "DPI"];
++export declare const HITSCAN_BUTTON_NAMES: readonly ["Left", "Right", "Middle", "Forward", "Back", "DPI"];
+ /** UI labels for the named actions, in display order. Shortcut and macro stay read-only. */
+ export declare const HITSCAN_BUTTON_OPTIONS: ReadonlyArray<readonly [string, HitscanButtonAction]>;
+ export declare function hitscanButtonActionForLabel(label: string): HitscanButtonAction | null;
+diff --git a/node_modules/@openmouse/protocol/dist/hitscan/buttons.js b/node_modules/@openmouse/protocol/dist/hitscan/buttons.js
+index 5cae790..bc00293 100644
+--- a/node_modules/@openmouse/protocol/dist/hitscan/buttons.js
++++ b/node_modules/@openmouse/protocol/dist/hitscan/buttons.js
+@@ -52,10 +52,10 @@ export function hitscanDecodeButton(values) {
+ }
+ /**
+  * Physical buttons, in key-record order (`0x60 + 4*i`). `KeyNumber=6` in the
+- * shipped Config.ini. The order follows the CompX key table this layout shares
+- * with Teevolution; shipped defaults corroborate Left, Right and Back.
++ * shipped Config.ini. A Hyperlight's factory flash holds Forward (`01 10 00`)
++ * at 0x6c and Back (`01 08 00`) at 0x70, so Forward comes before Back.
+  */
+-export const HITSCAN_BUTTON_NAMES = ["Left", "Right", "Middle", "Back", "Forward", "DPI"];
++export const HITSCAN_BUTTON_NAMES = ["Left", "Right", "Middle", "Forward", "Back", "DPI"];
+ /** UI labels for the named actions, in display order. Shortcut and macro stay read-only. */
+ export const HITSCAN_BUTTON_OPTIONS = [
+     ["Left Click", { kind: "mouse", button: "left" }],
+diff --git a/node_modules/@openmouse/protocol/dist/hitscan/index.d.ts b/node_modules/@openmouse/protocol/dist/hitscan/index.d.ts
+index 0680106..0fb6f00 100644
+--- a/node_modules/@openmouse/protocol/dist/hitscan/index.d.ts
++++ b/node_modules/@openmouse/protocol/dist/hitscan/index.d.ts
+@@ -18,7 +18,7 @@ export declare const HITSCAN_NOTIFICATION = 10;
+ export declare const HITSCAN_VENDOR_ID = 14192;
+ export declare const HITSCAN_PRODUCTS: ReadonlyMap<number, {
+     transport: "wired" | "receiver" | "8k-receiver";
+-    verified: false;
++    verified: boolean;
+ }>;
+ /** MID is returned at runtime; the shipped file gives neither model a retail name. */
+ export declare const HITSCAN_MODELS: ReadonlyMap<number, {
+@@ -125,10 +125,10 @@ export declare class HitscanConfig {
+     macro(index: number): HitscanMacro | null;
+ }
+ /**
+- * GetBatteryLevel (0x04) returns payload[5], payload[6] and BE16 payload[7..8].
+- * The DLL does not name them; this is the same reply shape CompX mice use
+- * (percent, charging flag, millivolts), and this command table, framing and
+- * flash layout match CompX's byte for byte. Unverified on Hitscan hardware.
++ * GetBatteryLevel (0x04) returns percent, charging flag and BE16 millivolts at
++ * payload[5..8], the CompX shape. A Hyperlight answers `3c 01 0f a3` on the
++ * cable (60 %, charging, 4003 mV) and `23 00 0e ee` on battery (35 %, 3822 mV).
++ * The percentage is coarse: it held at 60 while the utility showed 65 -> 68 %.
+  */
+ export declare function hitscanDecodeBattery(reply: Bytes): {
+     percent: number | null;
+diff --git a/node_modules/@openmouse/protocol/dist/hitscan/index.js b/node_modules/@openmouse/protocol/dist/hitscan/index.js
+index a57db08..d922550 100644
+--- a/node_modules/@openmouse/protocol/dist/hitscan/index.js
++++ b/node_modules/@openmouse/protocol/dist/hitscan/index.js
+@@ -17,8 +17,8 @@ export const HITSCAN_NOTIFICATION = 0x0a;
+ /** Base64-decoded shipped Config.ini, normalized by the app's config reader. */
+ export const HITSCAN_VENDOR_ID = 0x3770;
+ export const HITSCAN_PRODUCTS = new Map([
+-    [0x0100, { transport: "wired", verified: false }],
+-    [0x0200, { transport: "receiver", verified: false }],
++    [0x0100, { transport: "wired", verified: true }],
++    [0x0200, { transport: "receiver", verified: true }],
+     [0x0300, { transport: "8k-receiver", verified: false }],
+ ]);
+ /** MID is returned at runtime; the shipped file gives neither model a retail name. */
+@@ -253,10 +253,10 @@ export class HitscanConfig {
+     }
+ }
+ /**
+- * GetBatteryLevel (0x04) returns payload[5], payload[6] and BE16 payload[7..8].
+- * The DLL does not name them; this is the same reply shape CompX mice use
+- * (percent, charging flag, millivolts), and this command table, framing and
+- * flash layout match CompX's byte for byte. Unverified on Hitscan hardware.
++ * GetBatteryLevel (0x04) returns percent, charging flag and BE16 millivolts at
++ * payload[5..8], the CompX shape. A Hyperlight answers `3c 01 0f a3` on the
++ * cable (60 %, charging, 4003 mV) and `23 00 0e ee` on battery (35 %, 3822 mV).
++ * The percentage is coarse: it held at 60 while the utility showed 65 -> 68 %.
+  */
+ export function hitscanDecodeBattery(reply) {
+     if (!hitscanChecksumIsValid(reply) || reply[0] !== HITSCAN_COMMAND.battery)
+diff --git a/node_modules/@openmouse/protocol/dist/hitscan/settings.d.ts b/node_modules/@openmouse/protocol/dist/hitscan/settings.d.ts
+index 8b493d5..379ca3d 100644
+--- a/node_modules/@openmouse/protocol/dist/hitscan/settings.d.ts
++++ b/node_modules/@openmouse/protocol/dist/hitscan/settings.d.ts
+@@ -36,8 +36,12 @@ export declare const HITSCAN_3395_DPI_VALUES: readonly number[];
+  * Unknown flags, unequal axes, and out-of-range records remain unrecognized.
+  */
+ export declare function hitscanDecode3395Dpi(bytes: Uint8Array | readonly number[]): number | null;
+-/** Exact dropdown-index mapping; physical duration units remain unverified. */
+-export declare const HITSCAN_SLEEP_SELECTION_VALUES: readonly [3, 6, 30, 60, 90, 120, 150, 180, 210, 240];
++/**
++ * 0xB7 counts 10-second units: Hyperlight captures write 12 for 2 min and 30
++ * for 5 min. The list is the utility's menu (10 s .. 45 min) in seconds.
++ */
++export declare const HITSCAN_SLEEP_UNIT_SECONDS = 10;
++export declare const HITSCAN_SLEEP_SECONDS: readonly [10, 30, 60, 120, 300, 600, 900, 1800, 2700];
+ /** Menu handlers write 0..8 ms; see HID-SETTINGS.md. Spinbox variants are not modelled. */
+ export declare const HITSCAN_DEBOUNCE_MAX_MS = 8;
+ /**
+diff --git a/node_modules/@openmouse/protocol/dist/hitscan/settings.js b/node_modules/@openmouse/protocol/dist/hitscan/settings.js
+index 36c3b1a..7a0630a 100644
+--- a/node_modules/@openmouse/protocol/dist/hitscan/settings.js
++++ b/node_modules/@openmouse/protocol/dist/hitscan/settings.js
+@@ -69,8 +69,12 @@ export function hitscanDecode3395Dpi(bytes) {
+     const canonical = hitscanEncode3395Dpi(dpi).record;
+     return canonical.subarray(0, 3).every((byte, index) => byte === bytes[index]) ? dpi : null;
+ }
+-/** Exact dropdown-index mapping; physical duration units remain unverified. */
+-export const HITSCAN_SLEEP_SELECTION_VALUES = [3, 6, 30, 60, 90, 120, 150, 180, 210, 240];
++/**
++ * 0xB7 counts 10-second units: Hyperlight captures write 12 for 2 min and 30
++ * for 5 min. The list is the utility's menu (10 s .. 45 min) in seconds.
++ */
++export const HITSCAN_SLEEP_UNIT_SECONDS = 10;
++export const HITSCAN_SLEEP_SECONDS = [10, 30, 60, 120, 300, 600, 900, 1800, 2700];
+ /** Menu handlers write 0..8 ms; see HID-SETTINGS.md. Spinbox variants are not modelled. */
+ export const HITSCAN_DEBOUNCE_MAX_MS = 8;
+ /**

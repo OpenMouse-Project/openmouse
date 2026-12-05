@@ -117,9 +117,9 @@ const BY_FAMILY: Readonly<Record<string, Partial<DriverTraits>>> = {
   // The NJ07/NJ08 family keeps the sleep timer in its config block and has no
   // debounce setting in the vendor panel, so only the sleep card.
   ajazz: { advancedSection: true, sleep: true },
-  // Hitscan stores a 0-8 ms debounce in flash and publishes its own ceiling.
-  // Its sleep units are unresolved, so the driver hides the sleep card.
-  hitscan: { advancedSection: true, debounce: true },
+  // Hitscan stores a 0-8 ms debounce and a sleep timer (10 s units) in flash
+  // and publishes its own ceiling and sleep list.
+  hitscan: { advancedSection: true, sleep: true, debounce: true },
   // LEOBOG GM3 keeps both in its vendor configuration block: a six-step button
   // debounce and a 1-20 minute auto-sleep timer (plus an off switch). Its
   // advancedSection already comes from ui.showAdvancedSection, but the cards
