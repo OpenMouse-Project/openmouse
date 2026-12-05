@@ -556,8 +556,8 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
         labelId="performance-mode-label"
         label={displayText(locale, performanceLabel)}
         value={status.performanceMode}
+        disabled={locked || (status.brand === "VAXEE" && status.connectionType === "Wired")}
         hidden={status.performanceMode == null || traits.eggFamily || traits.finalmouse || !lunafuryTrackingVisible(status)}
-        disabled={locked}
         onChange={(next) => control.applyPulsarToggle("performanceMode", next)}
       />
       {status.brand === "VAXEE" && status.trackingTrajectory != null ? (
