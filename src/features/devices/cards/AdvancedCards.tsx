@@ -226,7 +226,7 @@ export function DebounceCard({ snapshot }: { snapshot: ControlSnapshot }): React
               id="atk-debounce-toggle"
               label={t(locale, "adv.keyDebounce")}
               value={ms > 0}
-              disabled={snapshot.settingInProgress}
+              disabled={snapshot.settingInProgress || snapshot.settingsPending}
               onChange={(next) => control.applyPulsarValue("debounce", next ? 1 : 0)}
             />
           }
@@ -236,7 +236,7 @@ export function DebounceCard({ snapshot }: { snapshot: ControlSnapshot }): React
           step={1}
           scale={["0 ms", "10 ms", "20 ms"]}
           formatValue={(shown) => `${shown} ms`}
-          disabled={snapshot.settingInProgress}
+          disabled={snapshot.settingInProgress || snapshot.settingsPending}
           pendingKey="debounce"
           onCommit={(next) => control.applyPulsarValue("debounce", next)}
         />
@@ -263,7 +263,7 @@ export function DebounceCard({ snapshot }: { snapshot: ControlSnapshot }): React
           disabled: offered != null && !offered.includes(ms),
         }))}
         value={status.debounceMs}
-        disabled={status.debounceMs === null || status.debounceMs === undefined}
+        disabled={status.debounceMs === null || status.debounceMs === undefined || snapshot.settingsPending}
         onChange={(next) => control.applyPulsarValue("debounce", next)}
       />
     </article>
@@ -314,6 +314,7 @@ export function SleepCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNod
             id="sleep-toggle"
             label={t(locale, "adv.autoSleep")}
             value={asleep}
+            disabled={snapshot.settingsPending}
             onChange={(next) => control.toggleSleep(next)}
           />
         ) : null}
@@ -330,7 +331,7 @@ export function SleepCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNod
           ariaLabel={t(locale, "adv.sleepTimeout")}
           options={options.map(([value, label]) => ({ value, label }))}
           value={status.sleepTimeout}
-          disabled={!asleep}
+          disabled={!asleep || snapshot.settingsPending}
           onChange={(next) => control.applyPulsarValue("sleep", next)}
         />
       )}
@@ -432,6 +433,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
   const ui = status.ui;
   const { traits, capabilities } = snapshot;
   const teevolutionProfile = capabilities?.teevolutionProfile;
+  const locked = snapshot.settingsPending;
 
   const sensorUi = traits.teevolution && teevolutionProfile && status.connectionType
     ? teevolutionSensorModeUi({
@@ -466,6 +468,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
       label={displayText(locale, hyperLabel)}
       value={status.hyperMode}
       hidden={status.hyperMode == null}
+      disabled={locked}
       onChange={(next) => control.applyPulsarToggle("hyperMode", next)}
     />
   );
@@ -484,7 +487,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
               .filter((mode) => mode === "Ultra" || teevolutionProfile.sensorModes.includes(mode))
               .map((mode) => ({ value: mode, label: mode }))}
             value={sensorUi.mode}
-            disabled={!sensorUi.editable}
+            disabled={!sensorUi.editable || locked}
             onChange={(next) => control.applyTeevolutionSensorMode(
               next as NonNullable<typeof status.sensorMode>,
             )}
@@ -505,7 +508,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
             ariaLabel={t(locale, "adv.sensorSampling")}
             options={(["Eco", "High", "Ultra"] as const).map((mode) => ({ value: mode, label: mode }))}
             value={status.sensorMode}
-            disabled={status.sensorModeEditable === false}
+            disabled={status.sensorModeEditable === false || locked}
             onChange={(next) => control.applySensorMode(
               next as NonNullable<typeof status.sensorMode>,
             )}
@@ -518,7 +521,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
         label={displayText(locale, lunafurySettingLabel(status, locale, "motionSync") ?? "Motion Sync")}
         value={status.motionSync}
         hidden={ui?.hideMotionSync === true}
-        disabled={motionSyncBlocked}
+        disabled={motionSyncBlocked || locked}
         onChange={(next) => control.applyPulsarToggle("motionSync", next)}
       />
       {motionSyncBlocked ? (
@@ -529,6 +532,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
         label={displayText(locale, angleSnappingLabel)}
         value={status.angleSnapping}
         hidden={ui?.hideAngleSnapping === true || traits.finalmouse}
+        disabled={locked}
         onChange={(next) => control.applyPulsarToggle("angleSnapping", next)}
       />
       <SwitchRow
@@ -536,12 +540,13 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
         label={displayText(locale, lunafurySettingLabel(status, locale, "rippleControl") ?? "Ripple control")}
         value={status.rippleControl}
         hidden={ui?.hideRippleControl === true || traits.finalmouse}
+        disabled={locked}
         onChange={(next) => control.applyPulsarToggle("rippleControl", next)}
       />
       {status.atkAntiMistouchMs != null ? (
         <AtkAntiMistouchControl
           milliseconds={status.atkAntiMistouchMs}
-          busy={snapshot.settingInProgress}
+          busy={snapshot.settingInProgress || locked}
           locale={locale}
         />
       ) : null}
@@ -552,6 +557,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
         label={displayText(locale, performanceLabel)}
         value={status.performanceMode}
         hidden={status.performanceMode == null || traits.eggFamily || traits.finalmouse || !lunafuryTrackingVisible(status)}
+        disabled={locked}
         onChange={(next) => control.applyPulsarToggle("performanceMode", next)}
       />
       {status.brand !== "LunaFury" ? hyperModeControl : null}
@@ -560,7 +566,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
         label={t(locale, "adv.turboMode")}
         value={status.turboMode}
         hidden={status.turboMode == null}
-        disabled={status.hyperMode === false}
+        disabled={status.hyperMode === false || locked}
         onChange={(next) => control.applyPulsarToggle("turboMode", next)}
       />
       <SwitchRow
@@ -568,6 +574,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
         label={t(locale, "adv.buttonCombos")}
         value={status.buttonCombination}
         hidden={status.buttonCombination == null}
+        disabled={locked}
         onChange={(next) => control.applyPulsarToggle("buttonCombination", next)}
       />
       <SwitchRow
@@ -575,6 +582,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
         label={t(locale, "adv.ultraRange")}
         value={status.longRangeMode}
         hidden={status.longRangeMode == null}
+        disabled={locked}
         onChange={(next) => control.applyPulsarToggle("longRangeMode", next)}
       />
       {angleTuning != null ? (
@@ -597,7 +605,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
             <small className="setting-note">{displayText(locale, "Precise horizontal movement regardless of mouse grip style. Rotation writes touch calibration and stay locked pending a USB capture — calibrate in ATK HUB for now.")}</small>
           </>
         ) : capabilities?.angleTuningWritable
-          ? <AngleTuningControl value={angleTuning} label={displayText(locale, angleLabel)} disabled={snapshot.settingInProgress} />
+          ? <AngleTuningControl value={angleTuning} label={displayText(locale, angleLabel)} disabled={snapshot.settingInProgress || locked} />
           : (
             <StepperSlider
               id="angle-tune-slider"
@@ -626,7 +634,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
               label: sleepLabel(value * 10, locale),
             }))}
             value={status.performanceDuration ?? null}
-            disabled={status.performanceMode !== true}
+            disabled={status.performanceMode !== true || locked}
             onChange={(next) => control.applyTeevolutionPerformanceDuration(next)}
           />
         </div>
@@ -1608,13 +1616,22 @@ const RAZER_KEY_OPTION = "__razer_key__";
 
 export function RazerButtonCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNode {
   const locale = snapshot.preferences.locale;
-  const mappings = snapshot.status?.razerButtonMappings;
+  const standard = snapshot.status?.razerButtonMappings;
+  // Written values only: this firmware answers a class `0x02` read with
+  // whichever layer was written last, so a "read" of Hypershift is the Standard
+  // value and must not be shown as if it were the layer's contents.
+  const hypershift = snapshot.status?.razerHypershiftMappings;
+  const layerWritable = snapshot.status?.razerHypershiftWritable === true;
   // Only the models whose firmware was checked for the key encoding offer it —
   // the Viper Mini stores `02 02 <mods> <usage>` where the older clients have
   // no keyboard write at all.
   const keyCapable = control.supportsRazerKeyMapping();
-  const [capturing, setCapturing] = useState<RazerButtonControl | null>(null);
-  useEffect(() => setCapturing(null), [snapshot.activeDeviceKey]);
+  const [layer, setLayer] = useState(0);
+  const [capturing, setCapturing] = useState<{ control: RazerButtonControl; layer: number } | null>(null);
+  useEffect(() => {
+    setCapturing(null);
+    setLayer(0);
+  }, [snapshot.activeDeviceKey]);
   useEffect(() => {
     if (!capturing) return undefined;
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -1633,13 +1650,14 @@ export function RazerButtonCard({ snapshot }: { snapshot: ControlSnapshot }): Re
         | (event.shiftKey ? RAZER_KEY_MODIFIERS.shift ?? 0 : 0)
         | (event.altKey ? RAZER_KEY_MODIFIERS.alt ?? 0 : 0)
         | (event.metaKey ? RAZER_KEY_MODIFIERS.meta ?? 0 : 0);
-      control.applyRazerKeyMapping(capturing, { mods, usage });
+      control.applyRazerKeyMapping(capturing.control, { mods, usage }, capturing.layer);
       setCapturing(null);
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [capturing]);
-  if (!mappings) return null;
+  if (!standard) return null;
+  const mappings = layer === 1 ? (hypershift ?? {}) : standard;
   const busy = snapshot.settingInProgress;
   const rows: Array<{ key: string; name: string; current: string; options: readonly string[]; locked: boolean }> = [];
   // The wheel press and the bottom button are model-specific: only a model
@@ -1648,18 +1666,21 @@ export function RazerButtonCard({ snapshot }: { snapshot: ControlSnapshot }): Re
   const options = (snapshot.status?.razerButtonOptions ?? RAZER_BUTTON_MAPPINGS) as readonly string[];
   for (const con of order) {
     const current = mappings[con];
-    if (!current) continue;
+    // On Hypershift a control nobody has written to yet is unknown, not absent:
+    // keep the row so it can be set, and show it as unread.
+    if (!current && layer === 0) continue;
+    if (layer === 1 && con === RAZER_LOCKED_BUTTON_CONTROL) continue;
     rows.push({
       key: `razer-button-${con}`,
       name: RAZER_BUTTON_CONTROL_LABEL[con],
-      current,
+      current: current ?? "",
       options,
       // Left Click is fixed on the Standard layer — Synapse enforces the same
       // restriction, and the driver throws rather than send it.
       locked: con === RAZER_LOCKED_BUTTON_CONTROL,
     });
   }
-  for (const con of RAZER_TOGGLE_CONTROLS) {
+  for (const con of layer === 1 ? [] : RAZER_TOGGLE_CONTROLS) {
     const current = mappings[con];
     if (!current) continue;
     const info = RAZER_TOGGLE_CONTROL_INFO[con];
@@ -1685,22 +1706,35 @@ export function RazerButtonCard({ snapshot }: { snapshot: ControlSnapshot }): Re
       <div className="setting-heading compact">
         <div><h2>{t(locale, "adv.mapping")}</h2></div>
       </div>
+      {layerWritable ? (
+        <Segmented
+          id="razer-button-layer"
+          ariaLabel={t(locale, "adv.razerLayer")}
+          options={[
+            { value: 0, label: t(locale, "adv.razerLayerStandard") },
+            { value: 1, label: t(locale, "adv.razerLayerHypershift") },
+          ]}
+          value={layer}
+          onChange={setLayer}
+        />
+      ) : null}
       <div className="button-remap-list">
         {rows.map((row) => {
           const staged = snapshot.pending.keys.includes(row.key);
-          const known = row.options.includes(row.current);
+          const known = row.current !== "" && row.options.includes(row.current);
           const rowControl = row.key.startsWith("razer-button-")
             ? row.key.slice("razer-button-".length) as RazerButtonControl
             : null;
           const applyRazerRow = (value: string): void => {
             if (value === RAZER_KEY_OPTION && rowControl) {
-              setCapturing(rowControl);
+              setCapturing({ control: rowControl, layer });
               return;
             }
             if (row.key.startsWith("razer-button-")) {
               control.applyRazerButtonMapping(
                 row.key.slice("razer-button-".length) as RazerButtonControl,
                 value as RazerButtonMapping,
+                layer,
               );
             } else {
               control.applyRazerToggleControl(
@@ -1716,7 +1750,7 @@ export function RazerButtonCard({ snapshot }: { snapshot: ControlSnapshot }): Re
               data-pending-key={row.key}
             >
               <span>{displayText(locale, row.name)}</span>
-              {row.locked ? <output>{displayText(locale, row.current)}</output> : capturing !== null && capturing === rowControl ? (
+              {row.locked ? <output>{displayText(locale, row.current)}</output> : capturing !== null && capturing?.control === rowControl ? (
                 <span className="button-remap-capture">
                   <small className="setting-note">{t(locale, "adv.pressKey")}</small>
                   <button type="button" className="ghost" onClick={() => setCapturing(null)}>
@@ -1728,13 +1762,15 @@ export function RazerButtonCard({ snapshot }: { snapshot: ControlSnapshot }): Re
                   id={row.key}
                   ariaLabel={displayText(locale, row.name)}
                   options={[
-                    ...(known ? [] : [{ value: row.current, label: row.current, disabled: true }]),
+                    ...(known
+                      ? []
+                      : [{ value: row.current, label: row.current || t(locale, "adv.razerLayerUnknown"), disabled: true }]),
                     ...row.options.map((option) => ({ value: option, label: option })),
                     ...(keyCapable && rowControl
                       ? [{ value: RAZER_KEY_OPTION, label: t(locale, "adv.keyboardShortcut") }]
                       : []),
                   ]}
-                  value={row.current}
+                  value={row.current || null}
                   disabled={busy}
                   onChange={applyRazerRow}
                 />
@@ -3796,7 +3832,7 @@ export function ButtonMappingCard({ snapshot }: { snapshot: ControlSnapshot }): 
           ) : null}
         </div>
       ) : null}
-      {!selectedM2NexProfile && !isRival650 ? (
+      {!selectedM2NexProfile && !isRival650 && options.includes("Default") ? (
         <p className="field-note">{t(locale, "map.defaultNote")}</p>
       ) : null}
     </article>

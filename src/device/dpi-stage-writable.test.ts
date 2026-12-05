@@ -13,6 +13,7 @@ function harness() {
   const mocks = new Map();
   const source = readFileSync(new URL("./controller.ts", import.meta.url), "utf8").replaceAll("import.meta.env", "({ DEV: false })") + `
 export function testSelect(client, status, options) { clearActiveClients(); clearPendingChanges(); active = client; activeDevice = client.device; latestDeviceStatus = status ?? { name: "Fixed stages", dpi: 800, dpiStages: [400, 800, 1600], pollingRateHz: 1000, ui: { dpiStageEditor: { maxStages: 3 } } }; dpiOptions = options ?? [400, 800, 1200, 1600, 3200]; }
+export function testAxisCapability(status) { return readCapabilities(status).dpiStageAxesWritable; }
 `;
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const localStorage = { getItem: () => null };
@@ -20,6 +21,7 @@ export function testSelect(client, status, options) { clearActiveClients(); clea
     if (name.endsWith("pending-changes")) return pending;
     if (name.endsWith("game-profile-snapshot")) return snapshots;
     if (name.endsWith("dpi-presets")) return dpiPresets;
+    if (name.endsWith("driver-classes")) return { driverModules: () => new Proxy({}, { get: () => function () {} }), ensureDriverModules: async () => ({}) };
     if (name.endsWith("interface-preferences")) return { loadInterfacePreferences: () => ({ locale: "en", reducedMotion: false }) };
     if (name.endsWith("i18n/index")) return { t: (_locale: string, key: string) => key, tp: (_locale: string, key: string) => key };
     if (!mocks.has(name)) mocks.set(name, new Proxy({}, { get: (target: any, key) => target[key] ??= function () {} }));
@@ -61,4 +63,31 @@ test("DPI values use the range of the pending active stage", () => {
   assert.equal(control.applyDpiValue(8100), false);
   assert.equal(control.applyDpiValue(20000), true);
   assert.deepEqual(pending.pendingChanges().map((change) => change.key), ["dpi-active-stage", "dpi"]);
+});
+
+test("enabling a DPI stage previews its stored X/Y values", () => {
+  const control = harness();
+  const status = {
+    name: "L7 Ultra", dpi: 4000, dpiY: 4000, dpiStages: [4000], dpiStagesY: [4000],
+    dpiStoredStages: [4000, 40000, 2000, 3200, 6400, 42000],
+    dpiStoredStagesY: [4000, 24000, 2000, 3200, 6400, 42000],
+    activeDpiStage: 0, pollingRateHz: 4000,
+    ui: { dpiStageEditor: { maxStages: 6, countEditable: true } },
+  };
+  control.testSelect({ device: {}, async setDpiStageCount() {} }, status);
+  control.applyDpiStageCount(2);
+  const preview = pending.withPendingChanges(status as any);
+  assert.deepEqual(Array.from(preview.dpiStages ?? []), [4000, 40000]);
+  assert.deepEqual(Array.from(preview.dpiStagesY ?? []), [4000, 24000]);
+});
+
+test("axis editing is exposed only when the device reports that capability", () => {
+  const control = harness();
+  control.testSelect({ device: {}, async setDpiStageAxes() {} });
+  assert.equal(control.testAxisCapability({ ui: { family: "mchose" }, supportsSeparateDpiAxes: false }), false);
+  assert.equal(control.testAxisCapability({ ui: { family: "mchose" }, supportsSeparateDpiAxes: true }), true);
+  assert.equal(control.testAxisCapability({ ui: { family: "mchose" }, supportsSeparateDpiAxes: true, dpiStages: undefined }), true,
+    "a temporary config read failure does not erase the model capability");
+  assert.equal(control.testAxisCapability({ supportsSeparateDpiAxes: false }), true,
+    "other manufacturers retain the existing method-based capability");
 });

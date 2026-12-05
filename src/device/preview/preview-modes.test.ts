@@ -12,6 +12,13 @@ test("preview mode accepts every explicitly supported route", () => {
   for (const key of PREVIEW_KEYS) assert.equal(parsePreviewMode(key), key);
 });
 
+test("the Angry Miao previews also answer to their model names", () => {
+  assert.equal(parsePreviewMode("am30"), "angry-miao-infinity-100");
+  assert.equal(parsePreviewMode("angry-miao-infinity"), "angry-miao-infinity-100");
+  assert.equal(parsePreviewMode("am35"), "angry-miao-infinity-97");
+  assert.equal(parsePreviewMode("am30r2"), "angry-miao-infinity-100r2");
+});
+
 test("arbitrary URL values cannot disable HID startup", () => {
   assert.equal(parsePreviewMode(null), null);
   assert.equal(parsePreviewMode(""), null);

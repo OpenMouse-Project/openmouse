@@ -702,7 +702,7 @@ export const SUPPORTED_DEVICES: readonly SupportedDeviceEntry[] = [
   { brand: "Royal Kludge", model: "M3", status: "pending" },
   { brand: "Sades", model: "Kojin MX10", status: "pending" },
   { brand: "Sades", model: "Raiden Pro", status: "pending" },
-  { brand: "Scyrox", model: "V6", status: "pending" },
+  { brand: "Scyrox", model: "V6", status: "supported" },
   { brand: "Shenzhen", model: "DZK01", status: "pending" },
   { brand: "Skyshiu", model: "M3", status: "pending" },
   { brand: "Smailwolf", model: "M3+", status: "pending" },

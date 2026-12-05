@@ -36,7 +36,7 @@ import {
   retrySharedLightspeedDevice,
   SharedLightspeedDevice,
 } from "./shared-lightspeed.ts";
-import { closestDpiOption, dpiOptionsForStage } from "./dpi-presets";
+import { closestDpiOption, dpiOptionsForStage, storedDpiStages } from "./dpi-presets";
 import {
   RIVAL650_FACTORY_MAPPING,
   editRival650ButtonDraft,
@@ -89,7 +89,7 @@ import {
   type InterfacePreferences,
   type InterfaceTheme,
 } from "../features/settings/interface-preferences";
-import { displayText, displayTemplate, batteryStateText, connectionText, ensureDisplayLocale, layerLabel, t, tp, type I18nKey } from "../i18n/index";
+import { displayText, displayTemplate, batteryStateText, connectionLink, connectionText, ensureDisplayLocale, layerLabel, t, tp, type I18nKey } from "../i18n/index";
 import type {
   EggButtonIndex,
   EggButtonMapping,
@@ -1698,7 +1698,7 @@ export function clearXiaomiMacro(button: number): void {
   });
 }
 
-function readCapabilities(): DeviceCapabilities {
+function readCapabilities(status?: MouseStatus): DeviceCapabilities {
   const razer = activeAs<RazerHidClient>(CM()?.RazerHidClient);
   const dm = dmClient();
   const keychron = keychronNapeClient();
@@ -1716,7 +1716,8 @@ function readCapabilities(): DeviceCapabilities {
     // numeric `setDpiStageValue` mirrors X into Y everywhere it appears. Lamzu
     // Luna spells it `setLunaFuryDpiStageAxes`, the SteelSeries Gen 2 families
     // take the generic name.
-    dpiStageAxesWritable: dpiStageAxesWriterName() !== null,
+    dpiStageAxesWritable: dpiStageAxesWriterName() !== null
+      && (status?.ui?.family !== "mchose" || status.supportsSeparateDpiAxes === true),
     dpiStageColorWritable: clientHasMethod("setDpiStageColor"),
     // Any client may publish these; the two named drivers are just the ones
     // that predate the generic lookup below.
@@ -1796,7 +1797,7 @@ function stageChange(change: PendingChange, { force = false } = {}): void {
       emit();
       return;
     }
-    setReadStatus(st("ctl.stagedFlash", { label: change.label }));
+    setReadStatus(st(latestDeviceStatus?.ui?.receiverOnly ? "ctl.stagedFlashReceiver" : "ctl.stagedFlash", { label: change.label }));
   });
 }
 
@@ -3028,9 +3029,10 @@ async function flashStagedChanges(canWrite?: () => boolean): Promise<FlashResult
     }
   }
   pendingStatusText = null;
+  const receiverOnly = latestDeviceStatus?.ui?.receiverOnly === true;
   const flashed = written === 1
-    ? st("ctl.flashedOne")
-    : st("ctl.flashedMany", { n: written });
+    ? st(receiverOnly ? "ctl.flashedOneReceiver" : "ctl.flashedOne")
+    : st(receiverOnly ? "ctl.flashedManyReceiver" : "ctl.flashedMany", { n: written });
   setReadStatus(flashed);
   pushToast("success", flashed);
   track("pending_changes_applied", { change_count: written });
@@ -3495,8 +3497,13 @@ function applyStatusInner(deviceStatus: MouseStatus, statusKey?: string): void {
   // paths (activation, connect/disconnect), not on every status poll.
   // Refreshing it here would re-enumerate HID and rebuild entries on every
   // status poll, racing the content above which just rendered from this status.
+  // Only the open entry's name follows the status, e.g. a receiver whose mouse comes back.
   if (activeDevice) {
     recordDeviceStatus(activeDevice, deviceStatus);
+    const listed = sidebarDevices.find((entry) => entry.selected && entry.kind !== "keyboard");
+    if (listed && listed.name !== deviceStatus.name) {
+      sidebarDevices = sidebarDevices.map((entry) => (entry === listed ? { ...entry, name: deviceStatus.name } : entry));
+    }
   }
   deviceStatusText = st("ctl.connected");
 
@@ -3596,7 +3603,7 @@ async function sidebarEntries(devices: HIDDevice[]): Promise<SidebarDevice[]> {
           ? client.displayName()
           : (device.productName ?? `${await deviceBrand(client)} mouse`));
     const detail = slot?.isOnline === false ? `Logitech · ${st("ctl.notConnected")}`
-      : status ? `${status.brand} · ${connectionText(interfacePreferences.locale, status.connectionType, "ctl.connected")}`
+      : status ? `${status.brand} · ${connectionText(interfacePreferences.locale, connectionLink(status), "ctl.connected")}`
       : `${await deviceBrand(client)} · Available`;
     entries.push({
       index,
@@ -4419,7 +4426,7 @@ async function activateClientNow(
       // Optional setters/getters are runtime capabilities of the selected
       // client. Populate them before rendering so controls such as RAWM angle
       // tuning are editable on the first status snapshot.
-      capabilities = readCapabilities();
+      capabilities = readCapabilities(status);
       applyStatus(status);
       if (isNoirProfileDevice(status) && m2nexProfiles === null) seedM2NexProfiles(status);
       if (!isNoirProfileDevice(status)) {
@@ -5132,9 +5139,16 @@ export function applyDpiStageCount(count: number): void {
     progress: `Setting ${count} DPI stages…`,
     preview: (status) => {
       const current = status.dpiStages?.slice() ?? [];
+      const stored = storedDpiStages(status);
       status.dpiStages = count <= current.length
         ? current.slice(0, count)
-        : [...current, ...Array.from({ length: count - current.length }, () => current.at(-1) ?? status.dpi)];
+        : [...current, ...Array.from({ length: count - current.length }, (_, index) => stored.x?.[current.length + index] ?? current.at(-1) ?? status.dpi)];
+      if (status.dpiStagesY) {
+        const currentY = status.dpiStagesY;
+        status.dpiStagesY = count <= currentY.length
+          ? currentY.slice(0, count)
+          : [...currentY, ...Array.from({ length: count - currentY.length }, (_, index) => stored.y?.[currentY.length + index] ?? currentY.at(-1) ?? status.dpiY ?? status.dpi)];
+      }
       if (status.dpiStageColors) {
         status.dpiStageColors = count <= status.dpiStageColors.length
           ? status.dpiStageColors.slice(0, count)
@@ -5146,6 +5160,7 @@ export function applyDpiStageCount(count: number): void {
       if ((status.activeDpiStage ?? 0) >= count) {
         status.activeDpiStage = count - 1;
         status.dpi = status.dpiStages[count - 1] ?? status.dpi;
+        if (status.dpiStagesY) status.dpiY = status.dpiStagesY[count - 1] ?? status.dpiY;
       }
     },
     apply: async () => {
@@ -5198,7 +5213,8 @@ export function applyDpiStageValue(stage: number, rawDpi: number): void {
   if (!hasActiveClient()) return;
   // A client that can address the axes separately must not take the numeric
   // route: that one mirrors X into Y and would discard the stage's Y.
-  if (dpiStageAxesWriterName() !== null) {
+  if (dpiStageAxesWriterName() !== null
+    && (latestDeviceStatus?.ui?.family !== "mchose" || latestDeviceStatus.supportsSeparateDpiAxes === true)) {
     applyDpiStageAxes(stage, { x: rawDpi });
     return;
   }
@@ -7150,7 +7166,9 @@ export function applyLowPowerThreshold(percent: number): void {
  * Buttons card rendered from `razerButtonMappings` while every dropdown in it
  * staged nothing — the row looked editable and did nothing.
  */
-type ButtonMappingClient = Pick<RazerHidClient, "setButtonMapping">;
+type ButtonMappingClient = {
+  setButtonMapping(control: RazerButtonControl, mapping: RazerButtonMapping, layer?: number): Promise<RazerButtonMapping>;
+};
 type ToggleControlClient = Pick<RazerHidClient, "setToggleControl">;
 
 function razerClientWith(method: string): Record<string, unknown> | null {
@@ -7170,7 +7188,7 @@ function razerToggleClient(): ToggleControlClient | null {
 
 /** The Viper Mini's client carries the keyboard-mapping write; others do not. */
 type KeyboardMappingClient = {
-  setKeyboardMapping(control: RazerButtonControl, key: RazerKeyAction): Promise<string>;
+  setKeyboardMapping(control: RazerButtonControl, key: RazerKeyAction, layer?: number): Promise<string>;
 };
 
 function razerKeyClient(): KeyboardMappingClient | null {
@@ -7182,20 +7200,27 @@ export function supportsRazerKeyMapping(): boolean {
   return razerKeyClient() !== null;
 }
 
-export function applyRazerButtonMapping(control: RazerButtonControl, mapping: RazerButtonMapping): void {
+export function applyRazerButtonMapping(
+  control: RazerButtonControl,
+  mapping: RazerButtonMapping,
+  layer: number = 0,
+): void {
   if (!razerButtonClient()) return;
+  const base = C().RAZER_BUTTON_CONTROL_LABEL[control];
+  const name = layer === 1 ? `${base} (Hypershift)` : base;
   stageChange({
-    key: `razer-button-${control}`,
-    label: `${C().RAZER_BUTTON_CONTROL_LABEL[control]} → ${mapping}`,
-    command: `Change ${C().RAZER_BUTTON_CONTROL_LABEL[control]} mapping`,
-    progress: `Changing ${C().RAZER_BUTTON_CONTROL_LABEL[control]} mapping…`,
+    key: `razer-button-${control}${layer === 1 ? "-hypershift" : ""}`,
+    label: `${name} → ${mapping}`,
+    command: `Change ${name} mapping`,
+    progress: `Changing ${name} mapping…`,
     preview: (status) => {
-      if (status.razerButtonMappings) status.razerButtonMappings[control] = mapping;
+      if (layer === 1) status.razerHypershiftMappings = { ...status.razerHypershiftMappings, [control]: mapping };
+      else if (status.razerButtonMappings) status.razerButtonMappings[control] = mapping;
     },
     apply: async () => {
       const client = razerButtonClient();
       if (!client) throw new Error(st("ctl.gone"));
-      await client.setButtonMapping(control, mapping);
+      await client.setButtonMapping(control, mapping, layer);
     },
   });
 }
@@ -7205,22 +7230,28 @@ export function applyRazerButtonMapping(control: RazerButtonControl, mapping: Ra
  * been checked for the encoding get here: the Viper Mini stores
  * `02 02 <mods> <usage>` and physically sends it, confirmed with `wev`.
  */
-export function applyRazerKeyMapping(control: RazerButtonControl, key: RazerKeyAction): void {
+export function applyRazerKeyMapping(
+  control: RazerButtonControl,
+  key: RazerKeyAction,
+  layer: number = 0,
+): void {
   if (!razerKeyClient()) return;
-  const name = C().RAZER_BUTTON_CONTROL_LABEL[control];
+  const base = C().RAZER_BUTTON_CONTROL_LABEL[control];
+  const name = layer === 1 ? `${base} (Hypershift)` : base;
   const label = C().razerKeyLabel(key);
   stageChange({
-    key: `razer-button-${control}`,
+    key: `razer-button-${control}${layer === 1 ? "-hypershift" : ""}`,
     label: `${name} → ${label}`,
     command: `Change ${name} mapping`,
     progress: `Changing ${name} mapping…`,
     preview: (status) => {
-      if (status.razerButtonMappings) status.razerButtonMappings[control] = label;
+      if (layer === 1) status.razerHypershiftMappings = { ...status.razerHypershiftMappings, [control]: label };
+      else if (status.razerButtonMappings) status.razerButtonMappings[control] = label;
     },
     apply: async () => {
       const client = razerKeyClient();
       if (!client) throw new Error(st("ctl.gone"));
-      await client.setKeyboardMapping(control, key);
+      await client.setKeyboardMapping(control, key, layer);
     },
   });
 }
@@ -7292,13 +7323,15 @@ export function applyLighting(
     return;
   }
   stageChange({
-    key: `lighting-${zoneIndex}`,
+    // Keyed by zone name: the zone list can change under a staged edit (a receiver whose mouse comes back).
+    key: `lighting-${staged.zone}`,
     label: `${staged.zone} lighting ${staged.mode.toLowerCase()}`,
     command: `Set ${staged.zone} lighting to ${describeLighting(staged)}`,
     progress: `Setting ${staged.mode.toLowerCase()} lighting…`,
     preview: (status) => {
-      if (status.lightingZones?.[zoneIndex]) status.lightingZones[zoneIndex] = { ...staged };
-      if (zoneIndex === 0 && status.lighting) status.lighting = { ...status.lighting, ...staged } as MouseLighting;
+      const at = status.lightingZones?.findIndex((zone) => zone.zone === staged.zone) ?? -1;
+      if (at >= 0) status.lightingZones![at] = { ...staged };
+      if (status.lighting?.zone === staged.zone) status.lighting = { ...status.lighting, ...staged } as MouseLighting;
     },
     apply: async () => {
       await requireClientMethod("setLighting", "the lighting").setLighting(staged as MouseLighting & GloriousLighting);
@@ -8476,7 +8509,15 @@ async function refreshStatus(): Promise<void> {
     const currentClient = activeSettingsClient();
     if (client !== currentClient || client.device !== activeDevice) return;
     const key = JSON.stringify(status);
-    if (key !== lastRenderedStatusKey) applyStatus(status, key);
+    if (key !== lastRenderedStatusKey) {
+      if (isA(client, CM()?.MchoseHidClient)
+        && (status.name !== latestDeviceStatus?.name
+          || status.supportsSeparateDpiAxes !== latestDeviceStatus?.supportsSeparateDpiAxes)) {
+        capabilities = readCapabilities(status);
+        dpiOptions = client.getDpiOptions();
+      }
+      applyStatus(status, key);
+    }
   } catch (error) {
     lastRenderedStatusKey = null;
     deviceStatusText = st("ctl.waitingRefresh");
@@ -8696,6 +8737,93 @@ function steelseriesStagePreviewClient(initial: MouseStatus): SupportedClient {
   return client as unknown as SupportedClient;
 }
 
+/**
+ * Angry Miao Infinity .100 preview: the real AM30 prototype supplies the driver's own option lists
+ * (DPI steps, debounce stops, sleep presets); writes land on an in-memory status instead of the mouse.
+ */
+function angryMiaoPreviewClient(initial: MouseStatus): SupportedClient {
+  const status = structuredClone(initial);
+  // The mouse keeps all eight stages; the count only picks how many the DPI button cycles.
+  const table = [...(status.dpiStages ?? [])];
+  const colors = [...(status.dpiStageColors ?? [])];
+  let count = table.length;
+  const sync = (): void => {
+    status.dpiStages = table.slice(0, count);
+    status.dpiStageColors = colors.slice(0, count);
+    const activeStage = Math.min(status.activeDpiStage ?? 0, count - 1);
+    status.activeDpiStage = activeStage;
+    status.dpi = table[activeStage] ?? status.dpi;
+    status.dpiY = status.dpi;
+  };
+  const writeStage = (stage: number, dpi: number): number => {
+    table[stage] = dpi;
+    sync();
+    return dpi;
+  };
+  const set = <K extends keyof MouseStatus>(key: K) => async (value: MouseStatus[K]): Promise<MouseStatus[K]> => {
+    status[key] = value;
+    return value;
+  };
+  const setLighting = async (lighting: MouseLighting): Promise<void> => {
+    status.lightingZones = status.lightingZones?.map((zone) => (zone.zone === lighting.zone ? { ...lighting } : zone));
+    if (status.lighting?.zone === lighting.zone) status.lighting = { ...lighting };
+  };
+  return Object.assign(Object.create(C().AngryMiaoAm30HidClient.prototype) as object, {
+    device: {} as HIDDevice,
+    open: async () => undefined,
+    close: async () => undefined,
+    readStatus: async () => structuredClone(status),
+    setPollingRate: set("pollingRateHz"),
+    setReportRate: set("pollingRateHz"),
+    setLiftOffDistance: set("liftOffDistance"),
+    setAngleSnapping: set("angleSnapping"),
+    setRippleControl: set("rippleControl"),
+    setMotionSync: set("motionSync"),
+    setTurboMode: set("turboMode"),
+    setDebounceTime: set("debounceMs"),
+    setSleepTimeout: set("sleepTimeout"),
+    setDpi: async (dpi: number) => writeStage(status.activeDpiStage ?? 0, dpi),
+    setDpiStageValue: async (stage: number, dpi: number) => writeStage(stage, dpi),
+    setDpiForStage: async (x: number, _y: number, stage: number) => writeStage(stage, x),
+    setActiveDpiStage: async (stage: number) => {
+      status.activeDpiStage = stage;
+      sync();
+      return stage;
+    },
+    setDpiStageCount: async (next: number) => {
+      count = next;
+      sync();
+      return next;
+    },
+    setDpiStageColor: async (stage: number, color: string) => {
+      colors[stage] = color.toLowerCase();
+      sync();
+      return colors[stage];
+    },
+    setLighting,
+    setReceiverLight: setLighting,
+  }) as unknown as SupportedClient;
+}
+
+/** .97 / .100R2 preview on the real read-only AM35 prototype: its option lists, and no write reaches anything. */
+function angryMiaoReadOnlyPreviewClient(
+  cls: DriverModules["AngryMiaoAm35HidClient"],
+  initial: MouseStatus,
+): SupportedClient {
+  const status = structuredClone(initial);
+  return Object.assign(Object.create(cls.prototype) as object, {
+    device: {} as HIDDevice,
+    queue: Promise.resolve(),
+    settingsQueue: Promise.resolve(),
+    open: async () => undefined,
+    close: async () => undefined,
+    readStatus: async () => structuredClone(status),
+    send: async (): Promise<never> => {
+      throw new Error(st("ctl.previewNoMouse"));
+    },
+  }) as unknown as SupportedClient;
+}
+
 function showSlotsPreview(): void {
   dpiOptions = [100, 200, 400, 800, 1600, 3200, 6400, 8000, 16000, 32000];
   const stages = [
@@ -8841,7 +8969,10 @@ function showG703PreviewProfiles(): void {
   active = previewClient();
 }
 
-const PREVIEW_SHELF: readonly FixturePreviewMode[] = ["razer", "pulsar-pro", "g703", "egg-op1", "nape-pro"];
+const PREVIEW_SHELF: readonly FixturePreviewMode[] = [
+  "razer", "pulsar-pro", "g703", "egg-op1", "nape-pro",
+  "angry-miao-infinity-100", "angry-miao-infinity-97", "angry-miao-infinity-100r2",
+];
 let previewShelfKeys: readonly FixturePreviewMode[] = [];
 
 function previewShelfEntry(index: number, name: string, selected: boolean): SidebarDevice {
@@ -8899,6 +9030,15 @@ async function showFixturePreview(name: Exclude<PreviewMode, KeyboardPreviewMode
   dpiOptions = [100, 200, 400, 800, 1600, 3200, 6400, 12800, 25600, 32000];
   if (name === "g703") showG703PreviewProfiles();
   if (name === "steelseries-gen2") active = steelseriesStagePreviewClient(fixture.status);
+  if (name === "angry-miao-infinity-100") {
+    active = angryMiaoPreviewClient(fixture.status);
+    dpiOptions = await active.getDpiOptions();
+  }
+  if (name === "angry-miao-infinity-97" || name === "angry-miao-infinity-100r2") {
+    const cls = name === "angry-miao-infinity-97" ? C().AngryMiaoAm35HidClient : C().AngryMiaoAm30R2HidClient;
+    active = angryMiaoReadOnlyPreviewClient(cls, fixture.status);
+    dpiOptions = await active.getDpiOptions();
+  }
   // Populate brand capabilities so preview cards that gate on capabilities still render.
   capabilities = readCapabilities();
   if (name === "finalmouse" || name === "finalmouse-slx") active = finalmousePreviewClient(fixture.status);

@@ -21,7 +21,7 @@
 //
 // Usage:
 //   node scripts/generate-firmware-manifest.mjs [--only <substring>] [--output <path>]
-// (Requires Node ≥ 18. Run from the openmouse repo root.)
+// (Requires Node ≥ 23.6, which runs the TypeScript converters it imports. Run from the openmouse repo root.)
 //
 // Encrypted depots: a few depots (some keyboards, some receivers) carry a
 // {header-sha, key-id} index instead of a file list — per-depot
@@ -32,6 +32,13 @@
 // Hand entries: scripts/firmware-manifest.extra.json holds confirmed values
 // for devices without usable depots (merged last, extra wins on id clash).
 //
+// Vendor version tables: some vendors publish a lookup from raw firmware codes
+// to their own version names instead of depots. A converter per vendor turns
+// the table into ordinary entries (`versionNames` for parts, `packageOf` for
+// packages), so the app never needs vendor code. The browser cannot read those
+// endpoints, so each run fetches them here. A table that fails to download
+// keeps that vendor's entries from the previous manifest.
+//
 // Safety: downloads are verified (archive parses end-to-end; binaries are
 // cross-checked against dfu.json hashes where present). A depot that fails
 // to download or parse is skipped with a warning, never fatal — the
@@ -41,6 +48,7 @@ import { writeFileSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
+import { AM30_ENTRY_PREFIX, AM30_VERSION_MAP_URL, am30ManifestEntries } from "../src/device/angry-miao/firmware.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
@@ -57,6 +65,17 @@ const onlyFilter = flag("--only");
 const outputPath = flag("--output") ?? join(root, "public", "firmware-manifest.json");
 
 const seed = JSON.parse(readFileSync(join(here, "firmware-depots.seed.json"), "utf8"));
+
+const VENDOR_TABLES = [
+  { id: AM30_ENTRY_PREFIX, url: AM30_VERSION_MAP_URL, toEntries: am30ManifestEntries },
+];
+
+let previousManifest = null;
+try {
+  previousManifest = JSON.parse(readFileSync(outputPath, "utf8"));
+} catch {
+  // First run: nothing to carry forward.
+}
 
 function depotUrl(entry) {
   return `${CDN_HOST}/depots/${entry.uuid}/${entry.name}.depot`;
@@ -115,10 +134,17 @@ async function fetchDepot(entry) {
   return Buffer.from(await response.arrayBuffer());
 }
 
+async function fetchVendorEntries(source) {
+  const response = await fetch(source.url, { signal: AbortSignal.timeout(30000) });
+  if (!response.ok) throw new Error(`HTTP ${response.status} for ${source.url}`);
+  return source.toEntries(await response.json());
+}
+
 const devices = [];
 const warnings = [];
 const seen = new Set();
 let depotOkCount = 0;
+let vendorOkCount = 0;
 
 for (const entry of seed) {
   if (onlyFilter && !entry.name.toLowerCase().includes(onlyFilter.toLowerCase())) continue;
@@ -171,6 +197,20 @@ for (const entry of seed) {
   }
 }
 
+for (const source of VENDOR_TABLES) {
+  if (onlyFilter && !source.id.includes(onlyFilter.toLowerCase())) continue;
+  try {
+    const entries = await fetchVendorEntries(source);
+    devices.push(...entries);
+    vendorOkCount += 1;
+    console.log(`ok   ${source.id} (${entries.length} entries)`);
+  } catch (error) {
+    const kept = (previousManifest?.devices ?? []).filter((device) => device.id.startsWith(source.id));
+    devices.push(...kept);
+    warnings.push(`${source.id}: ${kept.length > 0 ? "kept the previous entries" : "skipped"} (${error instanceof Error ? error.message : String(error)})`);
+  }
+}
+
 
 // Hand-maintained entries (confirmed values, non-depot devices). Extra wins.
 const extraPath = join(here, 'firmware-manifest.extra.json');
@@ -185,12 +225,24 @@ try {
   warnings.push('extra entries unreadable: ' + (error instanceof Error ? error.message : String(error)));
 }
 
+// `--only` refreshes the selected sources and keeps every other entry of the previous manifest.
+if (onlyFilter && previousManifest) {
+  const filter = onlyFilter.toLowerCase();
+  const selected = (entry) =>
+    (typeof entry.depot === "string" && entry.depot.toLowerCase().includes(filter))
+    || VENDOR_TABLES.some((source) => source.id.includes(filter) && entry.id.startsWith(source.id));
+  const fresh = new Set(devices.map((d) => d.id));
+  for (const entry of previousManifest.devices ?? []) {
+    if (!fresh.has(entry.id) && !selected(entry)) devices.push(entry);
+  }
+}
+
 // Version history: carry forward the previous manifest (if this run
 // overwrites a real one) so each entry accumulates [{version, date}]
 // whenever its version moves. First sightings start empty — history is
 // earned, never invented.
-try {
-  const previous = JSON.parse(readFileSync(outputPath, 'utf8'));
+if (previousManifest) {
+  const previous = previousManifest;
   const prevById = new Map((previous.devices ?? []).map((d) => [d.id, d]));
   for (const device of devices) {
     const prev = prevById.get(device.id);
@@ -201,30 +253,32 @@ try {
     }
     if (history.length > 0) device.history = history.slice(0, 8);
   }
-} catch {
-  // No previous manifest (first run) — nothing to carry.
 }
 
 devices.sort((a, b) => a.id.localeCompare(b.id));
 
 // A run that resolved nothing must never overwrite a good manifest: exit
 // non-zero and leave the previous file (and its version history) in place.
-const okCount = depotOkCount;
+// A full run needs the depots; a `--only` run needs one selected source.
+const okCount = onlyFilter ? depotOkCount + vendorOkCount : depotOkCount;
 if (okCount <= 0) {
   console.log(`\nwrote 0 entries to ${outputPath}`);
   for (const warning of warnings) console.log(`warn: ${warning}`);
-  console.error("error: no depots resolved; refusing to overwrite the manifest");
+  console.error(onlyFilter
+    ? `error: no source matching "${onlyFilter}" resolved; refusing to overwrite the manifest`
+    : "error: no depots resolved; refusing to overwrite the manifest");
   process.exit(1);
 }
 
 const manifest = {
   _comment:
     "AUTO-GENERATED — do not edit by hand. Regenerate with: node scripts/generate-firmware-manifest.mjs. " +
-    "Sources: Logitech update CDN depots listed in scripts/firmware-depots.seed.json (plain HTTPS, no auth). " +
+    "Sources: Logitech update CDN depots listed in scripts/firmware-depots.seed.json (plain HTTPS, no auth), " +
+    "and vendor version tables (ammaster.angrymiao.com). " +
     "Versions/hashes/blockers are re-derived from each depot's dfu.json every run.",
   manifestVersion: MANIFEST_VERSION,
   updatedAt: new Date().toISOString(),
-  source: "scripts/generate-firmware-manifest.mjs over updates.ghub.logitechg.com",
+  source: "scripts/generate-firmware-manifest.mjs over updates.ghub.logitechg.com and ammaster.angrymiao.com",
   devices,
 };
 
