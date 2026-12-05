@@ -396,7 +396,7 @@ const en = {
   "set.instantFlash": "Instant flash",
   "set.instantFlashBody": "Write each change to the mouse as soon as you make it, instead of staging it for the flash bar.",
   "set.analytics": "Share anonymous diagnostics",
-  "set.analyticsBody": "Send anonymous usage and device error reports so supported devices can be fixed faster. No IP address, serial number or personal data is sent.",
+  "set.analyticsBody": "Sends anonymous usage and error reports to PostHog: a random browser ID stored in localStorage, basic browser/OS info, connected device vendor/product IDs and brand, feature usage counts (settings applied, hardware test results, diagnostics and profile key actions), and scrubbed crash or device error messages. Used only to see which devices and features people use, spot connection or driver failures, and fix bugs faster. Never sends your IP address, serial numbers, custom device names, or personal data.",
   "set.flashImmediately": "Flash immediately",
   "set.sections": "SECTIONS",
   "set.advancedEditors": "Advanced editors",
