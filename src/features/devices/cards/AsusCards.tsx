@@ -34,7 +34,9 @@ import {
   HARPE_ACE_MINI_DPI_STAGES,
   HARPE_ACE_MINI_FIRMWARE,
   HARPE_ACE_MINI_LIGHTING_DEFAULTS,
+  HARPE_ACE_MINI_LOW_BATTERY,
   HARPE_ACE_MINI_POLLING_HZ,
+  HARPE_ACE_MINI_SLEEP_MINUTES,
   isHarpeAceMini,
 } from "../../../device/asus-model";
 
@@ -516,6 +518,30 @@ export function resetAsusPerformancePage(snapshot: ControlSnapshot): void {
   }
   if (status.angleSnapping === true) control.applyPulsarToggle("angleSnapping", false);
   if (status.angleTuning != null && status.angleTuning !== 0) control.applyAngleTuning(0);
+}
+
+/**
+ * Gear Link's power page reset for the Harpe Ace Mini: the factory sleep,
+ * low-battery warning and charge-light values captured from its power page.
+ * Only fields the device advertises are sent. The shared power card owns no
+ * ASUS values; it takes this as an optional page-reset callback.
+ */
+export function resetAsusPowerPage(snapshot: ControlSnapshot): void {
+  if (!isHarpeAceMini(snapshot)) return;
+  const status = snapshot.status;
+  const settings = status?.ui?.powerSettings;
+  if (!status || !settings) return;
+  const minutes = status.sleepTimeout == null ? 0 : Math.round(status.sleepTimeout / 60);
+  const change: Parameters<typeof control.applyPowerConfig>[0] = {};
+  if (settings.sleepMinutes.includes(HARPE_ACE_MINI_SLEEP_MINUTES) && minutes !== HARPE_ACE_MINI_SLEEP_MINUTES) {
+    change.sleepMinutes = HARPE_ACE_MINI_SLEEP_MINUTES;
+  }
+  if (settings.lowBatteryWarnings.includes(HARPE_ACE_MINI_LOW_BATTERY)
+    && status.lowBatteryWarning !== HARPE_ACE_MINI_LOW_BATTERY) {
+    change.lowBatteryWarning = HARPE_ACE_MINI_LOW_BATTERY;
+  }
+  if (status.fullChargeEffect !== true) change.fullChargeEffect = true;
+  if (Object.keys(change).length > 0) control.applyPowerConfig(change, true);
 }
 
 /**

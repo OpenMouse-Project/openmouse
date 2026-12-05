@@ -88,7 +88,6 @@ import {
   type InterfaceTheme,
 } from "../features/settings/interface-preferences";
 import { displayText, displayTemplate, batteryStateText, connectionText, ensureDisplayLocale, layerLabel, t, tp, type I18nKey } from "../i18n/index";
-import { diffStatus, type StatusNotifyState } from "./status-notifications";
 import type {
   EggButtonIndex,
   EggButtonMapping,
@@ -430,11 +429,6 @@ function recordDeviceStatus(device: HIDDevice, status: MouseStatus): void {
 let latestDiagnosticsSnapshot: Record<string, unknown> | null = null;
 let latestDiagnosticStatus: MouseStatus | null = null;
 let latestDeviceStatus: MouseStatus | null = null;
-// Toast baseline for status changes reported by polling. Our own writes update
-// it too, but are skipped so a setting the user just made does not echo back.
-let statusNotifyState: StatusNotifyState | null = null;
-let statusNotifySuppressUntil = 0;
-const STATUS_NOTIFY_SUPPRESS_MS = 10_000;
 let lastDiagnosticCommand: string | null = null;
 let lastDiagnosticError: string | null = null;
 let reconnectInFlight = false;
@@ -2931,7 +2925,6 @@ async function flashStagedChanges(): Promise<FlashResult> {
     failure = error instanceof Error ? error.message : "Unable to flash the staged changes.";
   }
   await flashPause(FLASH_SETTLE_MS);
-  if (!failure) statusNotifySuppressUntil = Date.now() + STATUS_NOTIFY_SUPPRESS_MS;
   const client = isGameProfileOwner(owner) ? activeSettingsClient() : null;
   const status = client ? await statusAfterWrite(client).catch(() => null) : null;
   if (status && isGameProfileOwner(owner)) applyStatus(status);
@@ -3404,29 +3397,8 @@ function applyStatusInner(deviceStatus: MouseStatus, statusKey?: string): void {
       [deviceStatus.connectionType === "Wireless" ? "pollingRateWirelessHz" : "pollingRateWiredHz"]: deviceStatus.pollingRateHz,
     };
   }
-  const notification = diffStatus(statusNotifyState, activeDevice, {
-    dpi: deviceStatus.dpi,
-    batteryPercent: deviceStatus.batteryPercent,
-  });
-  statusNotifyState = notification.state;
   latestDeviceStatus = deviceStatus;
   latestDiagnosticStatus = deviceStatus;
-  if (!settingInProgress && !pendingBusy && !flashQueued
-    && Date.now() >= statusNotifySuppressUntil
-    && interfacePreferences.deviceNotifications) {
-    for (const event of notification.events) {
-      if (event.kind === "dpi") {
-        pushToast("info", st("notify.dpiChanged"), st("notify.dpiChangedBody", {
-          from: event.from.toLocaleString(),
-          to: event.to.toLocaleString(),
-        }));
-      } else if (event.kind === "battery-critical") {
-        pushToast("error", st("notify.batteryCritical"), st("notify.batteryCriticalBody", { percent: event.percent }));
-      } else {
-        pushToast("warning", st("notify.batteryLow"), st("notify.batteryLowBody", { percent: event.percent }));
-      }
-    }
-  }
   // Battery samples are recorded at device-update cadence; renders read the
   // cache via batteryDetail instead of touching storage on every frame.
   const sampleMode = batteryMode(deviceStatus.batteryState);
@@ -4419,7 +4391,6 @@ async function activateKeyboardClientNow(client: KeyboardClient): Promise<void> 
       keyboardStatusText = null;
       activeKeyboard = null;
       activeDevice = null;
-      statusNotifyState = null;
       deviceStatusText = st("ctl.opening");
       readStatus = st("ctl.reading", { name: statusNameForClient(receiverMouse) });
       emit();
@@ -4549,7 +4520,6 @@ function showDisconnectedState(): void {
   clearActiveClients();
   clearActiveKeyboard();
   activeDevice = null;
-  statusNotifyState = null;
   latestReceiverFirmware = null;
   onboardProfiles = null;
   editedNapeLayer = null;

@@ -25,7 +25,6 @@ test("interface preferences restore only supported values", () => {
   saveInterfacePreferences(storage, {
     theme: "Violet",
     enabledSounds: true,
-    deviceNotifications: true,
     colorMode: "Light",
     locale: "pt",
     reducedMotion: true,
@@ -38,7 +37,6 @@ test("interface preferences restore only supported values", () => {
   assert.deepEqual(loadInterfacePreferences(storage), {
     theme: "Violet",
     enabledSounds: true,
-    deviceNotifications: true,
     colorMode: "Light",
     locale: "pt",
     reducedMotion: true,

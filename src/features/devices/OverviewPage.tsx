@@ -72,6 +72,7 @@ import {
   firmwareBaselineFor,
   ProfileOperationsSection,
   resetAsusPerformancePage,
+  resetAsusPowerPage,
   SurfaceCalibrationCard,
 } from "./cards/AsusCards";
 import { IncottMacroCard } from "./cards/IncottMacroCard";
@@ -446,7 +447,12 @@ export function Workspace({
     device && show(status.keychronMouse?.factoryReset === true, ["advanced"]) ? <KeychronResetCard key="keychron-reset" snapshot={snapshot} /> : null,
     device && show(status.keychronMouse?.pairing != null, ["advanced"]) ? <KeychronPairingCard key="keychron-pairing" snapshot={snapshot} /> : null,
     show(has.lowPower, ["advanced"]) ? <LowPowerCard key="lowpower" snapshot={snapshot} /> : null,
-    device && show(status.ui?.powerSettings != null, ["advanced"]) ? <PowerSettingsCard key="power" snapshot={snapshot} /> : null,
+    device && show(status.ui?.powerSettings != null, ["advanced"])
+      ? <PowerSettingsCard
+        key="power"
+        snapshot={snapshot}
+        pageReset={has.asusButtons ? () => resetAsusPowerPage(snapshot) : undefined}
+      /> : null,
     device && show(status.ui?.surfaceCalibration === true, ["advanced"])
       ? <SurfaceCalibrationCard key="surface-calibration" snapshot={snapshot} /> : null,
     show(has.perfectPolling, ["advanced"]) ? <PerfectPollingCard key="finalmouse-pp" snapshot={snapshot} /> : null,

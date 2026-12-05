@@ -43,7 +43,6 @@ export interface InterfacePreferences {
   showExperimental: boolean;
   instantFlash: boolean;
   enabledSounds: boolean;
-  deviceNotifications: boolean;
   glassIntensity: number;
 }
 
@@ -73,7 +72,6 @@ export const DEFAULT_INTERFACE_PREFERENCES: InterfacePreferences = {
   showExperimental: true,
   instantFlash: false,
   enabledSounds: true,
-  deviceNotifications: true,
   glassIntensity: 100,
 };
 
@@ -125,7 +123,6 @@ export function loadInterfacePreferences(storage: Storage): InterfacePreferences
       showExperimental: saved.showExperimental !== false,
       instantFlash: saved.instantFlash === true,
       enabledSounds: saved.enabledSounds !== false,
-      deviceNotifications: saved.deviceNotifications !== false,
       glassIntensity: clampGlassIntensity(saved.glassIntensity),
     };
   } catch {

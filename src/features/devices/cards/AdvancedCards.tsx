@@ -60,10 +60,6 @@ import {
 } from "../../../device/finalmouse-slx.ts";
 import { lunafurySettingLabel, lunafuryTrackingVisible } from "../../../device/lunafury-labels.ts";
 import { ResetButton, ResetConfirm } from "./PageReset";
-import {
-  HARPE_ACE_MINI_LOW_BATTERY,
-  HARPE_ACE_MINI_SLEEP_MINUTES,
-} from "../../../device/asus-model";
 import * as control from "../../../device/controller";
 import {
   LEOBOG_MACRO_DOM_BUTTON,
@@ -415,7 +411,11 @@ export function LowPowerCard({ snapshot }: { snapshot: ControlSnapshot }): React
   );
 }
 
-export function PowerSettingsCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNode {
+export function PowerSettingsCard({ snapshot, pageReset }: {
+  snapshot: ControlSnapshot;
+  /** The device's own factory values for this page; the card offers no reset without it. */
+  pageReset?: () => void;
+}): ReactNode {
   const status = snapshot.status;
   const settings = status?.ui?.powerSettings;
   const [confirmReset, setConfirmReset] = useState(false);
@@ -424,20 +424,11 @@ export function PowerSettingsCard({ snapshot }: { snapshot: ControlSnapshot }): 
   const staged = snapshot.pending.keys.includes("power-config");
   const minutes = status.sleepTimeout == null ? 0 : Math.round(status.sleepTimeout / 60);
   const disabled = snapshot.settingsPending;
-  // Page reset: the Harpe Ace Mini factory sleep, warning and charge-light
-  // values. Only fields the device advertises are sent, and the button follows
-  // Gear Link's ASUS power page — the only place those values were captured.
+  // The factory values live with the device that captured them; the card only
+  // owns the confirm step when a page reset is supplied.
+  const canResetPage = pageReset !== undefined;
   const resetPowerPage = (): void => {
-    const change: Parameters<typeof control.applyPowerConfig>[0] = {};
-    if (settings.sleepMinutes.includes(HARPE_ACE_MINI_SLEEP_MINUTES) && minutes !== HARPE_ACE_MINI_SLEEP_MINUTES) {
-      change.sleepMinutes = HARPE_ACE_MINI_SLEEP_MINUTES;
-    }
-    if (settings.lowBatteryWarnings.includes(HARPE_ACE_MINI_LOW_BATTERY)
-      && status.lowBatteryWarning !== HARPE_ACE_MINI_LOW_BATTERY) {
-      change.lowBatteryWarning = HARPE_ACE_MINI_LOW_BATTERY;
-    }
-    if (status.fullChargeEffect !== true) change.fullChargeEffect = true;
-    if (Object.keys(change).length > 0) control.applyPowerConfig(change, true);
+    pageReset?.();
     setConfirmReset(false);
   };
 
@@ -445,7 +436,7 @@ export function PowerSettingsCard({ snapshot }: { snapshot: ControlSnapshot }): 
     <article id="power-settings" className={`setting-card${staged ? " is-staged" : ""}`} data-pending-key="power-config">
       <div className="setting-heading compact">
         <div><h2>{t(locale, "power.title")}</h2></div>
-        {status.ui?.powerSettings != null ? (
+        {canResetPage ? (
           <ResetButton
             locale={locale}
             disabled={disabled}
@@ -681,7 +672,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
             <small className="setting-note">{displayText(locale, "Precise horizontal movement regardless of mouse grip style. Rotation writes touch calibration and stay locked pending a USB capture — calibrate in ATK HUB for now.")}</small>
           </>
         ) : capabilities?.angleTuningWritable
-          ? <AngleTuningControl value={angleTuning} label={displayText(locale, angleLabel)} disabled={snapshot.settingInProgress} min={status.ui?.angleTuningRange?.min} max={status.ui?.angleTuningRange?.max} />
+          ? <AngleTuningControl value={angleTuning} label={displayText(locale, angleLabel)} disabled={snapshot.settingInProgress} />
           : (
             <StepperSlider
               id="angle-tune-slider"
@@ -751,19 +742,19 @@ function AtkAntiMistouchControl({ milliseconds, busy, locale }: { milliseconds: 
   );
 }
 
-function AngleTuningControl({ value, label, disabled, min = -30, max = 30 }: { value: number; label: string; disabled?: boolean; min?: number; max?: number }): ReactNode {
+function AngleTuningControl({ value, label, disabled }: { value: number; label: string; disabled?: boolean }): ReactNode {
   const __uiLocale = useUiLocale();
-  const apply = (next: number): void => control.applyAngleTuning(Math.max(min, Math.min(max, next)));
+  const apply = (next: number): void => control.applyAngleTuning(Math.max(-30, Math.min(30, next)));
 
   return (
     <StepperSlider
       id="angle-tune-slider"
       label={displayText(__uiLocale, label)}
       value={value}
-      min={min}
-      max={max}
+      min={-30}
+      max={30}
       step={1}
-      scale={[`${min}°`, "0°", `+${max}°`]}
+      scale={["−30°", "0°", "+30°"]}
       formatValue={(shown) => `${shown > 0 ? "+" : ""}${shown}°`}
       pendingKey="angle-tuning"
       disabled={disabled}
@@ -1915,7 +1906,7 @@ export function OnboardProfileCard({ snapshot, children }: {
   return (
     <article id="onboard-profile-settings" className="setting-card">
       <div className="setting-heading compact"><div><h2>{t(locale, "prof.onboardTitle")}</h2></div></div>
-      <div className="field-label spaced onboard-profile-field">
+      <div className="field-label spaced">
         <span>{t(locale, "prof.activeProfile")}</span>
         <OptionMenu
           id="onboard-profile-select"
@@ -1930,11 +1921,9 @@ export function OnboardProfileCard({ snapshot, children }: {
         />
       </div>
       {children}
-      <div className="profile-card-footer">
-        <p className="field-note">
-          {t(locale, "prof.profileStores")}
-        </p>
-      </div>
+      <p className="field-note">
+        {t(locale, "prof.profileStores")}
+      </p>
     </article>
   );
 }

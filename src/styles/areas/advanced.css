@@ -36,9 +36,6 @@
   display: flex; align-items: center; justify-content: flex-end;
   gap: 10px; flex-wrap: wrap;
 }
-#onboard-profile-settings .onboard-profile-field { display: grid; gap: 6px; }
-/* Content-sized, not a full-width control; the base rule caps it at 320px. */
-#onboard-profile-settings .onboard-profile-field > .option-menu { min-width: 0; }
 .onboard-profile-scope { display: grid; gap: 10px; }
 .onboard-profile-scope-group { display: grid; gap: 6px; }
 .onboard-profile-scope-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
@@ -56,9 +53,8 @@
 .profile-op { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 20px; }
 .profile-op-label { color: var(--text-2); }
 .profile-op-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
-#onboard-profile-settings :is(.onboard-profile-field, .profile-op-actions) > .option-menu { width: auto; min-width: 110px; }
+#onboard-profile-settings .profile-op-actions > .option-menu { width: auto; min-width: 110px; }
 .profile-op-actions .om-btn { min-width: 140px; white-space: nowrap; }
-.profile-card-footer { display: grid; gap: 10px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line-2); }
 @media (max-width: 720px) {
   .profile-op { grid-template-columns: 1fr; align-items: start; }
   .profile-op-actions { justify-content: flex-start; flex-wrap: wrap; }
