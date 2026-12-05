@@ -264,7 +264,7 @@ diff --git a/node_modules/@openmouse/protocol/dist/hitscan/settings.d.ts b/node_
 index 8b493d5..379ca3d 100644
 --- a/node_modules/@openmouse/protocol/dist/hitscan/settings.d.ts
 +++ b/node_modules/@openmouse/protocol/dist/hitscan/settings.d.ts
-@@ -36,8 +36,12 @@ export declare const HITSCAN_3395_DPI_VALUES: readonly number[];
+@@ -36,8 +36,13 @@ export declare const HITSCAN_3395_DPI_VALUES: readonly number[];
   * Unknown flags, unequal axes, and out-of-range records remain unrecognized.
   */
  export declare function hitscanDecode3395Dpi(bytes: Uint8Array | readonly number[]): number | null;
@@ -272,10 +272,11 @@ index 8b493d5..379ca3d 100644
 -export declare const HITSCAN_SLEEP_SELECTION_VALUES: readonly [3, 6, 30, 60, 90, 120, 150, 180, 210, 240];
 +/**
 + * 0xB7 counts 10-second units: Hyperlight captures write 12 for 2 min and 30
-+ * for 5 min. The list is the utility's menu (10 s .. 45 min) in seconds.
++ * for 5 min. The list is the utility's menu in seconds, up to 30 min; its
++ * 45 min entry would be 270 units, which does not fit the one-byte record.
 + */
 +export declare const HITSCAN_SLEEP_UNIT_SECONDS = 10;
-+export declare const HITSCAN_SLEEP_SECONDS: readonly [10, 30, 60, 120, 300, 600, 900, 1800, 2700];
++export declare const HITSCAN_SLEEP_SECONDS: readonly [10, 30, 60, 120, 300, 600, 900, 1800];
  /** Menu handlers write 0..8 ms; see HID-SETTINGS.md. Spinbox variants are not modelled. */
  export declare const HITSCAN_DEBOUNCE_MAX_MS = 8;
  /**
@@ -283,7 +284,7 @@ diff --git a/node_modules/@openmouse/protocol/dist/hitscan/settings.js b/node_mo
 index 36c3b1a..7a0630a 100644
 --- a/node_modules/@openmouse/protocol/dist/hitscan/settings.js
 +++ b/node_modules/@openmouse/protocol/dist/hitscan/settings.js
-@@ -69,8 +69,12 @@ export function hitscanDecode3395Dpi(bytes) {
+@@ -69,8 +69,13 @@ export function hitscanDecode3395Dpi(bytes) {
      const canonical = hitscanEncode3395Dpi(dpi).record;
      return canonical.subarray(0, 3).every((byte, index) => byte === bytes[index]) ? dpi : null;
  }
@@ -291,10 +292,11 @@ index 36c3b1a..7a0630a 100644
 -export const HITSCAN_SLEEP_SELECTION_VALUES = [3, 6, 30, 60, 90, 120, 150, 180, 210, 240];
 +/**
 + * 0xB7 counts 10-second units: Hyperlight captures write 12 for 2 min and 30
-+ * for 5 min. The list is the utility's menu (10 s .. 45 min) in seconds.
++ * for 5 min. The list is the utility's menu in seconds, up to 30 min; its
++ * 45 min entry would be 270 units, which does not fit the one-byte record.
 + */
 +export const HITSCAN_SLEEP_UNIT_SECONDS = 10;
-+export const HITSCAN_SLEEP_SECONDS = [10, 30, 60, 120, 300, 600, 900, 1800, 2700];
++export const HITSCAN_SLEEP_SECONDS = [10, 30, 60, 120, 300, 600, 900, 1800];
  /** Menu handlers write 0..8 ms; see HID-SETTINGS.md. Spinbox variants are not modelled. */
  export const HITSCAN_DEBOUNCE_MAX_MS = 8;
  /**
