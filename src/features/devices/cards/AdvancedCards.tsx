@@ -585,7 +585,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
         disabled={locked}
         onChange={(next) => control.applyPulsarToggle("longRangeMode", next)}
       />
-      {angleTuning != null ? (
+      {angleTuning != null && status.ui?.hideAdvancedAngleTuning !== true ? (
         status.atkSensorMode != null ? (
           <>
             <StepperSlider
@@ -1912,7 +1912,10 @@ export function PulsarProCard({ snapshot }: { snapshot: ControlSnapshot }): Reac
  * stays brand-agnostic — unlike the Logitech onboard-profile editor, which
  * edits profile *contents* rather than just selecting one.
  */
-export function OnboardProfileCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNode {
+export function OnboardProfileCard({ snapshot, children }: {
+  snapshot: ControlSnapshot;
+  children?: ReactNode;
+}): ReactNode {
   const status = snapshot.status;
   if (!status || !status.profileCount || status.activeProfile == null) return null;
   const locale = snapshot.preferences.locale;
@@ -1933,6 +1936,7 @@ export function OnboardProfileCard({ snapshot }: { snapshot: ControlSnapshot }):
           onChange={(next) => control.applyProfileSelection(next)}
         />
       </div>
+      {children}
       <p className="field-note">
         {t(locale, "prof.profileStores")}
       </p>

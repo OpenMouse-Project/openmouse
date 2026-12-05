@@ -9,6 +9,65 @@
 #signal-detail { padding-inline-end: 64px; }
 #dongle-led-settings { min-height: 76px; justify-content: center; }
 
+.calib-figure {
+  display: flex;
+  justify-content: center;
+  margin: 2px 0 10px;
+  color: var(--text-muted);
+}
+.calib-figure svg {
+  width: 100%;
+  max-width: 300px;
+  height: auto;
+}
+.calib-dev {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.calib-dev summary { cursor: pointer; }
+.calib-heading-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; margin-inline-start: auto; }
+.calib-status-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.calib-status-row .field-note { margin: 0; }
+#surface-calibration-copy { margin-inline-start: auto; }
+.calib-help-link { display: inline-flex; align-items: center; gap: 3px; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.calib-help-link:hover { color: var(--text-1); }
+.calib-start-row {
+  display: flex; align-items: center; justify-content: flex-end;
+  gap: 10px; flex-wrap: wrap;
+}
+.onboard-profile-scope { display: grid; gap: 10px; }
+.onboard-profile-scope-group { display: grid; gap: 6px; }
+.onboard-profile-scope-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.onboard-profile-scope-head .setting-scope { padding: 3px 7px; border-radius: var(--r-xs); background: var(--surface-2); color: var(--text-2); font-size: var(--fs-small); font-weight: 600; }
+.onboard-profile-scope-hint { color: var(--text-3); font-size: var(--fs-small); }
+.onboard-profile-scope-group ul { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 0; padding: 0; list-style: none; }
+.onboard-profile-scope-group li { display: inline-flex; align-items: center; gap: 6px; padding: 6px 9px; border: 1px solid var(--line); border-radius: var(--r-xs); background: var(--surface-2); color: var(--text-2); font-size: var(--fs-small); }
+.onboard-profile-scope-group li svg { width: 14px; height: 14px; color: var(--accent); stroke-width: 1.8; }
+/* One card: selector first, cross-profile actions, then scope notes at the bottom. */
+.profile-ops { display: grid; gap: 12px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line-2); }
+.profile-ops-head { display: grid; gap: 4px; }
+.profile-ops-head h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.profile-ops-note { margin: 0; color: var(--text-3); font-size: var(--fs-small); line-height: 1.45; }
+.profile-ops-warning { margin: 0; padding: 8px 10px; border: 1px solid var(--line-2); border-radius: var(--r-sm); background: var(--surface-2); color: var(--text-2); font-size: var(--fs-small); line-height: 1.45; }
+.profile-op { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 20px; }
+.profile-op-label { color: var(--text-2); }
+.profile-op-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
+#onboard-profile-settings .profile-op-actions > .option-menu { width: auto; min-width: 110px; }
+.profile-op-actions .om-btn { min-width: 140px; white-space: nowrap; }
+@media (max-width: 720px) {
+  .profile-op { grid-template-columns: 1fr; align-items: start; }
+  .profile-op-actions { justify-content: flex-start; flex-wrap: wrap; }
+  .profile-op-actions > .option-menu { flex: 0 1 220px; width: auto; }
+}
+#surface-calibration-settings > .setting-heading { flex-wrap: wrap; }
+.calib-overlay { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 24px; background: rgb(var(--shade-rgb) / .6); }
+.calib-dialog { display: grid; gap: 10px; width: min(94vw, 520px); max-height: 80vh; overflow: auto; padding: 18px; border: 1px solid var(--line-2); border-radius: var(--r-md); background: color-mix(in srgb, var(--solid-2) 90%, transparent); -webkit-backdrop-filter: blur(22px) saturate(1.2); backdrop-filter: blur(22px) saturate(1.2); box-shadow: 0 24px 64px rgb(var(--shade-rgb) / .45); }
+.calib-dialog-head { display: flex; align-items: center; gap: 12px; }
+.calib-dialog-head h3 { margin: 0; }
+.calib-dialog-head .om-btn { margin-inline-start: auto; }
+.calib-dialog .field-note { margin: 0; }
+
 #sleep-settings, #low-power-settings {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -32,6 +91,22 @@
 .sleep-time-picker label { display: grid; gap: 4px; min-width: 0; text-align: center; color: var(--text-3); font-size: var(--fs-small); }
 .sleep-time-picker input[type="number"] { width: 56px; min-width: 0; text-align: center; padding-inline: 4px; font-variant-numeric: tabular-nums; }
 .sleep-time-sep { align-self: start; padding-top: 6px; color: var(--text-3); }
+
+#power-settings > .field-label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 0;
+  padding-block: 12px;
+  border-top: 1px solid var(--line-1);
+  color: var(--text-2);
+  font-size: var(--fs-body);
+}
+#power-settings > .field-label > span:first-child { font-weight: 550; }
+#power-settings > .field-label > .option-menu { width: auto; min-width: 0; }
+#power-settings > .field-label > .switch-button { justify-self: end; }
+#power-settings > .field-label > .setting-note { grid-column: 1 / -1; margin: 0; color: var(--text-3); font-size: var(--fs-meta); }
 
 :is(#incott-settings, #finalmouse-settings) { gap: 0; }
 :is(#incott-settings, #finalmouse-settings) > .setting-heading { margin-bottom: 8px; }
@@ -324,6 +399,11 @@ aside.testing-note strong { display: none; }
 #capture-action-list button { background: var(--well); color: var(--text-3); box-shadow: var(--inset-shadow); }
 #capture-action-list button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent-line); }
 #capture-notes { width: 100%; min-height: 64px; }
+
+/* The battery card has less content than the calibration card, so let it end
+   at its own height instead of stretching to the row. */
+#pulsar-advanced > .card-slot:has(#power-settings) { align-self: start; }
+#pulsar-advanced > .card-slot:has(#power-settings) > .setting-card { height: auto; }
 
 @media (max-width: 1180px) {
   #pulsar-advanced { grid-template-columns: minmax(0, 1fr); }

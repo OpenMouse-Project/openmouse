@@ -8,6 +8,7 @@ import {
   loadFirmwareManifest,
   type DfuInfo,
   type FirmwareManifest,
+  type FirmwareManifestEntry,
   type FirmwareRow,
 } from "../../../device/firmware-updates";
 import type { ControlSnapshot } from "../../../device/types";
@@ -25,7 +26,14 @@ function formatDate(locale: string, iso: string | null): string {
   }
 }
 
-export function FirmwareCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNode {
+export function FirmwareCard({
+  snapshot,
+  manifestEntries = [],
+}: {
+  snapshot: ControlSnapshot;
+  /** Extra entries for vendors the generated manifest has no depot for. */
+  manifestEntries?: readonly FirmwareManifestEntry[];
+}): ReactNode {
   const status = snapshot.status;
   const locale = snapshot.preferences.locale;
 
@@ -83,11 +91,24 @@ export function FirmwareCard({ snapshot }: { snapshot: ControlSnapshot }): React
 
   // Re-read dismissals after a Later click (same render pass otherwise).
   void dismissTick;
-  const rows: FirmwareRow[] = manifest
-    ? describeFirmware(ref, manifest)
+  // Entries the caller knows better than the downloaded manifest: vendors with
+  // no depot to generate from. They match through the same name/model rules and
+  // stay available when the fetch fails, which is when the card has nothing else.
+  const mergedManifest: FirmwareManifest | null = manifestEntries.length > 0
+    ? {
+      manifestVersion: manifest?.manifestVersion ?? 0,
+      updatedAt: manifest?.updatedAt ?? "",
+      source: manifest?.source ?? "local",
+      devices: [...manifestEntries, ...(manifest?.devices ?? [])],
+    }
+    : manifest;
+  const rows: FirmwareRow[] = mergedManifest
+    ? describeFirmware(ref, mergedManifest)
     : [{ device: "mouse", info: null, parts: ref.firmware.map((element) => ({ element, name: null, version: null })) }];
   const rowKey = (row: FirmwareRow): string => (row.device === "mouse" ? deviceKey : `${deviceKey}:${row.device}`);
-  const visible = rows.map((row) => (row.info !== null && !isDfuDismissed(rowKey(row), row.info.latestVersion) ? row.info : null));
+  const visible = rows.map((row) => (
+    row.info !== null && !isDfuDismissed(rowKey(row), row.info.latestVersion) ? row.info : null
+  ));
 
   const receiver = snapshot.receiverFirmware;
   // Both MCU readouts are bootloader identifiers (proven static across a
@@ -100,9 +121,11 @@ export function FirmwareCard({ snapshot }: { snapshot: ControlSnapshot }): React
 
   const available = visible.filter((info) => info?.dfuAvailable);
   const download = available.find((info) => info?.downloadUrl) ?? null;
+  const linkUrl = download?.downloadUrl ?? null;
+  const hasFirmwareData = mergedManifest !== null;
 
   let pill: string;
-  if (checking && !manifest) {
+  if (checking && mergedManifest === null) {
     pill = t(locale, "fw.checking");
   } else if (available.length > 0) {
     pill = t(locale, "fw.available");
@@ -209,7 +232,7 @@ export function FirmwareCard({ snapshot }: { snapshot: ControlSnapshot }): React
       ))}
       {error ? (
         <small className="setting-note">{t(locale, "fw.failed")}</small>
-      ) : !manifest ? (
+      ) : !hasFirmwareData ? (
         <small className="setting-note">
           {displayText(locale, checking ? t(locale, "fw.checking") : t(locale, "fw.unknownDetail"))}
         </small>
@@ -233,17 +256,17 @@ export function FirmwareCard({ snapshot }: { snapshot: ControlSnapshot }): React
           ) : null}
         </>
       )}
-      {(download?.downloadUrl || available.length > 0) ? (
+      {(linkUrl || available.length > 0) ? (
         <div className="setting-action">
           <span>
-            {download?.downloadUrl ? (
+            {linkUrl ? (
               <button
                 type="button"
                 className="om-btn is-primary"
-                onClick={() => window.open(download.downloadUrl, "_blank", "noopener,noreferrer")}
+                onClick={() => window.open(linkUrl, "_blank", "noopener,noreferrer")}
                 title={t(locale, "fw.comingSoon")}
               >
-                {t(locale, "fw.download")}
+                {download ? t(locale, "fw.download") : t(locale, "fw.officialUpdate")}
               </button>
             ) : null}{' '}
             {available.length > 0 ? (

@@ -51,6 +51,12 @@ test("LunaFury response and wheel guard retain the Buttons tab without global de
   }
 });
 
+test("ASUS button remap retains the Buttons tab without global debounce", () => {
+  assert.deepEqual(availableWorkspaceTabs(true, availability({ asusButtons: true })), [
+    "overview", "performance", "buttons", "advanced",
+  ]);
+});
+
 test("a connected mouse exposes only tabs backed by available controls", () => {
   assert.deepEqual(availableWorkspaceTabs(true, availability({})), ["overview", "performance", "advanced"]);
   assert.deepEqual(availableWorkspaceTabs(true, availability({ debounce: true })), [
