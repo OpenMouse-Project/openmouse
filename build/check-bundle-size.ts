@@ -100,10 +100,19 @@ export const BUDGET_BYTES: Record<string, number> = {
   // The G915 C547 wake and endpoint fixes bring the integrated bundle to 4,720,034 bytes.
   // 2026-12-03: LunaFury receiver lighting, bottom-button and button polling
   // cards (#1153) add 105 bytes of CSS (189,953 -> 190,058).
-  ".css": 192_000,
+  // 2026-12-06: the ROG Harpe Ace Mini remap page, surface calibration and
+  // profile panels add 19,473 bytes of CSS (190,870 -> 211,473 measured on
+  // the same tree). 212 kB.
+  ".css": 212_000,
   // 2026-12-03: shared LIGHTSPEED (#1651) plus the G915 X TKL editor (#1724)
   // measured 4,805,489 bytes of JS together; main 1,726,831 bytes.
-  ".js": 5_000_000,
+  // 2026-12-06: the ROG Harpe Ace Mini adds 161,686 bytes of JS (4,965,783 ->
+  // 5,127,469). Sourcemap attribution covers 94% of the bytes: localised
+  // strings for 98 keys 68.6 kB, device cards 37.6 kB, device logic 13.6 kB,
+  // the English key table 7.0 kB, shared code 5.2 kB. Pruning that tree found
+  // under 10 kB of dead code, so this is new device surface, not redundancy.
+  // 5.13 MB.
+  ".js": 5_130_000,
 };
 
 // main-*.js measured 1,511,619 bytes right after the split (posthog ~377 kB
@@ -123,7 +132,10 @@ export const BUDGET_BYTES: Record<string, number> = {
 // slot at startup, so the slot devices and their retry live in main: measured
 // 1,700,309 bytes with protocol 0.64.0 and keyboard-protocol 1.9.0. 1.75 MB
 // also covers the G915 X TKL editor wiring (#1724): 1,710,641 bytes.
-export const MAIN_CHUNK_BUDGET_BYTES = 1_800_000;
+// 2026-12-06: the ROG Harpe Ace Mini cards and their strings load with the
+// main chunk: 1,843,785 bytes, of which 69,143 is the device (1,774,642
+// without it). 1.845 MB.
+export const MAIN_CHUNK_BUDGET_BYTES = 1_845_000;
 
 export const ASSETS = join("dist", "assets");
 
