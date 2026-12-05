@@ -1872,8 +1872,6 @@ export const tr: Record<I18nKey, string> = {
   "notify.batteryLowBody": "%{percent} kaldı",
   "notify.batteryCritical": "Pil kritik seviyede",
   "notify.batteryCriticalBody": "%{percent} kaldı — yakında şarj edin",
-  "set.legalTitle": "Ticari markalar ve bağlantı",
-  "set.legalBody": "OpenMouse bağımsız ve resmi olmayan bir projedir. ASUSTeK veya diğer üreticilerle bağlantılı değildir; onlar tarafından onaylanmaz veya desteklenmez. Ürün adları ve markalar ilgili sahiplerine aittir ve yalnızca uyumlu donanımı tanımlamak için kullanılır.",
   "pending.powerSettings": "Güç ayarları",
   "lighting.mode.off": "Kapalı",
   "lighting.mode.static": "Sabit",

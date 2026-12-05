@@ -1902,8 +1902,6 @@ export const de: Record<I18nKey, string> = {
   "notify.batteryLowBody": "Noch {percent} %",
   "notify.batteryCritical": "Akku kritisch",
   "notify.batteryCriticalBody": "Noch {percent} % — bitte bald laden",
-  "set.legalTitle": "Marken und Zugehörigkeit",
-  "set.legalBody": "OpenMouse ist ein unabhängiges, inoffizielles Projekt. Es besteht keine Verbindung zu ASUSTeK oder anderen Herstellern, und es wird von ihnen weder unterstützt noch gesponsert. Produktnamen und Marken gehören ihren jeweiligen Inhabern und dienen nur zur Kennzeichnung kompatibler Hardware.",
   "pending.powerSettings": "Energieeinstellungen",
   "lighting.mode.off": "Aus",
   "lighting.mode.static": "Statisch",

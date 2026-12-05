@@ -1874,8 +1874,6 @@ export const zh: Record<I18nKey, string> = {
   "notify.batteryLowBody": "剩余 {percent}%",
   "notify.batteryCritical": "电量严重不足",
   "notify.batteryCriticalBody": "剩余 {percent}%，请尽快充电",
-  "set.legalTitle": "商标与隶属关系",
-  "set.legalBody": "OpenMouse 是独立的非官方项目，与 ASUSTeK 或其他厂商没有隶属、背书或赞助关系。产品名称与商标归各自所有者，仅用于标识兼容硬件。",
   "pending.powerSettings": "电源设置",
   "lighting.mode.off": "关闭",
   "lighting.mode.static": "恒亮",

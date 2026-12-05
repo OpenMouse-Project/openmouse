@@ -1874,8 +1874,6 @@ export const ko: Record<I18nKey, string> = {
   "notify.batteryLowBody": "{percent}% 남음",
   "notify.batteryCritical": "배터리 매우 부족",
   "notify.batteryCriticalBody": "{percent}% 남음 — 곧 충전하세요",
-  "set.legalTitle": "상표 및 제휴",
-  "set.legalBody": "OpenMouse는 독립적인 비공식 프로젝트입니다. ASUSTeK 또는 다른 제조사와 제휴, 보증, 후원 관계가 없습니다. 제품 이름과 상표는 각 소유자에게 있으며 호환 하드웨어를 식별하는 용도로만 사용됩니다.",
   "pending.powerSettings": "전원 설정",
   "lighting.mode.off": "끄기",
   "lighting.mode.static": "고정",

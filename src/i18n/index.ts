@@ -2254,8 +2254,6 @@ const en = {
   "notify.batteryLowBody": "{percent}% remaining",
   "notify.batteryCritical": "Battery critically low",
   "notify.batteryCriticalBody": "{percent}% remaining — charge soon",
-  "set.legalTitle": "Trademarks and affiliation",
-  "set.legalBody": "OpenMouse is an independent, unofficial project. It is not affiliated with, endorsed by, or sponsored by ASUSTeK or other manufacturers. Product names and marks belong to their respective owners and identify compatible hardware only.",
   "pending.powerSettings": "Power settings",
   "light.power": "Lighting",
   "lighting.mode.off": "Off",

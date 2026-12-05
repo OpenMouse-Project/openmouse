@@ -1874,8 +1874,6 @@ export const ja: Record<I18nKey, string> = {
   "notify.batteryLowBody": "残り {percent}%",
   "notify.batteryCritical": "バッテリー残量が非常に少なくなっています",
   "notify.batteryCriticalBody": "残り {percent}% — 早めに充電してください",
-  "set.legalTitle": "商標と提携関係",
-  "set.legalBody": "OpenMouse は独立した非公式プロジェクトです。ASUSTeK その他のメーカーとの提携、承認、スポンサー関係はありません。製品名および商標はそれぞれの所有者に帰属し、互換ハードウェアを示す目的でのみ使用しています。",
   "pending.powerSettings": "電源設定",
   "lighting.mode.off": "オフ",
   "lighting.mode.static": "固定",

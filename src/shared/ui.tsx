@@ -628,7 +628,6 @@ export function Collapsible({
   className,
   overline,
   title,
-  hint,
   open,
   onToggle,
   hidden,
@@ -638,7 +637,6 @@ export function Collapsible({
   className: string;
   overline: string;
   title: string;
-  hint?: string;
   open: boolean;
   onToggle?: (open: boolean) => void;
   hidden?: boolean;
@@ -658,10 +656,9 @@ export function Collapsible({
       onToggle={(event) => onToggle?.((event.currentTarget as HTMLDetailsElement).open)}
     >
       <summary>
-        <span className="collapsible-summary-main">
+        <span>
           <small>{displayText(__uiLocale, overline)}</small>
-          <span className="collapsible-title">{displayText(__uiLocale, title)}</span>
-          {hint ? <span className="collapsible-hint">{displayText(__uiLocale, hint)}</span> : null}
+          {displayText(__uiLocale, title)}
         </span>
         <i aria-hidden="true" />
       </summary>

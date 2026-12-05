@@ -1874,8 +1874,6 @@ export const es: Record<I18nKey, string> = {
   "notify.batteryLowBody": "Queda un {percent} %",
   "notify.batteryCritical": "Batería muy baja",
   "notify.batteryCriticalBody": "Queda un {percent} % — carga pronto",
-  "set.legalTitle": "Marcas y afiliación",
-  "set.legalBody": "OpenMouse es un proyecto independiente y no oficial. No está afiliado, respaldado ni patrocinado por ASUSTeK ni por otros fabricantes. Los nombres y marcas de los productos pertenecen a sus respectivos propietarios y solo identifican hardware compatible.",
   "pending.powerSettings": "Ajustes de energía",
   "lighting.mode.off": "Apagado",
   "lighting.mode.static": "Fijo",

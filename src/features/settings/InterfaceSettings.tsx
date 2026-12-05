@@ -253,7 +253,6 @@ export function InterfaceSettings({ snapshot }: { snapshot: ControlSnapshot }): 
             <a className="om-icon-btn" href={GITHUB_URL} target="_blank" rel="noreferrer" title={displayText(locale, "OpenMouse on GitHub")} aria-label={displayText(locale, "OpenMouse on GitHub")}><GitHubIcon /></a>
           </span>
         </SettingRow>
-        <SettingRow title={t(locale, "set.legalTitle")} description={t(locale, "set.legalBody")}>{null}</SettingRow>
         <SettingRow title={t(locale, "set.reset")} description={t(locale, "set.resetBody")}>
           <button id="reset-interface-settings" className="om-btn is-danger" type="button" onClick={control.resetInterfacePreferences}>
             <RotateCcw strokeWidth={1.9} aria-hidden="true" />

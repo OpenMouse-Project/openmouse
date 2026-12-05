@@ -1949,8 +1949,6 @@ export const vi: Record<I18nKey, string> = {
   "prof.ops.working": "Đang cập nhật hồ sơ…",
   "prof.ops.failed": "Thao tác hồ sơ thất bại",
   "prof.ops.syncSkipped": "Aura Sync điều khiển đèn nên sao chép hoặc khôi phục hồ sơ sẽ không thay đổi đèn.",
-  "set.legalTitle": "Nhãn hiệu và liên kết",
-  "set.legalBody": "OpenMouse là một dự án độc lập, không chính thức. Dự án không liên kết, không được chứng thực và không được tài trợ bởi ASUSTeK hay các nhà sản xuất khác. Tên và nhãn hiệu sản phẩm thuộc về chủ sở hữu tương ứng và chỉ dùng để nhận diện phần cứng tương thích.",
   "reset.pageConfirm": "Khôi phục cài đặt của trang này về mặc định nhà máy?",
   "reset.calibrationConfirm": "Xóa bản ghi hiệu chuẩn đã lưu trong trình duyệt này? Hiệu chuẩn trong chuột không bị thay đổi.",
   "reset.clearRecord": "Xóa bản ghi",
