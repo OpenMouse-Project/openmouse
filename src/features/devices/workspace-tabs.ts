@@ -1,3 +1,4 @@
+import type { M484Configuration } from "@openmouse/keyboard-protocol/m484";
 import type { LogitechKeyboardState } from "@openmouse/keyboard-protocol/logitech";
 import { WORKSPACE_TAB_ORDER, type WorkspaceTab } from "../../device/types.ts";
 import type { CardAvailability } from "./cards/availability.ts";
@@ -43,7 +44,13 @@ export function logitechPerformanceControls(status?: LogitechPerformanceValues |
   };
 }
 
-export function availableKeyboardWorkspaceTabs(family?: string, logitech?: LogitechPerformanceValues & Pick<LogitechKeyboardState, "gameMode" | "onboardMemory"> | null): readonly WorkspaceTab[] {
+export function availableKeyboardWorkspaceTabs(family?: string, logitech?: LogitechPerformanceValues & Pick<LogitechKeyboardState, "gameMode" | "onboardMemory"> | null, m484?: Pick<M484Configuration, "keys" | "lighting">): readonly WorkspaceTab[] {
+  if (family === "m484") {
+    const tabs: WorkspaceTab[] = ["overview"];
+    if (m484?.keys.length) tabs.push("performance");
+    if (m484?.lighting) tabs.push("lighting");
+    return tabs;
+  }
   if (family === "kochi") return ["overview"];
   if (family === "keychron") return ["overview", "performance", "buttons", "profiles", "advanced"];
   if (family === "wooting") return ["overview", "performance", "lighting", "profiles", "advanced"];

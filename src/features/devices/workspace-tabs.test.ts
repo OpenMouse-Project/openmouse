@@ -39,6 +39,18 @@ test("Logitech performance tabs follow the controls read from the keyboard", () 
   }
 });
 
+test("M484 tabs appear only after live settings are available", () => {
+  assert.deepEqual(availableKeyboardWorkspaceTabs("m484"), ["overview"]);
+  const color = { r: 0, g: 0, b: 0 };
+  const lighting = {
+    enabled: false, effect: 2, brightness: 0, speed: 3, direction: 0, colorMode: 0,
+    foreground: color, background: color, raw: [],
+  };
+  assert.deepEqual(availableKeyboardWorkspaceTabs("m484", undefined, { lighting, keys: [] }), ["overview", "lighting"]);
+  const keys = [{ index: 46, mode: 0, actuationSteps: 5, secondaryActuationSteps: 5, rapidPressSteps: 1, rapidReleaseSteps: 2 }];
+  assert.deepEqual(availableKeyboardWorkspaceTabs("m484", undefined, { lighting, keys }), ["overview", "performance", "lighting"]);
+});
+
 function availability(enabled: Partial<CardAvailability>): CardAvailability {
   return new Proxy(enabled, { get: (target, property) => Reflect.get(target, property) ?? false }) as CardAvailability;
 }

@@ -9,6 +9,7 @@ import * as control from "../../../device/controller";
 import type { ControlSnapshot, KeyboardTriggerKey } from "../../../device/types";
 import { t, tp } from "../../../i18n/index";
 import { RateSlider, StepperSlider } from "../../../shared/ui";
+const M484KeyboardPanel = lazy(() => import("./M484KeyboardPanel").then(({ M484KeyboardPanel }) => ({ default: M484KeyboardPanel })));
 const KeychronKeyboardPanel = lazy(() => import("./KeychronKeyboardPanel").then(({ KeychronKeyboardPanel }) => ({ default: KeychronKeyboardPanel })));
 const RazerKeyboardPanel = lazy(() => import("./RazerKeyboardPanel").then(({ RazerKeyboardPanel }) => ({ default: RazerKeyboardPanel })));
 const MchoseKeyboardPanel = lazy(() => import("./MchoseKeyboardPanel").then(({ MchoseKeyboardPanel }) => ({ default: MchoseKeyboardPanel })));
@@ -32,6 +33,7 @@ function millimetres(value: number): string {
 export function KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): ReactNode {
   const keyboard = snapshot.keyboard;
   if (!keyboard) return null;
+  if (keyboard.family === "m484") return <Suspense fallback={null}><M484KeyboardPanel key={keyboard.name} snapshot={snapshot} /></Suspense>;
   if (keyboard.family === "kochi") return <KochiKeyboardPanel snapshot={snapshot} />;
   if (keyboard.family === "keychron") return <Suspense fallback={null}><KeychronKeyboardPanel snapshot={snapshot} /></Suspense>;
   if (keyboard.family === "wooting") return <WootingKeyboardPanel snapshot={snapshot} />;

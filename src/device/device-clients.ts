@@ -1,3 +1,4 @@
+import { M484KeyboardClient } from "./m484-keyboard.ts";
 import { ArbiterKeyboardClient } from "./arbiter-keyboard.ts";
 import { GloriousKeyboardClient } from "./glorious-keyboard.ts";
 import { KochiKeyboardClient } from "./kochi-keyboard.ts";
@@ -133,7 +134,7 @@ export function isKeyboardClient(client: SupportedClient | KeyboardClient): clie
   return client instanceof WuqueKeyboardClient || client instanceof KochiKeyboardClient || client instanceof WootingKeyboardClient
     || client instanceof RazerKeyboardClient || client instanceof LogitechKeyboardClient || client instanceof SteelSeriesKeyboardClient
     || client instanceof KeychronKeyboardClient || client instanceof ArbiterKeyboardClient || client instanceof MchoseKeyboardClient
-    || client instanceof GloriousKeyboardClient || client instanceof ViaKeyboardClient;
+    || client instanceof M484KeyboardClient || client instanceof GloriousKeyboardClient || client instanceof ViaKeyboardClient;
 }
 
 /**
@@ -149,6 +150,7 @@ export function createKeyboardClient(device: HIDDevice): KeyboardClient | null {
       open: () => device.open(), close: () => device.close(),
     }) : null;
   }
+  if (M484KeyboardClient.isSupported(device)) return new M484KeyboardClient(device);
   if (WootingKeyboardClient.isSupported(device)) return new WootingKeyboardClient(device);
   if (KochiKeyboardClient.isSupported(device)) return new KochiKeyboardClient(device);
   if (WuqueKeyboardClient.isSupported(device)) return new WuqueKeyboardClient(device);
