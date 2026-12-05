@@ -314,7 +314,16 @@ export function HardwareTestPage({ snapshot }: { snapshot: ControlSnapshot }): R
           } else if (live.pending.count > 0 || live.gameProfileDraft) {
             flashResult = flashWriteResult({ skipped: true, skippedReason: "you have staged, unapplied changes — apply or revert them first." });
           } else if (live.settingsPending) {
-            flashResult = flashWriteResult({ skipped: true, skippedReason: "driver is set to read-only; it needs more testing before writes can be checked." });
+            // Writes stay blocked whenever settings are pending; only the reason depends on why.
+            const ui = liveStatus.ui;
+            const skippedReason = ui?.receiverOnly
+              ? "receiver cannot detect mouse, so there is no mouse to write to."
+              : control.isNativeAttackSharkX11(liveStatus)
+                ? "this mouse's settings are written through OpenMouse Bridge, so writes are not checked here."
+                : ui?.valuesVerified
+                ? "driver is set to read-only; it needs more testing before writes can be checked."
+                : "settings could not be read from the device, so writes are not checked.";
+            flashResult = flashWriteResult({ skipped: true, skippedReason });
           } else {
             const legs: FlashSettingRoundTrip[] = [];
             const settings = verifiedDeviceSettings(liveStatus);

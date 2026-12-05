@@ -883,24 +883,29 @@ test("a receiver whose mouse is away keeps only the receiver's own cards", () =>
     zone: "Receiver", modes: ["Off", "Static"], mode: "Static", color: "#ffffff", color2: null,
     colorModes: ["Static"], dualColorModes: [], reactiveModes: [], speeds: [], speed: null,
   } as const;
-  const has = cardAvailability(snapshot({
-    settingsPending: true,
-    status: {
-      brand: "Angry Miao",
-      name: "Angry Miao Receiver",
-      ui: { family: "angry-miao", settingsReady: false, receiverOnly: true, separateLightingZones: true },
-      dpi: 0,
-      pollingRateHz: 0,
-      batteryPercent: null,
-      lightingZones: [receiverLight],
-      buttonMappings: { Left: "Left Click" },
-      buttonOptions: ["Left Click"],
-      profileCount: 2,
-      activeProfile: 1,
-    },
-  }));
+  const status: Partial<MouseStatus> = {
+    brand: "Angry Miao",
+    name: "Angry Miao Receiver",
+    ui: { family: "angry-miao", settingsReady: false, receiverOnly: true, separateLightingZones: true },
+    dpi: 0,
+    pollingRateHz: 0,
+    batteryPercent: null,
+    debounceMs: 10,
+    motionSync: false,
+    lightingZones: [receiverLight],
+    buttonMappings: { Left: "Left Click" },
+    buttonOptions: ["Left Click"],
+    profileCount: 2,
+    activeProfile: 1,
+  };
+  const has = cardAvailability(snapshot({ settingsPending: true, status }));
   assert.equal(has.lighting, true);
   for (const card of ["dpi", "polling", "sleep", "debounce", "processing", "buttonMapping", "onboardProfiles"] as const) {
     assert.equal(has[card], false, card);
+  }
+  // The same status with the mouse answering keeps those cards, so the receiver-only guard is what hides them.
+  const withMouse = cardAvailability(snapshot({ settingsPending: true, status: { ...status, ui: { ...status.ui, receiverOnly: false } } }));
+  for (const card of ["sleep", "debounce", "processing", "buttonMapping", "onboardProfiles"] as const) {
+    assert.equal(withMouse[card], true, card);
   }
 });

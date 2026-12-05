@@ -314,9 +314,15 @@ test("describeFirmware names a package from the versions of all its parts", () =
   assert.equal(row?.info?.dfuAvailable, true);
   assert.deepEqual(row?.parts, [{ element: "Main 0x0002", name: "Main", version: "2.0" }, { element: "Radio 0x10", name: "Radio", version: "1.0" }]);
 
-  const [partial] = describeFirmware(codedRef(["Main 0x0002"]), coded);
+  const [partial] = describeFirmware(codedRef(["Main 0x0003"]), coded);
   assert.equal(partial?.info, null);
   assert.equal(partial?.parts.length, 1);
+
+  // A missing part leaves the package version unknown, but a part behind its own latest is still an update.
+  const [partialBehind] = describeFirmware(codedRef(["Main 0x0002"]), coded);
+  assert.equal(partialBehind?.info?.currentVersion, null);
+  assert.equal(partialBehind?.info?.latestVersion, "1.2");
+  assert.equal(partialBehind?.info?.dfuAvailable, true);
 });
 
 test("package entries are never a device-level match", () => {

@@ -144,6 +144,7 @@ const devices = [];
 const warnings = [];
 const seen = new Set();
 let depotOkCount = 0;
+let vendorOkCount = 0;
 
 for (const entry of seed) {
   if (onlyFilter && !entry.name.toLowerCase().includes(onlyFilter.toLowerCase())) continue;
@@ -201,6 +202,7 @@ for (const source of VENDOR_TABLES) {
   try {
     const entries = await fetchVendorEntries(source);
     devices.push(...entries);
+    vendorOkCount += 1;
     console.log(`ok   ${source.id} (${entries.length} entries)`);
   } catch (error) {
     const kept = (previousManifest?.devices ?? []).filter((device) => device.id.startsWith(source.id));
@@ -221,6 +223,18 @@ try {
   }
 } catch (error) {
   warnings.push('extra entries unreadable: ' + (error instanceof Error ? error.message : String(error)));
+}
+
+// `--only` refreshes the selected sources and keeps every other entry of the previous manifest.
+if (onlyFilter && previousManifest) {
+  const filter = onlyFilter.toLowerCase();
+  const selected = (entry) =>
+    (typeof entry.depot === "string" && entry.depot.toLowerCase().includes(filter))
+    || VENDOR_TABLES.some((source) => source.id.includes(filter) && entry.id.startsWith(source.id));
+  const fresh = new Set(devices.map((d) => d.id));
+  for (const entry of previousManifest.devices ?? []) {
+    if (!fresh.has(entry.id) && !selected(entry)) devices.push(entry);
+  }
 }
 
 // Version history: carry forward the previous manifest (if this run
@@ -245,11 +259,14 @@ devices.sort((a, b) => a.id.localeCompare(b.id));
 
 // A run that resolved nothing must never overwrite a good manifest: exit
 // non-zero and leave the previous file (and its version history) in place.
-const okCount = depotOkCount;
+// A full run needs the depots; a `--only` run needs one selected source.
+const okCount = onlyFilter ? depotOkCount + vendorOkCount : depotOkCount;
 if (okCount <= 0) {
   console.log(`\nwrote 0 entries to ${outputPath}`);
   for (const warning of warnings) console.log(`warn: ${warning}`);
-  console.error("error: no depots resolved; refusing to overwrite the manifest");
+  console.error(onlyFilter
+    ? `error: no source matching "${onlyFilter}" resolved; refusing to overwrite the manifest`
+    : "error: no depots resolved; refusing to overwrite the manifest");
   process.exit(1);
 }
 

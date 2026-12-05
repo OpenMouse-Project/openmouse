@@ -106,7 +106,8 @@ export function FirmwareCard({ snapshot }: { snapshot: ControlSnapshot }): React
     pill = t(locale, "fw.checking");
   } else if (available.length > 0) {
     pill = t(locale, "fw.available");
-  } else if (visible.some((info) => info !== null)) {
+  } else if (visible.length > 0 && visible.every((info) => info !== null)) {
+    // Every section known and current; an unknown or dismissed section keeps the pill at Unknown.
     pill = t(locale, "fw.upToDate");
   } else {
     pill = t(locale, "fw.unknown");
@@ -116,7 +117,7 @@ export function FirmwareCard({ snapshot }: { snapshot: ControlSnapshot }): React
   function dismissAll(): void {
     rows.forEach((row, index) => {
       const info = visible[index];
-      if (info) dismissDfuVersion(rowKey(row), info.latestVersion);
+      if (info?.dfuAvailable) dismissDfuVersion(rowKey(row), info.latestVersion);
     });
     setDismissTick((n) => n + 1);
   }
@@ -145,9 +146,11 @@ export function FirmwareCard({ snapshot }: { snapshot: ControlSnapshot }): React
     return (
       <details className="fw-details" open={info.dfuAvailable || undefined}>
         <summary className="fw-transition">
-          {displayText(locale, info.dfuAvailable
-            ? tp(locale, "fw.versions", { current: current ?? "?", latest: info.latestVersion })
-            : t(locale, "fw.history"))}
+          {displayText(locale, !info.dfuAvailable
+            ? t(locale, "fw.history")
+            : current
+              ? tp(locale, "fw.versions", { current, latest: info.latestVersion })
+              : tp(locale, "fw.latestOnly", { latest: info.latestVersion }))}
         </summary>
         {notes ? (<><span className="setting-eyebrow">{t(locale, "fw.changelog")}</span><p>{displayText(locale, notes)}</p></>) : null}
         {past.length > 0 ? (

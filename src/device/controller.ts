@@ -7298,13 +7298,15 @@ export function applyLighting(
     return;
   }
   stageChange({
-    key: `lighting-${zoneIndex}`,
+    // Keyed by zone name: the zone list can change under a staged edit (a receiver whose mouse comes back).
+    key: `lighting-${staged.zone}`,
     label: `${staged.zone} lighting ${staged.mode.toLowerCase()}`,
     command: `Set ${staged.zone} lighting to ${describeLighting(staged)}`,
     progress: `Setting ${staged.mode.toLowerCase()} lighting…`,
     preview: (status) => {
-      if (status.lightingZones?.[zoneIndex]) status.lightingZones[zoneIndex] = { ...staged };
-      if (zoneIndex === 0 && status.lighting) status.lighting = { ...status.lighting, ...staged } as MouseLighting;
+      const at = status.lightingZones?.findIndex((zone) => zone.zone === staged.zone) ?? -1;
+      if (at >= 0) status.lightingZones![at] = { ...staged };
+      if (status.lighting?.zone === staged.zone) status.lighting = { ...status.lighting, ...staged } as MouseLighting;
     },
     apply: async () => {
       await requireClientMethod("setLighting", "the lighting").setLighting(staged as MouseLighting & GloriousLighting);

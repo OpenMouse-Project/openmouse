@@ -61,8 +61,17 @@ test("the mouse package needs both mouse parts, so only the cable names it", () 
   assert.equal(mouse?.info?.dfuAvailable, true);
 
   const [overReceiver] = rows(["Mouse SoC 0x0318", ...RECEIVER]);
-  assert.equal(overReceiver?.info, null);
   assert.deepEqual(overReceiver?.parts, [{ element: "Mouse SoC 0x0318", name: "Mouse SoC", version: "1.1.1" }]);
+});
+
+test("a part behind its own latest marks its package for update even when the package is unknown", () => {
+  const [behind] = rows(["Mouse SoC 0x0318", ...RECEIVER]);
+  assert.equal(behind?.info?.currentVersion, null);
+  assert.equal(behind?.info?.latestVersion, "1.9");
+  assert.equal(behind?.info?.dfuAvailable, true);
+
+  const [current] = rows(["Mouse SoC 0x0321", ...RECEIVER]);
+  assert.equal(current?.info, null);
 });
 
 test("the receiver package is compared with the vendor's latest receiver package", () => {
@@ -109,4 +118,9 @@ test("another brand on a shared USB id keeps its own entry", () => {
 test("a response without a table is refused", () => {
   assert.throws(() => am30ManifestEntries({ ok: false }));
   assert.throws(() => am30ManifestEntries("<!doctype html>"));
+});
+
+test("a table without usable packages is refused", () => {
+  assert.throws(() => am30ManifestEntries({ ok: true, table: {} }));
+  assert.throws(() => am30ManifestEntries({ ...VERSION_MAP, showVer: null }));
 });

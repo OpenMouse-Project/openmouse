@@ -224,6 +224,7 @@ export const tr: Record<I18nKey, string> = {
   "fw.failed": "Kontrol başarısız.",
   "fw.current": "Mevcut v{version}",
   "fw.versions": "v{current} → v{latest}",
+  "fw.latestOnly": "En yeni v{latest}",
   "fw.comingSoon": "Uygulama içinden aygıt yazılımı yükleme henüz desteklenmiyor. Şimdilik üreticinin indirme bağlantısını kullanın.",
   "fw.changelog": "Değişiklik günlüğü",
   "fw.history": "Sürüm geçmişi",

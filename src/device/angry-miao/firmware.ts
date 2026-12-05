@@ -82,5 +82,7 @@ export function am30ManifestEntries(body: unknown): FirmwareManifestEntry[] {
       latestVersion,
     });
   }
+  // Throwing lets the generator keep the previous entries instead of writing none.
+  if (!entries.some((entry) => entry.packageOf)) throw new Error("the version table has no usable packages");
   return entries;
 }

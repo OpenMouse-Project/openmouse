@@ -224,6 +224,7 @@ export const zh: Record<I18nKey, string> = {
   "fw.failed": "Check failed.",
   "fw.current": "Current v{version}",
   "fw.versions": "v{current} \u2192 v{latest}",
+  "fw.latestOnly": "最新 v{latest}",
   "fw.comingSoon": "In-app flashing is not supported yet \u2014 use the vendor download for now.",
   "fw.changelog": "Changelog",
   "fw.history": "Version history",

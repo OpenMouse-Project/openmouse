@@ -292,6 +292,7 @@ export interface FirmwareRow {
 function packageRow(entry: FirmwareManifestEntry, pkg: FirmwarePackage, device: FirmwareDeviceRef, manifest: FirmwareManifest): FirmwareRow | null {
   const parts: FirmwareRow["parts"] = [];
   const versions: Array<string | null> = [];
+  let partBehind = false;
   for (const name of pkg.parts) {
     const prefix = name.toLowerCase();
     const element = device.firmware.find((item) => item.toLowerCase().startsWith(prefix));
@@ -300,12 +301,14 @@ function packageRow(entry: FirmwareManifestEntry, pkg: FirmwarePackage, device: 
     );
     const version = element && partEntry ? elementVersion(partEntry, element) : null;
     if (element) parts.push({ element, name, version });
+    if (version && partEntry && compareVersions(version, partEntry.latestVersion) < 0) partBehind = true;
     versions.push(version);
   }
   if (parts.length === 0) return null;
   const current = versions.every((version) => version !== null) ? pkg.versions[versions.join(",")] ?? null : null;
-  if (!current) return { device: pkg.device, info: null, parts };
-  const available = compareVersions(current, entry.latestVersion) < 0;
+  // Without every part the package version is unknown, but a part behind its own latest still means an update.
+  if (!current && !partBehind) return { device: pkg.device, info: null, parts };
+  const available = current ? compareVersions(current, entry.latestVersion) < 0 : true;
   return {
     device: pkg.device,
     info: {

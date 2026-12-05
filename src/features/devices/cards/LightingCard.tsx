@@ -37,7 +37,7 @@ export function LightingCard({
   const usesSpeed = mode !== null && lighting.reactiveModes.includes(mode);
   const brightnessLevels = !lighting.brightnessModes || (mode !== null && lighting.brightnessModes.includes(mode))
     ? lighting.brightnessLevels ?? [] : [];
-  const pendingKey = `lighting-${activeZoneIndex}`;
+  const pendingKey = `lighting-${lighting.zone}`;
   const staged = snapshot.pending.keys.includes(pendingKey);
   const sliderSpeeds = lighting.speeds.length > 8;
 
