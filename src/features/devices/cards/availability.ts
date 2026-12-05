@@ -135,6 +135,8 @@ function computeCardAvailability(snapshot: ControlSnapshot): CardAvailability {
   const ui = status.ui;
   const { traits, capabilities } = snapshot;
   const ready = !snapshot.settingsPending;
+  // Receiver detected, mouse disconnected.
+  const mouseDisconnected = ui?.receiverOnly === true;
   const host = traits.advancedSection;
   const isNoirKsnake = isNoirKsnakeStatus(status);
 
@@ -186,8 +188,8 @@ function computeCardAvailability(snapshot: ControlSnapshot): CardAvailability {
     magnetic: status.magneticButtons?.buttons.length === 2,
     lighting: Boolean(status.lighting || status.lightingZones?.length),
     lightingAdvanced: host && ui?.hideAdvancedLighting !== true && !isNoirKsnake && Boolean(status.lighting || status.lightingZones?.length),
-    onboardProfiles: (status.profileCount ?? 0) > 1 && status.activeProfile != null,
-    buttonMapping: Boolean(status.buttonMappings) && Boolean(status.buttonOptions?.length)
+    onboardProfiles: !mouseDisconnected && (status.profileCount ?? 0) > 1 && status.activeProfile != null,
+    buttonMapping: !mouseDisconnected && Boolean(status.buttonMappings) && Boolean(status.buttonOptions?.length)
       && !(snapshot.gameProfileDraft && ui?.family === "steelseries-rival650"),
     // K-snake/M2-NEX exposes the macro write/commit path. The editor starts
     // with local slots because this firmware does not expose a reliable macro
@@ -213,14 +215,14 @@ function computeCardAvailability(snapshot: ControlSnapshot): CardAvailability {
     advancedHost: host,
 
     signal: host && traits.signal,
-    debounce: host && traits.debounce
+    debounce: host && !mouseDisconnected && traits.debounce
       && status.lunafury?.leftDebounceMs == null && status.lunafury?.rightDebounceMs == null
       && status.debounceMs !== null && status.debounceMs !== undefined,
-    sleep: host && (traits.sleep || capabilities?.sleepOptions != null || razerSleep)
+    sleep: host && !mouseDisconnected && (traits.sleep || capabilities?.sleepOptions != null || razerSleep)
       && ui?.hideSleepCard !== true,
     ksnakeScroll: (ui?.family === "ksnake" || isNoirKsnake || ui?.family === "keychron-8k") && status.scrollDirection != null,
     lowPower: host && razerLowPower,
-    processing: host && processing,
+    processing: host && !mouseDisconnected && processing,
     ninjutsoSensor: host && traits.ninjutso
       && Boolean(status.ninjutsoSystemMode || status.ninjutsoOpticalEngine),
     ninjutsoClick: host && traits.ninjutso

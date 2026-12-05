@@ -18,7 +18,7 @@ import { lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
 import * as control from "../../device/controller";
 import { isNoirE1Status, isNoirKsnakeStatus, isNoirS1Status, noirBrandLabel } from "../../device/noir.ts";
 import type { ControlSnapshot, WorkspaceTab } from "../../device/types";
-import { t, tp, connectionText, type I18nKey } from "../../i18n/index";
+import { t, tp, connectionLink, connectionText, type I18nKey } from "../../i18n/index";
 import { Diagnostics, LogitechDetails } from "./Diagnostics";
 import { KeychronNapeLayers } from "./KeychronNapeLayers";
 import { Profiles } from "../profiles/Profiles";
@@ -301,7 +301,7 @@ export function DeviceShowcaseSidebar({ snapshot }: { snapshot: ControlSnapshot 
         {t(locale, "side.connected")}
         {status.connectionType ? (
           <span className="device-showcase-status-detail">
-            {displayText(locale, " · ")}{displayText(locale, connectionText(locale, status.connectionType))}
+            {displayText(locale, " · ")}{displayText(locale, connectionText(locale, connectionLink(status)))}
           </span>
         ) : null}
         {status.batteryPercent !== null ? (
@@ -457,9 +457,14 @@ export function Workspace({
   ].filter((node) => node !== null);
 
   const lightingZones = status.lightingZones?.length ? status.lightingZones : status.lighting ? [status.lighting] : [];
+  const lightingCards = !show(has.lighting, ["lighting"]) ? []
+    : status.ui?.separateLightingZones
+      ? lightingZones.map((zone, index) => (
+        <LightingCard key={`lighting-tab-${index}`} snapshot={snapshot} variant="tab" lighting={zone} zoneIndex={index} />
+      ))
+      : [<LightingCard key="lighting-tab" snapshot={snapshot} variant="tab" zones={lightingZones} />];
   const lighting = [
-    show(has.lighting, ["lighting"])
-      ? <LightingCard key="lighting-tab" snapshot={snapshot} variant="tab" zones={lightingZones} /> : null,
+    ...lightingCards,
     !powerOverview && show(has.teevolutionDpiLighting, ["lighting"])
       ? <DpiLightingCard key="dpi-indicator" snapshot={snapshot} /> : null,
   ].filter((node) => node !== null);

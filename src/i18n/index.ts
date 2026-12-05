@@ -119,12 +119,20 @@ const en = {
   "bridge.bodyOn": "Bridge is running and carrying device reports for this page, so Razer mice, game profiles and low-battery alerts are available.",
   "bridge.releaseNotes": "Release notes",
   "dev.status": "Device status",
+  "dev.readOnly": "Device is set to read-only. It needs more testing before settings can be changed.",
+  "dev.receiverOnly": "The receiver cannot detect the mouse.",
+  "home.receiver": "Receiver",
   "dev.breadcrumb": "Breadcrumb",
   "ov.sensitivity": "Sensitivity",
   "ov.stageOf": "Stage {n} of {total}",
   "ov.pollingRate": "Polling rate",
   "ov.upTo": "Up to {v}",
   "ov.batteryLabel": "Battery",
+  "ov.spareBattery": "Spare battery",
+  "side.spare": "Spare",
+  "ctl.stagedFlashReceiver": "{label} staged. Flash to write it to the receiver.",
+  "ctl.flashedOneReceiver": "Flashed 1 change to the receiver.",
+  "ctl.flashedManyReceiver": "Flashed {n} changes to the receiver.",
   "ov.onboardProfile": "Onboard profile",
   "ov.setupTitle": "Current setup",
   "ov.setupMeta": "Read from the device",
@@ -280,6 +288,7 @@ const en = {
   "fw.failed": "Check failed.",
   "fw.current": "Current v{version}",
   "fw.versions": "v{current} \u2192 v{latest}",
+  "fw.latestOnly": "Latest v{latest}",
   "fw.comingSoon": "In-app flashing is not supported yet \u2014 use the vendor download for now.",
   "fw.changelog": "Changelog",
   "fw.history": "Version history",
@@ -1073,6 +1082,7 @@ const en = {
   "key.layerName": "Layer {n}",
   "conn.wired": "Wired",
   "conn.wireless": "Wireless",
+  "conn.bluetooth": "Bluetooth",
   "light.noEffect": "No effect",
   "light.speedN": "speed {n}",
   "page.locale": "Language",
@@ -2588,7 +2598,13 @@ export function connectLabelText(locale: InterfaceLocale, label: string): string
 const CONNECTIONS: Readonly<Record<string, I18nKey>> = {
   Wired: "conn.wired",
   Wireless: "conn.wireless",
+  Bluetooth: "conn.bluetooth",
 };
+
+/** Drivers report Bluetooth as "Wireless" and name the link in connectionDetail. */
+export function connectionLink(status: { connectionType?: string | null; connectionDetail?: string | null }): string | null | undefined {
+  return status.connectionDetail === "Bluetooth" ? "Bluetooth" : status.connectionType;
+}
 
 export function connectionText(
   locale: InterfaceLocale,

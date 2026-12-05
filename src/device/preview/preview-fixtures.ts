@@ -1,6 +1,7 @@
 import type { MouseLighting, MouseStatus } from "@openmouse/protocol/drivers/mouse-types";
 import { LUNAFURY_BUTTON_ACTIONS } from "@openmouse/protocol/lamzu";
 import { PREVIEW_KEYS, type FixturePreviewMode } from "./preview-modes.ts";
+import { ANGRY_MIAO_FIXTURES } from "../angry-miao/preview-fixtures.ts";
 
 export { PREVIEW_KEYS };
 
@@ -1261,4 +1262,5 @@ export const PREVIEW_FIXTURES: Record<FixturePreviewMode, PreviewFixture> = {
   "logitech-legacy": { label: "Logitech G402 (legacy DPI)", status: LOGITECH_LEGACY },
   "steelseries-gen2": { label: "SteelSeries Rival 3 Wireless Gen 2", status: STEELSERIES_GEN2 },
   incott: { label: "Incott G23 Pro", status: INCOTT },
+  ...ANGRY_MIAO_FIXTURES,
 };

@@ -12,6 +12,7 @@ import { brandChecks } from "./hardware-brand-checks";
 import {
   automaticChecks,
   deviceInfoFromSnapshot,
+  firmwareLines,
   flashWriteResult,
   formatHexId,
   isFlashBaseline,
@@ -310,8 +311,19 @@ export function HardwareTestPage({ snapshot }: { snapshot: ControlSnapshot }): R
             flashResult = flashWriteResult({ skipped: true, skippedReason: t(locale, "hw.x11ReadFailed") });
           } else if (!liveStatus) {
             flashResult = flashWriteResult({ skipped: true, skippedReason: "no live device status — cannot round-trip a write." });
-          } else if (live.settingsPending || live.pending.count > 0 || live.gameProfileDraft) {
+          } else if (live.pending.count > 0 || live.gameProfileDraft) {
             flashResult = flashWriteResult({ skipped: true, skippedReason: "you have staged, unapplied changes — apply or revert them first." });
+          } else if (live.settingsPending) {
+            // Writes stay blocked whenever settings are pending; only the reason depends on why.
+            const ui = liveStatus.ui;
+            const skippedReason = ui?.receiverOnly
+              ? "receiver cannot detect mouse, so there is no mouse to write to."
+              : control.isNativeAttackSharkX11(liveStatus)
+                ? "this mouse's settings are written through OpenMouse Bridge, so writes are not checked here."
+                : ui?.valuesVerified
+                ? "driver is set to read-only; it needs more testing before writes can be checked."
+                : "settings could not be read from the device, so writes are not checked.";
+            flashResult = flashWriteResult({ skipped: true, skippedReason });
           } else {
             const legs: FlashSettingRoundTrip[] = [];
             const settings = verifiedDeviceSettings(liveStatus);
@@ -761,7 +773,11 @@ export function HardwareTestPage({ snapshot }: { snapshot: ControlSnapshot }): R
                 {info.firmware && (
                   <div className="mouse-test-device-row">
                     <span className="mouse-test-device-key">{t(locale, "test.firmware")}</span>
-                    <span className="mouse-test-device-val">{info.firmware.join(", ")}</span>
+                    <span className="mouse-test-device-val">
+                      {firmwareLines(info.firmware).map((line) => (
+                        <span key={line} className="mouse-test-firmware-line">{line}</span>
+                      ))}
+                    </span>
                   </div>
                 )}
                 {info.deviceMode && (
