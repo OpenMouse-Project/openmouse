@@ -44,7 +44,7 @@ import {
   retrySharedLightspeedDevice,
   SharedLightspeedDevice,
 } from "./shared-lightspeed.ts";
-import { closestDpiOption, dpiOptionsForStage } from "./dpi-presets";
+import { closestDpiOption, dpiOptionsForStage, storedDpiStages } from "./dpi-presets";
 import {
   RIVAL650_FACTORY_MAPPING,
   editRival650ButtonDraft,
@@ -1726,7 +1726,7 @@ export function clearXiaomiMacro(button: number): void {
   });
 }
 
-function readCapabilities(): DeviceCapabilities {
+function readCapabilities(status?: MouseStatus): DeviceCapabilities {
   const razer = activeAs<RazerHidClient>(CM()?.RazerHidClient);
   const dm = dmClient();
   const keychron = keychronNapeClient();
@@ -1744,7 +1744,8 @@ function readCapabilities(): DeviceCapabilities {
     // numeric `setDpiStageValue` mirrors X into Y everywhere it appears. Lamzu
     // Luna spells it `setLunaFuryDpiStageAxes`, the SteelSeries Gen 2 families
     // take the generic name.
-    dpiStageAxesWritable: dpiStageAxesWriterName() !== null,
+    dpiStageAxesWritable: dpiStageAxesWriterName() !== null
+      && (status?.ui?.family !== "mchose" || status.supportsSeparateDpiAxes === true),
     dpiStageColorWritable: clientHasMethod("setDpiStageColor"),
     // Any client may publish these; the two named drivers are just the ones
     // that predate the generic lookup below.
@@ -4463,7 +4464,7 @@ async function activateClientNow(
       // Optional setters/getters are runtime capabilities of the selected
       // client. Populate them before rendering so controls such as RAWM angle
       // tuning are editable on the first status snapshot.
-      capabilities = readCapabilities();
+      capabilities = readCapabilities(status);
       applyStatus(status);
       if (isNoirProfileDevice(status) && m2nexProfiles === null) seedM2NexProfiles(status);
       if (!isNoirProfileDevice(status)) {
@@ -5176,9 +5177,16 @@ export function applyDpiStageCount(count: number): void {
     progress: `Setting ${count} DPI stages…`,
     preview: (status) => {
       const current = status.dpiStages?.slice() ?? [];
+      const stored = storedDpiStages(status);
       status.dpiStages = count <= current.length
         ? current.slice(0, count)
-        : [...current, ...Array.from({ length: count - current.length }, () => current.at(-1) ?? status.dpi)];
+        : [...current, ...Array.from({ length: count - current.length }, (_, index) => stored.x?.[current.length + index] ?? current.at(-1) ?? status.dpi)];
+      if (status.dpiStagesY) {
+        const currentY = status.dpiStagesY;
+        status.dpiStagesY = count <= currentY.length
+          ? currentY.slice(0, count)
+          : [...currentY, ...Array.from({ length: count - currentY.length }, (_, index) => stored.y?.[currentY.length + index] ?? currentY.at(-1) ?? status.dpiY ?? status.dpi)];
+      }
       if (status.dpiStageColors) {
         status.dpiStageColors = count <= status.dpiStageColors.length
           ? status.dpiStageColors.slice(0, count)
@@ -5190,6 +5198,7 @@ export function applyDpiStageCount(count: number): void {
       if ((status.activeDpiStage ?? 0) >= count) {
         status.activeDpiStage = count - 1;
         status.dpi = status.dpiStages[count - 1] ?? status.dpi;
+        if (status.dpiStagesY) status.dpiY = status.dpiStagesY[count - 1] ?? status.dpiY;
       }
     },
     apply: async () => {
@@ -5242,7 +5251,8 @@ export function applyDpiStageValue(stage: number, rawDpi: number): void {
   if (!hasActiveClient()) return;
   // A client that can address the axes separately must not take the numeric
   // route: that one mirrors X into Y and would discard the stage's Y.
-  if (dpiStageAxesWriterName() !== null) {
+  if (dpiStageAxesWriterName() !== null
+    && (latestDeviceStatus?.ui?.family !== "mchose" || latestDeviceStatus.supportsSeparateDpiAxes === true)) {
     applyDpiStageAxes(stage, { x: rawDpi });
     return;
   }
@@ -7213,12 +7223,10 @@ export function applyLowPowerThreshold(percent: number): void {
 
 /**
  * Gear Link's power page writes the whole block (sleep, warning, charge effect)
- * in one command. The driver keeps whatever field is not being changed.
- */
-/**
- * The mouse takes sleep, warning and full-charge in one write, so all three
- * share a single pending entry: every edit must re-send the values staged by
- * the earlier edits or switching one field would silently revert another.
+ * in one command. The driver keeps whatever field is not being changed, and the
+ * mouse takes all three in one write, so they share a single pending entry:
+ * every edit must re-send the values staged by the earlier edits or switching
+ * one field would silently revert another.
  */
 const POWER_CONFIG_KEY = "power-config";
 let stagedPowerConfig: {
@@ -8658,7 +8666,15 @@ async function refreshStatus(): Promise<MouseStatus | null> {
     const currentClient = activeSettingsClient();
     if (client !== currentClient || client.device !== activeDevice) return null;
     const key = JSON.stringify(status);
-    if (key !== lastRenderedStatusKey) applyStatus(status, key);
+    if (key !== lastRenderedStatusKey) {
+      if (isA(client, CM()?.MchoseHidClient)
+        && (status.name !== latestDeviceStatus?.name
+          || status.supportsSeparateDpiAxes !== latestDeviceStatus?.supportsSeparateDpiAxes)) {
+        capabilities = readCapabilities(status);
+        dpiOptions = client.getDpiOptions();
+      }
+      applyStatus(status, key);
+    }
     result = status;
   } catch (error) {
     lastRenderedStatusKey = null;

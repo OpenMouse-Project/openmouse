@@ -248,6 +248,8 @@ test("VGN Dragonfly F2 Master+, Lamzu Maya X, ATK F1 V2, Orbital and moddo resol
   assert.equal(deviceImage(null, "Dragonfly F2 Master+"), CDN + "vgn-dragonfly-f2.png");
   assert.equal(deviceImage(null, "Lamzu Maya X"), CDN + "lamzu-maya-x.png");
   assert.equal(deviceImage(null, "Lamzu Maya"), CDN + "lamzu-maya.png");
+  assert.equal(deviceImage(null, "Zaopin Z1 PRO"), CDN + "zaopin-z1-pro.png");
+  assert.equal(deviceImage(null, "Zaopin Z1 PRO MAX"), CDN + "unknown-device.png");
   assert.equal(deviceImage(null, "Lamzu Atlantis"), CDN + "unknown-device.png");
   assert.equal(deviceImage(null, "ATK F1 V2 Ultra Max"), CDN + "atk-f1-v2-ultra-max.png");
   assert.equal(deviceImage(null, "Orbital Ghost"), CDN + "unknown-device.png");
