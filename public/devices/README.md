@@ -15,6 +15,12 @@ under the Rivalcfg project's [WTFPL v2 license](https://github.com/flozz/rivalcf
 OpenMouse adds a high-contrast background and uses number-only labels to match
 the localized button rows.
 
+The K721WRB uses an original, source-controlled schematic, drawn from the measured
+ANSI key positions and rotary position in the M484 layout. It uses no vendor
+render, logo, or graphics. The drawing is released with this repository under
+AGPL-3.0-or-later. Its local mapping applies to the handshake-confirmed
+`Redragon K721WRB` name.
+
 ## Contributing artwork (no bucket access needed)
 
 Only a maintainer can upload to the bucket, so don't open a PR with a binary

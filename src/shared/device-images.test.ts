@@ -441,3 +441,10 @@ test("SteelSeries Aerox 3 Wireless resolves to its artwork", () => {
   assert.equal(deviceImage(null, "Aerox 3 Wireless Gen 2"), "/devices/steelseries-aerox-3-wireless.png");
   assert.equal(deviceImage(null, "Aerox 3 Wireless CS2 Dragon Lore Edition (wired mode)"), "/devices/steelseries-aerox-3-wireless.png");
 });
+
+test("K721WRB artwork is keyed to the confirmed retail name instead of the shared USB ID", () => {
+  const schematic = "/devices/redragon-k721wrb-layout.svg";
+  assert.equal(deviceImage(dev(0x0416, 0x7372), "Redragon K721WRB", "keyboard"), schematic);
+  assert.notEqual(deviceImage(dev(0x0416, 0x7372), "Gaming keyboard", "keyboard"), schematic);
+  assert.notEqual(deviceImage(dev(0x2e3c, 0xc365), "Redragon K721WRB-RGB-M", "keyboard"), schematic);
+});

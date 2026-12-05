@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 653 265">
+  <title>Redragon K721WRB physical layout</title>
+  <desc>Original schematic of the ANSI keyboard with its rotary knob.</desc>
+  <rect x="3" y="3" width="647" height="259" rx="13" fill="#18202a" stroke="#6b7788" stroke-width="2"/>
+  <rect x="9" y="9" width="635" height="246" rx="8" fill="#25313f"/>
+  <g fill="#425166" stroke="#7b899a" stroke-width="1.5">
+    <rect x="15" y="15" width="35" height="35" rx="5"/>
+    <rect x="91" y="15" width="35" height="35" rx="5"/>
+    <rect x="129" y="15" width="35" height="35" rx="5"/>
+    <rect x="167" y="15" width="35" height="35" rx="5"/>
+    <rect x="205" y="15" width="35" height="35" rx="5"/>
+    <rect x="262" y="15" width="35" height="35" rx="5"/>
+    <rect x="300" y="15" width="35" height="35" rx="5"/>
+    <rect x="338" y="15" width="35" height="35" rx="5"/>
+    <rect x="376" y="15" width="35" height="35" rx="5"/>
+    <rect x="433" y="15" width="35" height="35" rx="5"/>
+    <rect x="471" y="15" width="35" height="35" rx="5"/>
+    <rect x="509" y="15" width="35" height="35" rx="5"/>
+    <rect x="547" y="15" width="35" height="35" rx="5"/>
+    <rect x="15" y="60" width="35" height="35" rx="5"/>
+    <rect x="53" y="60" width="35" height="35" rx="5"/>
+    <rect x="91" y="60" width="35" height="35" rx="5"/>
+    <rect x="129" y="60" width="35" height="35" rx="5"/>
+    <rect x="167" y="60" width="35" height="35" rx="5"/>
+    <rect x="205" y="60" width="35" height="35" rx="5"/>
+    <rect x="243" y="60" width="35" height="35" rx="5"/>
+    <rect x="281" y="60" width="35" height="35" rx="5"/>
+    <rect x="319" y="60" width="35" height="35" rx="5"/>
+    <rect x="357" y="60" width="35" height="35" rx="5"/>
+    <rect x="395" y="60" width="35" height="35" rx="5"/>
+    <rect x="433" y="60" width="35" height="35" rx="5"/>
+    <rect x="471" y="60" width="35" height="35" rx="5"/>
+    <rect x="509" y="60" width="73" height="35" rx="5"/>
+    <rect x="604" y="60" width="35" height="35" rx="5"/>
+    <rect x="15" y="98" width="54" height="35" rx="5"/>
+    <rect x="72" y="98" width="35" height="35" rx="5"/>
+    <rect x="110" y="98" width="35" height="35" rx="5"/>
+    <rect x="148" y="98" width="35" height="35" rx="5"/>
+    <rect x="186" y="98" width="35" height="35" rx="5"/>
+    <rect x="224" y="98" width="35" height="35" rx="5"/>
+    <rect x="262" y="98" width="35" height="35" rx="5"/>
+    <rect x="300" y="98" width="35" height="35" rx="5"/>
+    <rect x="338" y="98" width="35" height="35" rx="5"/>
+    <rect x="376" y="98" width="35" height="35" rx="5"/>
+    <rect x="414" y="98" width="35" height="35" rx="5"/>
+    <rect x="452" y="98" width="35" height="35" rx="5"/>
+    <rect x="490" y="98" width="35" height="35" rx="5"/>
+    <rect x="528" y="98" width="54" height="35" rx="5"/>
+    <rect x="604" y="98" width="35" height="35" rx="5"/>
+    <rect x="15" y="136" width="63" height="35" rx="5"/>
+    <rect x="81" y="136" width="35" height="35" rx="5"/>
+    <rect x="119" y="136" width="35" height="35" rx="5"/>
+    <rect x="157" y="136" width="35" height="35" rx="5"/>
+    <rect x="195" y="136" width="35" height="35" rx="5"/>
+    <rect x="233" y="136" width="35" height="35" rx="5"/>
+    <rect x="271" y="136" width="35" height="35" rx="5"/>
+    <rect x="309" y="136" width="35" height="35" rx="5"/>
+    <rect x="347" y="136" width="35" height="35" rx="5"/>
+    <rect x="385" y="136" width="35" height="35" rx="5"/>
+    <rect x="423" y="136" width="35" height="35" rx="5"/>
+    <rect x="461" y="136" width="35" height="35" rx="5"/>
+    <rect x="499" y="136" width="83" height="35" rx="5"/>
+    <rect x="604" y="136" width="35" height="35" rx="5"/>
+    <rect x="15" y="174" width="83" height="35" rx="5"/>
+    <rect x="101" y="174" width="35" height="35" rx="5"/>
+    <rect x="139" y="174" width="35" height="35" rx="5"/>
+    <rect x="177" y="174" width="35" height="35" rx="5"/>
+    <rect x="215" y="174" width="35" height="35" rx="5"/>
+    <rect x="253" y="174" width="35" height="35" rx="5"/>
+    <rect x="291" y="174" width="35" height="35" rx="5"/>
+    <rect x="329" y="174" width="35" height="35" rx="5"/>
+    <rect x="367" y="174" width="35" height="35" rx="5"/>
+    <rect x="405" y="174" width="35" height="35" rx="5"/>
+    <rect x="443" y="174" width="35" height="35" rx="5"/>
+    <rect x="481" y="174" width="63" height="35" rx="5"/>
+    <rect x="558" y="179" width="35" height="35" rx="5"/>
+    <rect x="604" y="174" width="35" height="35" rx="5"/>
+    <rect x="15" y="212" width="47" height="35" rx="5"/>
+    <rect x="65" y="212" width="47" height="35" rx="5"/>
+    <rect x="115" y="212" width="47" height="35" rx="5"/>
+    <rect x="165" y="212" width="227" height="35" rx="5"/>
+    <rect x="395" y="212" width="35" height="35" rx="5"/>
+    <rect x="433" y="212" width="35" height="35" rx="5"/>
+    <rect x="471" y="212" width="35" height="35" rx="5"/>
+    <rect x="520" y="217" width="35" height="35" rx="5"/>
+    <rect x="558" y="217" width="35" height="35" rx="5"/>
+    <rect x="596" y="217" width="35" height="35" rx="5"/>
+  </g>
+  <circle cx="617" cy="29" r="19" fill="#303c4d" stroke="#8995a5" stroke-width="2"/>
+  <circle cx="617" cy="29" r="13" fill="#46566b"/>
+  <path d="M617 16v6" stroke="#c0cbda" stroke-width="2" stroke-linecap="round"/>
+  <g fill="#e1e6ee" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-size="12">
+    <text x="32" y="33">Esc</text>
+    <text x="128" y="115">W</text>
+    <text x="99" y="153">A</text>
+    <text x="137" y="153">S</text>
+    <text x="175" y="153">D</text>
+    <text x="541" y="153">Enter</text>
+  </g>
+</svg>

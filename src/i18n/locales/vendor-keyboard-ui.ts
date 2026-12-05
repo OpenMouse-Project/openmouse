@@ -1,5 +1,18 @@
 /** English fallback for new vendor keyboard controls; translate per locale as available. */
 export const VENDOR_KEYBOARD_UI_STRINGS = {
+  "kb.m484.directionNumber": "Direction {n}",
+  "kb.m484.multicolor": "Multicolor",
+  "kb.m484.effectNeon": "Neon",
+  "kb.m484.effectRadar": "Radar",
+  "kb.m484.effectReactive": "Reactive",
+  "kb.m484.effectAurora": "Aurora",
+  "kb.m484.effectRipple": "Ripple",
+  "kb.m484.effectTwinkle": "Twinkle",
+  "kb.m484.effectCross": "Cross",
+  "kb.m484.effectSpeedResponse": "Speed response",
+  "kb.m484.effectAutoRipple": "Auto ripple",
+  "kb.m484.effectStriation": "Striation",
+  "kb.m484.effectFireworks": "Fireworks",
   "kb.writeOnly": "Command accepted; the current effect is not reported by the keyboard.",
   "kb.keychronCaveatUnverified": "Experimental. Built from Keychron Launcher and not yet verified on hardware: every write is unverified.",
   "kb.keychronCaveatConnection": "The keyboard does not report whether it is connected over USB, 2.4 GHz or Bluetooth.",

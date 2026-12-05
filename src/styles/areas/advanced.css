@@ -511,3 +511,12 @@ aside.testing-note strong { display: none; }
   white-space: nowrap;
 }
 .m484-key-layout > .m484-key-knob { border-radius: 50%; }
+
+.m484-travel-sample {
+  display: grid;
+  grid-template-columns: minmax(36px, max-content) minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: 12px;
+}
+.m484-travel-sample meter { width: 100%; }
+.m484-travel-sample output { font-variant-numeric: tabular-nums; }

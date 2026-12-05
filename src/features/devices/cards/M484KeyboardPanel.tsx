@@ -1,15 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { KeyboardStatus } from "@openmouse/keyboard-protocol/drivers";
-import { isM484WritableTriggerMode, m484TriggerRanges, M484_TRIGGER_MODE, type M484KeyPatch } from "@openmouse/keyboard-protocol/m484";
+import { isM484WritableTriggerMode, m484TriggerRanges, m484WritablePollingRates, M484_TRIGGER_MODE, type M484KeyPatch, type M484TravelSample } from "@openmouse/keyboard-protocol/m484";
 import * as control from "../../../device/controller";
 import type { ControlSnapshot } from "../../../device/types";
-import { displayText, t } from "../../../i18n/index";
-import { StepperSlider, SwitchRow } from "../../../shared/ui";
+import { displayText, t, tp } from "../../../i18n/index";
+import { RateSlider, StepperSlider, SwitchRow } from "../../../shared/ui";
 import type { InterfaceLocale } from "../../settings/interface-preferences";
-
-function colorValue({ r, g, b }: { r: number; g: number; b: number }): string {
-  return `#${[r, g, b].map(channel => channel.toString(16).padStart(2, "0")).join("").toUpperCase()}`;
-}
+import { M484LightingCard } from "./M484LightingCard";
 
 type M484State = NonNullable<KeyboardStatus["m484"]>;
 type KeySettings = M484State["configuration"]["keys"][number];
@@ -17,36 +14,39 @@ type KeySettings = M484State["configuration"]["keys"][number];
 function KeySettingsCard({ locale, state, selected, label, disabled }: {
   locale: InterfaceLocale;
   state: M484State;
-  selected: KeySettings;
+  selected: readonly KeySettings[];
   label?: string;
   disabled: boolean;
 }): ReactNode {
   const { travelLimits } = state.configuration;
-  const writable = state.writable && isM484WritableTriggerMode(selected.mode);
+  const anchor = selected[0]!;
+  const writable = state.writable && selected.every(key => isM484WritableTriggerMode(key.mode));
   const ranges = m484TriggerRanges(travelLimits);
-  const rapid = selected.mode !== M484_TRIGGER_MODE.off;
+  const rapid = selected.every(key => key.mode !== M484_TRIGGER_MODE.off);
+  const mixedRapid = selected.some(key => key.mode !== M484_TRIGGER_MODE.off) && !rapid;
   const formatter = new Intl.NumberFormat(locale, { style: "unit", unit: "millimeter", maximumFractionDigits: 3 });
   const format = (steps: number) => formatter.format(steps * travelLimits.stepMm);
   const session = control.keyboardSession();
   const write = async (patch: M484KeyPatch) => {
-    await control.runKeyboardCommand({ kind: "m484KeySettings", index: selected.index, patch }, session);
+    await control.runKeyboardCommand({ kind: "m484KeySettings", indices: selected.map(key => key.index), patch }, session);
   };
   const sliders = [
     { field: "actuationSteps", label: t(locale, "kb.travel"), min: ranges.actuationMin, max: ranges.actuationMax,
-      editable: writable && selected.actuationSteps === selected.secondaryActuationSteps },
+      editable: writable && selected.every(key => key.actuationSteps === key.secondaryActuationSteps) },
     { field: "rapidPressSteps", label: t(locale, "kb.rapidTriggerPress"), min: ranges.rapidMin, max: ranges.rapidMax, editable: writable },
     { field: "rapidReleaseSteps", label: t(locale, "kb.rapidTriggerRelease"), min: ranges.rapidMin, max: ranges.rapidMax, editable: writable },
   ] as const;
 
   return (
     <fieldset className="keyboard-fields" disabled={disabled} aria-label={label}>
-      {writable ? <SwitchRow id="m484-rapid-trigger" label={t(locale, "kb.rapidGroup")} value={rapid}
+      {writable ? <SwitchRow id="m484-rapid-trigger" label={mixedRapid ? `${t(locale, "kb.rapidGroup")} · ${t(locale, "kb.wootingMixed")}` : t(locale, "kb.rapidGroup")} value={rapid}
         disabled={disabled} onChange={rapidTrigger => void write({ rapidTrigger })} /> :
         <dl className="keyboard-identity"><div><dt>{t(locale, "kb.rapidGroup")}</dt><dd>{t(locale, rapid ? "common.on" : "common.off")}</dd></div></dl>}
       {sliders.filter(setting => setting.field === "actuationSteps" || rapid).map(setting => {
-        const value = selected[setting.field];
+        const value = anchor[setting.field];
+        const mixed = selected.some(key => key[setting.field] !== value);
         return setting.editable && value >= setting.min && value <= setting.max && setting.min < setting.max
-          ? <StepperSlider key={setting.field} id={`m484-${setting.field}`} label={setting.label} value={value}
+          ? <StepperSlider key={setting.field} id={`m484-${setting.field}`} label={setting.label} badge={mixed ? t(locale, "kb.wootingMixed") : undefined} value={value}
               min={setting.min} max={setting.max} step={1} scale={[format(setting.min), "", format(setting.max)]}
               formatValue={format} disabled={disabled}
               onCommit={next => write({ [setting.field]: next })} />
@@ -56,15 +56,22 @@ function KeySettingsCard({ locale, state, selected, label, disabled }: {
   );
 }
 
-function TravelMonitor({ locale, index, state, disabled }: {
+function TravelMonitor({ locale, indices, state, disabled }: {
   locale: InterfaceLocale;
-  index: number;
+  indices: readonly number[];
   state: M484State;
   disabled: boolean;
 }): ReactNode {
   const operation = useRef<AbortController | null>(null);
   const [watching, setWatching] = useState(false);
-  const [steps, setSteps] = useState<number | null>(null);
+  const [samples, setSamples] = useState<readonly M484TravelSample[]>([]);
+  const pending = useRef(new Map<number, M484TravelSample>());
+  const frame = useRef<number | null>(null);
+  const clear = () => {
+    pending.current.clear();
+    if (frame.current !== null) cancelAnimationFrame(frame.current);
+    frame.current = null;
+  };
   const session = control.keyboardSession();
   useEffect(() => {
     const stop = () => operation.current?.abort();
@@ -72,6 +79,7 @@ function TravelMonitor({ locale, index, state, disabled }: {
     return () => {
       window.removeEventListener("pagehide", stop);
       stop();
+      clear();
       operation.current = null;
     };
   }, [session]);
@@ -85,24 +93,44 @@ function TravelMonitor({ locale, index, state, disabled }: {
     }
     const abort = new AbortController();
     operation.current = abort;
-    setSteps(null);
+    clear();
+    setSamples([]);
     setWatching(true);
     void control.runKeyboardCommand({
-      kind: "m484Travel", index, signal: abort.signal,
-      listener: sample => { if (!abort.signal.aborted) setSteps(sample.steps); },
+      kind: "m484Travel", indices, signal: abort.signal,
+      listener: sample => {
+        if (abort.signal.aborted) return;
+        pending.current.delete(sample.index);
+        pending.current.set(sample.index, sample);
+        if (frame.current !== null) return;
+        frame.current = requestAnimationFrame(() => {
+          frame.current = null;
+          setSamples([...pending.current.values()].slice(-6).reverse());
+        });
+      },
     }, session).finally(() => {
       if (operation.current !== abort) return;
       operation.current = null;
+      clear();
       setWatching(false);
-      setSteps(null);
+      setSamples([]);
     });
   };
 
   return (
     <div className="keyboard-fields">
       <div className="setting-heading"><h3>{t(locale, "kb.keychronLive")}</h3></div>
-      <meter aria-label={t(locale, "kb.keychronLive")} min={0} max={maximumSteps} value={steps ?? 0} />
-      <output>{steps === null ? "–" : format.format(steps * stepMm)}</output>
+      {watching && !samples.length ? <output>{t(locale, "magnetic.waitingTravel")}</output> : null}
+      {samples.map(sample => {
+        const name = state.model.layout.keys.find(key => key.index === sample.index)?.label;
+        return (
+          <div className="m484-travel-sample" key={sample.index}>
+            <span>{name}</span>
+            <meter aria-label={name ?? t(locale, "kb.keychronLive")} min={0} max={maximumSteps} value={sample.steps} />
+            <output>{format.format(sample.steps * stepMm)}</output>
+          </div>
+        );
+      })}
       <button type="button" className="om-btn" disabled={disabled && !watching} onClick={startOrStop}>
         {t(locale, watching ? "map.stop" : "hw.start")}
       </button>
@@ -111,7 +139,7 @@ function TravelMonitor({ locale, index, state, disabled }: {
 }
 
 export function M484KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): ReactNode {
-  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  const [selectedIndices, setSelectedIndices] = useState<readonly number[] | null>(null);
   const keyboard = snapshot.keyboard;
   if (!keyboard) return null;
 
@@ -120,13 +148,21 @@ export function M484KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): 
   const state = keyboard.workspace.vendorStatus?.m484;
   const layout = state?.model.layout;
   const config = state?.configuration;
-  const selected = config?.keys.find(key => key.index === selectedIndex) ?? config?.keys[0];
-  const selectedLabel = layout?.keys.find(key => key.index === selected?.index)?.label;
-  const lighting = config?.lighting;
+  const keys = config?.keys ?? [];
+  const selectedIds = new Set(selectedIndices ?? keys.slice(0, 1).map(key => key.index));
+  const selected = keys.filter(key => selectedIds.has(key.index));
+  const anchor = selected[0];
+  const selectedLabel = selected.length === 1 ? layout?.keys.find(key => key.index === anchor?.index)?.label
+    : tp(locale, "kb.selectedCount", { n: selected.length });
+  const pick = (index: number, additive: boolean) => {
+    const next = new Set(additive ? selectedIds : []);
+    if (additive && next.has(index)) next.delete(index);
+    else next.add(index);
+    setSelectedIndices([...next]);
+  };
   const disabled = keyboard.trigger.busy || keyboard.faulted === true;
   const session = control.keyboardSession();
-  const maxBrightness = config?.lightingModes.maxBrightness ?? 0;
-  const brightnessFormat = new Intl.NumberFormat(locale);
+  const pollingOptions = state ? [...m484WritablePollingRates(state.identity)] : [];
 
   return (
     <section className="keyboard-panel" data-workspace-host role="tabpanel" aria-labelledby={`workspace-tab-${workspaceTab}`}>
@@ -145,8 +181,12 @@ export function M484KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): 
       ) : null}
       {workspaceTab === "performance" && config && layout ? <>
         {config.pollingRateHz !== null ? <article className="setting-card keyboard-workspace-card">
-          <div className="setting-heading"><h2>{t(locale, "kb.pollingRate")}</h2></div>
-          <output>{`${config.pollingRateHz} Hz`}</output>
+          {pollingOptions.includes(config.pollingRateHz)
+            ? <RateSlider id="m484-polling" locale={locale} options={pollingOptions} valueHz={config.pollingRateHz}
+                label={t(locale, "kb.pollingRate")} disabled={disabled}
+                onChange={hz => void control.runKeyboardCommand({ kind: "m484Polling", hz }, session)} />
+            : <><div className="setting-heading"><h2>{t(locale, "kb.pollingRate")}</h2></div>
+                <output>{`${config.pollingRateHz} Hz`}</output></>}
         </article> : null}
         <article className="setting-card keyboard-workspace-card">
           <div className="setting-heading"><h2>{t(locale, "kb.keychronTravel")}</h2></div>
@@ -159,38 +199,29 @@ export function M484KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): 
                 };
                 if (key.shape === "knob") return <span key={key.index} className="keyboard-key m484-key-knob" style={position} role="img" aria-label={key.label} title={key.label}>{"◉"}</span>;
                 return (
-                  <button type="button" key={key.index} className={`keyboard-key${key.index === selected?.index ? " is-selected" : ""}`}
-                    aria-pressed={key.index === selected?.index} disabled={disabled} style={position} onClick={() => setSelectedIndex(key.index)} title={key.label}>
+                  <button type="button" key={key.index} className={`keyboard-key${selectedIds.has(key.index) ? " is-selected" : ""}`}
+                    aria-pressed={selectedIds.has(key.index)} disabled={disabled} style={position} onClick={event => pick(key.index, event.shiftKey || event.ctrlKey || event.metaKey)} title={key.label}>
                     {key.label}
                   </button>
                 );
               })}
             </div>
           </div>
-          {selected && state ? <KeySettingsCard key={selected.index} locale={locale} state={state} selected={selected}
-            label={selectedLabel} disabled={disabled} /> : null}
-          {selected && state?.writable ? <TravelMonitor key={selected.index} locale={locale}
-            index={selected.index} state={state} disabled={disabled} /> : null}
+          <div className="keyboard-selection-actions">
+            <span>{tp(locale, "kb.selectedCount", { n: selected.length })}</span>
+            <button type="button" className="om-btn is-sm" disabled={disabled || selected.length === keys.length}
+              onClick={() => setSelectedIndices(keys.map(key => key.index))}>{t(locale, "kb.selectAll")}</button>
+            <button type="button" className="om-btn is-sm" disabled={disabled || selected.length === 0}
+              onClick={() => setSelectedIndices([])}>{t(locale, "kb.clearSelection")}</button>
+          </div>
+          {anchor && state ? <KeySettingsCard key={[...selectedIds].join(",")} locale={locale} state={state} selected={selected}
+            label={selectedLabel} disabled={disabled} /> : <p className="setting-note">{t(locale, "kb.selectPrompt")}</p>}
+          {anchor && state?.writable ? <TravelMonitor key={[...selectedIds].join(",")} locale={locale}
+            indices={selected.map(key => key.index)} state={state} disabled={disabled} /> : null}
         </article>
       </> : null}
-      {workspaceTab === "lighting" && lighting ? (
-        <article className="setting-card keyboard-workspace-card">
-          <div className="setting-heading"><h2>{t(locale, "tab.lighting")}</h2></div>
-          {state?.writable && lighting.raw.length === 12 && maxBrightness > 0 && lighting.brightness <= maxBrightness
-            ? <StepperSlider id="m484-brightness" label={t(locale, "kb.brightness")} value={lighting.brightness}
-                min={0} max={maxBrightness} step={1} scale={[brightnessFormat.format(0), "", brightnessFormat.format(maxBrightness)]}
-                formatValue={value => brightnessFormat.format(value)} disabled={disabled}
-                onCommit={async brightness => { await control.runKeyboardCommand({ kind: "m484Brightness", brightness }, session); }} />
-            : <dl className="keyboard-identity"><div><dt>{t(locale, "kb.brightness")}</dt><dd>{lighting.brightness}</dd></div></dl>}
-          <dl className="keyboard-identity">
-            <div><dt>{t(locale, "kb.lightingOn")}</dt><dd>{t(locale, lighting.enabled && lighting.brightness > 0 ? "common.on" : "common.off")}</dd></div>
-            <div><dt>{t(locale, "light.effect")}</dt><dd>{lighting.effect}</dd></div>
-            <div><dt>{t(locale, "kb.speed")}</dt><dd>{lighting.speed}</dd></div>
-            <div><dt>{t(locale, "light.colour")}</dt><dd><bdi>{colorValue(lighting.foreground)}</bdi></dd></div>
-            <div><dt>{t(locale, "light.colour2")}</dt><dd><bdi>{colorValue(lighting.background)}</bdi></dd></div>
-          </dl>
-        </article>
-      ) : null}
+      {workspaceTab === "lighting" && state
+        ? <M484LightingCard state={state} locale={locale} session={session} disabled={disabled} /> : null}
     </section>
   );
 }
