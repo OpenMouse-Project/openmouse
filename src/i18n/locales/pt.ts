@@ -340,7 +340,7 @@ export const pt: Record<I18nKey, string> = {
   "set.instantFlash": "Gravação instantânea",
   "set.instantFlashBody": "Grava cada mudança no mouse assim que você a faz, em vez de acumular para a barra de aplicação.",
   "set.analytics": "Partilhar diagnósticos anónimos",
-  "set.analyticsBody": "Envia relatórios anónimos de utilização e de erros de dispositivos para corrigir mais depressa os dispositivos suportados. Não é enviado endereço IP, número de série nem dados pessoais.",
+  "set.analyticsBody": "Envia relatórios anónimos de utilização e erros para o PostHog: um ID aleatório do navegador guardado em localStorage, informações básicas do navegador/SO, IDs de fabricante/produto e marca do dispositivo ligado, contagens de utilização de funcionalidades (definições aplicadas, resultados do teste de hardware, diagnósticos e ações de chave de perfil) e mensagens de falhas ou erros de dispositivo limpas. Usado apenas para ver que dispositivos e funcionalidades são usados, detetar falhas de ligação ou controlador e corrigir erros mais depressa. Nunca envia o seu endereço IP, números de série, nomes personalizados de dispositivos nem dados pessoais.",
   "set.flashImmediately": "Gravar na hora",
   "set.sections": "SEÇÕES",
   "set.advancedEditors": "Editores avançados",

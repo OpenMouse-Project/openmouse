@@ -340,7 +340,7 @@ export const de: Record<I18nKey, string> = {
   "set.instantFlash": "Sofortiges Flashen",
   "set.instantFlashBody": "Schreibt jede Änderung sofort auf die Maus, statt sie für die Flash-Leiste vorzubereiten.",
   "set.analytics": "Anonyme Diagnosedaten teilen",
-  "set.analyticsBody": "Anonyme Nutzungs- und Gerätefehlerberichte senden, damit unterstützte Geräte schneller verbessert werden. Es werden weder IP-Adresse noch Seriennummer oder persönliche Daten gesendet.",
+  "set.analyticsBody": "Sendet anonyme Nutzungs- und Fehlerberichte an PostHog: eine zufällige Browser-ID im localStorage, grundlegende Browser-/OS-Infos, Hersteller-/Produkt-IDs und Marke verbundener Geräte, Funktionsnutzungszähler (angewendete Einstellungen, Hardware-Testergebnisse, Diagnose- und Profilschlüssel-Aktionen) sowie bereinigte Absturz- oder Gerätefehlermeldungen. Wird nur genutzt, um zu sehen, welche Geräte und Funktionen verwendet werden, Verbindungs- oder Treiberfehler zu erkennen und Fehler schneller zu beheben. Sendet niemals Ihre IP-Adresse, Seriennummern, benutzerdefinierte Gerätenamen oder persönliche Daten.",
   "set.flashImmediately": "Sofort flashen",
   "set.sections": "ABSCHNITTE",
   "set.advancedEditors": "Erweiterte Editoren",
