@@ -1,7 +1,7 @@
 import type { KeyboardStatus } from "@openmouse/keyboard-protocol/drivers";
 import { M484_MODELS, M484_TRIGGER_MODE, decodeM484Capabilities, decodeM484Lighting,
   encodeM484Request, parseM484ManagedKeymap, validateM484ManagedFn, hasM484ManagedRapidSwitch,
-  m484LightingEffectControls, type M484Configuration } from "@openmouse/keyboard-protocol/m484";
+  planM484KeyUpdate, planM484LightingUpdate, parseM484SettingsBackup, matchesM484BackupIdentity, type M484Configuration } from "@openmouse/keyboard-protocol/m484";
 import type { KeyboardClient } from "../keyboard-client.ts";
 import type { KeyboardCommand, KeyboardWorkspace } from "../keyboard-workspace.ts";
 import type { KeyboardIdentityView } from "../types.ts";
@@ -55,38 +55,25 @@ export class M484PreviewClient implements KeyboardClient {
       case "refresh": break;
       case "m484Polling": this.configuration = { ...config, pollingRateHz: command.hz }; break;
       case "m484AntiShake": this.antiShake = command.value; break;
-      case "m484KeySettings": {
-        const patch = command.patch;
-        this.configuration = { ...config, keys: config.keys.map(key => {
-          if (!command.indices.includes(key.index)) return key;
-          const mode = patch.rapidTrigger === false ? M484_TRIGGER_MODE.off
-            : patch.rapidLinked !== undefined ? (patch.rapidLinked ? M484_TRIGGER_MODE.linked : M484_TRIGGER_MODE.independent)
-            : patch.rapidTrigger && key.mode === M484_TRIGGER_MODE.off ? M484_TRIGGER_MODE.independent : key.mode;
-          const press = patch.rapidPressSteps ?? (mode === M484_TRIGGER_MODE.linked ? patch.rapidReleaseSteps : undefined) ?? key.rapidPressSteps;
-          return { ...key, mode, actuationSteps: patch.actuationSteps ?? key.actuationSteps,
-            secondaryActuationSteps: patch.actuationSteps ?? key.secondaryActuationSteps,
-            rapidPressSteps: press, rapidReleaseSteps: mode === M484_TRIGGER_MODE.linked ? press : patch.rapidReleaseSteps ?? key.rapidReleaseSteps };
-        }) };
+      case "m484KeySettings":
+        this.configuration = { ...config, keys: config.keys.map(key => command.indices.includes(key.index)
+          ? { ...planM484KeyUpdate(key, command.patch, config.travelLimits), index: key.index } : key) };
         break;
-      }
       case "m484Lighting": {
-        const patch = command.patch, raw = [...config.lighting.raw];
-        const effect = patch.effect ?? config.lighting.effect;
-        raw[0] = effect;
-        if (patch.brightness !== undefined) raw[1] = patch.brightness;
-        if (patch.speed !== undefined) raw[2] = patch.speed;
-        if (patch.foreground) raw.splice(3, 3, patch.foreground.r, patch.foreground.g, patch.foreground.b);
-        if (patch.background) raw.splice(6, 3, patch.background.r, patch.background.g, patch.background.b);
-        const directions = m484LightingEffectControls(effect).directions as readonly number[];
-        raw[9] = patch.direction ?? (directions.includes(raw[9]!) ? raw[9]! : directions[0] ?? 0);
-        if (patch.multicolor !== undefined) raw[10] = Number(patch.multicolor);
-        if (patch.enabled !== undefined) raw[11] = patch.enabled ? 0 : 1;
-        this.configuration = { ...config, lighting: lighting(raw) };
+        const { expected } = planM484LightingUpdate(identity, config.lighting.raw, config.lightingModes, command.patch);
+        this.configuration = { ...config, lighting: lighting(expected) };
         break;
       }
-      case "m484RestoreSettings":
-        this.configuration = { ...config, keys: command.backup.keys, pollingRateHz: command.backup.pollingRateHz, lighting: lighting(command.backup.lighting) };
+      case "m484RestoreSettings": {
+        const backup = parseM484SettingsBackup(command.backup);
+        if (!matchesM484BackupIdentity(backup, identity)
+          || backup.keys.length !== config.keys.length
+          || config.keys.some(key => !backup.keys.some(record => record.index === key.index))) {
+          throw new Error("The backup does not match the preview keyboard.");
+        }
+        this.configuration = { ...config, keys: backup.keys, pollingRateHz: backup.pollingRateHz, lighting: lighting(backup.lighting) };
         break;
+      }
       case "m484ManagedKeymap": {
         const image = parseM484ManagedKeymap(command.image, identity);
         validateM484ManagedFn(image, config.fnMask);
