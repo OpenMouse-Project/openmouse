@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from "react";
-import { useSessionCapture } from "../../../shared/use-session-capture";
+import { useM484SessionCapture } from "./use-m484-session-capture";
 import type { KeyboardStatus } from "@openmouse/keyboard-protocol/drivers";
 import { isM484WritableTriggerMode, m484TriggerRanges, m484WritablePollingRates, M484_TRIGGER_MODE, type M484KeyPatch, type M484TravelSample } from "@openmouse/keyboard-protocol/redragon";
 import * as control from "../../../device/controller";
@@ -87,7 +87,7 @@ function TravelMonitor({ locale, indices, state, disabled }: {
     frame.current = null;
   };
   const session = control.keyboardSession();
-  const operation = useSessionCapture<AbortController>(session, capture => capture.abort(), clear);
+  const operation = useM484SessionCapture<AbortController>(session, capture => capture.abort(), clear);
   const { stepMm, maximumSteps } = state.configuration.travelLimits;
   const format = new Intl.NumberFormat(locale, { style: "unit", unit: "millimeter", maximumFractionDigits: 3 });
 

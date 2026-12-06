@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { useSessionCapture } from "../../../shared/use-session-capture";
+import { useM484SessionCapture } from "./use-m484-session-capture";
 import type { KeyboardStatus } from "@openmouse/keyboard-protocol/drivers";
 import * as control from "../../../device/controller";
 import { t } from "../../../i18n/index";
@@ -13,6 +13,7 @@ import { M484RawHallAudit } from "./m484-raw-hall-audit";
 type State = NonNullable<KeyboardStatus["m484"]>;
 type Exercise = "idle" | "selected" | "sweep";
 type Result = {
+  source: "device" | "synthetic-preview";
   exercise: Exercise;
   expected: number[];
   audit: M484TravelAudit;
@@ -35,7 +36,7 @@ export function M484CalibrationAuditCard({ state, locale, session, disabled }: {
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const [, repaint] = useState(0);
-  const active = useSessionCapture<{ abort: AbortController; result: Result }>(session, capture => capture.abort.abort());
+  const active = useM484SessionCapture<{ abort: AbortController; result: Result }>(session, capture => capture.abort.abort());
   useEffect(() => {
     if (!running) return;
     const timer = window.setInterval(() => repaint(n => n + 1), 100);
@@ -77,6 +78,7 @@ export function M484CalibrationAuditCard({ state, locale, session, disabled }: {
     if (active.current || disabled || (exercise === "selected" && !selected.length)) return;
     const abort = new AbortController();
     const next: Result = {
+      source: control.isM484PreviewSession(session) ? "synthetic-preview" : "device",
       exercise, expected: [...expected], audit: new M484TravelAudit(maximumSteps, performance.now()),
       raw: rawMode ? new M484RawHallAudit(indices) : undefined,
       completed: false, durationMs: 0, recordedAt: new Date().toISOString(),
@@ -87,7 +89,7 @@ export function M484CalibrationAuditCard({ state, locale, session, disabled }: {
     setRunning(true);
     const capture = next.raw;
     const pending = capture
-      ? control.runKeyboardCommand({ kind: "m484RawHall", signal: abort.signal, listener: row => capture.observe(row) }, session)
+      ? control.runKeyboardCommand({ kind: "m484RawHall", signal: abort.signal, listener: row => { if (!abort.signal.aborted) capture.observe(row); } }, session)
       : control.runKeyboardCommand({ kind: "m484Travel", indices, signal: abort.signal, listener: sample => {
         if (!abort.signal.aborted) next.audit.observe(sample, performance.now());
       } }, session);
@@ -103,7 +105,7 @@ export function M484CalibrationAuditCard({ state, locale, session, disabled }: {
     if (!result) return;
     if (result.raw) {
       downloadJson({
-        format: "openmouse-m484-raw-hall-audit-v1",
+        format: "openmouse-m484-raw-hall-audit-v1", source: result.source,
         identity: result.identity, configuration: result.configuration,
         recordedAt: result.recordedAt, durationMs: result.durationMs, completed: result.completed,
         exercise: result.exercise, expected: result.expected, rows: result.raw.rows,
@@ -112,7 +114,7 @@ export function M484CalibrationAuditCard({ state, locale, session, disabled }: {
       return;
     }
     downloadJson({
-      format: "openmouse-m484-travel-audit-v1",
+      format: "openmouse-m484-travel-audit-v1", source: result.source,
       identity: result.identity, configuration: result.configuration,
       recordedAt: result.recordedAt, durationMs: result.durationMs, completed: result.completed,
       exercise: result.exercise, expected: result.expected,

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { useSessionCapture } from "../../../shared/use-session-capture";
+import { useM484SessionCapture } from "./use-m484-session-capture";
 import type { KeyboardStatus } from "@openmouse/keyboard-protocol/drivers";
 import type { M484CalibrationReport } from "@openmouse/keyboard-protocol/redragon";
 import * as control from "../../../device/controller";
@@ -11,6 +11,7 @@ import { M484KeyDeck, type M484KeyAnnotation } from "./M484KeyDeck";
 
 type State = NonNullable<KeyboardStatus["m484"]>;
 type Evidence = {
+  source: "device" | "synthetic-preview";
   identity: State["identity"];
   recordedAt: string;
   reports: { ms: number; report: M484CalibrationReport }[];
@@ -22,7 +23,7 @@ type Evidence = {
 export function M484NativeCalibrationCard({ state, locale, session, disabled }: {
   state: State; locale: InterfaceLocale; session: unknown; disabled: boolean;
 }): ReactNode {
-  const operation = useSessionCapture<AbortController>(session, capture => capture.abort());
+  const operation = useM484SessionCapture<AbortController>(session, capture => capture.abort());
   const [running, setRunning] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [progress, setProgress] = useState<readonly number[] | null>(null);
@@ -32,7 +33,8 @@ export function M484NativeCalibrationCard({ state, locale, session, disabled }: 
     if (disabled || operation.current || !window.confirm(t(locale, "kb.m484.nativeCalConfirm"))) return;
     const abort = new AbortController();
     const started = performance.now();
-    const next: Evidence = { identity: state.identity, recordedAt: new Date().toISOString(), reports: [], outcome: null, accepted: false, dropped: 0 };
+    const next: Evidence = { source: control.isM484PreviewSession(session) ? "synthetic-preview" : "device",
+      identity: state.identity, recordedAt: new Date().toISOString(), reports: [], outcome: null, accepted: false, dropped: 0 };
     operation.current = abort;
     setRunning(true);
     setStopping(false);
