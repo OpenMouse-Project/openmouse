@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import {
   createM484ManagedKeymap, parseM484ManagedKeymap, editM484ManagedAssignment, editM484ManagedFn, validateM484ManagedFn, readM484ManagedSpecial,
-  readM484ManagedRapidSwitch, removeM484ManagedRapidSwitch, hasM484ManagedRapidSwitch, hasM484ManagedAdvancedFn, validateM484ManagedInstallation, inspectM484ManagedBinding, isM484ManagedOrdinaryAction, K721WRB_ROTARY_ACTIONS,
+  readM484ManagedRapidSwitch, removeM484ManagedRapidSwitch, hasM484ManagedRapidSwitch, hasM484ManagedAdvancedFn, validateM484ManagedInstallation, removeM484UnverifiedAssignments, inspectM484ManagedBinding, isM484ManagedOrdinaryAction, K721WRB_ROTARY_ACTIONS,
   M484_KEYMAP_PLANE_SIZE, m484FactoryKeymap,
   REDRAGON_K721WRB_LAYOUT, type M484Identity, type M484OrdinaryAction, type M484ManagedKeymap, type M484ManagedAssignment,
 } from "@openmouse/keyboard-protocol/redragon";
@@ -157,14 +157,6 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask }: 
   const unsupportedRs = !!draft && hasM484ManagedRapidSwitch(draft);
   const unsupportedFn = !!draft && hasM484ManagedAdvancedFn(draft);
   const recoveryNeedsRemoval = !!journal?.previous && (hasM484ManagedRapidSwitch(journal.previous) || hasM484ManagedAdvancedFn(journal.previous));
-  const recoveryImage = (previous: M484ManagedKeymap | null | undefined): M484ManagedKeymap => {
-    let image = previous ?? clean;
-    for (const key of REDRAGON_K721WRB_LAYOUT.keys) {
-      if (readM484ManagedRapidSwitch(image, key.index)) image = removeM484ManagedRapidSwitch(image, key.index);
-      if (readM484ManagedSpecial(image, key.index, "fn")) image = editM484ManagedFn(image, key.index, "factory", []);
-    }
-    return image;
-  };
   const submit = async (recover = false): Promise<void> => {
     if (locked || inFlight.current || storageFailed || (!draft && !recover) || (!recover && (unsupportedRs || unsupportedFn))) return;
     if (!window.confirm(t(locale, recover && recoveryNeedsRemoval ? "kb.m484.rsSafeRecoveryConfirm" : recover ? "kb.m484.keymapRecoveryConfirm" : "kb.m484.keymapConfirm"))) return;
@@ -180,7 +172,7 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask }: 
           setJournal(saved);
           throw new Error("The recovery journal changed.");
         }
-        const target = recover ? recoveryImage(saved?.previous)
+        const target = recover ? removeM484UnverifiedAssignments(saved?.previous ?? clean)
           : draft!;
         validateM484ManagedFn(target, fnMask);
         if (target.fn.some(Boolean) && !window.confirm(t(locale, "kb.m484.fnConfirm"))) return;
