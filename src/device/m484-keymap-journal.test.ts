@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createM484ManagedKeymap, m484FactoryKeymap, withM484KeymapBinding } from "@openmouse/keyboard-protocol/m484";
+import { createM484ManagedKeymap, editM484ManagedAssignment, m484FactoryKeymap, withM484KeymapBinding } from "@openmouse/keyboard-protocol/m484";
 import { beginM484KeymapUpload, finishM484KeymapUpload, readM484KeymapJournal } from "./m484-keymap-journal.ts";
 
 const identity = { board: "M484", hardwareCode: "22", deviceClass: "KB", makerCode: "FR",
@@ -32,4 +32,17 @@ test("journal preserves the last submitted image through interruption and explic
 test("unavailable storage and corrupt images block a write", () => {
   assert.throws(() => beginM484KeymapUpload({ getItem: () => null, setItem: () => {} }, identity, factory), /not saved/);
   assert.throws(() => readM484KeymapJournal({ getItem: () => "bad json", setItem: () => {} }, identity));
+});
+
+test("recovery journal retains complete advanced banks and the earlier ordinary remap", () => {
+  const storage = memory();
+  const mixed = editM484ManagedAssignment(edited, 91, { kind: "mt", tapUsage: 13, holdUsage: 14, holdMs: 150 });
+  const first = beginM484KeymapUpload(storage, identity, mixed);
+  finishM484KeymapUpload(storage, identity, first);
+  const next = editM484ManagedAssignment(mixed, 16, { kind: "keyboard", usage: 0x68 });
+  beginM484KeymapUpload(storage, identity, next);
+  const recovered = readM484KeymapJournal(storage, identity)!;
+  assert.deepEqual(recovered.previous, mixed);
+  assert.deepEqual(recovered.target.advanced, mixed.advanced);
+  assert.deepEqual(recovered.target.base.slice(56,60), [0,0x68,0,0]);
 });
