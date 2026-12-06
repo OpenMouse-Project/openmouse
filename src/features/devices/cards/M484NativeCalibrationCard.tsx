@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from "react";
 import { useSessionCapture } from "../../../shared/use-session-capture";
 import type { KeyboardStatus } from "@openmouse/keyboard-protocol/drivers";
-import type { M484CalibrationReport } from "@openmouse/keyboard-protocol/m484";
+import type { M484CalibrationReport } from "@openmouse/keyboard-protocol/redragon";
 import * as control from "../../../device/controller";
-import type { M484CalibrationOutcome } from "../../../device/m484-keyboard";
+import type { M484CalibrationOutcome } from "../../../device/redragon-keyboard";
 import { t } from "../../../i18n/index";
 import { downloadJson } from "../../../shared/download-json";
 import type { InterfaceLocale } from "../../settings/interface-preferences";

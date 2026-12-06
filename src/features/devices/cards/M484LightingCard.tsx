@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import type { KeyboardStatus } from "@openmouse/keyboard-protocol/drivers";
-import { m484LightingEffectControls, m484WritableLighting, type M484LightingPatch, type M484Rgb } from "@openmouse/keyboard-protocol/m484";
+import { m484LightingEffectControls, m484WritableLighting, type M484LightingPatch, type M484Rgb } from "@openmouse/keyboard-protocol/redragon";
 import * as control from "../../../device/controller";
 import { t } from "../../../i18n/index";
 import { ColorPicker } from "../../../shared/ColorPicker";

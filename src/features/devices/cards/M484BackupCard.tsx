@@ -1,7 +1,7 @@
 import { useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import type { KeyboardStatus } from "@openmouse/keyboard-protocol/drivers";
 import { createM484SettingsBackup, matchesM484BackupIdentity, parseM484SettingsBackup,
-  type M484SettingsBackup } from "@openmouse/keyboard-protocol/m484";
+  type M484SettingsBackup } from "@openmouse/keyboard-protocol/redragon";
 import * as control from "../../../device/controller";
 import { t, type I18nKey } from "../../../i18n/index";
 import { downloadJson } from "../../../shared/download-json";

@@ -4,7 +4,7 @@ import {
   addM484ManagedRapidSwitch, readM484ManagedRapidSwitch, removeM484ManagedRapidSwitch, hasM484ManagedRapidSwitch, inspectM484ManagedBinding, isM484ManagedOrdinaryAction, K721WRB_ROTARY_ACTIONS,
   M484_KEYMAP_PLANE_SIZE, m484FactoryKeymap,
   REDRAGON_K721WRB_LAYOUT, type M484Identity, type M484OrdinaryAction, type M484ManagedKeymap, type M484ManagedAssignment,
-} from "@openmouse/keyboard-protocol/m484";
+} from "@openmouse/keyboard-protocol/redragon";
 import * as control from "../../../device/controller";
 import { beginM484KeymapUpload, finishM484KeymapUpload, readM484KeymapJournal, m484PreviewJournalStorage, type M484KeymapJournal } from "../../../device/m484-keymap-journal";
 import { t, type I18nKey } from "../../../i18n/index";

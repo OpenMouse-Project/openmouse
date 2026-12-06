@@ -1,4 +1,4 @@
-import type { M484ManagedAssignment } from "@openmouse/keyboard-protocol/m484";
+import type { M484ManagedAssignment } from "@openmouse/keyboard-protocol/redragon";
 
 export type M484Dks = Extract<M484ManagedAssignment, { kind: "dks" }>;
 export type M484DksEvent = 0 | 1 | 2 | 3;

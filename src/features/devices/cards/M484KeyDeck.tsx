@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { K721WRB_ROTARY_ACTIONS, type REDRAGON_K721WRB_LAYOUT } from "@openmouse/keyboard-protocol/m484";
+import { K721WRB_ROTARY_ACTIONS, type REDRAGON_K721WRB_LAYOUT } from "@openmouse/keyboard-protocol/redragon";
 
 const mediaKnobIndices = K721WRB_ROTARY_ACTIONS.filter(action => action.mode === "media").map(action => action.index);
 

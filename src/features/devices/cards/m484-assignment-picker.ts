@@ -1,4 +1,4 @@
-import { isM484ManagedOrdinaryAction, REDRAGON_K721WRB_LAYOUT, type M484OrdinaryAction } from "@openmouse/keyboard-protocol/m484";
+import { isM484ManagedOrdinaryAction, REDRAGON_K721WRB_LAYOUT, type M484OrdinaryAction } from "@openmouse/keyboard-protocol/redragon";
 import { assignmentGroups } from "../../../shared/assignment-search.ts";
 
 /** Shared physical-key and extended function-key catalog for ordinary and advanced assignments. */

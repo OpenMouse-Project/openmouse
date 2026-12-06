@@ -1,6 +1,6 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { appendTimedMacroEvent } from "../../../shared/macro-timing.ts";
-import { M484_MACRO_EVENT_LIMIT, type M484ManagedAssignment, type M484MacroEvent } from "@openmouse/keyboard-protocol/m484";
+import { M484_MACRO_EVENT_LIMIT, type M484ManagedAssignment, type M484MacroEvent } from "@openmouse/keyboard-protocol/redragon";
 import { t, type I18nKey } from "../../../i18n/index";
 import { OptionMenu } from "../../../shared/ui";
 import type { InterfaceLocale } from "../../settings/interface-preferences";
