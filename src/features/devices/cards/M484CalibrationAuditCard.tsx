@@ -1,0 +1,142 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { KeyboardStatus } from "@openmouse/keyboard-protocol/drivers";
+import * as control from "../../../device/controller";
+import { t } from "../../../i18n/index";
+import { downloadJson } from "../../../shared/download-json";
+import type { InterfaceLocale } from "../../settings/interface-preferences";
+import { M484KeyDeck, type M484KeyAnnotation } from "./M484KeymapCard";
+import { M484TravelAudit, summarizeM484TravelExercise } from "./m484-travel-audit";
+
+type State = NonNullable<KeyboardStatus["m484"]>;
+type Exercise = "idle" | "selected" | "sweep";
+type Result = {
+  exercise: Exercise;
+  expected: number[];
+  audit: M484TravelAudit;
+  completed: boolean;
+  durationMs: number;
+  recordedAt: string;
+  identity: State["identity"];
+  configuration: State["configuration"];
+  antiShake: number | null;
+};
+
+export function M484CalibrationAuditCard({ state, locale, session, disabled, antiShake }: {
+  state: State; locale: InterfaceLocale; session: unknown; disabled: boolean; antiShake: number | null;
+}): ReactNode {
+  const indices = state.configuration.keys.map(key => key.index);
+  const [selected, setSelected] = useState<number[]>([]);
+  const [exercise, setExercise] = useState<Exercise>("selected");
+  const [running, setRunning] = useState(false);
+  const [result, setResult] = useState<Result | null>(null);
+  const [, repaint] = useState(0);
+  const active = useRef<{ abort: AbortController; result: Result } | null>(null);
+  useEffect(() => {
+    const stop = () => active.current?.abort.abort();
+    window.addEventListener("pagehide", stop);
+    return () => {
+      window.removeEventListener("pagehide", stop);
+      stop();
+      active.current = null;
+    };
+  }, [session]);
+  useEffect(() => {
+    if (!running) return;
+    const timer = window.setInterval(() => repaint(n => n + 1), 100);
+    return () => window.clearInterval(timer);
+  }, [running]);
+
+  const { stepMm, maximumSteps } = state.configuration.travelLimits;
+  const format = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 3 });
+  const mm = (steps: number) => format.format(steps * stepMm);
+  const expected = exercise === "idle" ? [] : exercise === "sweep" ? indices : selected;
+  const current = active.current?.result ?? result;
+  const audit = current?.audit;
+  const summary = current && summarizeM484TravelExercise(current.audit, current.expected);
+  const elapsed = active.current ? performance.now() - active.current.result.audit.startMs : current?.durationMs ?? 0;
+  const annotations = new Map<number, M484KeyAnnotation>();
+  for (const index of indices) {
+    const observation = audit?.observations.get(index);
+    annotations.set(index, observation ? {
+      lines: [{ text: mm(observation.last), tone: observation.last ? "accent" : undefined }, { text: mm(observation.max), tone: "muted" }],
+      description: `${t(locale, "kb.m484.auditLast")}: ${mm(observation.last)} mm; ${t(locale, "kb.m484.auditPeak")}: ${mm(observation.max)} mm; ${t(locale, "kb.m484.auditAge")}: ${format.format(Math.max(0, elapsed - observation.lastMs) / 1000)} s`,
+      custom: !!summary?.otherActivity.some(key => key.index === index),
+    } : { lines: [{ text: "–", tone: "muted" }], description: t(locale, "kb.m484.auditNoReport") });
+  }
+  const start = () => {
+    if (active.current || disabled || (exercise === "selected" && !selected.length)) return;
+    const abort = new AbortController();
+    const next: Result = {
+      exercise, expected: [...expected], audit: new M484TravelAudit(maximumSteps, performance.now()),
+      completed: false, durationMs: 0, recordedAt: new Date().toISOString(),
+      identity: state.identity, configuration: state.configuration, antiShake,
+    };
+    active.current = { abort, result: next };
+    setResult(null);
+    setRunning(true);
+    void control.runKeyboardCommand({ kind: "m484Travel", indices, signal: abort.signal, listener: sample => {
+      if (!abort.signal.aborted) next.audit.observe(sample, performance.now());
+    } }, session).then(ok => { next.completed = ok && abort.signal.aborted; }).finally(() => {
+      if (active.current?.abort !== abort) return;
+      next.durationMs = performance.now() - next.audit.startMs;
+      active.current = null;
+      setRunning(false);
+      setResult(next);
+    });
+  };
+  const exportResult = () => {
+    if (!result) return;
+    downloadJson({
+      format: "openmouse-m484-travel-audit-v1",
+      identity: result.identity, configuration: result.configuration, antiShake: result.antiShake,
+      recordedAt: result.recordedAt, durationMs: result.durationMs, completed: result.completed,
+      exercise: result.exercise, expected: result.expected,
+      ...summarizeM484TravelExercise(result.audit, result.expected),
+      events: result.audit.events, dropped: result.audit.dropped,
+      timestampSource: "browser-receipt-relative-ms",
+    }, "redragon-k721wrb-travel-audit.json");
+  };
+  const locked = running || disabled;
+  const observations = summary?.observed ?? [];
+  const label = (index: number) => state.model.layout.keys.find(key => key.index === index)?.label ?? String(index);
+  return <article className="setting-card keyboard-workspace-card">
+    <div className="setting-heading"><h2>{t(locale, "kb.m484.auditTitle")}</h2></div>
+    <p className="setting-note">{t(locale, "kb.m484.auditHint")}</p>
+    <div className="keyboard-selection-actions">
+      {(["idle", "selected", "sweep"] as const).map(mode => <button key={mode} type="button" className="om-btn is-sm"
+        disabled={locked} aria-pressed={exercise === mode} onClick={() => { setExercise(mode); setResult(null); }}>
+        {t(locale, mode === "idle" ? "kb.m484.auditIdle" : mode === "selected" ? "kb.m484.auditSelected" : "kb.m484.auditSweep")}
+      </button>)}
+    </div>
+    <p className="setting-note">{t(locale, exercise === "idle" ? "kb.m484.auditIdleHint" : exercise === "selected" ? "kb.m484.auditSelectedHint" : "kb.m484.auditSweepHint")}</p>
+    <M484KeyDeck layout={state.model.layout} label={t(locale, "kb.m484.auditTitle")}
+      selected={new Set(expected)} disabled={locked || exercise !== "selected"} annotations={annotations}
+      select={index => {
+        if (!indices.includes(index)) return;
+        setSelected(old => old.includes(index) ? old.filter(key => key !== index) : [...old, index]);
+        setResult(null);
+      }} />
+    <p className="setting-note">{t(locale, "kb.m484.auditLegend")}</p>
+    <div className="keyboard-selection-actions">
+      <button type="button" className="om-btn is-primary" disabled={running ? false : disabled || (exercise === "selected" && !selected.length)}
+        onClick={() => running ? active.current?.abort.abort() : start()}>{t(locale, running ? "map.stop" : "hw.start")}</button>
+      {running ? <output>{format.format(elapsed / 1000)} s</output> : null}
+      {result ? <button type="button" className="om-btn is-sm" onClick={exportResult}>{t(locale, "kb.m484.auditExport")}</button> : null}
+    </div>
+    {current ? <>
+      <p className="setting-note" role="status">{t(locale, "kb.m484.auditObserved")}: {observations.length} / {indices.length} · {t(locale, "kb.m484.auditOther")}: {summary?.otherActivity.length ?? 0}</p>
+      {!running && !current.completed ? <p className="setting-note" role="alert">{t(locale, "kb.m484.auditIncomplete")}</p> : null}
+      {!observations.length ? <p className="setting-note">{t(locale, "kb.m484.auditNoReport")}</p> : null}
+      {observations.map(key => <div key={key.index} className="keyboard-fields">
+        <div className="m484-travel-sample">
+          <span>{label(key.index)}</span>
+          <meter min={0} max={maximumSteps} value={Math.min(maximumSteps, key.last)} aria-label={label(key.index)} />
+          <output>{mm(key.last)} mm</output>
+        </div>
+        <small className="setting-note">
+          {t(locale, "kb.m484.auditPeak")}: {mm(key.max)} mm · {t(locale, "kb.m484.auditMinimum")}: {mm(key.min)} mm · {t(locale, "kb.m484.auditAge")}: {format.format(Math.max(0, elapsed - key.lastMs) / 1000)} s · {t(locale, "kb.m484.auditZero")}: {key.zeroReports} · {t(locale, "kb.m484.auditFull")}: {key.fullReports} · {t(locale, "kb.m484.auditReports")}: {key.reports}
+        </small>
+      </div>)}
+    </> : null}
+  </article>;
+}
