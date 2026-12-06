@@ -15,7 +15,7 @@ import { m484KeyThresholds } from "./m484-key-display";
 import { M484KeymapCard } from "./M484KeymapCard";
 import { M484KeyDeck, type M484KeyAnnotation } from "./M484KeyDeck";
 
-type M484State = NonNullable<KeyboardStatus["redragon"]>;
+type M484State = NonNullable<KeyboardStatus["m484"]>;
 type KeySettings = M484State["configuration"]["keys"][number];
 
 function KeySettingsCard({ locale, state, selected, label, disabled }: {
