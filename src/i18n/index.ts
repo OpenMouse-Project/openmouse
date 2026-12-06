@@ -285,6 +285,8 @@ const en = {
   "kb.m484.rapidSwitchPartner": "Second physical key",
   "kb.m484.rapidSwitchHint": "Experimental. Intended to prioritize the more deeply pressed of two keys. Only default bindings can form a pair; firmware support is not confirmed.",
   "kb.m484.rapidSwitch": "Rapid Switch (RS)",
+  "kb.m484.antiShake": "Anti-shake",
+  "kb.m484.antiShakeHint": "Adjusts sensor stability filtering. Higher values can improve stability at the expense of responsiveness.",
   "kb.m484.rtUnknown": "Unrecognized rapid trigger mode",
   "kb.m484.thresholdLegend": "Per-key settings in mm: actuation on the middle line, rapid trigger press/release sensitivity on the bottom line. RT off means disabled; a dash means unknown.",
   "kb.m484.bindingLegend": "Accent outline and a second label mark a changed assignment (Macro, MT, DKS, TGL, RS or the mapped output). Unmarked keys use the default binding in this managed image.",

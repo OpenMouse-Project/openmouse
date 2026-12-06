@@ -217,6 +217,15 @@ export function M484KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): 
             : <><div className="setting-heading"><h2>{t(locale, "kb.pollingRate")}</h2></div>
                 <output>{`${config.pollingRateHz} Hz`}</output></>}
         </article> : null}
+        {state?.writable && keyboard.workspace.m484AntiShake != null
+          && keyboard.workspace.m484AntiShake >= 0 && keyboard.workspace.m484AntiShake <= 7
+          ? <article className="setting-card keyboard-workspace-card">
+            <StepperSlider id="m484-anti-shake" label={t(locale, "kb.m484.antiShake")}
+              value={keyboard.workspace.m484AntiShake} min={0} max={7} step={1}
+              scale={["0", "", "7"]} formatValue={String} disabled={disabled}
+              onCommit={async value => { await control.runKeyboardCommand({ kind: "m484AntiShake", value }, session); }} />
+            <p className="setting-note">{t(locale, "kb.m484.antiShakeHint")}</p>
+          </article> : null}
         <article className="setting-card keyboard-workspace-card">
           <div className="setting-heading"><h2>{t(locale, "kb.keychronTravel")}</h2></div>
           <M484KeyDeck layout={layout} label={t(locale, "kb.keychronKeys")} selected={selectedIds} disabled={disabled} select={pick} annotations={annotations} />

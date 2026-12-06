@@ -24,6 +24,8 @@ export interface KeyboardWorkspace {
   wooting?: KeyboardStatus | null;
   /** Status returned by a Razer, Logitech or SteelSeries keyboard. */
   vendorStatus?: KeyboardStatus | null;
+  /** Verified global M484 sensor stability setting. */
+  m484AntiShake?: number | null;
   logitechOnboard?: LogitechOnboardMemory;
   razerGameModeLed?: boolean | null;
   /** Typed RGB core and color pages; raw `wooting.rgb` stays for diagnostics. */
