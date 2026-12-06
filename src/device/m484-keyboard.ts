@@ -1,9 +1,17 @@
 import type { KeyboardStatus } from "@openmouse/keyboard-protocol/drivers";
-import type { M484KeyPatch, M484LightingPatch, M484SettingsBackup, M484TravelSample, M484ManagedKeymap } from "@openmouse/keyboard-protocol/m484";
+import type { M484KeyPatch, M484LightingPatch, M484SettingsBackup, M484TravelSample, M484ManagedKeymap, M484CalibrationReport, M484Configuration } from "@openmouse/keyboard-protocol/m484";
 import { M484HidClient } from "@openmouse/keyboard-protocol/drivers/m484/hid";
 import type { KeyboardClient } from "./keyboard-client.ts";
 import type { KeyboardCommand, KeyboardWorkspace } from "./keyboard-workspace.ts";
 import type { KeyboardIdentityView } from "./types.ts";
+
+export interface M484CalibrationOutcome {
+  outcome: "finished" | "stopped" | "failed";
+  configurationBefore: M484Configuration;
+  configurationAfter: M484Configuration;
+  antiShakeBefore: number;
+  antiShakeAfter: number;
+}
 
 export type M484Command =
   | { kind: "m484KeySettings"; indices: readonly number[]; patch: M484KeyPatch }
@@ -13,6 +21,8 @@ export type M484Command =
   | { kind: "m484ManagedKeymap"; image: M484ManagedKeymap; authorization: "replace-both-maps-and-banks" | "replace-with-experimental-rapid-switch" }
   | { kind: "m484AntiShakeRead" }
   | { kind: "m484AntiShakeWrite"; value: number; authorization: "experimental-anti-shake" }
+  | { kind: "m484CalibrateAll"; authorization: "experimental-all-key-calibration"; signal: AbortSignal;
+      listener: (report: M484CalibrationReport) => void; onResult: (result: M484CalibrationOutcome) => void }
   | { kind: "m484Travel"; indices: readonly number[]; signal: AbortSignal; listener: (sample: M484TravelSample) => void };
 
 export class M484KeyboardClient implements KeyboardClient {
@@ -55,6 +65,24 @@ export class M484KeyboardClient implements KeyboardClient {
     if (command.kind === "m484Travel") {
       await this.client.monitorTravel(command.indices, command.signal, command.listener);
       return {};
+    }
+    if (command.kind === "m484CalibrateAll") {
+      if (!this.status?.m484?.writable) throw new Error("M484 calibration requires the verified firmware.");
+      try {
+        const configurationBefore = await this.client.readConfiguration();
+        const antiShakeBefore = await this.client.readAntiShake();
+        const outcome = await this.client.calibrateAll(command.authorization, command.signal, command.listener);
+        this.status = await this.client.readStatus();
+        const configurationAfter = this.status.m484!.configuration;
+        const antiShakeAfter = await this.client.readAntiShake();
+        this.antiShake = antiShakeAfter;
+        command.onResult({ outcome, configurationBefore, configurationAfter, antiShakeBefore, antiShakeAfter });
+        return { vendorStatus: this.status, m484AntiShake: this.antiShake };
+      } catch (error) {
+        this.antiShake = null;
+        this.status = this.client.faulted ? null : await this.client.readStatus().catch(() => null);
+        throw error;
+      }
     }
     if (command.kind !== "m484KeySettings" && command.kind !== "m484Lighting" && command.kind !== "m484Polling"
       && command.kind !== "m484RestoreSettings" && command.kind !== "m484ManagedKeymap"

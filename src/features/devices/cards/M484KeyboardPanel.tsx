@@ -6,6 +6,7 @@ import type { ControlSnapshot } from "../../../device/types";
 import { displayText, t, tp } from "../../../i18n/index";
 import { RateSlider, StepperSlider, SwitchRow } from "../../../shared/ui";
 import type { InterfaceLocale } from "../../settings/interface-preferences";
+import { M484NativeCalibrationCard } from "./M484NativeCalibrationCard";
 import { M484CalibrationAuditCard } from "./M484CalibrationAuditCard";
 import { M484AntiShakeCard } from "./M484AntiShakeCard";
 import { M484BackupCard } from "./M484BackupCard";
@@ -235,6 +236,7 @@ export function M484KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): 
           {anchor && state?.writable ? <TravelMonitor key={[...selectedIds].join(",")} locale={locale}
             indices={selected.map(key => key.index)} state={state} disabled={disabled} /> : null}
         </article>
+        {state?.writable ? <M484NativeCalibrationCard state={state} locale={locale} session={session} disabled={disabled} /> : null}
         {state?.writable ? <M484CalibrationAuditCard state={state} locale={locale} session={session} disabled={disabled} antiShake={keyboard.workspace.m484AntiShake ?? null} /> : null}
       </> : null}
       {workspaceTab === "buttons" && state ? <M484KeymapCard identity={state.identity} locale={locale} disabled={disabled || !state.writable} session={session} /> : null}

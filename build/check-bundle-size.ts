@@ -107,7 +107,9 @@ export const BUDGET_BYTES: Record<string, number> = {
   // anti-shake, recovery journal, keyboard indicators and their locale strings.
   // Local integrated build: 5,001,775 bytes JS and 191,392 bytes CSS.
   // The M484 panel is already lazy-loaded; keep a narrow budget adjustment.
-  ".js": 5_010_000,
+  // Development branch: provisional headroom for M484 travel diagnostics and
+  // native calibration. Remeasure and tighten before upstream submission.
+  ".js": 5_040_000,
 };
 
 // main-*.js measured 1,511,619 bytes right after the split (posthog ~377 kB
@@ -130,7 +132,8 @@ export const BUDGET_BYTES: Record<string, number> = {
 // 2026-12-06: M484 driver, command wiring and English strings in the initial
 // chunk: local integrated build measured 1,803,814 bytes. The device panel
 // remains lazy-loaded. Revisit eager driver dependencies during cleanup.
-export const MAIN_CHUNK_BUDGET_BYTES = 1_810_000;
+// Provisional headroom for the M484 diagnostic and calibration command wiring.
+export const MAIN_CHUNK_BUDGET_BYTES = 1_825_000;
 
 export const ASSETS = join("dist", "assets");
 
