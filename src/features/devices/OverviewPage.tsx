@@ -74,6 +74,7 @@ import { deviceImage } from "../../shared/device-images";
 import { BatteryIcon } from "../../shared/ui";
 import { BatteryHistoryPanel, CurrentSetupPanel, DeviceHero } from "./DeviceHero";
 import { DevicesHome } from "./DevicesHome";
+import { isM484KeymapReferenceBuild } from "@openmouse/keyboard-protocol/m484";
 import { availableKeyboardWorkspaceTabs, availableWorkspaceTab, availableWorkspaceTabs } from "./workspace-tabs";
 
 const X11MacroCard = lazy(() => import("./cards/X11MacroCard").then(({ X11MacroCard }) => ({ default: X11MacroCard })));
@@ -620,8 +621,10 @@ export function OverviewPage({
   const { preferences } = snapshot;
 
   const keyboard = snapshot.keyboard;
+  const m484 = keyboard?.workspace.vendorStatus?.m484;
   const tabs = keyboard
-    ? availableKeyboardWorkspaceTabs(keyboard.family, keyboard.workspace.vendorStatus?.logitech, keyboard.workspace.vendorStatus?.m484?.configuration)
+    ? availableKeyboardWorkspaceTabs(keyboard.family, keyboard.workspace.vendorStatus?.logitech, m484?.configuration,
+        m484 !== undefined && isM484KeymapReferenceBuild(m484.identity))
     : availableWorkspaceTabs(status !== null, cardAvailability(snapshot), { hideLighting: isNoirKsnakeStatus(status) });
   const workspaceTab = availableWorkspaceTab(snapshot.workspaceTab, tabs);
   const workspaceSnapshot = workspaceTab === snapshot.workspaceTab

@@ -1,5 +1,14 @@
 /** English fallback for new vendor keyboard controls; translate per locale as available. */
 export const VENDOR_KEYBOARD_UI_STRINGS = {
+  "kb.m484.knobPress": "Knob press",
+  "kb.m484.knobMedia": "Knob in media mode",
+  "kb.m484.keymapFactoryNote": "Factory base layer. This firmware does not report its current assignments. You can try changes in a local draft.",
+  "kb.m484.keymapDraftNote": "Local draft. Save a copy to keep your changes when you leave this tab.",
+  "kb.m484.startDraft": "Start local draft",
+  "kb.m484.resetDraft": "Reset draft to factory",
+  "kb.m484.saveDraft": "Save draft",
+  "kb.m484.openDraft": "Open draft",
+  "kb.m484.badDraft": "Choose a complete keymap draft for this keyboard and firmware.",
   "kb.m484.directionNumber": "Direction {n}",
   "kb.m484.multicolor": "Multicolor",
   "kb.m484.effectNeon": "Neon",

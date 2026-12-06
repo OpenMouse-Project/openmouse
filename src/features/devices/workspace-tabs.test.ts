@@ -49,6 +49,8 @@ test("M484 tabs appear only after live settings are available", () => {
   assert.deepEqual(availableKeyboardWorkspaceTabs("m484", undefined, { lighting, keys: [] }), ["overview", "lighting"]);
   const keys = [{ index: 46, mode: 0, actuationSteps: 5, secondaryActuationSteps: 5, rapidPressSteps: 1, rapidReleaseSteps: 2 }];
   assert.deepEqual(availableKeyboardWorkspaceTabs("m484", undefined, { lighting, keys }), ["overview", "performance", "lighting"]);
+  assert.deepEqual(availableKeyboardWorkspaceTabs("m484", undefined, { lighting, keys }, true),
+    ["overview", "performance", "buttons", "lighting"]);
 });
 
 function availability(enabled: Partial<CardAvailability>): CardAvailability {

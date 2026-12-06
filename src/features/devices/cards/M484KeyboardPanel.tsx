@@ -8,6 +8,7 @@ import { RateSlider, StepperSlider, SwitchRow } from "../../../shared/ui";
 import type { InterfaceLocale } from "../../settings/interface-preferences";
 import { M484BackupCard } from "./M484BackupCard";
 import { M484LightingCard } from "./M484LightingCard";
+import { M484KeyDeck, M484KeymapCard } from "./M484KeymapCard";
 
 type M484State = NonNullable<KeyboardStatus["m484"]>;
 type KeySettings = M484State["configuration"]["keys"][number];
@@ -200,23 +201,7 @@ export function M484KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): 
         </article> : null}
         <article className="setting-card keyboard-workspace-card">
           <div className="setting-heading"><h2>{t(locale, "kb.keychronTravel")}</h2></div>
-          <div className="keyboard-key-deck">
-            <div className="m484-key-layout" role="group" aria-label={t(locale, "kb.keychronKeys")} style={{ aspectRatio: `${layout.width} / ${layout.height}` }}>
-              {layout.keys.map(key => {
-                const position = {
-                  insetInlineStart: `${100 * key.x / layout.width}%`, top: `${100 * key.y / layout.height}%`,
-                  width: `${100 * key.width / layout.width}%`, height: `${100 * key.height / layout.height}%`,
-                };
-                if (key.shape === "knob") return <span key={key.index} className="keyboard-key m484-key-knob" style={position} role="img" aria-label={key.label} title={key.label}>{"◉"}</span>;
-                return (
-                  <button type="button" key={key.index} className={`keyboard-key${selectedIds.has(key.index) ? " is-selected" : ""}`}
-                    aria-pressed={selectedIds.has(key.index)} disabled={disabled} style={position} onClick={event => pick(key.index, event.shiftKey || event.ctrlKey || event.metaKey)} title={key.label}>
-                    {key.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          <M484KeyDeck layout={layout} label={t(locale, "kb.keychronKeys")} selected={selectedIds} disabled={disabled} select={pick} />
           <div className="keyboard-selection-actions">
             <span>{tp(locale, "kb.selectedCount", { n: selected.length })}</span>
             <button type="button" className="om-btn is-sm" disabled={disabled || selected.length === keys.length}
@@ -230,6 +215,7 @@ export function M484KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): 
             indices={selected.map(key => key.index)} state={state} disabled={disabled} /> : null}
         </article>
       </> : null}
+      {workspaceTab === "buttons" && state ? <M484KeymapCard identity={state.identity} locale={locale} /> : null}
       {workspaceTab === "lighting" && state
         ? <M484LightingCard state={state} locale={locale} session={session} disabled={disabled} /> : null}
     </section>
