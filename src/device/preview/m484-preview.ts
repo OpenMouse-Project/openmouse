@@ -1,7 +1,7 @@
 import type { KeyboardStatus } from "@openmouse/keyboard-protocol/drivers";
 import { M484_MODELS, M484_TRIGGER_MODE, decodeM484Capabilities, decodeM484Lighting,
   encodeM484Request, parseM484ManagedKeymap, validateM484ManagedFn, hasM484ManagedRapidSwitch,
-  planM484KeyUpdate, planM484LightingUpdate, parseM484SettingsBackup, matchesM484BackupIdentity, type M484Configuration } from "@openmouse/keyboard-protocol/m484";
+  planM484KeyUpdate, planM484LightingUpdate, parseM484SettingsBackup, matchesM484BackupIdentity, type M484Configuration } from "@openmouse/keyboard-protocol/redragon";
 import type { KeyboardClient } from "../keyboard-client.ts";
 import type { KeyboardCommand, KeyboardWorkspace } from "../keyboard-workspace.ts";
 import type { KeyboardIdentityView } from "../types.ts";
@@ -25,7 +25,7 @@ const initialConfiguration = (): M484Configuration => ({
 
 /** Synthetic UI fixture only. Never opens a HID handle or reports hardware evidence. */
 export class M484PreviewClient implements KeyboardClient {
-  readonly family = "m484";
+  readonly family = "redragon";
   readonly brand = "Redragon";
   readonly name = "Redragon K721WRB (preview data)";
   readonly device = { vendorId: 0x0416, productId: 0x7372, productName: this.name, collections: [] } as unknown as HIDDevice;
@@ -43,7 +43,7 @@ export class M484PreviewClient implements KeyboardClient {
     const status: KeyboardStatus = {
       brand: this.brand, name: this.name, connectionType: "Wired", connectionDetail: "Preview",
       firmware: [identity.firmware, identity.build], firmwareVersion: identity.firmware,
-      serial: null, layout: "ANSI", activeProfile: null, profileCount: null, profileNames: [], ui: { family: "m484" },
+      serial: null, layout: "ANSI", activeProfile: null, profileCount: null, profileNames: [], ui: { family: "redragon" },
       m484: { identity, model, configuration: this.configuration, writable: true },
     };
     return { vendorStatus: status, m484AntiShake: this.antiShake };

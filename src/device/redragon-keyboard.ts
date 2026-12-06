@@ -1,6 +1,6 @@
 import type { KeyboardStatus } from "@openmouse/keyboard-protocol/drivers";
-import type { M484KeyPatch, M484LightingPatch, M484SettingsBackup, M484TravelSample, M484ManagedKeymap, M484RawHallRow, M484CalibrationReport, M484Configuration } from "@openmouse/keyboard-protocol/m484";
-import { M484HidClient } from "@openmouse/keyboard-protocol/drivers/m484/hid";
+import type { M484KeyPatch, M484LightingPatch, M484SettingsBackup, M484TravelSample, M484ManagedKeymap, M484RawHallRow, M484CalibrationReport, M484Configuration } from "@openmouse/keyboard-protocol/redragon";
+import { RedragonM484HidClient } from "@openmouse/keyboard-protocol/drivers/redragon/hid";
 import type { KeyboardClient } from "./keyboard-client.ts";
 import type { KeyboardCommand, KeyboardWorkspace } from "./keyboard-workspace.ts";
 import type { KeyboardIdentityView } from "./types.ts";
@@ -25,21 +25,21 @@ export type M484Command =
   | { kind: "m484RawHall"; signal: AbortSignal; listener: (row: M484RawHallRow) => void }
   | { kind: "m484Travel"; indices: readonly number[]; signal: AbortSignal; listener: (sample: M484TravelSample) => void };
 
-export class M484KeyboardClient implements KeyboardClient {
-  readonly family = "m484";
-  readonly brand = "M484";
-  readonly name = "M484";
+export class RedragonKeyboardClient implements KeyboardClient {
+  readonly family = "redragon";
+  readonly brand = "Redragon";
+  readonly name = "Redragon keyboard";
   readonly device: HIDDevice;
-  private readonly client: M484HidClient;
+  private readonly client: RedragonM484HidClient;
   private status: KeyboardStatus | null = null;
   private antiShake: number | null = null;
 
   constructor(device: HIDDevice) {
     this.device = device;
-    this.client = new M484HidClient(device);
+    this.client = new RedragonM484HidClient(device);
   }
 
-  static isSupported(device: HIDDevice): boolean { return M484HidClient.isCandidate(device); }
+  static isSupported(device: HIDDevice): boolean { return RedragonM484HidClient.isCandidate(device); }
   get faulted(): boolean { return this.client.faulted; }
   open(): Promise<void> { return this.client.open(); }
   close(): Promise<void> { return this.client.close(); }

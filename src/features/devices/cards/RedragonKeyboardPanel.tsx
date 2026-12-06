@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { useSessionCapture } from "../../../shared/use-session-capture";
 import type { KeyboardStatus } from "@openmouse/keyboard-protocol/drivers";
-import { isM484WritableTriggerMode, m484TriggerRanges, m484WritablePollingRates, M484_TRIGGER_MODE, type M484KeyPatch, type M484TravelSample } from "@openmouse/keyboard-protocol/m484";
+import { isM484WritableTriggerMode, m484TriggerRanges, m484WritablePollingRates, M484_TRIGGER_MODE, type M484KeyPatch, type M484TravelSample } from "@openmouse/keyboard-protocol/redragon";
 import * as control from "../../../device/controller";
 import type { ControlSnapshot } from "../../../device/types";
 import { displayText, t, tp } from "../../../i18n/index";
@@ -15,7 +15,7 @@ import { m484KeyThresholds } from "./m484-key-display";
 import { M484KeymapCard } from "./M484KeymapCard";
 import { M484KeyDeck, type M484KeyAnnotation } from "./M484KeyDeck";
 
-type M484State = NonNullable<KeyboardStatus["m484"]>;
+type M484State = NonNullable<KeyboardStatus["redragon"]>;
 type KeySettings = M484State["configuration"]["keys"][number];
 
 function KeySettingsCard({ locale, state, selected, label, disabled }: {
@@ -148,7 +148,7 @@ function TravelMonitor({ locale, indices, state, disabled }: {
 const sessionKeys = new WeakMap<object, number>();
 let nextSessionKey = 0;
 
-export function M484KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): ReactNode {
+export function RedragonKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): ReactNode {
   const session = control.keyboardSession();
   if (typeof session !== "object" || session === null) return null;
   let key = sessionKeys.get(session);

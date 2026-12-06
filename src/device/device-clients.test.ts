@@ -61,8 +61,8 @@ test("the M484 command collection is routed to a keyboard candidate without assu
   const device = {
     vendorId: 0x0416, productId: 0x7372, productName: "Gaming keyboard", opened: false, collections: [collection],
   } as unknown as HIDDevice;
-  assert.equal(createKeyboardClient(device)?.family, "m484");
-  assert.equal(createKeyboardClient(device)?.name, "M484");
+  assert.equal(createKeyboardClient(device)?.family, "redragon");
+  assert.equal(createKeyboardClient(device)?.name, "Redragon keyboard");
   assert.equal(await createSupportedClient(device), null);
   const ordinaryInterface = { ...device, collections: [{ ...collection, usagePage: 1, usage: 6 }] };
   assert.equal(createKeyboardClient(ordinaryInterface), null);

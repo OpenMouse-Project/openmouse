@@ -1,4 +1,4 @@
-import { parseM484ManagedKeymap, type M484Identity, type M484ManagedKeymap } from "@openmouse/keyboard-protocol/m484";
+import { parseM484ManagedKeymap, type M484Identity, type M484ManagedKeymap } from "@openmouse/keyboard-protocol/redragon";
 
 export interface M484KeymapJournal {
   status: "pending" | "submitted";

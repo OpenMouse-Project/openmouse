@@ -1,6 +1,6 @@
 import type { ArbiterCommand, ArbiterWorkspace } from './arbiter-workspace.ts';
 import type { GloriousCommand, GloriousWorkspace } from './glorious-workspace.ts';
-import type { M484Command } from './m484-keyboard.ts';
+import type { M484Command } from './redragon-keyboard.ts';
 import type { MchoseCommand, MchoseWorkspace } from './mchose-workspace.ts';
 import type { WuqueGlobalState, WuqueKeyState, WuqueLightingState } from '@openmouse/keyboard-protocol/drivers';
 import type { KeyboardStatus } from '@openmouse/keyboard-protocol/drivers';

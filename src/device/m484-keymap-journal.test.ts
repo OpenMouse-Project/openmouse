@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createM484ManagedKeymap, editM484ManagedAssignment, m484FactoryKeymap, withM484KeymapBinding } from "@openmouse/keyboard-protocol/m484";
+import { createM484ManagedKeymap, editM484ManagedAssignment, m484FactoryKeymap, withM484KeymapBinding } from "@openmouse/keyboard-protocol/redragon";
 import { beginM484KeymapUpload, finishM484KeymapUpload, readM484KeymapJournal, m484PreviewJournalStorage } from "./m484-keymap-journal.ts";
 
 const identity = { board: "M484", hardwareCode: "22", deviceClass: "KB", makerCode: "FR",
