@@ -228,6 +228,14 @@
 .dpi-editor-row.is-off .dpi-editor-value,
 .dpi-editor-row.is-off .dpi-editor-index { color: var(--text-3); }
 .dpi-editor-row.is-off .dpi-editor-slider { opacity: 0.5; }
+.dpi-editor.mode-stage .dpi-editor-row.is-off .dpi-editor-value:disabled {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--text-3);
+  cursor: not-allowed;
+}
+.dpi-editor.mode-stage .dpi-editor-row.is-off .dpi-editor-slider:disabled { opacity: 0.3; cursor: not-allowed; }
 .dpi-card-main > .setting-action { min-height: 20px; }
 .dpi-card.is-staged #dpi-pending { color: var(--accent); }
 
