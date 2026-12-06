@@ -110,12 +110,12 @@ export const BUDGET_BYTES: Record<string, number> = {
   // measured 4,805,489 bytes of JS together; main 1,726,831 bytes.
   // 2026-12-06: the ROG Harpe Ace Mini brings the .js total to 5,159,614, still
   // inside 5.2 MB; the device delta over upstream main (5,005,580) is 154,034.
-  // 2026-12-06: K721WRB/M484 integrated with upstream main 0524851 and
-  // local keyboard-protocol 747c8ab, application d64168a: production build
-  // measured 5,292,488 bytes JS, including the 50.98 kB lazy M484 panel,
-  // 21.43 kB session and 15.14 kB managed-keymap chunks. CSS 213,503 bytes
-  // fits the existing cap. The preview fixture and final build still need
-  // measurement; this is an integrated total, not a matched baseline delta.
+  // 2026-12-07: Redragon K721WRB support (lazy keyboard panel, protocol
+  // session, managed keymap, diagnostics, preview and strings) adds 119,060
+  // bytes of JS (5,173,992 -> 5,293,052) and 1,750 bytes of CSS (211,753 ->
+  // 213,503). Measured locally against upstream 0524851, with application
+  // d5d5a85 and locally packed keyboard-protocol 11d71a4. CSS stays within
+  // its existing cap; 5.3 MB leaves 6,948 bytes of JS margin.
   ".js": 5_300_000,
 };
 
@@ -140,9 +140,10 @@ export const BUDGET_BYTES: Record<string, number> = {
 // main chunk: 1,854,987 bytes, of which 65,931 is the device (upstream main
 // 85c89c4 measures 1,789,056 on the same tree and protocol). 1.87 MB keeps a
 // margin for the next upstream merge instead of riding 13 bytes from the edge.
-// 2026-12-06: after lazy loading the session/model code the integrated M484
-// build measures 1,886,762 bytes in main (d64168a, down from 1,928,234).
-// The synchronous discovery adapter and English fallback strings remain eager.
+// 2026-12-07: Redragon K721WRB discovery, adapter and English fallback
+// strings contribute to a measured main increase of 19,733 bytes
+// (1,867,254 -> 1,886,987) in the same comparison above. The session and
+// panel remain lazy-loaded; 1.9 MB leaves 13,013 bytes of margin.
 export const MAIN_CHUNK_BUDGET_BYTES = 1_900_000;
 
 export const ASSETS = join("dist", "assets");
