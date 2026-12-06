@@ -1,5 +1,6 @@
 /** Shared English copy for M484 controls and locale fallbacks. */
 export const M484_UI_STRINGS = {
+  "kb.m484.waitingTravel": "Waiting for key travel data.",
   "kb.m484.knobPress": "Knob press",
   "kb.m484.knobMedia": "Knob in media mode",
   "kb.m484.keymapFactoryNote": "Factory template, not the onboard keymap. Start or open a draft.",

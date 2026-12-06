@@ -12,7 +12,8 @@ import { M484NativeCalibrationCard } from "./M484NativeCalibrationCard";
 import { M484BackupCard } from "./M484BackupCard";
 import { M484LightingCard } from "./M484LightingCard";
 import { m484KeyThresholds } from "./m484-key-display";
-import { M484KeyDeck, M484KeymapCard, type M484KeyAnnotation } from "./M484KeymapCard";
+import { M484KeymapCard } from "./M484KeymapCard";
+import { M484KeyDeck, type M484KeyAnnotation } from "./M484KeyDeck";
 
 type M484State = NonNullable<KeyboardStatus["m484"]>;
 type KeySettings = M484State["configuration"]["keys"][number];
@@ -124,7 +125,7 @@ function TravelMonitor({ locale, indices, state, disabled }: {
   return (
     <div className="keyboard-fields">
       <div className="setting-heading"><h3>{t(locale, "kb.keychronLive")}</h3></div>
-      {watching && !samples.length ? <output>{t(locale, "magnetic.waitingTravel")}</output> : null}
+      {watching && !samples.length ? <output>{t(locale, "kb.m484.waitingTravel")}</output> : null}
       {samples.map(sample => {
         const name = state.model.layout.keys.find(key => key.index === sample.index)?.label;
         return (
@@ -142,7 +143,23 @@ function TravelMonitor({ locale, indices, state, disabled }: {
   );
 }
 
+// Device names are not session identities. Remount all local editors and
+// diagnostics when reconnecting or switching between identical keyboards.
+const sessionKeys = new WeakMap<object, number>();
+let nextSessionKey = 0;
+
 export function M484KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): ReactNode {
+  const session = control.keyboardSession();
+  if (typeof session !== "object" || session === null) return null;
+  let key = sessionKeys.get(session);
+  if (key === undefined) {
+    key = ++nextSessionKey;
+    sessionKeys.set(session, key);
+  }
+  return <M484SessionPanel key={key} snapshot={snapshot} />;
+}
+
+function M484SessionPanel({ snapshot }: { snapshot: ControlSnapshot }): ReactNode {
   const [selectedIndices, setSelectedIndices] = useState<readonly number[] | null>(null);
   const keyboard = snapshot.keyboard;
   if (!keyboard) return null;

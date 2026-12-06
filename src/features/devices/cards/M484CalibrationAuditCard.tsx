@@ -6,7 +6,7 @@ import { t } from "../../../i18n/index";
 import { downloadJson } from "../../../shared/download-json";
 import { Segmented } from "../../../shared/ui";
 import type { InterfaceLocale } from "../../settings/interface-preferences";
-import { M484KeyDeck, type M484KeyAnnotation } from "./M484KeymapCard";
+import { M484KeyDeck, type M484KeyAnnotation } from "./M484KeyDeck";
 import { M484TravelAudit, summarizeM484TravelExercise } from "./m484-travel-audit";
 import { M484RawHallAudit } from "./m484-raw-hall-audit";
 

@@ -1,5 +1,12 @@
-import type { M484OrdinaryAction } from "@openmouse/keyboard-protocol/m484";
+import { isM484ManagedOrdinaryAction, REDRAGON_K721WRB_LAYOUT, type M484OrdinaryAction } from "@openmouse/keyboard-protocol/m484";
 import { assignmentGroups } from "../../../shared/assignment-search.ts";
+
+/** Shared physical-key and extended function-key catalog for ordinary and advanced assignments. */
+export const m484KeyboardUsages = [
+  ...REDRAGON_K721WRB_LAYOUT.keys.flatMap(key => key.factoryUsage === null ? []
+    : [{ value: key.factoryUsage, label: key.label, code: key.code }]),
+  ...Array.from({ length: 12 }, (_, i) => ({ value: 0x68 + i, label: `F${13 + i}`, code: `F${13 + i}` })),
+];
 
 export const m484AssignmentCategories = [
   "letters", "numbers", "function", "symbols", "navigation", "modifiers", "media", "mouse", "other",
@@ -13,10 +20,9 @@ export interface M484AssignmentOption {
 }
 
 export function m484AssignmentCategory(action: M484OrdinaryAction): M484AssignmentCategory | null {
+  if (!isM484ManagedOrdinaryAction(action)) return null;
   if (action.kind === "media") return "media";
-  if (action.kind === "wheel") return "mouse";
-  // Only the two mouse buttons physically validated on this device are offered.
-  if (action.kind === "mouse") return action.button === 1 || action.button === 2 ? "mouse" : null;
+  if (action.kind === "wheel" || action.kind === "mouse") return "mouse";
   if (action.kind !== "keyboard") return null;
   const usage = action.usage;
   if (usage >= 0x04 && usage <= 0x1d) return "letters";

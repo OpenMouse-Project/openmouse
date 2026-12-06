@@ -1,17 +1,16 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { appendTimedMacroEvent } from "../../../shared/macro-timing.ts";
-import { M484_MACRO_EVENT_LIMIT, REDRAGON_K721WRB_LAYOUT, type M484ManagedAssignment, type M484MacroEvent } from "@openmouse/keyboard-protocol/m484";
+import { M484_MACRO_EVENT_LIMIT, type M484ManagedAssignment, type M484MacroEvent } from "@openmouse/keyboard-protocol/m484";
 import { t, type I18nKey } from "../../../i18n/index";
 import { OptionMenu } from "../../../shared/ui";
 import type { InterfaceLocale } from "../../settings/interface-preferences";
 import { M484DksEditor } from "./M484DksEditor";
+import { m484KeyboardUsages } from "./m484-assignment-picker";
 
 type Special = Extract<M484ManagedAssignment, { kind: "macro" | "mt" | "dks" | "tgl" }>;
 type Kind = Special["kind"];
 const keys = [
-  ...REDRAGON_K721WRB_LAYOUT.keys.flatMap(key => key.factoryUsage === null ? []
-    : [{ value: key.factoryUsage, label: key.label, code: key.code }]),
-  ...Array.from({ length: 12 }, (_, i) => ({ value: 0x68 + i, label: `F${13+i}`, code: `F${13+i}` })),
+  ...m484KeyboardUsages,
   { value: 0xe7, label: "R-Win", code: "MetaRight" },
 ];
 export const M484_SPECIAL_LABELS: Record<Kind, I18nKey> = {

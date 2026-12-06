@@ -7,7 +7,7 @@ import type { M484CalibrationOutcome } from "../../../device/m484-keyboard";
 import { t } from "../../../i18n/index";
 import { downloadJson } from "../../../shared/download-json";
 import type { InterfaceLocale } from "../../settings/interface-preferences";
-import { M484KeyDeck, type M484KeyAnnotation } from "./M484KeymapCard";
+import { M484KeyDeck, type M484KeyAnnotation } from "./M484KeyDeck";
 
 type State = NonNullable<KeyboardStatus["m484"]>;
 type Evidence = {
