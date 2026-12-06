@@ -50,6 +50,7 @@ export function LogitechInputCards({ locale, busy, status }: { locale: Interface
             keys: off ? [...disabledKeys.disabled, key] : disabledKeys.disabled.filter(entry => entry !== key),
           })} />;
       })}
+      <p className="setting-note">{t(locale, "kb.logitechDisableKeysVolatile")}</p>
     </article> : null}
     {gestures.length || speed ? <article className="setting-card keyboard-workspace-card">
       <div className="setting-heading"><MousePointer2 aria-hidden /><h2>{t(locale, "kb.logitechTouchpad")}</h2></div>
