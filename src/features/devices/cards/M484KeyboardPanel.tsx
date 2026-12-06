@@ -215,7 +215,7 @@ export function M484KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): 
             indices={selected.map(key => key.index)} state={state} disabled={disabled} /> : null}
         </article>
       </> : null}
-      {workspaceTab === "buttons" && state ? <M484KeymapCard identity={state.identity} locale={locale} /> : null}
+      {workspaceTab === "buttons" && state ? <M484KeymapCard identity={state.identity} locale={locale} disabled={disabled || !state.writable} session={session} /> : null}
       {workspaceTab === "lighting" && state
         ? <M484LightingCard state={state} locale={locale} session={session} disabled={disabled} /> : null}
     </section>

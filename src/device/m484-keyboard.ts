@@ -1,5 +1,5 @@
 import type { KeyboardStatus } from "@openmouse/keyboard-protocol/drivers";
-import type { M484KeyPatch, M484LightingPatch, M484SettingsBackup, M484TravelSample } from "@openmouse/keyboard-protocol/m484";
+import type { M484KeyPatch, M484LightingPatch, M484SettingsBackup, M484TravelSample, M484ManagedKeymap } from "@openmouse/keyboard-protocol/m484";
 import { M484HidClient } from "@openmouse/keyboard-protocol/drivers/m484/hid";
 import type { KeyboardClient } from "./keyboard-client.ts";
 import type { KeyboardCommand, KeyboardWorkspace } from "./keyboard-workspace.ts";
@@ -10,6 +10,7 @@ export type M484Command =
   | { kind: "m484Polling"; hz: number }
   | { kind: "m484Lighting"; patch: M484LightingPatch }
   | { kind: "m484RestoreSettings"; backup: M484SettingsBackup }
+  | { kind: "m484ManagedKeymap"; image: M484ManagedKeymap; authorization: "replace-both-maps-and-banks" }
   | { kind: "m484Travel"; indices: readonly number[]; signal: AbortSignal; listener: (sample: M484TravelSample) => void };
 
 export class M484KeyboardClient implements KeyboardClient {
@@ -52,7 +53,7 @@ export class M484KeyboardClient implements KeyboardClient {
       return {};
     }
     if (command.kind !== "m484KeySettings" && command.kind !== "m484Lighting" && command.kind !== "m484Polling"
-      && command.kind !== "m484RestoreSettings") {
+      && command.kind !== "m484RestoreSettings" && command.kind !== "m484ManagedKeymap") {
       throw new Error("This command is not supported by the M484 keyboard.");
     }
     const status = this.status;
@@ -70,6 +71,8 @@ export class M484KeyboardClient implements KeyboardClient {
       } else if (command.kind === "m484Lighting") {
         const lighting = await this.client.updateLighting(command.patch);
         configuration = { ...configuration, lighting };
+      } else if (command.kind === "m484ManagedKeymap") {
+        configuration = (await this.client.applyManagedKeymap(command.image, command.authorization)).configuration;
       } else {
         configuration = await this.client.restoreSettings(command.backup);
       }
