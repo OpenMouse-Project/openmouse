@@ -83,7 +83,7 @@ export function M484SpecialEditor({ existing, disabled, locale, stage }: {
       disabled={disabled || recording} onChange={kind => update(initial(kind))} />
     {value.kind === "mt" ? <>
       {keyMenu("m484-mt-tap", "kb.m484.tapKey", value.tapUsage, tapUsage => update({ ...value, tapUsage }))}
-      {keyMenu("m484-mt-hold", "kb.m484.holdKey", value.holdUsage, holdUsage => update({ ...value, holdUsage }))}
+      {keyMenu("m484-mt-hold", "kb.viaMacroTypeDown", value.holdUsage, holdUsage => update({ ...value, holdUsage }))}
       {numberField("m484-mt-time", "kb.m484.holdTime", value.holdMs, 10, 2550, 10, holdMs => update({ ...value, holdMs }))}
     </> : null}
     {value.kind === "tgl" ? <>
@@ -103,7 +103,7 @@ export function M484SpecialEditor({ existing, disabled, locale, stage }: {
           onBlur={() => { if (recording) stop(); }}>{t(locale, recording ? "kb.glStopRecording" : "kb.glRecord")}</button>
         <button type="button" className="om-btn is-sm" disabled={disabled || recording || value.events.length > M484_MACRO_EVENT_LIMIT - 2}
           onClick={() => update({ kind: "macro", events: [...value.events, { usage: 4, pressed: true, delayMs: 50 }, { usage: 4, pressed: false, delayMs: 0 }] })}>
-          {t(locale, "kb.m484.macroAddTap")}
+          {t(locale, "kb.m484.addTap")}
         </button>
         <button type="button" className="om-btn is-sm" disabled={disabled || recording} onClick={() => update({ kind: "macro", events: [] })}>{t(locale, "kb.glClear")}</button>
         <output>{value.events.length} / {M484_MACRO_EVENT_LIMIT}</output>
@@ -114,7 +114,7 @@ export function M484SpecialEditor({ existing, disabled, locale, stage }: {
           {keyMenu(`m484-macro-key-${i}`, "kb.m484.tapKey", event.usage, usage => edit({ usage }))}
           <label htmlFor={`m484-macro-type-${i}`}>{t(locale, "kb.m484.macroEvent")}</label>
           <OptionMenu id={`m484-macro-type-${i}`} ariaLabel={t(locale, "kb.m484.macroEvent")} value={event.pressed ? 1 : 0}
-            options={[{ value: 1, label: t(locale, "kb.m484.keyDown") }, { value: 0, label: t(locale, "kb.m484.keyUp") }]}
+            options={[{ value: 1, label: t(locale, "macro.stepDown") }, { value: 0, label: t(locale, "macro.stepUp") }]}
             disabled={disabled || recording} onChange={pressed => edit({ pressed: pressed === 1 })} />
           {numberField(`m484-macro-delay-${i}`, "kb.m484.delayAfter", event.delayMs, 0, i === value.events.length - 1 ? 0 : 65535, 1, delayMs => edit({ delayMs }))}
           <button type="button" className="om-btn is-sm" disabled={disabled || recording}

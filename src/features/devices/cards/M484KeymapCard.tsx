@@ -147,12 +147,12 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask, ad
   const knobSelected = !fnLayer && mediaKnob.some(knob => knob.index === index);
   const annotations = displayed || fnLayer ? new Map<number, M484KeyAnnotation>() : undefined;
   const describe = (position: number): M484KeyAnnotation => {
-    if (fnLayer && protectedIndices.has(position)) return { lines: [{ text: t(locale, "kb.m484.fnLocked"), tone: "muted" }], description: t(locale, "kb.m484.fnProtected") };
+    if (fnLayer && protectedIndices.has(position)) return { lines: [{ text: t(locale, "adv.locked"), tone: "muted" }], description: t(locale, "kb.m484.fnProtected") };
     const mark = m484BindingMark(displayed ?? clean, factory.base, position, layer);
-    if (mark === "default") return { lines: [], description: t(locale, fnLayer ? "kb.m484.fnDefault" : "kb.m484.bindingDefault") };
+    if (mark === "default") return { lines: [], description: t(locale, fnLayer ? "kb.m484.fnDefault" : "kb.default") };
     if (mark === "rs") return { lines: [{ text: "RS", tone: "accent" }], description: t(locale, "kb.m484.rapidSwitch"), custom: true };
     if (mark === "macro" || mark === "mt" || mark === "dks" || mark === "tgl") {
-      const text = mark === "macro" ? t(locale, "kb.m484.macroMark") : mark.toUpperCase();
+      const text = mark === "macro" ? t(locale, "tab.macro") : mark.toUpperCase();
       return { lines: [{ text, tone: "accent" }], description: t(locale, M484_SPECIAL_LABELS[mark]), custom: true };
     }
     const bytes = m484KeymapBinding(activePlane, position);
@@ -169,7 +169,7 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask, ad
   const knobChanges = displayed && !fnLayer ? mediaKnob.filter(knob => describe(knob.index).custom) : [];
   const knobAnnotation: M484KeyAnnotation | undefined = displayed && !fnLayer ? {
     lines: knobChanges.length ? [{ text: t(locale, "kb.m484.remapMark"), tone: "accent" }] : [],
-    description: knobChanges.length ? knobChanges.map(knob => `${t(locale, knobLabels[knob.action])}: ${describe(knob.index).description}`).join("; ") : t(locale, "kb.m484.bindingDefault"),
+    description: knobChanges.length ? knobChanges.map(knob => `${t(locale, knobLabels[knob.action])}: ${describe(knob.index).description}`).join("; ") : t(locale, "kb.default"),
     custom: knobChanges.length > 0,
   } : undefined;
   const physical = REDRAGON_K721WRB_LAYOUT.keys.some(key => key.index === index && key.factoryUsage !== null);
@@ -294,7 +294,7 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask, ad
             setLayer(next);
             const first = REDRAGON_K721WRB_LAYOUT.keys.find(key => key.factoryUsage !== null && (next === "base" || !protectedIndices.has(key.index)));
             pick(first?.index ?? 0);
-          }}>{t(locale, next === "base" ? "kb.m484.baseLayer" : "kb.m484.fnLayer")}</button>)}
+          }}>{t(locale, next === "base" ? "kb.m484.baseLayer" : "kb.arbLayerFn")}</button>)}
       </div>
       {fnLayer ? <p className="setting-note">{t(locale, "kb.m484.fnHint")}</p> : null}
       <M484KeyDeck layout={REDRAGON_K721WRB_LAYOUT} label={t(locale, "kb.mchRemapTitle")}

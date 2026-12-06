@@ -41,8 +41,8 @@ export function M484DksEditor({ value, keys, locale, disabled, update }: {
               <button type="button" className="om-btn is-sm" disabled={disabled}
                 onClick={() => update(removeM484DksTap(value,event,tap.slot))}>{t(locale,"kb.glDelete")}</button>
             </div>) : <p className="setting-note">{t(locale,"kb.m484.noAction")}</p>}
-            <OptionMenu id={`m484-dks-add-${event}`} ariaLabel={`${label}: ${t(locale,"kb.m484.dksAddTap")}`}
-              value={0} options={[{ value:0,label:t(locale,"kb.m484.dksAddTap"),disabled:true },...choices]}
+            <OptionMenu id={`m484-dks-add-${event}`} ariaLabel={`${label}: ${t(locale,"kb.m484.addTap")}`}
+              value={0} options={[{ value:0,label:t(locale,"kb.m484.addTap"),disabled:true },...choices]}
               disabled={disabled || !choices.some(choice => !choice.disabled)}
               onChange={usage => { if (usage && canAddM484DksTap(value,event,usage)) update(addM484DksTap(value,event,usage)); }} />
           </div>

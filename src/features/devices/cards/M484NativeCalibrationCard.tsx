@@ -97,7 +97,7 @@ export function M484NativeCalibrationCard({ state, locale, session, disabled }: 
         onClick={() => {
           if (running) { setStopping(true); operation.current?.abort(); }
           else start();
-        }}>{t(locale, running ? "map.stop" : "kb.m484.nativeCalStart")}</button>
+        }}>{t(locale, running ? "map.stop" : "calib.start")}</button>
       {evidence ? <button type="button" className="om-btn is-sm" onClick={exportEvidence}>{t(locale, "kb.m484.auditExport")}</button> : null}
     </div>
     {evidence ? <>

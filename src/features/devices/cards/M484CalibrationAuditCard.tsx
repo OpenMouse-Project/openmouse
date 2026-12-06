@@ -133,7 +133,7 @@ export function M484CalibrationAuditCard({ state, locale, session, disabled }: {
   const observations = summary ? summary.observed : [];
   const label = (index: number) => state.model.layout.keys.find(key => key.index === index)?.label ?? String(index);
   return <article className="setting-card keyboard-workspace-card">
-    <div className="setting-heading"><h2>{t(locale, "kb.m484.auditTitle")}</h2></div>
+    <div className="setting-heading"><h2>{t(locale, "kb.diagnostics")}</h2></div>
     <p className="setting-note">{t(locale, "kb.m484.auditSummary")}</p>
     <div className="keyboard-selection-actions">
       <button type="button" className="om-btn" aria-expanded={expanded} aria-controls="m484-sensor-diagnostics"
@@ -155,7 +155,7 @@ export function M484CalibrationAuditCard({ state, locale, session, disabled }: {
     ]} value={exercise} ariaLabel={t(locale, "kb.m484.auditExercise")} disabled={locked}
       onChange={mode => { if (mode !== exercise) { setExercise(mode); setResult(null); } }} />
     <p className="setting-note">{t(locale, exercise === "idle" ? "kb.m484.auditIdleHint" : exercise === "selected" ? "kb.m484.auditSelectedHint" : "kb.m484.auditSweepHint")}</p>
-    <M484KeyDeck layout={state.model.layout} label={t(locale, "kb.m484.auditTitle")}
+    <M484KeyDeck layout={state.model.layout} label={t(locale, "kb.diagnostics")}
       selected={new Set(expected)} disabled={locked || exercise !== "selected"} annotations={annotations}
       select={index => {
         if (!indices.includes(index)) return;
