@@ -145,6 +145,25 @@ function computeDeviceImageFilename(displayName: string): string {
   if (/\bscyrox\s*v8s\b/i.test(displayName)) return "scyrox-v8s.png";
   if (/\bscyrox\s*v8\b/i.test(displayName)) return "scyrox-v8.png";
   if (/\bscyrox\s*v6\b/i.test(displayName)) return "scyrox-v6.png";
+  // VAXEE's receivers are shared across the lineup, and the driver reads the
+  // paired model (including the NP-01S revision) from the mouse itself. Match
+  // the longer names first so "XE-S-L" never lands on the XE-S render,
+  // "NP-01S Ergo" never lands on the plain NP-01S, and a revision never falls
+  // through to its base model. ZYGEN and OUTSET are the retail names on the
+  // NP-01 and AX product strings; the driver prefixes those with "VAXEE".
+  if (/\b(?:vaxee|zygen)\b.*\bnp[\s-]*01s\b.*\bv3\b/i.test(displayName)) return "vaxee-np-01s-v3-wireless.png";
+  if (/\b(?:vaxee|zygen)\b.*\bnp[\s-]*01s\b.*\bv2\b/i.test(displayName)) return "vaxee-np-01s-v2-wireless.png";
+  if (/\b(?:vaxee|zygen)\b.*\bnp[\s-]*01s\b.*\bergo\b/i.test(displayName)) return "vaxee-np-01s-ergo-wireless.png";
+  if (/\b(?:vaxee|zygen)\b.*\bnp[\s-]*01s\b/i.test(displayName)) return "vaxee-np-01s-wireless.png";
+  if (/\b(?:vaxee|zygen)\b.*\bnp[\s-]*01\b.*\bergo\b/i.test(displayName)) return "vaxee-np-01-ergo-wireless.png";
+  if (/\b(?:vaxee|zygen)\b.*\bnp[\s-]*01\b/i.test(displayName)) return "vaxee-np-01-wireless.png";
+  if (/\bvaxee\b.*\bxe[\s-]*s[\s-]*l\b/i.test(displayName)) return "vaxee-xe-s-l-wireless.png";
+  if (/\bvaxee\b.*\bxe[\s-]*s\b/i.test(displayName)) return "vaxee-xe-s-wireless.png";
+  if (/\bvaxee\b.*\bxe\s*v2\b/i.test(displayName)) return "vaxee-xe-v2-wireless.png";
+  if (/\bvaxee\b.*\bxe\b/i.test(displayName)) return "vaxee-xe-wireless.png";
+  if (/\b(?:vaxee|outset)\b.*\bax\b/i.test(displayName)) return "vaxee-ax-wireless.png";
+  if (/\bvaxee\b.*\be1\b/i.test(displayName)) return "vaxee-e1-wireless.png";
+  if (/\bvaxee\b.*\bsora\b/i.test(displayName)) return "vaxee-sora-wireless.png";
   // Zaopin receivers are shared across models; the driver names the model from its handshake.
   if (/\bzaopin\s+z1\s+pro$/i.test(displayName)) return "zaopin-z1-pro.png";
   if (/\bnoir\s*s1\b/i.test(displayName)) return "noir-s1.png";

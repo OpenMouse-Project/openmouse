@@ -54,6 +54,34 @@ test("Scyrox V6, V8 and V8S resolve by the name read from the mouse", () => {
   assert.equal(deviceImage(dev(0x3554, 0xf5f7), "SCYROX 8K Dongle"), CDN + "unknown-device.png");
 });
 
+test("VAXEE models resolve their own renders by the name read from the mouse", () => {
+  // VAXEE's receiver ids are shared across the lineup; the driver names the
+  // paired mouse (and NP-01S revision) from its handshake, so art follows the name.
+  const models: ReadonlyArray<readonly [number, string, string]> = [
+    [0x1003, "VAXEE XE Wireless", "vaxee-xe-wireless.png"],
+    [0x1004, "VAXEE NP-01S Wireless", "vaxee-np-01s-wireless.png"],
+    [0x1005, "VAXEE AX Wireless", "vaxee-ax-wireless.png"],
+    [0x1006, "VAXEE NP-01 Wireless", "vaxee-np-01-wireless.png"],
+    [0x1007, "VAXEE XE-S Wireless", "vaxee-xe-s-wireless.png"],
+    [0x1008, "VAXEE XE-S-L Wireless", "vaxee-xe-s-l-wireless.png"],
+    [0x1009, "VAXEE VAXEE x Ninjutso Sora", "vaxee-sora-wireless.png"],
+    [0x1010, "VAXEE E1 Wireless", "vaxee-e1-wireless.png"],
+    [0x1011, "VAXEE NP-01S V2 Wireless", "vaxee-np-01s-v2-wireless.png"],
+    [0x1012, "VAXEE XE V2 Wireless", "vaxee-xe-v2-wireless.png"],
+    [0x1013, "VAXEE NP-01S Ergo Wireless", "vaxee-np-01s-ergo-wireless.png"],
+    [0x1014, "VAXEE NP-01S V3 Wireless", "vaxee-np-01s-v3-wireless.png"],
+    [0x1015, "VAXEE NP-01 Ergo Wireless", "vaxee-np-01-ergo-wireless.png"],
+  ];
+  for (const [productId, name, file] of models) {
+    assert.equal(deviceImage(dev(0x3057, productId), name), CDN + file, name);
+  }
+  // The retail product strings identify the same shells before the handshake.
+  assert.equal(deviceImage(null, "ZYGEN NP-01S Wireless"), CDN + "vaxee-np-01s-wireless.png");
+  assert.equal(deviceImage(null, "OUTSET AX Wireless"), CDN + "vaxee-ax-wireless.png");
+  // A receiver on its own keeps the placeholder until the mouse is named.
+  assert.equal(deviceImage(dev(0x3057, 0x2001), "VAXEE 4K Receiver"), CDN + "unknown-device.png");
+});
+
 test("Corsair NIGHTSWORD RGB falls back to the placeholder until art exists", () => {
   assert.equal(deviceImage(dev(0x1b1c, 0x1b5c), "Corsair NIGHTSWORD RGB"), CDN + "unknown-device.png");
   assert.equal(deviceImage(null, "CORSAIR NIGHTSWORD RGB Gaming Mouse"), CDN + "unknown-device.png");
