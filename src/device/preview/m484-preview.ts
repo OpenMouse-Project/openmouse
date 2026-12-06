@@ -1,6 +1,6 @@
 import type { KeyboardStatus } from "@openmouse/keyboard-protocol/drivers";
 import { M484_MODELS, M484_TRIGGER_MODE, decodeM484Capabilities, decodeM484Lighting,
-  encodeM484Request, parseM484ManagedKeymap, validateM484ManagedFn, hasM484ManagedRapidSwitch,
+  encodeM484Request, parseM484ManagedKeymap, validateM484ManagedFn, validateM484ManagedInstallation,
   planM484KeyUpdate, planM484LightingUpdate, parseM484SettingsBackup, matchesM484BackupIdentity, type M484Configuration } from "@openmouse/keyboard-protocol/redragon";
 import type { KeyboardClient } from "../keyboard-client.ts";
 import type { KeyboardCommand, KeyboardWorkspace } from "../keyboard-workspace.ts";
@@ -77,7 +77,7 @@ export class M484PreviewClient implements KeyboardClient {
       case "m484ManagedKeymap": {
         const image = parseM484ManagedKeymap(command.image, identity);
         validateM484ManagedFn(image, config.fnMask);
-        if (hasM484ManagedRapidSwitch(image)) throw new Error("Rapid Switch is unavailable on the reference preview.");
+        validateM484ManagedInstallation(image);
         break;
       }
       case "m484Travel":
