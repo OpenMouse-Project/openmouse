@@ -49,6 +49,10 @@ export function M484CalibrationAuditCard({ state, locale, session, disabled, ant
   const { stepMm, maximumSteps } = state.configuration.travelLimits;
   const format = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 3 });
   const mm = (steps: number) => format.format(steps * stepMm);
+  const distanceFormat = new Intl.NumberFormat(locale, { style: "unit", unit: "millimeter", minimumFractionDigits: 1, maximumFractionDigits: 3 });
+  const timeFormat = new Intl.NumberFormat(locale, { style: "unit", unit: "second", minimumFractionDigits: 1, maximumFractionDigits: 3 });
+  const distance = (steps: number) => distanceFormat.format(steps * stepMm);
+  const seconds = (ms: number) => timeFormat.format(ms / 1000);
   const expected = exercise === "idle" ? [] : exercise === "sweep" ? indices : selected;
   const current = active.current?.result ?? result;
   const audit = current?.audit;
@@ -59,7 +63,7 @@ export function M484CalibrationAuditCard({ state, locale, session, disabled, ant
     const observation = audit?.observations.get(index);
     annotations.set(index, observation ? {
       lines: [{ text: mm(observation.last), tone: observation.last ? "accent" : undefined }, { text: mm(observation.max), tone: "muted" }],
-      description: `${t(locale, "kb.m484.auditLast")}: ${mm(observation.last)} mm; ${t(locale, "kb.m484.auditPeak")}: ${mm(observation.max)} mm; ${t(locale, "kb.m484.auditAge")}: ${format.format(Math.max(0, elapsed - observation.lastMs) / 1000)} s`,
+      description: `${t(locale, "kb.m484.auditLast")}: ${distance(observation.last)}; ${t(locale, "kb.m484.auditPeak")}: ${distance(observation.max)}; ${t(locale, "kb.m484.auditAge")}: ${seconds(Math.max(0, elapsed - observation.lastMs))}`,
       custom: !!summary?.otherActivity.some(key => key.index === index),
     } : { lines: [{ text: "–", tone: "muted" }], description: t(locale, "kb.m484.auditNoReport") });
   }
@@ -120,7 +124,7 @@ export function M484CalibrationAuditCard({ state, locale, session, disabled, ant
     <div className="keyboard-selection-actions">
       <button type="button" className="om-btn is-primary" disabled={running ? false : disabled || (exercise === "selected" && !selected.length)}
         onClick={() => running ? active.current?.abort.abort() : start()}>{t(locale, running ? "map.stop" : "hw.start")}</button>
-      {running ? <output>{format.format(elapsed / 1000)} s</output> : null}
+      {running ? <output>{seconds(elapsed)}</output> : null}
       {result ? <button type="button" className="om-btn is-sm" onClick={exportResult}>{t(locale, "kb.m484.auditExport")}</button> : null}
     </div>
     {current ? <>
@@ -131,10 +135,10 @@ export function M484CalibrationAuditCard({ state, locale, session, disabled, ant
         <div className="m484-travel-sample">
           <span>{label(key.index)}</span>
           <meter min={0} max={maximumSteps} value={Math.min(maximumSteps, key.last)} aria-label={label(key.index)} />
-          <output>{mm(key.last)} mm</output>
+          <output>{distance(key.last)}</output>
         </div>
         <small className="setting-note">
-          {t(locale, "kb.m484.auditPeak")}: {mm(key.max)} mm · {t(locale, "kb.m484.auditMinimum")}: {mm(key.min)} mm · {t(locale, "kb.m484.auditAge")}: {format.format(Math.max(0, elapsed - key.lastMs) / 1000)} s · {t(locale, "kb.m484.auditZero")}: {key.zeroReports} · {t(locale, "kb.m484.auditFull")}: {key.fullReports} · {t(locale, "kb.m484.auditReports")}: {key.reports}
+          {t(locale, "kb.m484.auditPeak")}: {distance(key.max)} · {t(locale, "kb.m484.auditMinimum")}: {distance(key.min)} · {t(locale, "kb.m484.auditAge")}: {seconds(Math.max(0, elapsed - key.lastMs))} · {t(locale, "kb.m484.auditZero")}: {key.zeroReports} · {t(locale, "kb.m484.auditFull")}: {key.fullReports} · {t(locale, "kb.m484.auditReports")}: {key.reports}
         </small>
       </div>)}
     </> : null}

@@ -17,7 +17,14 @@ export class M484TravelAudit {
   readonly observations = new Map<number, TravelObservation>();
   readonly events: { ms: number; index: number; steps: number }[] = [];
   dropped = 0;
-  constructor(readonly maximumSteps: number, readonly startMs: number, readonly eventLimit = 100_000) {}
+  readonly maximumSteps: number;
+  readonly startMs: number;
+  readonly eventLimit: number;
+  constructor(maximumSteps: number, startMs: number, eventLimit = 100_000) {
+    this.maximumSteps = maximumSteps;
+    this.startMs = startMs;
+    this.eventLimit = eventLimit;
+  }
   observe(sample: M484TravelSample, timeMs: number): void {
     const ms = timeMs - this.startMs;
     const { index, steps } = sample;
