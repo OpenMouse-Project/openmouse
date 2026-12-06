@@ -3,6 +3,7 @@ import type { KeyboardStatus } from "@openmouse/keyboard-protocol/drivers";
 import * as control from "../../../device/controller";
 import { t } from "../../../i18n/index";
 import { downloadJson } from "../../../shared/download-json";
+import { Segmented } from "../../../shared/ui";
 import type { InterfaceLocale } from "../../settings/interface-preferences";
 import { M484KeyDeck, type M484KeyAnnotation } from "./M484KeymapCard";
 import { M484TravelAudit, summarizeM484TravelExercise } from "./m484-travel-audit";
@@ -132,19 +133,18 @@ export function M484CalibrationAuditCard({ state, locale, session, disabled }: {
   const label = (index: number) => state.model.layout.keys.find(key => key.index === index)?.label ?? String(index);
   return <article className="setting-card keyboard-workspace-card">
     <div className="setting-heading"><h2>{t(locale, "kb.m484.auditTitle")}</h2></div>
+    <Segmented options={[
+      { value: "travel", label: t(locale, "kb.m484.auditTravel") },
+      { value: "raw", label: t(locale, "kb.m484.auditRaw") },
+    ]} value={rawMode ? "raw" : "travel"} ariaLabel={t(locale, "kb.m484.auditSource")} disabled={locked}
+      onChange={mode => { if ((mode === "raw") !== rawMode) { setRawMode(mode === "raw"); setResult(null); } }} />
     <p className="setting-note">{t(locale, rawMode ? "kb.m484.auditRawHint" : "kb.m484.auditHint")}</p>
-    <div className="keyboard-selection-actions">
-      <button type="button" className="om-btn is-sm" disabled={locked} aria-pressed={rawMode}
-        onClick={() => { setRawMode(old => !old); setResult(null); }}>
-        {t(locale, "kb.m484.auditRaw")}
-      </button>
-    </div>
-    <div className="keyboard-selection-actions">
-      {(["idle", "selected", "sweep"] as const).map(mode => <button key={mode} type="button" className="om-btn is-sm"
-        disabled={locked} aria-pressed={exercise === mode} onClick={() => { setExercise(mode); setResult(null); }}>
-        {t(locale, mode === "idle" ? "kb.m484.auditIdle" : mode === "selected" ? "kb.m484.auditSelected" : "kb.m484.auditSweep")}
-      </button>)}
-    </div>
+    <Segmented<Exercise> options={[
+      { value: "idle", label: t(locale, "kb.m484.auditIdle") },
+      { value: "selected", label: t(locale, "kb.m484.auditSelected") },
+      { value: "sweep", label: t(locale, "kb.m484.auditSweep") },
+    ]} value={exercise} ariaLabel={t(locale, "kb.m484.auditExercise")} disabled={locked}
+      onChange={mode => { if (mode !== exercise) { setExercise(mode); setResult(null); } }} />
     <p className="setting-note">{t(locale, exercise === "idle" ? "kb.m484.auditIdleHint" : exercise === "selected" ? "kb.m484.auditSelectedHint" : "kb.m484.auditSweepHint")}</p>
     <M484KeyDeck layout={state.model.layout} label={t(locale, "kb.m484.auditTitle")}
       selected={new Set(expected)} disabled={locked || exercise !== "selected"} annotations={annotations}
