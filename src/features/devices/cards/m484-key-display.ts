@@ -1,12 +1,12 @@
-import { M484_TRIGGER_MODE, type M484ManagedKeymap, type M484KeySettings } from "@openmouse/keyboard-protocol/m484";
+import { M484_TRIGGER_MODE, type M484ManagedKeymap, type M484KeySettings, type M484KeymapLayer } from "@openmouse/keyboard-protocol/m484";
 
 export type M484BindingMark = "default" | "remap" | "macro" | "mt" | "dks" | "tgl" | "rs";
 
 /** Only classify a known host image, never inferred onboard assignments. */
-export function m484BindingMark(image: M484ManagedKeymap, factory: Uint8Array, index: number): M484BindingMark {
+export function m484BindingMark(image: M484ManagedKeymap, factory: Uint8Array, index: number, layer: M484KeymapLayer = "base"): M484BindingMark {
   const offset = index * 4;
-  const bytes = image.base.slice(offset, offset + 4);
-  if (bytes.every((byte, i) => byte === factory[offset + i])) return "default";
+  const bytes = image[layer].slice(offset, offset + 4);
+  if (bytes.every((byte, i) => byte === (layer === "fn" ? 0 : factory[offset + i]))) return "default";
   if (bytes[0] === 0x10) return "macro";
   if (bytes[0] === 0x17) {
     switch (image.advanced[bytes[1]!]![0]) {

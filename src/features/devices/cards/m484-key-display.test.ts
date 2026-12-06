@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createM484ManagedKeymap, editM484ManagedAssignment, addM484ManagedRapidSwitch, m484FactoryKeymap } from "@openmouse/keyboard-protocol/m484";
+import { createM484ManagedKeymap, editM484ManagedAssignment, editM484ManagedFn, addM484ManagedRapidSwitch, m484FactoryKeymap } from "@openmouse/keyboard-protocol/m484";
 import { m484BindingMark, m484KeyThresholds } from "./m484-key-display.ts";
 
 const identity = { board: "M484", hardwareCode: "22", deviceClass: "KB", makerCode: "FR",
@@ -30,4 +30,21 @@ test("reported per-key thresholds preserve split actuation and independent RT, w
   assert.equal(m484KeyThresholds({ ...key, secondaryActuationSteps: 7 }, 0.1, format).actuation, "0.5/0.7");
   assert.equal(m484KeyThresholds({ ...key, mode: 0 }, 0.1, format).rapid, "off");
   assert.equal(m484KeyThresholds({ ...key, mode: 0xff }, 0.1, format).rapid, "unknown");
+});
+
+test("Fn annotations use the selected layer and shared advanced records", () => {
+  const base = m484FactoryKeymap(identity)!.base;
+  let image = createM484ManagedKeymap(identity, base);
+  image = editM484ManagedAssignment(image, 68, { kind: "keyboard", usage: 0x68 });
+  image = editM484ManagedFn(image, 68, { kind: "mt", tapUsage: 13, holdUsage: 14, holdMs: 150 }, []);
+  image = editM484ManagedFn(image, 69, { kind: "macro", events: [{ usage: 4, pressed: true, delayMs: 50 }, { usage: 4, pressed: false, delayMs: 0 }] }, []);
+  image = editM484ManagedFn(image, 70, { kind: "tgl", usage: 20 }, []);
+  image = editM484ManagedFn(image, 71, { kind: "dks", thresholdsMm: [0.2, 3.6, 3.6, 0.2], actions: [{ usage: 13, steps: [1, 0, 0, 0] }] }, []);
+  assert.equal(m484BindingMark(image, base, 68), "remap");
+  assert.equal(m484BindingMark(image, base, 68, "fn"), "mt");
+  assert.equal(m484BindingMark(image, base, 69, "fn"), "macro");
+  assert.equal(m484BindingMark(image, base, 70, "fn"), "tgl");
+  assert.equal(m484BindingMark(image, base, 71, "fn"), "dks");
+  assert.equal(m484BindingMark(image, base, 72, "fn"), "default");
+  assert.equal(m484BindingMark(editM484ManagedFn(image,68,"factory",[]),base,68,"fn"),"default");
 });
