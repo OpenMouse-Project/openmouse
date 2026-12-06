@@ -11,37 +11,49 @@ import { downloadJson } from "../../../shared/download-json";
 import { OptionMenu } from "../../../shared/ui";
 import type { InterfaceLocale } from "../../settings/interface-preferences";
 
+import { m484BindingMark } from "./m484-key-display";
 import { M484SpecialEditor, M484_SPECIAL_LABELS } from "./M484SpecialEditor";
 
 type KeyboardLayout = typeof REDRAGON_K721WRB_LAYOUT;
 
-export function M484KeyDeck({ layout, label, selected, disabled, lockFn, select, selectKnob }: {
+export interface M484KeyAnnotation {
+  lines: readonly { text: string; tone?: "accent" | "muted" }[];
+  description: string;
+  custom?: boolean;
+}
+
+export function M484KeyDeck({ layout, label, selected, disabled, lockFn, select, selectKnob, annotations, knobAnnotation }: {
   layout: KeyboardLayout;
   label: string;
   selected: ReadonlySet<number>;
   disabled: boolean;
   lockFn?: boolean;
   selectKnob?: () => void;
+  annotations?: ReadonlyMap<number, M484KeyAnnotation>;
+  knobAnnotation?: M484KeyAnnotation;
   select: (index: number, additive: boolean) => void;
 }): ReactNode {
   return (
     <div className="keyboard-key-deck">
-      <div className="m484-key-layout" role="group" aria-label={label} style={{ aspectRatio: `${layout.width} / ${layout.height}` }}>
+      <div className={`m484-key-layout${annotations ? " has-annotations" : ""}`} role="group" aria-label={label} style={{ aspectRatio: `${layout.width} / ${layout.height}` }}>
         {layout.keys.map(key => {
           const position = {
             insetInlineStart: `${100 * key.x / layout.width}%`, top: `${100 * key.y / layout.height}%`,
             width: `${100 * key.width / layout.width}%`, height: `${100 * key.height / layout.height}%`,
           };
+          const annotation = key.shape === "knob" ? knobAnnotation : annotations?.get(key.index);
+          const title = annotation ? `${key.label}: ${annotation.description}` : key.label;
+          const detail = annotation?.lines.map((line, i) => <span key={i} className={`m484-key-detail${line.tone ? " is-" + line.tone : ""}`}>{line.text}</span>);
           if (key.shape === "knob" && selectKnob) return <button type="button" key={key.index}
-            className={`keyboard-key m484-key-knob${[16,17,18].some(index => selected.has(index)) ? " is-selected" : ""}`}
-            disabled={disabled} style={position} aria-label={key.label} aria-pressed={[16,17,18].some(index => selected.has(index))} title={key.label} onClick={selectKnob}>{"◉"}</button>;
+            className={`keyboard-key m484-key-knob${[16,17,18].some(index => selected.has(index)) ? " is-selected" : ""}${annotation?.custom ? " has-custom-binding" : ""}`}
+            disabled={disabled} style={position} aria-label={title} aria-pressed={[16,17,18].some(index => selected.has(index))} title={title} onClick={selectKnob}><span>{"◉"}</span>{detail}</button>;
           if (key.shape === "knob") return <span key={key.index} className="keyboard-key m484-key-knob" style={position}
             role="img" aria-label={key.label} title={key.label}>{"◉"}</span>;
           return (
-            <button type="button" key={key.index} className={`keyboard-key${selected.has(key.index) ? " is-selected" : ""}`}
+            <button type="button" key={key.index} className={`keyboard-key${selected.has(key.index) ? " is-selected" : ""}${annotation?.custom ? " has-custom-binding" : ""}`}
               aria-pressed={selected.has(key.index)} disabled={disabled || (lockFn && key.factoryUsage === null)} style={position}
-              onClick={event => select(key.index, event.shiftKey || event.ctrlKey || event.metaKey)} title={key.label}>
-              {key.label}
+              onClick={event => select(key.index, event.shiftKey || event.ctrlKey || event.metaKey)} title={title} aria-label={title}>
+              <span className="m484-key-label">{key.label}</span>{detail}
             </button>
           );
         })}
@@ -75,7 +87,7 @@ export function M484KeymapCard({ identity, locale, disabled, session }: {
   const [draft, setDraft] = useState<M484ManagedKeymap | null>(null);
   const [specialMode, setSpecialMode] = useState(false);
   const [editFailed, setEditFailed] = useState(false);
-  const [index, select] = useState(16);
+  const [index, select] = useState(0);
   const [importFailed, setImportFailed] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const [journal, setJournal] = useState<M484KeymapJournal | null>(null);
@@ -112,8 +124,36 @@ export function M484KeymapCard({ identity, locale, disabled, session }: {
     return { value: actionId(bytes), label, bytes, action };
   });
   const clean = createM484ManagedKeymap(identity, factory.base);
-  const binding = m484KeymapBinding(draft ? Uint8Array.from(draft.base) : factory.base, index);
-  const special = draft ? readM484ManagedSpecial(draft, index) : undefined;
+  const displayed = draft ?? (journal?.status === "submitted" ? journal.target : null);
+  const displayedBase = displayed ? Uint8Array.from(displayed.base) : factory.base;
+  const binding = m484KeymapBinding(displayedBase, index);
+  const special = displayed ? readM484ManagedSpecial(displayed, index) : undefined;
+  const knobSelected = mediaKnob.some(knob => knob.index === index);
+  const annotations = displayed ? new Map<number, M484KeyAnnotation>() : undefined;
+  const describe = (position: number): M484KeyAnnotation => {
+    const mark = m484BindingMark(displayed!, factory.base, position);
+    if (mark === "default") return { lines: [], description: t(locale, "kb.m484.bindingDefault") };
+    if (mark === "macro" || mark === "mt" || mark === "dks" || mark === "tgl") {
+      const text = mark === "macro" ? t(locale, "kb.m484.macroMark") : mark.toUpperCase();
+      return { lines: [{ text, tone: "accent" }], description: t(locale, M484_SPECIAL_LABELS[mark]), custom: true };
+    }
+    const bytes = m484KeymapBinding(displayedBase, position);
+    const labelFor = (action: Uint8Array) => options.find(option => option.value === actionId(action))?.label;
+    const label = bytes[0] === 0x13
+      ? [labelFor(Uint8Array.of(0, bytes[1]!, 0, 0)), labelFor(Uint8Array.of(0, bytes[2]!, 0, 0))].filter(Boolean).join("+")
+      : labelFor(bytes);
+    return { lines: [{ text: label || t(locale, "kb.m484.remapMark"), tone: "accent" }],
+      description: label ? `${t(locale, "kb.m484.bindingRemapped")}: ${label}` : t(locale, "kb.m484.bindingRemapped"), custom: true };
+  };
+  if (displayed && annotations) for (const key of REDRAGON_K721WRB_LAYOUT.keys) {
+    if (key.factoryUsage !== null) annotations.set(key.index, describe(key.index));
+  }
+  const knobChanges = displayed ? mediaKnob.filter(knob => describe(knob.index).custom) : [];
+  const knobAnnotation: M484KeyAnnotation | undefined = displayed ? {
+    lines: knobChanges.length ? [{ text: t(locale, "kb.m484.remapMark"), tone: "accent" }] : [],
+    description: knobChanges.length ? knobChanges.map(knob => `${t(locale, knobLabels[knob.action])}: ${describe(knob.index).description}`).join("; ") : t(locale, "kb.m484.bindingDefault"),
+    custom: knobChanges.length > 0,
+  } : undefined;
   const physical = REDRAGON_K721WRB_LAYOUT.keys.some(key => key.index === index && key.factoryUsage !== null);
   const pick = (next: number) => { select(next); setSpecialMode(false); setEditFailed(false); };
   const edit = (assignment: M484ManagedAssignment | "factory"): boolean => {
@@ -196,15 +236,17 @@ export function M484KeymapCard({ identity, locale, disabled, session }: {
   return (
     <article id="keyboard-bindings-card" className="setting-card keyboard-workspace-card">
       <div className="setting-heading"><h2>{t(locale, "kb.mchRemapTitle")}</h2></div>
-      <p className="setting-note">{t(locale, draft ? "kb.m484.keymapDraftNote" : "kb.m484.keymapFactoryNote")}</p>
+      <p className="setting-note">{t(locale, draft ? "kb.m484.keymapDraftNote" : displayed ? "kb.m484.keymapSaved" : "kb.m484.keymapFactoryNote")}</p>
       <M484KeyDeck layout={REDRAGON_K721WRB_LAYOUT} label={t(locale, "kb.mchRemapTitle")}
-        selected={new Set([index])} select={pick} selectKnob={() => pick(16)} disabled={locked} lockFn />
-      <div className="keyboard-selection-actions" role="group" aria-label={t(locale, "kb.m484.knobMedia")}>
+        selected={new Set([index])} select={pick} selectKnob={() => pick(16)} disabled={locked} lockFn
+        annotations={annotations} knobAnnotation={knobAnnotation} />
+      {displayed ? <p className="setting-note">{t(locale, "kb.m484.bindingLegend")}</p> : null}
+      {knobSelected ? <div className="keyboard-selection-actions" role="group" aria-label={t(locale, "kb.m484.knobMedia")}>
         {mediaKnob.map(knob => (
           <button key={knob.index} type="button" className="om-btn is-sm" aria-pressed={index === knob.index}
             disabled={locked} onClick={() => pick(knob.index)}>{t(locale, knobLabels[knob.action])}</button>
         ))}
-      </div>
+      </div> : null}
       {special ? <p className="setting-note">{t(locale, M484_SPECIAL_LABELS[special.kind])}</p> : null}
       {physical && draft ? <div className="keyboard-selection-actions">
         <button type="button" className="om-btn is-sm" aria-pressed={!specialMode} disabled={locked}
@@ -250,7 +292,7 @@ export function M484KeymapCard({ identity, locale, disabled, session }: {
       </div>
       <p className="setting-note">{t(locale, "kb.m484.keymapExperimental")}</p>
       {journal ? <>
-        <p className="setting-note" role="status">{t(locale, journal.status === "pending" ? "kb.m484.keymapPending" : "kb.m484.keymapSaved")}</p>
+        {journal.status === "pending" || draft ? <p className="setting-note" role="status">{t(locale, journal.status === "pending" ? "kb.m484.keymapPending" : "kb.m484.keymapSaved")}</p> : null}
         <div className="keyboard-selection-actions">
           {journal.status === "submitted" ? <button type="button" className="om-btn is-sm" disabled={locked}
             onClick={() => { setDraft(journal.target); setSpecialMode(false); }}>{t(locale, "kb.m484.keymapOpenSaved")}</button> : null}

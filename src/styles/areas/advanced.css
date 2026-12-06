@@ -511,6 +511,32 @@ aside.testing-note strong { display: none; }
   white-space: nowrap;
 }
 .m484-key-layout > .m484-key-knob { border-radius: 50%; }
+.keyboard-key-deck:has(.m484-key-layout.has-annotations) { overflow-x: auto; }
+.m484-key-layout.has-annotations { min-width: 600px; }
+.m484-key-layout.has-annotations > .keyboard-key {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 1px;
+  line-height: 1;
+}
+.m484-key-layout .m484-key-label { font-weight: 550; }
+.m484-key-layout .m484-key-detail {
+  font-size: 0.75em;
+  font-weight: 450;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+  color: var(--text-3);
+}
+.m484-key-layout .m484-key-detail.is-accent { color: var(--accent); font-weight: 650; }
+.m484-key-layout .m484-key-detail.is-muted { color: var(--text-4); }
+.m484-key-layout .keyboard-key.has-custom-binding { box-shadow: inset 0 0 0 1px var(--accent-line); }
+.m484-key-layout .keyboard-key.has-custom-binding.is-selected { box-shadow: inset 0 0 0 2px var(--accent); }
 
 .m484-travel-sample {
   display: grid;

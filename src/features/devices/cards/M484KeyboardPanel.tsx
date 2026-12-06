@@ -8,7 +8,8 @@ import { RateSlider, StepperSlider, SwitchRow } from "../../../shared/ui";
 import type { InterfaceLocale } from "../../settings/interface-preferences";
 import { M484BackupCard } from "./M484BackupCard";
 import { M484LightingCard } from "./M484LightingCard";
-import { M484KeyDeck, M484KeymapCard } from "./M484KeymapCard";
+import { m484KeyThresholds } from "./m484-key-display";
+import { M484KeyDeck, M484KeymapCard, type M484KeyAnnotation } from "./M484KeymapCard";
 
 type M484State = NonNullable<KeyboardStatus["m484"]>;
 type KeySettings = M484State["configuration"]["keys"][number];
@@ -173,6 +174,22 @@ export function M484KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): 
   const disabled = keyboard.trigger.busy || keyboard.faulted === true;
   const session = control.keyboardSession();
   const pollingOptions = state ? [...m484WritablePollingRates(state.identity)] : [];
+  const annotations = new Map<number, M484KeyAnnotation>();
+  if (config) {
+    const format = new Intl.NumberFormat(locale, { maximumFractionDigits: 3, minimumFractionDigits: 1 }).format;
+    for (const key of config.keys) {
+      const values = m484KeyThresholds(key, config.travelLimits.stepMm, format);
+      const rapid = values.rapid === "on" ? `${values.press}/${values.release}`
+        : values.rapid === "off" ? t(locale, "kb.wootingRtOff") : "–";
+      const description = [
+        `${t(locale, "kb.travel")}: ${values.actuation} mm`,
+        values.rapid === "on"
+          ? `${t(locale, "kb.rapidTriggerPress")}: ${values.press} mm; ${t(locale, "kb.rapidTriggerRelease")}: ${values.release} mm`
+          : `${t(locale, "kb.rapidGroup")}: ${values.rapid === "off" ? t(locale, "common.off") : t(locale, "kb.m484.rtUnknown")}`,
+      ].join("; ");
+      annotations.set(key.index, { lines: [{ text: values.actuation }, { text: rapid, tone: values.rapid === "on" ? "accent" : "muted" }], description });
+    }
+  }
 
   return (
     <section className="keyboard-panel" data-workspace-host role="tabpanel" aria-labelledby={`workspace-tab-${workspaceTab}`}>
@@ -201,7 +218,8 @@ export function M484KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): 
         </article> : null}
         <article className="setting-card keyboard-workspace-card">
           <div className="setting-heading"><h2>{t(locale, "kb.keychronTravel")}</h2></div>
-          <M484KeyDeck layout={layout} label={t(locale, "kb.keychronKeys")} selected={selectedIds} disabled={disabled} select={pick} />
+          <M484KeyDeck layout={layout} label={t(locale, "kb.keychronKeys")} selected={selectedIds} disabled={disabled} select={pick} annotations={annotations} />
+          <p className="setting-note">{t(locale, "kb.m484.thresholdLegend")}</p>
           <div className="keyboard-selection-actions">
             <span>{tp(locale, "kb.selectedCount", { n: selected.length })}</span>
             <button type="button" className="om-btn is-sm" disabled={disabled || selected.length === keys.length}
