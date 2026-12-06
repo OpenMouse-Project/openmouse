@@ -298,7 +298,6 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask }: 
         <button type="button" className="om-btn is-sm" disabled={locked} onClick={() => inputRef.current?.click()}>{t(locale, "kb.m484.openDraft")}</button>
         <input ref={inputRef} type="file" accept=".json,application/json" hidden disabled={locked} onChange={event => void openDraft(event)} />
       </div>
-      <p className="setting-note">{t(locale, "kb.m484.keymapExperimental")}</p>
       {journal ? <>
         {journal.status === "pending" || draft ? <p className="setting-note" role="status">{t(locale, journal.status === "pending" ? "kb.m484.keymapPending" : "kb.m484.keymapSaved")}</p> : null}
         <div className="keyboard-selection-actions">
