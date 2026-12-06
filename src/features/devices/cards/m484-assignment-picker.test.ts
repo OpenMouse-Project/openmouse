@@ -8,6 +8,10 @@ const options: M484AssignmentOption[] = [
   { value: "f13", label: "F13", action: { kind: "keyboard", usage: 0x68 } },
   { value: "vol", label: "Volume down", action: { kind: "media", code: 0x11 } },
   { value: "mouse", label: "Mouse left", action: { kind: "mouse", button: 1 } },
+  { value: "right", label: "Mouse right", action: { kind: "mouse", button: 2 } },
+  { value: "middle", label: "Mouse middle", action: { kind: "mouse", button: 4 } },
+  { value: "up", label: "Scroll up", action: { kind: "wheel", direction: 1 } },
+  { value: "down", label: "Scroll down", action: { kind: "wheel", direction: -1 } },
 ];
 
 test("M484 ordinary picker groups keyboard and media outputs by HID usage", () => {
@@ -19,6 +23,8 @@ test("M484 ordinary picker groups keyboard and media outputs by HID usage", () =
 
 test("M484 picker searches all supported groups and omits unverified mouse outputs", () => {
   assert.deepEqual(groupM484Assignments(options, "letters", "DOWN volume").map(g => g.entries.map(o => o.value)), [["vol"]]);
-  assert.deepEqual(groupM484Assignments(options, "letters", "mouse"), []);
-  assert.equal(m484AssignmentCategory({ kind: "mouse", button: 1 }), null);
+  assert.deepEqual(groupM484Assignments(options, "letters", "mouse").map(g => g.entries.map(o => o.value)), [["mouse", "right"]]);
+  assert.deepEqual(groupM484Assignments(options, "mouse", "").map(g => g.entries.map(o => o.value)), [["mouse", "right", "up", "down"]]);
+  assert.deepEqual(groupM484Assignments(options, "letters", "scroll down").map(g => g.entries.map(o => o.value)), [["down"]]);
+  assert.equal(m484AssignmentCategory({ kind: "mouse", button: 4 }), null);
 });

@@ -128,6 +128,8 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask, ad
     ...keyboardActions,
     ...mediaActions.map(([code, label]) => ({ action: { kind: "media" as const, code }, label: t(locale, label) })),
     ...mouseActions.map(([button, label]) => ({ action: { kind: "mouse" as const, button }, label: t(locale, label) })),
+    { action: { kind: "wheel", direction: 1 }, label: t(locale, "adv.scrollUp") },
+    { action: { kind: "wheel", direction: -1 }, label: t(locale, "adv.scrollDown") },
   ];
   const options = actions.map(({ action, label }) => {
     const bytes = encodeM484OrdinaryBinding(action);
@@ -331,10 +333,10 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask, ad
           setSpecialMode(false);
           return true;
         }} /> : <>
-        <M484AssignmentPicker locale={locale} value={special || (fnLayer && !binding.some(Boolean)) ? null : actionValue} disabled={!draft || locked || fnBlocked} options={options}
+        <M484AssignmentPicker locale={locale} value={special || (fnLayer && !binding.some(Boolean)) ? null : actionValue} disabled={!draft || locked || fnBlocked} options={fnLayer ? options.filter(option => option.action.kind !== "mouse" && option.action.kind !== "wheel") : options}
           onChange={value => {
             const option = options.find(option => option.value === value);
-            if (draft && option && option.action.kind !== "mouse") {
+            if (draft && option && (!fnLayer || (option.action.kind !== "mouse" && option.action.kind !== "wheel"))) {
               const output = option.bytes;
               edit(modifier && output[0] === 0 && output[1]! >= 4 && output[1]! <= 0xa4
                 ? { kind: "combination", modifier, usage: output[1]! } : option.action);

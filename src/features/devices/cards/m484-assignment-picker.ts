@@ -1,7 +1,7 @@
 import type { M484OrdinaryAction } from "@openmouse/keyboard-protocol/m484";
 
 export const m484AssignmentCategories = [
-  "letters", "numbers", "function", "symbols", "navigation", "modifiers", "media", "other",
+  "letters", "numbers", "function", "symbols", "navigation", "modifiers", "media", "mouse", "other",
 ] as const;
 export type M484AssignmentCategory = typeof m484AssignmentCategories[number];
 
@@ -13,7 +13,9 @@ export interface M484AssignmentOption {
 
 export function m484AssignmentCategory(action: M484OrdinaryAction): M484AssignmentCategory | null {
   if (action.kind === "media") return "media";
-  // A codec is not evidence that a device produces the corresponding output.
+  if (action.kind === "wheel") return "mouse";
+  // Only the two mouse buttons physically validated on this device are offered.
+  if (action.kind === "mouse") return action.button === 1 || action.button === 2 ? "mouse" : null;
   if (action.kind !== "keyboard") return null;
   const usage = action.usage;
   if (usage >= 0x04 && usage <= 0x1d) return "letters";

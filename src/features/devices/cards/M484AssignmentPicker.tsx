@@ -6,7 +6,7 @@ import { groupM484Assignments, m484AssignmentCategories, m484AssignmentCategory,
 const labels: Record<M484AssignmentCategory, I18nKey> = {
   letters: "kb.arbCatLetters", numbers: "kb.arbCatNumbers", function: "kb.arbCatFunction",
   symbols: "kb.arbCatPunctuation", navigation: "kb.arbCatNavigation", modifiers: "kb.arbCatModifiers",
-  media: "kb.arbCatMedia", other: "kb.arbCatSpecial",
+  media: "kb.arbCatMedia", mouse: "kb.mchCatMouse", other: "kb.arbCatSpecial",
 };
 
 /** Reuse the Keychron picker's interaction pattern and shared styles. */
