@@ -107,9 +107,10 @@ export const BUDGET_BYTES: Record<string, number> = {
   // anti-shake, recovery journal, keyboard indicators and their locale strings.
   // Local integrated build: 5,001,775 bytes JS and 191,392 bytes CSS.
   // The M484 panel is already lazy-loaded; keep a narrow budget adjustment.
-  // Development branch: provisional headroom for M484 travel diagnostics and
-  // native calibration. Remeasure and tighten before upstream submission.
-  ".js": 5_040_000,
+  // 2026-12-06: restored native calibration, verified anti-shake, raw Hall
+  // diagnostics and shared M484 locale copy. Local production build measured
+  // 5,040,634 bytes JS and 191,828 bytes CSS. Allow narrow measured headroom.
+  ".js": 5_042_000,
 };
 
 // main-*.js measured 1,511,619 bytes right after the split (posthog ~377 kB
@@ -132,8 +133,10 @@ export const BUDGET_BYTES: Record<string, number> = {
 // 2026-12-06: M484 driver, command wiring and English strings in the initial
 // chunk: local integrated build measured 1,803,814 bytes. The device panel
 // remains lazy-loaded. Revisit eager driver dependencies during cleanup.
-// Provisional headroom for the M484 diagnostic and calibration command wiring.
-export const MAIN_CHUNK_BUDGET_BYTES = 1_825_000;
+// Restored native calibration and diagnostic command wiring, including
+// the eagerly loaded M484 client and shared locale copy: measured 1,828,694
+// bytes. Retain the synchronous keyboard registry contract for this PR.
+export const MAIN_CHUNK_BUDGET_BYTES = 1_830_000;
 
 export const ASSETS = join("dist", "assets");
 
