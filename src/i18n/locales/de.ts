@@ -1595,6 +1595,7 @@ export const de: Record<I18nKey, string> = {
   "kb.mchBindingsOnLayer": "Erweiterte Tasten auf dieser Ebene: {n}",
   "kb.mchRtExtreme": "Extrem",
   "kb.mchRtBalanced": "Ausgewogen",
+  "kb.mchRtSmooth": "Glatt",
   "kb.mchRtStable": "Stabil",
   "kb.mchRtSmart": "RT-Stabilität",
   "kb.mchRtSmartLevel": "RT-Stabilitätsstufe",

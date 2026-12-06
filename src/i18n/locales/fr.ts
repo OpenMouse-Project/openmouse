@@ -1567,6 +1567,7 @@ export const fr: Record<I18nKey, string> = {
   "kb.mchBindingsOnLayer": "Touches avancées sur cette couche : {n}",
   "kb.mchRtExtreme": "Extrême",
   "kb.mchRtBalanced": "Équilibré",
+  "kb.mchRtSmooth": "Fluide",
   "kb.mchRtStable": "Stable",
   "kb.mchRtSmart": "Stabilité RT",
   "kb.mchRtSmartLevel": "Niveau de stabilité RT",

@@ -556,7 +556,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
         labelId="performance-mode-label"
         label={displayText(locale, performanceLabel)}
         value={status.performanceMode}
-        disabled={locked || (status.brand === "VAXEE" && status.connectionType === "Wired")}
+        disabled={locked || (status.brand === "VAXEE" && status.connectionType === "Wired" && status.performanceMode === true)}
         hidden={status.performanceMode == null || traits.eggFamily || traits.finalmouse || !lunafuryTrackingVisible(status)}
         onChange={(next) => control.applyPulsarToggle("performanceMode", next)}
       />
@@ -567,7 +567,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
             id="vaxee-trajectory"
             ariaLabel={t(locale, "luna.trackingMode")}
             options={[
-              { value: "Smooth", label: "Smooth" },
+              { value: "Smooth", label: t(locale, "kb.mchRtSmooth") },
               { value: "Stable", label: t(locale, "kb.mchRtStable") },
             ]}
             value={status.trackingTrajectory}

@@ -1572,6 +1572,7 @@ export const vi: Record<I18nKey, string> = {
   "kb.mchBindingsOnLayer": "Phím nâng cao trên lớp này: {n}",
   "kb.mchRtExtreme": "Tối đa",
   "kb.mchRtBalanced": "Cân bằng",
+  "kb.mchRtSmooth": "Mượt",
   "kb.mchRtStable": "Ổn định",
   "kb.mchRtSmart": "Độ ổn định RT",
   "kb.mchRtSmartLevel": "Mức ổn định RT",

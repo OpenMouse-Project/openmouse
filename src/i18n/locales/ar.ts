@@ -1565,6 +1565,7 @@ export const ar: Record<I18nKey, string> = {
   "kb.mchBindingsOnLayer": "المفاتيح المتقدمة في هذه الطبقة: {n}",
   "kb.mchRtExtreme": "أقصى",
   "kb.mchRtBalanced": "متوازن",
+  "kb.mchRtSmooth": "سلس",
   "kb.mchRtStable": "مستقر",
   "kb.mchRtSmart": "ثبات RT",
   "kb.mchRtSmartLevel": "مستوى ثبات RT",

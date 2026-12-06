@@ -1705,6 +1705,7 @@ const en = {
   "kb.mchBindingsOnLayer": "Advanced keys on this layer: {n}",
   "kb.mchRtExtreme": "Extreme",
   "kb.mchRtBalanced": "Balanced",
+  "kb.mchRtSmooth": "Smooth",
   "kb.mchRtStable": "Stable",
   "kb.mchRtSmart": "RT stability",
   "kb.mchRtSmartLevel": "RT stability level",

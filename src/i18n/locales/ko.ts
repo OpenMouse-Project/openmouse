@@ -1567,6 +1567,7 @@ export const ko: Record<I18nKey, string> = {
   "kb.mchBindingsOnLayer": "이 레이어의 고급 키: {n}",
   "kb.mchRtExtreme": "최고 속도",
   "kb.mchRtBalanced": "균형",
+  "kb.mchRtSmooth": "부드러움",
   "kb.mchRtStable": "안정",
   "kb.mchRtSmart": "RT 안정성",
   "kb.mchRtSmartLevel": "RT 안정성 단계",

@@ -1567,6 +1567,7 @@ export const zh: Record<I18nKey, string> = {
   "kb.mchBindingsOnLayer": "此层的高级按键：{n}",
   "kb.mchRtExtreme": "极速",
   "kb.mchRtBalanced": "均衡",
+  "kb.mchRtSmooth": "平滑",
   "kb.mchRtStable": "稳定",
   "kb.mchRtSmart": "RT 稳定性",
   "kb.mchRtSmartLevel": "RT 稳定性等级",

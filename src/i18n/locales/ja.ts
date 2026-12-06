@@ -1567,6 +1567,7 @@ export const ja: Record<I18nKey, string> = {
   "kb.mchBindingsOnLayer": "このレイヤーの高度なキー: {n}",
   "kb.mchRtExtreme": "最速",
   "kb.mchRtBalanced": "バランス",
+  "kb.mchRtSmooth": "スムーズ",
   "kb.mchRtStable": "安定",
   "kb.mchRtSmart": "RT 安定性",
   "kb.mchRtSmartLevel": "RT 安定性レベル",

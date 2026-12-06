@@ -1567,6 +1567,7 @@ export const ru: Record<I18nKey, string> = {
   "kb.mchBindingsOnLayer": "Расширенные клавиши на этом слое: {n}",
   "kb.mchRtExtreme": "Максимум",
   "kb.mchRtBalanced": "Баланс",
+  "kb.mchRtSmooth": "Плавный",
   "kb.mchRtStable": "Стабильность",
   "kb.mchRtSmart": "Стабильность RT",
   "kb.mchRtSmartLevel": "Уровень стабильности RT",

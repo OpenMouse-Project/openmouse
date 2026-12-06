@@ -1544,6 +1544,7 @@ export const tr: Record<I18nKey, string> = {
   "kb.mchBindingsOnLayer": "Bu katmandaki gelişmiş tuşlar: {n}",
   "kb.mchRtExtreme": "En hızlı",
   "kb.mchRtBalanced": "Dengeli",
+  "kb.mchRtSmooth": "Pürüzsüz",
   "kb.mchRtStable": "Kararlı",
   "kb.mchRtSmart": "RT kararlılığı",
   "kb.mchRtSmartLevel": "RT kararlılık düzeyi",
