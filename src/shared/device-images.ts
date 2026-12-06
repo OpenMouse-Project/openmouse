@@ -32,6 +32,7 @@ function resolveDeviceImageFilename(_device: HIDDevice | null | undefined, displ
 
 function computeDeviceImageFilename(displayName: string): string {
   if (/\bg915\s*x\b.*\btkl\b/i.test(displayName)) return "logitech-g915-x-tkl.png";
+  if (/\bk400\s*plus\b/i.test(displayName)) return "logitech-k400-plus.png";
   // Lightspeed receivers are shared product IDs, so paired G502 X variants
   // must use the friendly name read from the mouse itself.
   if (/g502\s*x\s*plus/i.test(displayName)) return "logitech-g502-x-plus.png";
@@ -275,6 +276,7 @@ const LOCAL_OVERRIDES: Readonly<Record<string, string>> = {
   "vxe-r1-se.png": "/devices/vxe-r1-se.png",
   "redragon-m991.png": "/devices/redragon-m991.png",
   "logitech-g915-x-tkl.png": "/devices/logitech-g915-x-tkl.png",
+  "logitech-k400-plus.png": "/devices/logitech-k400-plus.png",
   "steelseries-aerox-3-wireless.png": "/devices/steelseries-aerox-3-wireless.png",
   "scyrox-v6.png": "/devices/scyrox-v6.png",
   "scyrox-v8.png": "/devices/scyrox-v8.png",

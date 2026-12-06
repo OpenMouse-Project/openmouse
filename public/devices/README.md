@@ -392,6 +392,11 @@ from Logitech G. The local preview uses the official CDN's transparent trim
 at 900 pixels wide. Use the existing artwork upload workflow when preparing
 the upstream contribution.
 
+`logitech-k400-plus.png` is Logitech's black K400 Plus product photo (top-down,
+UK layout), supplied by the contributor who tested the K400 Plus driver. It is
+vendor product art: treat it as a request for the maintainer upload workflow,
+like the other Logitech renders, before it leaves this local override.
+
 `steelseries-aerox-3-wireless.png` is the SteelSeries Aerox 3 Wireless (wired `0x1038:0x183a`,
 2.4 GHz `0x1038:0x1838`; the CS2 Dragon Lore Edition, wired `0x1038:0x187a` and
 2.4 GHz `0x1038:0x1878`, and the Gen 2 match the same name rule). Normalized from
