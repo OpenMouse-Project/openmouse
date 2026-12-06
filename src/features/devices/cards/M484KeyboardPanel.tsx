@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
+import { useSessionCapture } from "../../../shared/use-session-capture";
 import type { KeyboardStatus } from "@openmouse/keyboard-protocol/drivers";
 import { isM484WritableTriggerMode, m484TriggerRanges, m484WritablePollingRates, M484_TRIGGER_MODE, type M484KeyPatch, type M484TravelSample } from "@openmouse/keyboard-protocol/m484";
 import * as control from "../../../device/controller";
@@ -75,7 +76,6 @@ function TravelMonitor({ locale, indices, state, disabled }: {
   state: M484State;
   disabled: boolean;
 }): ReactNode {
-  const operation = useRef<AbortController | null>(null);
   const [watching, setWatching] = useState(false);
   const [samples, setSamples] = useState<readonly M484TravelSample[]>([]);
   const pending = useRef(new Map<number, M484TravelSample>());
@@ -86,16 +86,7 @@ function TravelMonitor({ locale, indices, state, disabled }: {
     frame.current = null;
   };
   const session = control.keyboardSession();
-  useEffect(() => {
-    const stop = () => operation.current?.abort();
-    window.addEventListener("pagehide", stop);
-    return () => {
-      window.removeEventListener("pagehide", stop);
-      stop();
-      clear();
-      operation.current = null;
-    };
-  }, [session]);
+  const operation = useSessionCapture<AbortController>(session, capture => capture.abort(), clear);
   const { stepMm, maximumSteps } = state.configuration.travelLimits;
   const format = new Intl.NumberFormat(locale, { style: "unit", unit: "millimeter", maximumFractionDigits: 3 });
 

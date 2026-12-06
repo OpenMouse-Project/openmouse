@@ -1,4 +1,5 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { appendTimedMacroEvent } from "../../../shared/macro-timing.ts";
 import { M484_MACRO_EVENT_LIMIT, REDRAGON_K721WRB_LAYOUT, type M484ManagedAssignment, type M484MacroEvent } from "@openmouse/keyboard-protocol/m484";
 import { t, type I18nKey } from "../../../i18n/index";
 import { OptionMenu } from "../../../shared/ui";
@@ -55,8 +56,7 @@ export function M484SpecialEditor({ existing, disabled, locale, stage }: {
   );
   const stop = () => {
     setRecording(false);
-    if (buffer.current.length) update({ kind: "macro", events: buffer.current.map((event, i, all) =>
-      i === all.length - 1 ? { ...event, delayMs: 0 } : event) });
+    if (buffer.current.length) update({ kind: "macro", events: buffer.current });
   };
   const capture = (event: KeyboardEvent<HTMLButtonElement>, pressed: boolean) => {
     if (!recording) return;
@@ -70,11 +70,9 @@ export function M484SpecialEditor({ existing, disabled, locale, stage }: {
     if ((latest?.pressed ?? false) === pressed) return;
     if (events.length === M484_MACRO_EVENT_LIMIT) return;
     const now = performance.now();
-    const previous = events[events.length - 1];
-    if (previous) previous.delayMs = Math.min(65535, Math.max(0, Math.round(now - lastTime.current)));
+    buffer.current = appendTimedMacroEvent(events, { usage, pressed, delayMs: 0 }, now - lastTime.current);
     lastTime.current = now;
-    events.push({ usage, pressed, delayMs: 0 });
-    update({ kind: "macro", events: events.map(item => ({ ...item })) });
+    update({ kind: "macro", events: buffer.current });
   };
   return <div className="keyboard-fields">
     <label htmlFor="m484-special-kind">{t(locale, "kb.m484.specialKind")}</label>

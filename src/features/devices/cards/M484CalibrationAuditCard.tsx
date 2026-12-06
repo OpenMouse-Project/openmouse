@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { useSessionCapture } from "../../../shared/use-session-capture";
 import type { KeyboardStatus } from "@openmouse/keyboard-protocol/drivers";
 import * as control from "../../../device/controller";
 import { t } from "../../../i18n/index";
@@ -34,16 +35,7 @@ export function M484CalibrationAuditCard({ state, locale, session, disabled }: {
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const [, repaint] = useState(0);
-  const active = useRef<{ abort: AbortController; result: Result } | null>(null);
-  useEffect(() => {
-    const stop = () => active.current?.abort.abort();
-    window.addEventListener("pagehide", stop);
-    return () => {
-      window.removeEventListener("pagehide", stop);
-      stop();
-      active.current = null;
-    };
-  }, [session]);
+  const active = useSessionCapture<{ abort: AbortController; result: Result }>(session, capture => capture.abort.abort());
   useEffect(() => {
     if (!running) return;
     const timer = window.setInterval(() => repaint(n => n + 1), 100);

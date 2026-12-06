@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { useSessionCapture } from "../../../shared/use-session-capture";
 import type { KeyboardStatus } from "@openmouse/keyboard-protocol/drivers";
 import type { M484CalibrationReport } from "@openmouse/keyboard-protocol/m484";
 import * as control from "../../../device/controller";
@@ -21,21 +22,12 @@ type Evidence = {
 export function M484NativeCalibrationCard({ state, locale, session, disabled }: {
   state: State; locale: InterfaceLocale; session: unknown; disabled: boolean;
 }): ReactNode {
-  const operation = useRef<AbortController | null>(null);
+  const operation = useSessionCapture<AbortController>(session, capture => capture.abort());
   const [running, setRunning] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [progress, setProgress] = useState<readonly number[] | null>(null);
   const [terminal, setTerminal] = useState<M484CalibrationReport | null>(null);
   const [evidence, setEvidence] = useState<Evidence | null>(null);
-  useEffect(() => {
-    const stop = () => operation.current?.abort();
-    window.addEventListener("pagehide", stop);
-    return () => {
-      window.removeEventListener("pagehide", stop);
-      stop();
-      operation.current = null;
-    };
-  }, [session]);
   const start = () => {
     if (disabled || operation.current || !window.confirm(t(locale, "kb.m484.nativeCalConfirm"))) return;
     const abort = new AbortController();
