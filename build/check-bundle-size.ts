@@ -103,7 +103,11 @@ export const BUDGET_BYTES: Record<string, number> = {
   ".css": 192_000,
   // 2026-12-03: shared LIGHTSPEED (#1651) plus the G915 X TKL editor (#1724)
   // measured 4,805,489 bytes of JS together; main 1,726,831 bytes.
-  ".js": 5_000_000,
+  // 2026-12-06: K721WRB managed ordinary and advanced assignments, RS pairs,
+  // anti-shake, recovery journal, keyboard indicators and their locale strings.
+  // Local integrated build: 5,001,775 bytes JS and 191,392 bytes CSS.
+  // The M484 panel is already lazy-loaded; keep a narrow budget adjustment.
+  ".js": 5_010_000,
 };
 
 // main-*.js measured 1,511,619 bytes right after the split (posthog ~377 kB
@@ -123,7 +127,10 @@ export const BUDGET_BYTES: Record<string, number> = {
 // slot at startup, so the slot devices and their retry live in main: measured
 // 1,700,309 bytes with protocol 0.64.0 and keyboard-protocol 1.9.0. 1.75 MB
 // also covers the G915 X TKL editor wiring (#1724): 1,710,641 bytes.
-export const MAIN_CHUNK_BUDGET_BYTES = 1_800_000;
+// 2026-12-06: M484 driver, command wiring and English strings in the initial
+// chunk: local integrated build measured 1,803,814 bytes. The device panel
+// remains lazy-loaded. Revisit eager driver dependencies during cleanup.
+export const MAIN_CHUNK_BUDGET_BYTES = 1_810_000;
 
 export const ASSETS = join("dist", "assets");
 
