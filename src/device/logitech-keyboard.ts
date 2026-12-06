@@ -4,6 +4,10 @@ import { logitechRgbMode, type LogitechDisableKey, type LogitechAnimation, type 
 import type { KeyboardClient } from "./keyboard-client.ts";
 import type { KeyboardCommand, KeyboardWorkspace } from "./keyboard-workspace.ts";
 import type { KeyboardIdentityView, KeyboardPollingView } from "./types.ts";
+import { rememberedLogitechSettings, rememberLogitechSetting } from "./logitech-keyboard-memory.ts";
+
+/** A keyboard may still be waking when it reports the reconnection. */
+const REAPPLY_RETRY_MS = 1_000;
 
 export type LogitechKeyboardCommand =
   | { kind: "logitechRefresh" }
@@ -52,6 +56,85 @@ export class LogitechKeyboardClient implements KeyboardClient {
   }
   watchBrightness(listener: (value: number) => void): () => void {
     return this.client.watchBrightness(listener);
+  }
+
+  /**
+   * Follow the keyboard's wireless link, as the shared receiver does for
+   * LIGHTSPEED mice: `listener(false)` when it switches off or leaves range,
+   * `listener(true)` when it is back. Before reporting it back, settings the
+   * keyboard forgot are written again from memory (the K400 Plus keeps only
+   * gesture 34 when switched off); the same happens once on connect, reported
+   * as online only if anything was written. The host then reads its status.
+   */
+  watchLink(listener: (online: boolean) => void): () => void {
+    let stopped = false;
+    let generation = 0;
+    const reapply = async (): Promise<boolean> => {
+      try {
+        return await this.reapplyRemembered();
+      } catch {
+        await new Promise(resolve => setTimeout(resolve, REAPPLY_RETRY_MS));
+        return await this.reapplyRemembered().catch(() => false);
+      }
+    };
+    const online = (always: boolean): void => {
+      const run = ++generation;
+      void reapply().then((written) => {
+        if (stopped || run !== generation || (!written && !always)) return;
+        this.initialStatus = null;
+        listener(true);
+      });
+    };
+    const stop = this.client.watchLink((up) => {
+      if (stopped) return;
+      if (up) {
+        online(true);
+        return;
+      }
+      generation += 1;
+      this.initialStatus = null;
+      listener(false);
+    });
+    online(false);
+    return () => {
+      stopped = true;
+      stop();
+    };
+  }
+
+  /** Write each remembered setting that differs from what the keyboard reports. Returns whether any was written. */
+  private async reapplyRemembered(): Promise<boolean> {
+    const state = (await this.client.readStatus()).logitech;
+    if (!state) return false;
+    const saved = rememberedLogitechSettings(state.productId);
+    let written = false;
+    if (saved.fnInversion !== undefined && state.fnInversion != null && state.fnInversion !== saved.fnInversion) {
+      await this.client.setFnInversion(saved.fnInversion);
+      written = true;
+    }
+    if (saved.disabledKeys && state.disabledKeys) {
+      const supported = state.disabledKeys.supported;
+      const wanted = saved.disabledKeys.filter(key => supported.includes(key));
+      const current = state.disabledKeys.disabled;
+      if (wanted.length !== current.length || wanted.some(key => !current.includes(key))) {
+        await this.client.setDisabledKeys(wanted);
+        written = true;
+      }
+    }
+    for (const [id, enabled] of Object.entries(saved.gestures ?? {})) {
+      const gesture = state.touchpad?.gestures.find(entry => entry.id === Number(id) && entry.canEnable);
+      if (gesture && gesture.enabled !== enabled) {
+        await this.client.setGesture(gesture.id, enabled);
+        written = true;
+      }
+    }
+    const speed = state.touchpad?.pointerSpeed;
+    if (saved.pointerSpeed !== undefined && speed && speed.value !== saved.pointerSpeed
+      && saved.pointerSpeed >= speed.min && saved.pointerSpeed <= speed.max) {
+      await this.client.setPointerSpeed(saved.pointerSpeed);
+      written = true;
+    }
+    return written;
   }
 
   async readIdentity(): Promise<KeyboardIdentityView> {
@@ -168,20 +251,24 @@ export class LogitechKeyboardClient implements KeyboardClient {
       case "logitechFnInversion":
         if (state.fnInversion === null || state.fnInversion === undefined) throw new Error("Fn inversion is not available on this keyboard.");
         await this.client.setFnInversion(action.enabled);
+        rememberLogitechSetting(state.productId, { fnInversion: action.enabled });
         break;
       case "logitechDisabledKeys":
         if (!state.disabledKeys) throw new Error("Disabling keys is not available on this keyboard.");
         await this.client.setDisabledKeys(action.keys);
+        rememberLogitechSetting(state.productId, { disabledKeys: [...action.keys] });
         break;
       case "logitechGesture":
         if (!state.touchpad?.gestures.some(gesture => gesture.id === action.gesture && gesture.canEnable)) {
           throw new Error("That touchpad gesture cannot be changed on this keyboard.");
         }
         await this.client.setGesture(action.gesture, action.enabled);
+        rememberLogitechSetting(state.productId, { gestures: { [action.gesture]: action.enabled } });
         break;
       case "logitechPointerSpeed":
         if (!state.touchpad?.pointerSpeed) throw new Error("Pointer speed is not available on this keyboard.");
         await this.client.setPointerSpeed(action.value);
+        rememberLogitechSetting(state.productId, { pointerSpeed: action.value });
         break;
       case "logitechRgbEffect": {
         const clusters = state.lighting?.rgbZones.filter(zone => action.cluster === undefined || zone.index === action.cluster);

@@ -27,6 +27,13 @@ export interface KeyboardClient {
   /** Keys reported as they move (MCHOSE debug mode), by matrix index. Returns a function that stops watching. */
   watchKeys?(listener: (report: KeyboardKeyReport) => void, depth?: boolean): () => void;
   watchBrightness?(listener: (value: number) => void): () => void;
+  /**
+   * Wireless link changes for a keyboard behind a receiver, like shared-receiver
+   * mice: false when it switches off, true once it is back (after any forgotten
+   * settings were written again), so the host shows it as not connected or
+   * reads its status again.
+   */
+  watchLink?(listener: (online: boolean) => void): () => void;
   readPolling?(): Promise<KeyboardPollingView>;
   setPollingRate?(hz: number): Promise<KeyboardPollingView>;
   readTrigger?(): Promise<{ matrix: readonly (readonly number[])[]; keys: KeyboardTriggerKey[] }>;
