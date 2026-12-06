@@ -55,6 +55,7 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask, ad
   const inputRef = useRef<HTMLInputElement>(null);
   const [journal, setJournal] = useState<M484KeymapJournal | null>(null);
   const [storageFailed, setStorageFailed] = useState(false);
+  const [uploadFailed, setUploadFailed] = useState(false);
   const [uploading, setUploading] = useState(false);
   const inFlight = useRef(false);
   const preview = control.isM484PreviewSession(session);
@@ -68,6 +69,7 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask, ad
     setPairMode(false);
     setPartner(null);
     setImportFailed(false);
+    setUploadFailed(false);
     const refresh = () => {
       try {
         setJournal(readM484KeymapJournal(journalStorage(), identity));
@@ -178,6 +180,7 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask, ad
     if (locked || inFlight.current || storageFailed || (!draft && !recover) || (!recover && unsupportedRs)) return;
     if (!window.confirm(t(locale, recover && recoveryNeedsRsRemoval ? "kb.m484.rsSafeRecoveryConfirm" : recover ? "kb.m484.keymapRecoveryConfirm" : "kb.m484.keymapConfirm"))) return;
     inFlight.current = true;
+    setUploadFailed(false);
     setUploading(true);
     try {
       if (!navigator.locks) throw new Error("Exclusive upload locking is unavailable.");
@@ -207,7 +210,16 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask, ad
         }
       });
     } catch {
-      setStorageFailed(true);
+      // Lock contention and stale drafts must not permanently disable a
+      // healthy journal. Re-read its actual state; a pending upload still
+      // blocks ordinary Apply and requires explicit recovery.
+      setUploadFailed(true);
+      try {
+        setJournal(readM484KeymapJournal(journalStorage(), identity));
+        setStorageFailed(false);
+      } catch {
+        setStorageFailed(true);
+      }
     } finally {
       inFlight.current = false;
       setUploading(false);
@@ -334,6 +346,7 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask, ad
       {unsupportedRs ? <p className="setting-note" role="alert">{t(locale, "kb.m484.rsUnsupported")}</p> : null}
       {specialMode || pairMode ? <p className="setting-note">{t(locale, "kb.m484.stageBeforeApply")}</p> : null}
       {storageFailed ? <p role="alert" className="setting-note">{t(locale, "kb.m484.keymapStorageError")}</p> : null}
+      {uploadFailed && !storageFailed ? <p role="alert" className="setting-note">{t(locale, "kb.m484.keymapUploadError")}</p> : null}
       {importFailed ? <p role="alert" className="setting-note">{t(locale, "kb.m484.badDraft")}</p> : null}
     </article>
   );

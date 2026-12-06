@@ -1,8 +1,7 @@
-import { m484PreviewJournalStorage } from "./m484-keymap-journal.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createM484ManagedKeymap, editM484ManagedAssignment, m484FactoryKeymap, withM484KeymapBinding } from "@openmouse/keyboard-protocol/m484";
-import { beginM484KeymapUpload, finishM484KeymapUpload, readM484KeymapJournal } from "./m484-keymap-journal.ts";
+import { beginM484KeymapUpload, finishM484KeymapUpload, readM484KeymapJournal, m484PreviewJournalStorage } from "./m484-keymap-journal.ts";
 
 const identity = { board: "M484", hardwareCode: "22", deviceClass: "KB", makerCode: "FR",
   product: "7272USZAXNHJHERGB", firmware: "V1_13_00", build: "Aug 19 2024 13:42:28" };
