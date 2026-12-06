@@ -126,6 +126,7 @@ const BY_FAMILY: Readonly<Record<string, Partial<DriverTraits>>> = {
   // Hitscan stores a 0-8 ms debounce and a sleep timer (10 s units) in flash
   // and publishes its own ceiling and sleep list.
   hitscan: { advancedSection: true, sleep: true, debounce: true },
+  "hecate-g3m-pro": { advancedSection: true, debounce: true },
   // LEOBOG GM3 keeps both in its vendor configuration block: a six-step button
   // debounce and a 1-20 minute auto-sleep timer (plus an off switch). Its
   // advancedSection already comes from ui.showAdvancedSection, but the cards
