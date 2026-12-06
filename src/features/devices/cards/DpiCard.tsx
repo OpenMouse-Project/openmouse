@@ -596,7 +596,7 @@ function DpiStageEditor({
                 max={slider.max}
                 step={slider.step}
                 value={row.value}
-                disabled={locked || (mode === "stage" && !stagesWritable)}
+                disabled={locked || (mode === "stage" && (!stagesWritable || !row.enabled))}
                 onChange={(event) => {
                   const edit = inputEdit(event, row.value);
                   setValue(index, edit.raw, edit.delay);
@@ -626,7 +626,7 @@ function DpiStageEditor({
                   max={slider.max}
                   step={slider.step}
                   value={row.valueY}
-                  disabled={locked || (mode === "stage" && !stagesWritable) || (axesLinkable && row.linked !== false)}
+                  disabled={locked || (mode === "stage" && (!stagesWritable || !row.enabled)) || (axesLinkable && row.linked !== false)}
                   onChange={(event) => {
                     const edit = inputEdit(event, row.valueY);
                     setValueY(index, edit.raw, edit.delay);
@@ -643,7 +643,8 @@ function DpiStageEditor({
                 max={slider.max}
                 step={slider.step}
                 value={slider.pos}
-                disabled={locked || (mode === "stage" && !stagesWritable)}
+                // Stage mode saves only ticked stages; tick one to edit it.
+                disabled={locked || (mode === "stage" && (!stagesWritable || !row.enabled))}
                 style={{ "--fill": `${((slider.pos - slider.min) / Math.max(1, slider.max - slider.min)) * 100}%` } as CSSProperties}
                 onChange={(event) => sliderCommit(index, Number(event.currentTarget.value))}
               />
