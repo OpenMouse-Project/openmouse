@@ -6,6 +6,7 @@ import { downloadJson } from "../../../shared/download-json";
 import type { InterfaceLocale } from "../../settings/interface-preferences";
 import { M484KeyDeck, type M484KeyAnnotation } from "./M484KeymapCard";
 import { M484TravelAudit, summarizeM484TravelExercise } from "./m484-travel-audit";
+import { M484RawHallAudit } from "./m484-raw-hall-audit";
 
 type State = NonNullable<KeyboardStatus["m484"]>;
 type Exercise = "idle" | "selected" | "sweep";
@@ -13,6 +14,7 @@ type Result = {
   exercise: Exercise;
   expected: number[];
   audit: M484TravelAudit;
+  raw?: M484RawHallAudit;
   completed: boolean;
   durationMs: number;
   recordedAt: string;
@@ -26,6 +28,7 @@ export function M484CalibrationAuditCard({ state, locale, session, disabled }: {
   const indices = state.configuration.keys.map(key => key.index);
   const [selected, setSelected] = useState<number[]>([]);
   const [exercise, setExercise] = useState<Exercise>("selected");
+  const [rawMode, setRawMode] = useState(false);
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const [, repaint] = useState(0);
@@ -55,15 +58,25 @@ export function M484CalibrationAuditCard({ state, locale, session, disabled }: {
   const expected = exercise === "idle" ? [] : exercise === "sweep" ? indices : selected;
   const current = active.current?.result ?? result;
   const audit = current?.audit;
-  const summary = current && summarizeM484TravelExercise(current.audit, current.expected);
+  const summary = current && !current.raw && summarizeM484TravelExercise(current.audit, current.expected);
+  const rawObservations = current?.raw?.summary() ?? [];
+  const rawByIndex = new Map(rawObservations.map(key => [key.index, key]));
   const elapsed = active.current ? performance.now() - active.current.result.audit.startMs : current?.durationMs ?? 0;
   const annotations = new Map<number, M484KeyAnnotation>();
   for (const index of indices) {
+    const raw = rawByIndex.get(index);
+    if (raw) {
+      annotations.set(index, {
+        lines: [{ text: String(raw.last) }, { text: String(raw.range), tone: "muted" }],
+        description: `${t(locale, "kb.m484.auditLast")}: ${raw.last}; ${t(locale, "kb.m484.auditRawRange")}: ${raw.range}`,
+      });
+      continue;
+    }
     const observation = audit?.observations.get(index);
     annotations.set(index, observation ? {
       lines: [{ text: mm(observation.last), tone: observation.last ? "accent" : undefined }, { text: mm(observation.max), tone: "muted" }],
       description: `${t(locale, "kb.m484.auditLast")}: ${distance(observation.last)}; ${t(locale, "kb.m484.auditPeak")}: ${distance(observation.max)}; ${t(locale, "kb.m484.auditAge")}: ${seconds(Math.max(0, elapsed - observation.lastMs))}`,
-      custom: !!summary?.otherActivity.some(key => key.index === index),
+      custom: !!(summary && summary.otherActivity.some(key => key.index === index)),
     } : { lines: [{ text: "–", tone: "muted" }], description: t(locale, "kb.m484.auditNoReport") });
   }
   const start = () => {
@@ -71,15 +84,20 @@ export function M484CalibrationAuditCard({ state, locale, session, disabled }: {
     const abort = new AbortController();
     const next: Result = {
       exercise, expected: [...expected], audit: new M484TravelAudit(maximumSteps, performance.now()),
+      raw: rawMode ? new M484RawHallAudit(indices) : undefined,
       completed: false, durationMs: 0, recordedAt: new Date().toISOString(),
       identity: state.identity, configuration: state.configuration,
     };
     active.current = { abort, result: next };
     setResult(null);
     setRunning(true);
-    void control.runKeyboardCommand({ kind: "m484Travel", indices, signal: abort.signal, listener: sample => {
-      if (!abort.signal.aborted) next.audit.observe(sample, performance.now());
-    } }, session).then(ok => { next.completed = ok && abort.signal.aborted; }).finally(() => {
+    const capture = next.raw;
+    const pending = capture
+      ? control.runKeyboardCommand({ kind: "m484RawHall", signal: abort.signal, listener: row => capture.observe(row) }, session)
+      : control.runKeyboardCommand({ kind: "m484Travel", indices, signal: abort.signal, listener: sample => {
+        if (!abort.signal.aborted) next.audit.observe(sample, performance.now());
+      } }, session);
+    void pending.then(ok => { next.completed = ok && abort.signal.aborted; }).finally(() => {
       if (active.current?.abort !== abort) return;
       next.durationMs = performance.now() - next.audit.startMs;
       active.current = null;
@@ -89,6 +107,16 @@ export function M484CalibrationAuditCard({ state, locale, session, disabled }: {
   };
   const exportResult = () => {
     if (!result) return;
+    if (result.raw) {
+      downloadJson({
+        format: "openmouse-m484-raw-hall-audit-v1",
+        identity: result.identity, configuration: result.configuration,
+        recordedAt: result.recordedAt, durationMs: result.durationMs, completed: result.completed,
+        exercise: result.exercise, expected: result.expected, rows: result.raw.rows,
+        observations: result.raw.summary(), unit: "sensor-counts",
+      }, "redragon-k721wrb-raw-hall-audit.json");
+      return;
+    }
     downloadJson({
       format: "openmouse-m484-travel-audit-v1",
       identity: result.identity, configuration: result.configuration,
@@ -100,11 +128,17 @@ export function M484CalibrationAuditCard({ state, locale, session, disabled }: {
     }, "redragon-k721wrb-travel-audit.json");
   };
   const locked = running || disabled;
-  const observations = summary?.observed ?? [];
+  const observations = summary ? summary.observed : [];
   const label = (index: number) => state.model.layout.keys.find(key => key.index === index)?.label ?? String(index);
   return <article className="setting-card keyboard-workspace-card">
     <div className="setting-heading"><h2>{t(locale, "kb.m484.auditTitle")}</h2></div>
-    <p className="setting-note">{t(locale, "kb.m484.auditHint")}</p>
+    <p className="setting-note">{t(locale, rawMode ? "kb.m484.auditRawHint" : "kb.m484.auditHint")}</p>
+    <div className="keyboard-selection-actions">
+      <button type="button" className="om-btn is-sm" disabled={locked} aria-pressed={rawMode}
+        onClick={() => { setRawMode(old => !old); setResult(null); }}>
+        {t(locale, "kb.m484.auditRaw")}
+      </button>
+    </div>
     <div className="keyboard-selection-actions">
       {(["idle", "selected", "sweep"] as const).map(mode => <button key={mode} type="button" className="om-btn is-sm"
         disabled={locked} aria-pressed={exercise === mode} onClick={() => { setExercise(mode); setResult(null); }}>
@@ -119,15 +153,29 @@ export function M484CalibrationAuditCard({ state, locale, session, disabled }: {
         setSelected(old => old.includes(index) ? old.filter(key => key !== index) : [...old, index]);
         setResult(null);
       }} />
-    <p className="setting-note">{t(locale, "kb.m484.auditLegend")}</p>
+    <p className="setting-note">{t(locale, rawMode ? "kb.m484.auditRawLegend" : "kb.m484.auditLegend")}</p>
     <div className="keyboard-selection-actions">
       <button type="button" className="om-btn is-primary" disabled={running ? false : disabled || (exercise === "selected" && !selected.length)}
         onClick={() => running ? active.current?.abort.abort() : start()}>{t(locale, running ? "map.stop" : "hw.start")}</button>
       {running ? <output>{seconds(elapsed)}</output> : null}
       {result ? <button type="button" className="om-btn is-sm" onClick={exportResult}>{t(locale, "kb.m484.auditExport")}</button> : null}
     </div>
-    {current ? <>
-      <p className="setting-note" role="status">{t(locale, "kb.m484.auditObserved")}: {observations.length} / {indices.length} · {t(locale, "kb.m484.auditOther")}: {summary?.otherActivity.length ?? 0}</p>
+    {current?.raw ? <>
+      <p className="setting-note" role="status">{t(locale, "kb.m484.auditObserved")}: {rawObservations.length} / {indices.length}</p>
+      {!running && !current.completed ? <p className="setting-note" role="alert">{t(locale, "kb.m484.auditIncomplete")}</p> : null}
+      {!rawObservations.length ? <p className="setting-note">{t(locale, "kb.m484.auditNoReport")}</p> : null}
+      {rawObservations.map(key => <div key={key.index} className="keyboard-fields">
+        <div className="m484-travel-sample">
+          <span>{label(key.index)}</span>
+          <span>{key.min}–{key.max}</span>
+          <output>{key.last}</output>
+        </div>
+        <small className="setting-note">
+          {t(locale, "kb.m484.auditRawRange")}: {key.range} · σ: {format.format(key.standardDeviation)} · {t(locale, "kb.m484.auditReports")}: {key.reports}
+        </small>
+      </div>)}
+    </> : current ? <>
+      <p className="setting-note" role="status">{t(locale, "kb.m484.auditObserved")}: {observations.length} / {indices.length} · {t(locale, "kb.m484.auditOther")}: {summary ? summary.otherActivity.length : 0}</p>
       {!running && !current.completed ? <p className="setting-note" role="alert">{t(locale, "kb.m484.auditIncomplete")}</p> : null}
       {!observations.length ? <p className="setting-note">{t(locale, "kb.m484.auditNoReport")}</p> : null}
       {observations.map(key => <div key={key.index} className="keyboard-fields">
