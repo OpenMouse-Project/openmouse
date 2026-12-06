@@ -643,7 +643,6 @@ function DpiStageEditor({
                 max={slider.max}
                 step={slider.step}
                 value={slider.pos}
-                // Stage mode saves only ticked stages; tick one to edit it.
                 disabled={locked || (mode === "stage" && (!stagesWritable || !row.enabled))}
                 style={{ "--fill": `${((slider.pos - slider.min) / Math.max(1, slider.max - slider.min)) * 100}%` } as CSSProperties}
                 onChange={(event) => sliderCommit(index, Number(event.currentTarget.value))}
