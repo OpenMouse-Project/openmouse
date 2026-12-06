@@ -241,7 +241,7 @@ export function M484KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): 
         {state?.writable ? <M484NativeCalibrationCard state={state} locale={locale} session={session} disabled={disabled} /> : null}
         {state?.writable ? <M484CalibrationAuditCard state={state} locale={locale} session={session} disabled={disabled} antiShake={keyboard.workspace.m484AntiShake ?? null} /> : null}
       </> : null}
-      {workspaceTab === "buttons" && state ? <M484KeymapCard identity={state.identity} locale={locale} disabled={disabled || !state.writable} session={session} /> : null}
+      {workspaceTab === "buttons" && state ? <M484KeymapCard identity={state.identity} fnMask={state.configuration.fnMask} locale={locale} disabled={disabled || !state.writable} session={session} /> : null}
       {workspaceTab === "lighting" && state
         ? <M484LightingCard state={state} locale={locale} session={session} disabled={disabled} /> : null}
     </section>
