@@ -3,6 +3,7 @@ import { M484_MACRO_EVENT_LIMIT, REDRAGON_K721WRB_LAYOUT, type M484ManagedAssign
 import { t, type I18nKey } from "../../../i18n/index";
 import { OptionMenu } from "../../../shared/ui";
 import type { InterfaceLocale } from "../../settings/interface-preferences";
+import { M484DksEditor } from "./M484DksEditor";
 
 type Special = Extract<M484ManagedAssignment, { kind: "macro" | "mt" | "dks" | "tgl" }>;
 type Kind = Special["kind"];
@@ -15,8 +16,6 @@ const keys = [
 export const M484_SPECIAL_LABELS: Record<Kind, I18nKey> = {
   macro: "kb.m484.macroOnce", mt: "kb.m484.modTap", dks: "kb.m484.dks", tgl: "kb.m484.toggleKey",
 };
-const thresholds = ["kb.m484.shallowPress", "kb.m484.deepPress", "kb.m484.deepRelease", "kb.m484.shallowRelease"] as const;
-type Dks = Extract<Special, { kind: "dks" }>;
 function initial(kind: Kind): Special {
   switch (kind) {
     case "macro": return { kind, events: [{ usage: 4, pressed: true, delayMs: 50 }, { usage: 4, pressed: false, delayMs: 0 }] };
@@ -77,12 +76,6 @@ export function M484SpecialEditor({ existing, disabled, locale, stage }: {
     events.push({ usage, pressed, delayMs: 0 });
     update({ kind: "macro", events: events.map(item => ({ ...item })) });
   };
-  const setDksAction = (row: number, action: Dks["actions"][number]) => {
-    if (value.kind !== "dks") return;
-    const actions = Array.from({ length: 4 }, (_, i) => value.actions[i] ?? null);
-    actions[row] = action;
-    update({ ...value, actions });
-  };
   return <div className="keyboard-fields">
     <label htmlFor="m484-special-kind">{t(locale, "kb.m484.specialKind")}</label>
     <OptionMenu id="m484-special-kind" ariaLabel={t(locale, "kb.m484.specialKind")} value={value.kind}
@@ -97,33 +90,7 @@ export function M484SpecialEditor({ existing, disabled, locale, stage }: {
       <p className="setting-note">{t(locale, "kb.m484.toggleHint")}</p>
       {keyMenu("m484-tgl-key", "kb.m484.toggleOutput", value.usage, usage => update({ ...value, usage }))}
     </> : null}
-    {value.kind === "dks" ? <>
-      <p className="setting-note">{t(locale, "kb.m484.dksHint")}</p>
-      {thresholds.map((label, i) => <div key={label} className="keyboard-selection-actions">
-        {numberField(`m484-dks-threshold-${i}`, label, value.thresholdsMm[i]!, 0.1, 4, 0.1, mm => {
-          const next = [...value.thresholdsMm] as [number, number, number, number];
-          next[i] = mm;
-          update({ ...value, thresholdsMm: next });
-        })}
-      </div>)}
-      {Array.from({ length: 4 }, (_, row) => {
-        const action = value.actions[row] ?? null;
-        return <div key={row} className="keyboard-fields">
-          {keyMenu(`m484-dks-action-${row}`, "kb.m484.tapKey", action?.usage ?? 0, usage => setDksAction(row,
-            usage ? { usage, steps: action?.steps ?? [1, 0, 0, 0] } : null), true)}
-          {action ? <div className="keyboard-selection-actions">
-            {thresholds.map((label, i) => <label key={label}>
-              <input type="checkbox" checked={action.steps[i] === 1} disabled={disabled}
-                onChange={event => {
-                  const steps = [...action.steps] as [0 | 1, 0 | 1, 0 | 1, 0 | 1];
-                  steps[i] = event.currentTarget.checked ? 1 : 0;
-                  setDksAction(row, { ...action, steps });
-                }} />{t(locale, label)}
-            </label>)}
-          </div> : null}
-        </div>;
-      })}
-    </> : null}
+    {value.kind === "dks" ? <M484DksEditor value={value} keys={keys} locale={locale} disabled={disabled} update={update} /> : null}
     {value.kind === "macro" ? <>
       <p className="setting-note">{t(locale, "kb.m484.macroHint")}</p>
       <div className="keyboard-selection-actions">

@@ -546,3 +546,9 @@ aside.testing-note strong { display: none; }
 }
 .m484-travel-sample meter { width: 100%; }
 .m484-travel-sample output { font-variant-numeric: tabular-nums; }
+
+.m484-dks-editor h3 { font-size: var(--fs-body); font-weight: 600; }
+.m484-dks-event { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; align-items: start; padding-block: 12px; border-top: 1px solid var(--line-1); }
+.m484-dks-actions { gap: 8px; }
+.m484-dks-tap { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.m484-dks-preview { gap: 8px; padding: 12px; background: var(--well); border-radius: var(--r-sm); }
