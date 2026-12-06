@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createM484ManagedKeymap, editM484ManagedAssignment, m484FactoryKeymap } from "@openmouse/keyboard-protocol/m484";
+import { createM484ManagedKeymap, editM484ManagedAssignment, addM484ManagedRapidSwitch, m484FactoryKeymap } from "@openmouse/keyboard-protocol/m484";
 import { m484BindingMark, m484KeyThresholds } from "./m484-key-display.ts";
 
 const identity = { board: "M484", hardwareCode: "22", deviceClass: "KB", makerCode: "FR",
@@ -14,6 +14,9 @@ test("marks distinguish factory keys, ordinary/rotary edits and every supported 
   image = editM484ManagedAssignment(image, 91, { kind: "tgl", usage: 20 });
   image = editM484ManagedAssignment(image, 92, { kind: "dks", thresholdsMm: [0.2, 3.6, 3.6, 0.2], actions: [{ usage: 13, steps: [1, 0, 0, 0] }] });
   image = editM484ManagedAssignment(image, 69, { kind: "macro", events: [{ usage: 4, pressed: true, delayMs: 50 }, { usage: 4, pressed: false, delayMs: 0 }] });
+  image = addM484ManagedRapidSwitch(image, 68, 70);
+  assert.equal(m484BindingMark(image, base, 68), "rs");
+  assert.equal(m484BindingMark(image, base, 70), "rs");
   for (const [index, expected] of [[0,"default"],[16,"remap"],[17,"default"],[14,"remap"],[90,"mt"],[91,"tgl"],[92,"dks"],[69,"macro"]] as const) {
     assert.equal(m484BindingMark(image, base, index), expected);
   }

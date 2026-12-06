@@ -1,6 +1,6 @@
 import { M484_TRIGGER_MODE, type M484ManagedKeymap, type M484KeySettings } from "@openmouse/keyboard-protocol/m484";
 
-export type M484BindingMark = "default" | "remap" | "macro" | "mt" | "dks" | "tgl";
+export type M484BindingMark = "default" | "remap" | "macro" | "mt" | "dks" | "tgl" | "rs";
 
 /** Only classify a known host image, never inferred onboard assignments. */
 export function m484BindingMark(image: M484ManagedKeymap, factory: Uint8Array, index: number): M484BindingMark {
@@ -13,6 +13,7 @@ export function m484BindingMark(image: M484ManagedKeymap, factory: Uint8Array, i
       case 1: return "dks";
       case 2: return "mt";
       case 3: return "tgl";
+      case 4: return "rs";
     }
   }
   return "remap";

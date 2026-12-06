@@ -6,6 +6,7 @@ import type { ControlSnapshot } from "../../../device/types";
 import { displayText, t, tp } from "../../../i18n/index";
 import { RateSlider, StepperSlider, SwitchRow } from "../../../shared/ui";
 import type { InterfaceLocale } from "../../settings/interface-preferences";
+import { M484AntiShakeCard } from "./M484AntiShakeCard";
 import { M484BackupCard } from "./M484BackupCard";
 import { M484LightingCard } from "./M484LightingCard";
 import { m484KeyThresholds } from "./m484-key-display";
@@ -216,6 +217,7 @@ export function M484KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): 
             : <><div className="setting-heading"><h2>{t(locale, "kb.pollingRate")}</h2></div>
                 <output>{`${config.pollingRateHz} Hz`}</output></>}
         </article> : null}
+        {state?.writable ? <M484AntiShakeCard locale={locale} session={session} value={keyboard.workspace.m484AntiShake ?? null} disabled={disabled} /> : null}
         <article className="setting-card keyboard-workspace-card">
           <div className="setting-heading"><h2>{t(locale, "kb.keychronTravel")}</h2></div>
           <M484KeyDeck layout={layout} label={t(locale, "kb.keychronKeys")} selected={selectedIds} disabled={disabled} select={pick} annotations={annotations} />

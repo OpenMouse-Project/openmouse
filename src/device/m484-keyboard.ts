@@ -10,7 +10,9 @@ export type M484Command =
   | { kind: "m484Polling"; hz: number }
   | { kind: "m484Lighting"; patch: M484LightingPatch }
   | { kind: "m484RestoreSettings"; backup: M484SettingsBackup }
-  | { kind: "m484ManagedKeymap"; image: M484ManagedKeymap; authorization: "replace-both-maps-and-banks" }
+  | { kind: "m484ManagedKeymap"; image: M484ManagedKeymap; authorization: "replace-both-maps-and-banks" | "replace-with-experimental-rapid-switch" }
+  | { kind: "m484AntiShakeRead" }
+  | { kind: "m484AntiShakeWrite"; value: number; authorization: "experimental-anti-shake" }
   | { kind: "m484Travel"; indices: readonly number[]; signal: AbortSignal; listener: (sample: M484TravelSample) => void };
 
 export class M484KeyboardClient implements KeyboardClient {
@@ -20,6 +22,7 @@ export class M484KeyboardClient implements KeyboardClient {
   readonly device: HIDDevice;
   private readonly client: M484HidClient;
   private status: KeyboardStatus | null = null;
+  private antiShake: number | null = null;
 
   constructor(device: HIDDevice) {
     this.device = device;
@@ -40,20 +43,22 @@ export class M484KeyboardClient implements KeyboardClient {
   }
 
   recoveredWorkspace(): Partial<KeyboardWorkspace> {
-    return { vendorStatus: this.faulted ? null : this.status };
+    return { vendorStatus: this.faulted ? null : this.status, m484AntiShake: this.antiShake };
   }
 
   async command(command: KeyboardCommand): Promise<Partial<KeyboardWorkspace>> {
     if (command.kind === "refresh") {
       this.status = await this.client.readStatus();
-      return { vendorStatus: this.status };
+      this.antiShake = null;
+      return { vendorStatus: this.status, m484AntiShake: null };
     }
     if (command.kind === "m484Travel") {
       await this.client.monitorTravel(command.indices, command.signal, command.listener);
       return {};
     }
     if (command.kind !== "m484KeySettings" && command.kind !== "m484Lighting" && command.kind !== "m484Polling"
-      && command.kind !== "m484RestoreSettings" && command.kind !== "m484ManagedKeymap") {
+      && command.kind !== "m484RestoreSettings" && command.kind !== "m484ManagedKeymap"
+      && command.kind !== "m484AntiShakeRead" && command.kind !== "m484AntiShakeWrite") {
       throw new Error("This command is not supported by the M484 keyboard.");
     }
     const status = this.status;
@@ -62,6 +67,11 @@ export class M484KeyboardClient implements KeyboardClient {
 
     let configuration = state.configuration;
     try {
+      if (command.kind === "m484AntiShakeRead" || command.kind === "m484AntiShakeWrite") {
+        this.antiShake = command.kind === "m484AntiShakeRead" ? await this.client.readAntiShake()
+          : await this.client.setAntiShake(command.value, command.authorization);
+        return { m484AntiShake: this.antiShake };
+      }
       if (command.kind === "m484KeySettings") {
         const settings = await this.client.updateKeysSettings(command.indices, command.patch);
         const replacements = new Map(settings.map(key => [key.index, key]));
@@ -77,6 +87,7 @@ export class M484KeyboardClient implements KeyboardClient {
         configuration = await this.client.restoreSettings(command.backup);
       }
     } catch (error) {
+      this.antiShake = null;
       this.status = this.client.faulted ? null : await this.client.readStatus().catch(() => null);
       throw error;
     }
