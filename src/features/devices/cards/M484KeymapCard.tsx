@@ -6,7 +6,7 @@ import {
   REDRAGON_K721WRB_LAYOUT, type M484Identity, type M484OrdinaryAction, type M484ManagedKeymap, type M484ManagedAssignment,
 } from "@openmouse/keyboard-protocol/m484";
 import * as control from "../../../device/controller";
-import { beginM484KeymapUpload, finishM484KeymapUpload, readM484KeymapJournal, type M484KeymapJournal } from "../../../device/m484-keymap-journal";
+import { beginM484KeymapUpload, finishM484KeymapUpload, readM484KeymapJournal, m484PreviewJournalStorage, type M484KeymapJournal } from "../../../device/m484-keymap-journal";
 import { t, type I18nKey } from "../../../i18n/index";
 import { downloadJson } from "../../../shared/download-json";
 import { OptionMenu } from "../../../shared/ui";
@@ -57,6 +57,9 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask, ad
   const [storageFailed, setStorageFailed] = useState(false);
   const [uploading, setUploading] = useState(false);
   const inFlight = useRef(false);
+  const preview = control.isM484PreviewSession(session);
+  const journalStorage = () => preview && typeof session === "object" && session !== null
+    ? m484PreviewJournalStorage(session) : localStorage;
   useEffect(() => {
     setDraft(null);
     setLayer("base");
@@ -67,7 +70,7 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask, ad
     setImportFailed(false);
     const refresh = () => {
       try {
-        setJournal(readM484KeymapJournal(localStorage, identity));
+        setJournal(readM484KeymapJournal(journalStorage(), identity));
         setStorageFailed(false);
       } catch {
         setJournal(null);
@@ -75,7 +78,7 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask, ad
       }
     };
     refresh();
-    window.addEventListener("storage", refresh);
+    if (!preview) window.addEventListener("storage", refresh);
     return () => window.removeEventListener("storage", refresh);
   }, [session]);
   const locked = disabled || uploading;
@@ -178,9 +181,9 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask, ad
     setUploading(true);
     try {
       if (!navigator.locks) throw new Error("Exclusive upload locking is unavailable.");
-      await navigator.locks.request("openmouse-m484-keymap-upload", { ifAvailable: true }, async lock => {
+      await navigator.locks.request(preview ? "openmouse-m484-preview-upload" : "openmouse-m484-keymap-upload", { ifAvailable: true }, async lock => {
         if (!lock || control.keyboardSession() !== session) throw new Error("The selected keyboard is no longer available.");
-        const saved = readM484KeymapJournal(localStorage, identity);
+        const saved = readM484KeymapJournal(journalStorage(), identity);
         if (JSON.stringify(saved) !== JSON.stringify(journal)) {
           setJournal(saved);
           throw new Error("The recovery journal changed.");
@@ -191,12 +194,12 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask, ad
         if (target.fn.some(Boolean) && !window.confirm(t(locale, "kb.m484.fnConfirm"))) return;
         const experimental = hasM484ManagedRapidSwitch(target);
         if (experimental && (!advertisedRs || !window.confirm(t(locale, "kb.m484.rapidSwitchConfirm")))) return;
-        const pending = beginM484KeymapUpload(localStorage, identity, target, recover);
+        const pending = beginM484KeymapUpload(journalStorage(), identity, target, recover);
         setJournal(pending);
         const accepted = await control.runKeyboardCommand({ kind: "m484ManagedKeymap", image: target,
           authorization: experimental ? "replace-with-experimental-rapid-switch" : "replace-both-maps-and-banks" }, session);
         if (accepted) {
-          const submitted = finishM484KeymapUpload(localStorage, identity, pending);
+          const submitted = finishM484KeymapUpload(journalStorage(), identity, pending);
           setJournal(submitted);
           setDraft(target);
           setSpecialMode(false);

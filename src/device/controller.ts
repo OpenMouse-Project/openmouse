@@ -3952,6 +3952,11 @@ export function keyboardSession(): unknown {
   return activeKeyboard;
 }
 
+/** Never let a synthetic keyboard touch the physical device's recovery record. */
+export function isM484PreviewSession(session: unknown): boolean {
+  return previewMode === "redragon-k721wrb" && activeKeyboard !== null && activeKeyboard === session;
+}
+
 export async function paintLogitechZones(session: unknown, colors: Extract<KeyboardCommand, { kind: "logitechLiveZones" }>["colors"], wake = true): Promise<void> {
   const client = activeKeyboard;
   if (client?.family !== "logitech" || client !== session) throw new Error("The Logitech keyboard is no longer active.");
@@ -9167,6 +9172,10 @@ async function showKeyboardPreview(name: KeyboardPreviewMode): Promise<void> {
     const { MchosePreviewClient, MCHOSE_PREVIEW_LABEL } = await import("./preview/mchose-preview");
     client = new MchosePreviewClient();
     label = MCHOSE_PREVIEW_LABEL;
+  } else if (name === "redragon-k721wrb") {
+    const { M484PreviewClient } = await import("./preview/m484-preview");
+    client = new M484PreviewClient();
+    label = client.name;
   } else if (name === "glorious-gmmk2-65-iso" || name === "glorious-gmmk3-he-75") {
     const { gloriousPreviewClient, gloriousPreviewLabel } = await import("./preview/glorious-preview");
     client = gloriousPreviewClient(name);
@@ -9277,7 +9286,7 @@ export function start(): void {
     deviceListView = "device";
     emit();
   } else if (previewMode === "arbiter-polar-65-pro" || previewMode === "arbiter-polar-65" || previewMode === "mchose-ace68-air"
-    || previewMode === "glorious-gmmk2-65-iso" || previewMode === "glorious-gmmk3-he-75") {
+    || previewMode === "glorious-gmmk2-65-iso" || previewMode === "glorious-gmmk3-he-75" || previewMode === "redragon-k721wrb") {
     void showKeyboardPreview(previewMode);
   } else if (previewMode !== null && previewMode !== "list") {
     void showFixturePreview(previewMode).then(() => {

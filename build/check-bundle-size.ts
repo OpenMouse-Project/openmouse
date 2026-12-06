@@ -111,11 +111,11 @@ export const BUDGET_BYTES: Record<string, number> = {
   // 2026-12-06: the ROG Harpe Ace Mini brings the .js total to 5,159,614, still
   // inside 5.2 MB; the device delta over upstream main (5,005,580) is 154,034.
   // 2026-12-06: K721WRB/M484 integrated with upstream main 0524851 and
-  // the local keyboard-protocol package at b4af7f4. Production build measured
-  // 5,291,397 bytes JS, including the 52.14 kB lazy M484 keyboard panel,
-  // protocol implementation and locale strings. CSS is 213,503 bytes and
-  // fits the existing cap. Keep narrow headroom above the measured JS total.
-  // These are integrated totals, not a same-environment upstream-only delta.
+  // local keyboard-protocol 747c8ab, application d64168a: production build
+  // measured 5,292,488 bytes JS, including the 50.98 kB lazy M484 panel,
+  // 21.43 kB session and 15.14 kB managed-keymap chunks. CSS 213,503 bytes
+  // fits the existing cap. The preview fixture and final build still need
+  // measurement; this is an integrated total, not a matched baseline delta.
   ".js": 5_300_000,
 };
 
@@ -140,11 +140,10 @@ export const BUDGET_BYTES: Record<string, number> = {
 // main chunk: 1,854,987 bytes, of which 65,931 is the device (upstream main
 // 85c89c4 measures 1,789,056 on the same tree and protocol). 1.87 MB keeps a
 // margin for the next upstream merge instead of riding 13 bytes from the edge.
-// 2026-12-06: the integrated M484 build measures 1,928,234 bytes in main.
-// The keyboard client registry is synchronous and the English fallback strings
-// are eagerly loaded; the device-specific editor remains lazy. Preserve that
-// registry contract in this device-support contribution.
-export const MAIN_CHUNK_BUDGET_BYTES = 1_935_000;
+// 2026-12-06: after lazy loading the session/model code the integrated M484
+// build measures 1,886,762 bytes in main (d64168a, down from 1,928,234).
+// The synchronous discovery adapter and English fallback strings remain eager.
+export const MAIN_CHUNK_BUDGET_BYTES = 1_900_000;
 
 export const ASSETS = join("dist", "assets");
 

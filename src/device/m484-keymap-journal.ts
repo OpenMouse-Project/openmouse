@@ -8,6 +8,19 @@ export interface M484KeymapJournal {
 
 type KeymapStorage = Pick<Storage, "getItem" | "setItem">;
 
+const previewJournals = new WeakMap<object, KeymapStorage>();
+
+/** Preview sessions get isolated ephemeral journals, including across tab changes. */
+export function m484PreviewJournalStorage(session: object): KeymapStorage {
+  let storage = previewJournals.get(session);
+  if (!storage) {
+    const values = new Map<string, string>();
+    storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => { values.set(key, value); } };
+    previewJournals.set(session, storage);
+  }
+  return storage;
+}
+
 // This firmware reports no serial. Storage is model/build scoped, not a device identity.
 function storageKey(identity: M484Identity): string {
   return ["openmouse-m484-keymap-v1", identity.board, identity.hardwareCode, identity.deviceClass,
