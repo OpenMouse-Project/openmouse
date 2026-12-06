@@ -6,6 +6,7 @@ import { displayText, t } from "../../../i18n/index";
 import { Palette, Power, Timer } from "lucide-react";
 import { Segmented, StepperSlider, SwitchRow } from "../../../shared/ui";
 import { logitechPerformanceControls } from "../workspace-tabs";
+import { LogitechInputCards } from "./LogitechInputCards";
 import { LogitechClusterEffects, LogitechInactivity, LogitechStartupEditor, LogitechZoneEditor } from "./LogitechLightingEditor";
 
 const MODES: readonly LogitechRgbMode[] = ["Off", "Static", "Cycling", "Wave", "Breathing single"];
@@ -72,9 +73,15 @@ export function LogitechKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot 
         {status?.battery?.percent != null ? <div><dt>{t(locale, "kb.logitechBattery")}</dt><dd>{status.battery.percent}%</dd></div>
           : status?.battery?.level ? <div><dt>{t(locale, "kb.logitechBattery")}</dt><dd>{t(locale, `kb.logitechBattery${status.battery.level}`)}</dd></div> : null}
       </dl>
+      {status?.fnInversion != null ? <>
+        <SwitchRow label={t(locale, "kb.logitechFnInversion")} disabled={busy} value={status.fnInversion}
+          onChange={enabled => void control.applyKeyboardCommand({ kind: "logitechFnInversion", enabled })} />
+        <p className="setting-note">{t(locale, "kb.logitechFnInversionNote")}</p>
+      </> : null}
       {performanceNotice}
       {refresh}
     </article> : null}
+    {tab === "overview" && status ? <LogitechInputCards locale={locale} busy={busy} status={status} /> : null}
     {tab === "performance" ? <article className="setting-card keyboard-workspace-card">
       <div className="setting-heading"><div><h2>{t(locale, "kb.performance")}</h2></div></div>
       {polling ? <div className="keyboard-fields">
