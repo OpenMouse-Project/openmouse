@@ -352,6 +352,28 @@ package:
   vendor product art with no stated licence; request licensing review before
   publishing it in R2.
 
+- `vaxee-xe-wireless.png`, `vaxee-np-01s-wireless.png`,
+  `vaxee-ax-wireless.png`, `vaxee-np-01-wireless.png`,
+  `vaxee-xe-s-wireless.png`, `vaxee-xe-s-l-wireless.png`,
+  `vaxee-sora-wireless.png`, `vaxee-e1-wireless.png`,
+  `vaxee-np-01s-v2-wireless.png`, `vaxee-xe-v2-wireless.png`,
+  `vaxee-np-01s-ergo-wireless.png`, `vaxee-np-01s-v3-wireless.png` and
+  `vaxee-np-01-ergo-wireless.png` are the top-down renders from VAXEE's official
+  product galleries ([wireless mice
+  list](https://www.vaxee.co/en/product.php?act=list&cid=43); XE 216, NP-01S
+  217, AX 218, NP-01 219, XE-S 227, XE-S-L 247, Sora 262, E1 248, NP-01S V2
+  264, XE V2 271, NP-01S Ergo 285, NP-01S V3 309, NP-01 Ergo 314). The black or
+  darkest gallery colour is used where offered; XE-S-L and E1 use the ice-blue
+  render and NP-01S V2 uses the navy one. Each is trimmed and centered at 644 px
+  tall on a transparent 700×700 canvas to match the other mice. The driver reads
+  the paired model from the mouse (the receiver ids are shared), so the files
+  are matched by the reported name, including the XE-S-L, NP-01S Ergo and
+  NP-01S revision suffixes and the ZYGEN/OUTSET retail strings. **Needs a
+  maintainer upload** to the `openmouse-devices` R2 bucket; the mapping in
+  `src/shared/device-images.ts` is in place and falls back cleanly to the
+  placeholder until then. Vendor product art: confirm redistribution terms
+  before publishing it in R2.
+
 
 `unknown-keyboard.png` is the keyboard placeholder, the keyboard twin of
 `unknown-device.png`: a flat black silhouette with a white Arial Bold question
