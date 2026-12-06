@@ -276,7 +276,6 @@ const LOCAL_OVERRIDES: Readonly<Record<string, string>> = {
   "vxe-r1-se.png": "/devices/vxe-r1-se.png",
   "redragon-m991.png": "/devices/redragon-m991.png",
   "logitech-g915-x-tkl.png": "/devices/logitech-g915-x-tkl.png",
-  "logitech-k400-plus.png": "/devices/logitech-k400-plus.png",
   "steelseries-aerox-3-wireless.png": "/devices/steelseries-aerox-3-wireless.png",
   "scyrox-v6.png": "/devices/scyrox-v6.png",
   "scyrox-v8.png": "/devices/scyrox-v8.png",
