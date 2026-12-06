@@ -34,7 +34,7 @@ export function M484KeyDeck({ layout, label, selected, disabled, lockFn, select,
           };
           if (key.shape === "knob" && selectKnob) return <button type="button" key={key.index}
             className={`keyboard-key m484-key-knob${[16,17,18].some(index => selected.has(index)) ? " is-selected" : ""}`}
-            disabled={disabled} style={position} aria-label={key.label} title={key.label} onClick={selectKnob}>{"◉"}</button>;
+            disabled={disabled} style={position} aria-label={key.label} aria-pressed={[16,17,18].some(index => selected.has(index))} title={key.label} onClick={selectKnob}>{"◉"}</button>;
           if (key.shape === "knob") return <span key={key.index} className="keyboard-key m484-key-knob" style={position}
             role="img" aria-label={key.label} title={key.label}>{"◉"}</span>;
           return (
@@ -213,7 +213,11 @@ export function M484KeymapCard({ identity, locale, disabled, session }: {
           onClick={() => setSpecialMode(true)}>{t(locale, "kb.m484.specialKind")}</button>
       </div> : null}
       {physical && draft && specialMode ? <M484SpecialEditor key={index + ":" + JSON.stringify(special)} existing={special}
-        locale={locale} disabled={locked} stage={edit} /> : <>
+        locale={locale} disabled={locked} stage={assignment => {
+          if (!edit(assignment)) return false;
+          setSpecialMode(false);
+          return true;
+        }} /> : <>
         <OptionMenu id="m484-assignment" ariaLabel={t(locale, "kb.mchAction")} value={special ? null : actionValue} disabled={!draft || locked} options={options}
           onChange={value => {
             const option = options.find(option => option.value === value);
@@ -256,8 +260,9 @@ export function M484KeymapCard({ identity, locale, disabled, session }: {
             onClick={() => void submit(true)}>{t(locale, journal.previous ? "kb.m484.keymapRecover" : "kb.m484.keymapRecoverClean")}</button>
         </div>
       </> : null}
-      <button type="button" className="om-btn is-primary" disabled={locked || !draft || storageFailed || journal?.status === "pending"}
+      <button type="button" className="om-btn is-primary" disabled={locked || !draft || specialMode || storageFailed || journal?.status === "pending"}
         onClick={() => void submit()}>{t(locale, "common.apply")}</button>
+      {specialMode ? <p className="setting-note">{t(locale, "kb.m484.stageBeforeApply")}</p> : null}
       {storageFailed ? <p role="alert" className="setting-note">{t(locale, "kb.m484.keymapStorageError")}</p> : null}
       {importFailed ? <p role="alert" className="setting-note">{t(locale, "kb.m484.badDraft")}</p> : null}
     </article>

@@ -41,9 +41,12 @@ export function M484SpecialEditor({ existing, disabled, locale, stage }: {
   const [bad, setBad] = useState(false);
   const update = (next: Special) => { setValue(next); setBad(false); };
   const keyMenu = (id: string, label: I18nKey, usage: number, change: (usage: number) => void, optional = false) => (
-    <OptionMenu id={id} ariaLabel={t(locale, label)} value={usage}
-      options={optional ? [{ value: 0, label: t(locale, "kb.m484.noAction") }, ...keys] : keys}
-      onChange={change} disabled={disabled || recording} />
+    <div className="keyboard-fields">
+      <label htmlFor={id}>{t(locale, label)}</label>
+      <OptionMenu id={id} ariaLabel={t(locale, label)} value={usage}
+        options={optional ? [{ value: 0, label: t(locale, "kb.m484.noAction") }, ...keys] : keys}
+        onChange={change} disabled={disabled || recording} />
+    </div>
   );
   const numberField = (id: string, label: I18nKey, n: number, min: number, max: number, step: number, change: (n: number) => void) => (
     <label htmlFor={id}>{t(locale, label)}
@@ -81,6 +84,7 @@ export function M484SpecialEditor({ existing, disabled, locale, stage }: {
     update({ ...value, actions });
   };
   return <div className="keyboard-fields">
+    <label htmlFor="m484-special-kind">{t(locale, "kb.m484.specialKind")}</label>
     <OptionMenu id="m484-special-kind" ariaLabel={t(locale, "kb.m484.specialKind")} value={value.kind}
       options={(Object.keys(M484_SPECIAL_LABELS) as Kind[]).map(kind => ({ value: kind, label: t(locale, M484_SPECIAL_LABELS[kind]) }))}
       disabled={disabled || recording} onChange={kind => update(initial(kind))} />
@@ -141,6 +145,7 @@ export function M484SpecialEditor({ existing, disabled, locale, stage }: {
         const edit = (patch: Partial<M484MacroEvent>) => update({ ...value, events: value.events.map((item, index) => index === i ? { ...item, ...patch } : item) });
         return <div key={i} className="keyboard-selection-actions">
           {keyMenu(`m484-macro-key-${i}`, "kb.m484.tapKey", event.usage, usage => edit({ usage }))}
+          <label htmlFor={`m484-macro-type-${i}`}>{t(locale, "kb.m484.macroEvent")}</label>
           <OptionMenu id={`m484-macro-type-${i}`} ariaLabel={t(locale, "kb.m484.macroEvent")} value={event.pressed ? 1 : 0}
             options={[{ value: 1, label: t(locale, "kb.m484.keyDown") }, { value: 0, label: t(locale, "kb.m484.keyUp") }]}
             disabled={disabled || recording} onChange={pressed => edit({ pressed: pressed === 1 })} />
