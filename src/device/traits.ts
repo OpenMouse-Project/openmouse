@@ -83,6 +83,9 @@ const BY_FAMILY: Readonly<Record<string, Partial<DriverTraits>>> = {
   // CompX direct-mode driver — it publishes its own debounce/sleep option
   // lists, so it takes the plain flags.
   gearhub: { advancedSection: true, sleep: true, debounce: true },
+  // Angry Miao's own Yichip driver: the same option block cards, read and
+  // written with its own layout.
+  "angry-miao": { advancedSection: true, sleep: true, debounce: true },
   // MCHOSE reads debounce and sleep from its config blob and writes both, but
   // it is not a direct-mode (CompX) driver, so it takes the plain flags.
   mchose: { advancedSection: true, sleep: true, debounce: true },
@@ -102,6 +105,9 @@ const BY_FAMILY: Readonly<Record<string, Partial<DriverTraits>>> = {
   // Model O/D Wireless: the protocol driver already implements MXW's
   // per-profile debounce command through setDebounceTime.
   "glorious-classic": { advancedSection: true, debounce: true },
+  // The original wired Model I reads and writes debounce through the same
+  // combined performance write as its DPI table; no sleep or signal command.
+  "glorious-model-i": { advancedSection: true, debounce: true },
   // Incott supports a 0-30 ms debounce and a 1-900 s sleep timer over its own
   // vendor protocol, not the CompX direct-mode transport, so it takes the
   // plain flags rather than DIRECT_MODE (its advancedSection already comes
@@ -117,9 +123,9 @@ const BY_FAMILY: Readonly<Record<string, Partial<DriverTraits>>> = {
   // The NJ07/NJ08 family keeps the sleep timer in its config block and has no
   // debounce setting in the vendor panel, so only the sleep card.
   ajazz: { advancedSection: true, sleep: true },
-  // Hitscan stores a 0-8 ms debounce in flash and publishes its own ceiling.
-  // Its sleep units are unresolved, so the driver hides the sleep card.
-  hitscan: { advancedSection: true, debounce: true },
+  // Hitscan stores a 0-8 ms debounce and a sleep timer (10 s units) in flash
+  // and publishes its own ceiling and sleep list.
+  hitscan: { advancedSection: true, sleep: true, debounce: true },
   // LEOBOG GM3 keeps both in its vendor configuration block: a six-step button
   // debounce and a 1-20 minute auto-sleep timer (plus an off switch). Its
   // advancedSection already comes from ui.showAdvancedSection, but the cards

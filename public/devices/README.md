@@ -209,6 +209,20 @@ already transparent). Trimmed and centered at 644 px tall on a transparent
 maintainer uploads it to the bucket. Vendor product art: confirm redistribution
 terms before including it in a public release package.
 
+`scyrox-v6.png`, `scyrox-v8.png` and `scyrox-v8s.png` are the top-down renders
+from Scyrox's official product galleries
+([V6](https://scyrox.com/products/scyrox-v6), blue;
+[V8](https://scyrox.com/products/scyrox-v8), black;
+[V8S](https://scyrox.com/products/scyrox-v8s), pink). The V6 and V8S renders
+had their white backdrop keyed out (the V8 render is already transparent).
+Each is trimmed and centered at 644 px tall on a transparent 700×700 canvas to
+match the other mice. They are matched by the name the driver reads from the
+mouse ("Scyrox V6", "Scyrox V8", "Scyrox V8S"), since the V6 shares the V8's
+product ids. Committed under `public/devices/` and served through
+`LOCAL_OVERRIDES` until a maintainer uploads them to the bucket. Vendor product
+art: confirm redistribution terms before including it in a public release
+package. An earlier mapping-only attempt was #1451.
+
 `attackshark-r5-ultra.png` is the top-down render of the Attack Shark R5 Ultra
 extracted from Attack Shark's official product gallery
 (`cdn.shopify.com/s/files/1/0823/5050/6282/files/R5ULTRA_C06_3.png`), keyed
@@ -328,6 +342,43 @@ package:
 - `coolermaster-mm711.png` — Cooler Master MM711 wired gaming mouse (`0x2516:0x0101`).
   **Needs a maintainer upload** to the `openmouse-devices` R2 bucket; the mapping in
   `src/ui/device-images.ts` is in place and falls back cleanly to the placeholder until then.
+
+- `zaopin-z1-pro.png` — Zaopin Z1 PRO (PAW3395). The mouse shares receiver
+  `0x3554:0xf524` and cable `0xf526` with the rest of the Zaopin line, so the
+  name-fallback mapping in `src/shared/device-images.ts` keys on the reported
+  name "Zaopin Z1 PRO" (the driver reads the model from its handshake,
+  mouse-protocol #322); "Zaopin Z1 PRO MAX" keeps the placeholder.
+  **Needs a maintainer upload.** Suggested source: the white Z1 PRO 4K variant
+  render from the Mechkeys Shopify listing
+  (`https://cdn.shopify.com/s/files/1/0631/9590/6271/files/zaopin-z1-pro-three-mode-4k-paw3395-mouse-mechkeysshop-z1-pro-4k-white-845944.png?v=1769525596`,
+  listing `https://mechkeys.com/products/zaopin-z1-pro-three-mode`). It is an
+  800×800 straight top-down PNG on an opaque light-grey backdrop with the 4K
+  dongle and a "Z1 PRO" / Nordic 4K badge beside the mouse, so it needs the
+  mouse cropped out and the backdrop keyed to transparent. Reseller-hosted
+  vendor product art with no stated licence; request licensing review before
+  publishing it in R2.
+
+- `vaxee-xe-wireless.png`, `vaxee-np-01s-wireless.png`,
+  `vaxee-ax-wireless.png`, `vaxee-np-01-wireless.png`,
+  `vaxee-xe-s-wireless.png`, `vaxee-xe-s-l-wireless.png`,
+  `vaxee-sora-wireless.png`, `vaxee-e1-wireless.png`,
+  `vaxee-np-01s-v2-wireless.png`, `vaxee-xe-v2-wireless.png`,
+  `vaxee-np-01s-ergo-wireless.png`, `vaxee-np-01s-v3-wireless.png` and
+  `vaxee-np-01-ergo-wireless.png` are the top-down renders from VAXEE's official
+  product galleries ([wireless mice
+  list](https://www.vaxee.co/en/product.php?act=list&cid=43); XE 216, NP-01S
+  217, AX 218, NP-01 219, XE-S 227, XE-S-L 247, Sora 262, E1 248, NP-01S V2
+  264, XE V2 271, NP-01S Ergo 285, NP-01S V3 309, NP-01 Ergo 314). The black or
+  darkest gallery colour is used where offered; XE-S-L and E1 use the ice-blue
+  render and NP-01S V2 uses the navy one. Each is trimmed and centered at 644 px
+  tall on a transparent 700×700 canvas to match the other mice. The driver reads
+  the paired model from the mouse (the receiver ids are shared), so the files
+  are matched by the reported name, including the XE-S-L, NP-01S Ergo and
+  NP-01S revision suffixes and the ZYGEN/OUTSET retail strings. **Needs a
+  maintainer upload** to the `openmouse-devices` R2 bucket; the mapping in
+  `src/shared/device-images.ts` is in place and falls back cleanly to the
+  placeholder until then. Vendor product art: confirm redistribution terms
+  before publishing it in R2.
 
 
 `unknown-keyboard.png` is the keyboard placeholder, the keyboard twin of

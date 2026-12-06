@@ -81,6 +81,10 @@ html, body { background: var(--ink-1); }
 .om-side-device-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 12.5px; }
 .om-side-device-sub { display: flex; align-items: center; gap: 6px; color: var(--text-3); font-size: var(--fs-small); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .om-side-device-sub .battery-icon { width: 18px; height: 9px; }
+.om-side-device-spare { display: inline-flex; align-items: center; gap: 4px; margin-inline-start: 4px; }
+.om-side-device-sub > :first-child.om-side-device-spare { margin-inline-start: 0; }
+.om-side-device-spare .battery-icon { width: 14px; height: 7px; }
+.om-side-device-spare .battery-icon.is-ok .battery-fill { fill: currentColor; }
 
 .om-sidebar-foot { display: grid; gap: 10px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line-1); }
 .om-bridge { position: relative; }

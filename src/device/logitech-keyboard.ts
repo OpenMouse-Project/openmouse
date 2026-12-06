@@ -1,6 +1,6 @@
 import { LogitechKeyboardHidClient, type LogitechKeyboardReceiverEndpoint } from "@openmouse/keyboard-protocol/drivers/logitech/hid";
 import type { KeyboardStatus } from "@openmouse/keyboard-protocol/drivers";
-import { logitechRgbMode, type LogitechAnimation, type LogitechOnboardMemory, type LogitechOnboardProfileChanges, type LogitechRgbColor, type LogitechStartupLighting, type LogitechRgbMode, type LogitechRgbTarget, type LogitechRgbTimers, type LogitechRgbWaveDirection } from "@openmouse/keyboard-protocol/logitech";
+import { logitechRgbMode, type LogitechDisableKey, type LogitechAnimation, type LogitechOnboardMemory, type LogitechOnboardProfileChanges, type LogitechRgbColor, type LogitechStartupLighting, type LogitechRgbMode, type LogitechRgbTarget, type LogitechRgbTimers, type LogitechRgbWaveDirection } from "@openmouse/keyboard-protocol/logitech";
 import type { KeyboardClient } from "./keyboard-client.ts";
 import type { KeyboardCommand, KeyboardWorkspace } from "./keyboard-workspace.ts";
 import type { KeyboardIdentityView, KeyboardPollingView } from "./types.ts";
@@ -11,6 +11,10 @@ export type LogitechKeyboardCommand =
   | { kind: "logitechBrightness"; value: number }
   | { kind: "logitechRapidTrigger"; enabled: boolean }
   | { kind: "logitechKeyPriority"; enabled: boolean }
+  | { kind: "logitechFnInversion"; enabled: boolean }
+  | { kind: "logitechDisabledKeys"; keys: readonly LogitechDisableKey[] }
+  | { kind: "logitechGesture"; gesture: number; enabled: boolean }
+  | { kind: "logitechPointerSpeed"; value: number }
   | { kind: "logitechRgbEffect"; mode: LogitechRgbMode; cluster?: number; target?: LogitechRgbTarget; color?: LogitechRgbColor; intensity?: number; periodMs?: number; direction?: LogitechRgbWaveDirection }
   | { kind: "logitechZoneColors"; colors: readonly (LogitechRgbColor & { zone: number })[] }
   | { kind: "logitechLiveZones"; colors: readonly (LogitechRgbColor & { zone: number })[]; wake: boolean }
@@ -160,6 +164,24 @@ export class LogitechKeyboardClient implements KeyboardClient {
       case "logitechKeyPriority":
         if (state.analog?.keyPriority === null || state.analog?.keyPriority === undefined) throw new Error("Key priority is not available on this keyboard.");
         await this.client.setAnalogKeyPriority(action.enabled);
+        break;
+      case "logitechFnInversion":
+        if (state.fnInversion === null || state.fnInversion === undefined) throw new Error("Fn inversion is not available on this keyboard.");
+        await this.client.setFnInversion(action.enabled);
+        break;
+      case "logitechDisabledKeys":
+        if (!state.disabledKeys) throw new Error("Disabling keys is not available on this keyboard.");
+        await this.client.setDisabledKeys(action.keys);
+        break;
+      case "logitechGesture":
+        if (!state.touchpad?.gestures.some(gesture => gesture.id === action.gesture && gesture.canEnable)) {
+          throw new Error("That touchpad gesture cannot be changed on this keyboard.");
+        }
+        await this.client.setGesture(action.gesture, action.enabled);
+        break;
+      case "logitechPointerSpeed":
+        if (!state.touchpad?.pointerSpeed) throw new Error("Pointer speed is not available on this keyboard.");
+        await this.client.setPointerSpeed(action.value);
         break;
       case "logitechRgbEffect": {
         const clusters = state.lighting?.rgbZones.filter(zone => action.cluster === undefined || zone.index === action.cluster);

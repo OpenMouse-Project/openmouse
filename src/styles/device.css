@@ -14,6 +14,7 @@
 .om-device-status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; color: var(--text-2); font-size: var(--fs-connection); }
 .om-device-fact { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .om-device-fact > svg { width: 15px; height: 15px; color: var(--text-3); }
+.om-device-fact.is-note { white-space: normal; }
 .om-device-art { position: relative; width: var(--rail-art-stacked); aspect-ratio: 1 / 1; margin-top: 12px; }
 .om-device-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .om-device-artreq { justify-self: start; }
@@ -69,6 +70,10 @@
 .om-setup-figure:first-child { padding-inline-start: 0; border-inline-start: 0; }
 .om-setup-figure .om-fig { font-size: var(--fs-figure); line-height: 32px; }
 .om-setup-figure .om-fig .om-unit { line-height: 1; }
+.om-setup-figure .om-fig .battery-icon { display: inline-block; width: 26px; height: 13px; margin-inline-end: 8px; vertical-align: 0.1em; }
+.om-setup-spare { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin-top: 2px; color: var(--text-3); font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
+.om-setup-spare b { color: var(--text-2); font-weight: 600; }
+.om-setup-spare .battery-icon { width: 16px; height: 8px; }
 .om-setup-stages {
   display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
   padding: 14px var(--panel-pad) var(--panel-pad);
