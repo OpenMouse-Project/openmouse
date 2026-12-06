@@ -1,4 +1,4 @@
-import type { M484RawHallRow } from "@openmouse/keyboard-protocol/m484";
+import type { M484RawHallRow } from "@openmouse/keyboard-protocol/redragon";
 
 interface RawObservation {
   index: number;

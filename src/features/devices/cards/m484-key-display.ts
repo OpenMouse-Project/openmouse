@@ -1,4 +1,4 @@
-import { inspectM484ManagedBinding, M484_TRIGGER_MODE, type M484BindingMark, type M484ManagedKeymap, type M484KeySettings, type M484KeymapLayer } from "@openmouse/keyboard-protocol/m484";
+import { inspectM484ManagedBinding, M484_TRIGGER_MODE, type M484BindingMark, type M484ManagedKeymap, type M484KeySettings, type M484KeymapLayer } from "@openmouse/keyboard-protocol/redragon";
 
 /** Only classify a known host image, never inferred onboard assignments. */
 export function m484BindingMark(image: M484ManagedKeymap, factory: Uint8Array, index: number, layer: M484KeymapLayer = "base"): M484BindingMark {

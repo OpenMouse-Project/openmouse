@@ -1,4 +1,4 @@
-import type { M484TravelSample } from "@openmouse/keyboard-protocol/m484";
+import type { M484TravelSample } from "@openmouse/keyboard-protocol/redragon";
 
 export interface TravelObservation {
   index: number;
