@@ -14,6 +14,7 @@ import type { InterfaceLocale } from "../../settings/interface-preferences";
 
 import { m484BindingMark } from "./m484-key-display";
 import { M484SpecialEditor, M484_SPECIAL_LABELS } from "./M484SpecialEditor";
+import { M484AssignmentPicker } from "./M484AssignmentPicker";
 
 type KeyboardLayout = typeof REDRAGON_K721WRB_LAYOUT;
 
@@ -330,10 +331,10 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask, ad
           setSpecialMode(false);
           return true;
         }} /> : <>
-        <OptionMenu id="m484-assignment" ariaLabel={t(locale, "kb.mchAction")} value={special || (fnLayer && !binding.some(Boolean)) ? null : actionValue} disabled={!draft || locked || fnBlocked} options={options}
+        <M484AssignmentPicker locale={locale} value={special || (fnLayer && !binding.some(Boolean)) ? null : actionValue} disabled={!draft || locked || fnBlocked} options={options}
           onChange={value => {
             const option = options.find(option => option.value === value);
-            if (draft && option) {
+            if (draft && option && option.action.kind !== "mouse") {
               const output = option.bytes;
               edit(modifier && output[0] === 0 && output[1]! >= 4 && output[1]! <= 0xa4
                 ? { kind: "combination", modifier, usage: output[1]! } : option.action);

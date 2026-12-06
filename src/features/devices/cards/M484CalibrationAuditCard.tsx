@@ -18,11 +18,10 @@ type Result = {
   recordedAt: string;
   identity: State["identity"];
   configuration: State["configuration"];
-  antiShake: number | null;
 };
 
-export function M484CalibrationAuditCard({ state, locale, session, disabled, antiShake }: {
-  state: State; locale: InterfaceLocale; session: unknown; disabled: boolean; antiShake: number | null;
+export function M484CalibrationAuditCard({ state, locale, session, disabled }: {
+  state: State; locale: InterfaceLocale; session: unknown; disabled: boolean;
 }): ReactNode {
   const indices = state.configuration.keys.map(key => key.index);
   const [selected, setSelected] = useState<number[]>([]);
@@ -73,7 +72,7 @@ export function M484CalibrationAuditCard({ state, locale, session, disabled, ant
     const next: Result = {
       exercise, expected: [...expected], audit: new M484TravelAudit(maximumSteps, performance.now()),
       completed: false, durationMs: 0, recordedAt: new Date().toISOString(),
-      identity: state.identity, configuration: state.configuration, antiShake,
+      identity: state.identity, configuration: state.configuration,
     };
     active.current = { abort, result: next };
     setResult(null);
@@ -92,7 +91,7 @@ export function M484CalibrationAuditCard({ state, locale, session, disabled, ant
     if (!result) return;
     downloadJson({
       format: "openmouse-m484-travel-audit-v1",
-      identity: result.identity, configuration: result.configuration, antiShake: result.antiShake,
+      identity: result.identity, configuration: result.configuration,
       recordedAt: result.recordedAt, durationMs: result.durationMs, completed: result.completed,
       exercise: result.exercise, expected: result.expected,
       ...summarizeM484TravelExercise(result.audit, result.expected),
