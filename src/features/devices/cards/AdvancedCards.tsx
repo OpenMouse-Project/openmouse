@@ -461,6 +461,13 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
   const performanceLabel = lunafurySettingLabel(status, locale, "performanceMode") ?? (status.brand === "VAXEE"
     ? t(locale, "adv.competitive")
     : status.brand === "CRDRAKO" ? t(locale, "adv.competitive") : status.brand === "Teevolution" ? t(locale, "adv.highestPerf") : t(locale, "adv.perfMode"));
+  const vaxeeWired = status.brand === "VAXEE" && status.connectionType === "Wired";
+  const confirmedVaxeePerformance = snapshot.deviceStatus?.brand === "VAXEE"
+    ? snapshot.deviceStatus.performanceMode
+    : null;
+  const performanceModeDisabled = locked
+    || (vaxeeWired && confirmedVaxeePerformance === true)
+    || (vaxeeWired && snapshot.gameProfileDraft && confirmedVaxeePerformance === false);
 
   const hyperModeControl = (
     <SwitchRow
@@ -556,7 +563,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
         labelId="performance-mode-label"
         label={displayText(locale, performanceLabel)}
         value={status.performanceMode}
-        disabled={locked || (status.brand === "VAXEE" && status.connectionType === "Wired" && status.performanceMode === true)}
+        disabled={performanceModeDisabled}
         hidden={status.performanceMode == null || traits.eggFamily || traits.finalmouse || !lunafuryTrackingVisible(status)}
         onChange={(next) => control.applyPulsarToggle("performanceMode", next)}
       />

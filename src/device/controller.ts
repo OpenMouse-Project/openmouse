@@ -7563,12 +7563,13 @@ export function applySensorMode(mode: NonNullable<MouseStatus["sensorMode"]>): v
 }
 
 export function applyTrackingTrajectory(value: NonNullable<MouseStatus["trackingTrajectory"]>): void {
-  if (!hasActiveClient()) return;
+  if (!hasActiveClient() || !clientHasMethod("setTrackingTrajectory")) return;
+  const valueLabel = value === "Smooth" ? st("kb.mchRtSmooth") : st("kb.mchRtStable");
   stageChange({
     key: "tracking-trajectory",
-    label: `Trajectory ${value}`,
-    command: `Set trajectory to ${value}`,
-    progress: `Setting trajectory to ${value}.`,
+    label: `${st("vaxee.trajectory")}: ${valueLabel}`,
+    command: st("vaxee.trajectorySet", { value: valueLabel }),
+    progress: st("vaxee.trajectorySetting", { value: valueLabel }),
     preview: (status) => {
       status.trackingTrajectory = value;
     },
