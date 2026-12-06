@@ -1,4 +1,5 @@
 import type { M484OrdinaryAction } from "@openmouse/keyboard-protocol/m484";
+import { assignmentGroups } from "../../../shared/assignment-search.ts";
 
 export const m484AssignmentCategories = [
   "letters", "numbers", "function", "symbols", "navigation", "modifiers", "media", "mouse", "other",
@@ -27,17 +28,18 @@ export function m484AssignmentCategory(action: M484OrdinaryAction): M484Assignme
   return "other";
 }
 
-/** Search across supported categories, not across unvalidated firmware outputs. */
-export function groupM484Assignments(options: readonly M484AssignmentOption[], category: M484AssignmentCategory, query: string) {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+/** Only validated outputs, with duplicate labels for one binding collapsed. */
+export function m484AssignmentCatalog(options: readonly M484AssignmentOption[]) {
   const seen = new Set<string>();
   const entries = options.filter(option => {
-    const group = m484AssignmentCategory(option.action);
-    if (group === null || (!words.length && group !== category) || seen.has(option.value)) return false;
-    if (!words.every(word => option.label.toLowerCase().includes(word))) return false;
+    if (m484AssignmentCategory(option.action) === null || seen.has(option.value)) return false;
     seen.add(option.value);
     return true;
   });
-  return m484AssignmentCategories.map(id => ({ id, entries: entries.filter(option => m484AssignmentCategory(option.action) === id) }))
+  return m484AssignmentCategories.map(id => ({ id, label: id, entries: entries.filter(option => m484AssignmentCategory(option.action) === id) }))
     .filter(group => group.entries.length > 0);
+}
+
+export function groupM484Assignments(options: readonly M484AssignmentOption[], category: M484AssignmentCategory, query: string) {
+  return assignmentGroups(m484AssignmentCatalog(options), category, query, false);
 }
