@@ -932,3 +932,19 @@ test("a receiver whose mouse is away keeps only the receiver's own cards", () =>
     assert.equal(withMouse[card], true, card);
   }
 });
+
+test("the ASUS remap card waits for the mouse instead of showing on the receiver", () => {
+  // `asusButtons` is published from the mouse's own status, so a receiver that
+  // reports the family must not leave an inert remap page behind.
+  const asusButtons: NonNullable<MouseStatus["asusButtons"]> = {
+    buttons: ["back", "forward"],
+    fixedButtons: ["left"],
+    mouseActions: [],
+    multimediaActions: [],
+  };
+  const status: Partial<MouseStatus> = { brand: "Asus", name: "ROG Harpe Ace Mini", ui: { family: "asus" }, asusButtons };
+  assert.equal(cardAvailability(snapshot({ status })).asusButtons, true);
+
+  const receiverOnly: Partial<MouseStatus> = { ...status, ui: { family: "asus", receiverOnly: true } };
+  assert.equal(cardAvailability(snapshot({ status: receiverOnly })).asusButtons, false);
+});

@@ -11,6 +11,12 @@ import * as snapshots from "./game-profile-snapshot.ts";
  * load that file for real instead of stubbing it like the controller's other
  * dependencies. It takes everything it needs through `AsusDeps` and imports
  * nothing at runtime, which is why it can run on its own here.
+ *
+ * Both realms get the host `Error`: each `runInNewContext` has its own, so a
+ * host-thrown error is not an `instanceof` the context's constructor and
+ * `error instanceof Error` reads false while the code in production has one
+ * realm. Without this the toasts lose the device's message and the assertions
+ * below could not check it.
  */
 function loadAsusActions(): any {
   const source = readFileSync(new URL("./asus-actions.ts", import.meta.url), "utf8");
@@ -18,7 +24,7 @@ function loadAsusActions(): any {
   const code = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
-  vm.runInNewContext(code, { exports, module: { exports }, require: () => ({}), console, structuredClone });
+  vm.runInNewContext(code, { exports, module: { exports }, require: () => ({}), console, structuredClone, Error });
   return exports;
 }
 
@@ -35,7 +41,7 @@ export function testToasts() { return toasts; }
 `;
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const localStorage = { getItem: () => null };
-  const context = { exports, structuredClone, __BUILD_CHANNEL__: "stable", __BUILD_ID__: "test", __APP_VERSION__: "test", localStorage, window: { localStorage, setTimeout: () => 1, clearTimeout() {} },   setTimeout, clearTimeout, console, require: (name: string) => {
+  const context = { exports, Error, structuredClone, __BUILD_CHANNEL__: "stable", __BUILD_ID__: "test", __APP_VERSION__: "test", localStorage, window: { localStorage, setTimeout: () => 1, clearTimeout() {} },   setTimeout, clearTimeout, console, require: (name: string) => {
     if (name.endsWith("pending-changes")) return pending;
     if (name.endsWith("game-profile-snapshot")) return snapshots;
     if (name.includes("asus-actions")) return asusActions;
@@ -73,6 +79,7 @@ test("a rejected button write reports false, raises a toast and clears the busy 
   assert.equal(toasts.length, 1);
   assert.equal(toasts[0].kind, "error");
   assert.equal(toasts[0].title, "asus.saveFailed");
+  assert.equal(toasts[0].detail, "device rejected the frame");
 });
 
 test("a device without button remapping reports false without starting a write", async () => {
@@ -128,4 +135,5 @@ test("a rejected reset reports false and clears the busy flag", async () => {
   const toasts = control.testToasts();
   assert.equal(toasts.length, 1);
   assert.equal(toasts[0].title, "asus.saveFailed");
+  assert.equal(toasts[0].detail, "save failed");
 });
