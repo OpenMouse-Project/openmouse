@@ -74,7 +74,7 @@ export function LogitechKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot 
           : status?.battery?.level ? <div><dt>{t(locale, "kb.logitechBattery")}</dt><dd>{t(locale, `kb.logitechBattery${status.battery.level}`)}</dd></div> : null}
       </dl>
       {status?.fnInversion != null ? <>
-        {/* Fn inversion on means media keys without Fn, so "F1–F12 without Fn" is its opposite. */}
+        {/* Fn inversion on means media keys without Fn, so "Use F1-F12 as standard function keys" is its opposite. */}
         <SwitchRow label={t(locale, "kb.logitechFnInversion")} disabled={busy} value={!status.fnInversion}
           onChange={plainFKeys => void control.applyKeyboardCommand({ kind: "logitechFnInversion", enabled: !plainFKeys })} />
         <p className="setting-note">{t(locale, "kb.logitechFnInversionNote")}</p>

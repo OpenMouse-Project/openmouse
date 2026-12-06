@@ -305,6 +305,13 @@ input[type="range"]:disabled { opacity: 0.45; cursor: default; }
 .stepper-slider-title { display: inline-flex; align-items: center; gap: 8px; font-weight: 550; }
 .stepper-slider-badge { padding: 2px 6px; border-radius: var(--r-xs); background: var(--surface-2); color: var(--text-3); font-size: var(--fs-small); font-style: normal; font-weight: 600; }
 .stepper-slider-head output { color: var(--text-1); font-weight: 650; font-variant-numeric: tabular-nums; }
+/* An editable readout looks like the plain one until hovered or focused; it is only as wide as its text. */
+.stepper-slider-head input.stepper-slider-readout {
+  field-sizing: content; min-width: 3ch; min-height: 0; margin-right: -6px; padding: 1px 6px;
+  background: transparent; box-shadow: none; color: var(--text-1); font: inherit; font-weight: 650;
+  font-variant-numeric: tabular-nums; text-align: end; cursor: text;
+}
+.stepper-slider-head input.stepper-slider-readout:is(:hover, :focus):not(:disabled) { background: var(--well); box-shadow: var(--inset-shadow); }
 .slider-field { display: grid; grid-template-columns: minmax(0, 1fr) minmax(72px, 96px); gap: 12px; align-items: end; }
 .slider-field-input { display: grid; gap: 6px; color: var(--text-3); font-size: var(--fs-meta); }
 .slider-field-input input { width: 100%; text-align: end; font-variant-numeric: tabular-nums; }
@@ -320,6 +327,11 @@ input[type="range"]:disabled { opacity: 0.45; cursor: default; }
 .stepper-slider-inputs > button:disabled { opacity: 0.35; }
 .stepper-slider-scale { display: flex; justify-content: space-between; padding-inline: 38px; color: var(--text-4); font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
 .stepper-slider-scale i { font-style: normal; }
+/* The browser's default 2px range margins overflow the 1fr column and push the track 2px right. */
+.stepper-slider-inputs > input[type="range"] { margin: 0; }
+/* Placed labels sit centred under the thumb (14px wide) at their value; 38px is a button plus the gap. */
+.stepper-slider-scale.is-placed { position: relative; height: 1lh; padding: 0; }
+.stepper-slider-scale.is-placed > span { position: absolute; left: calc(38px + 7px + var(--at) * (100% - 90px)); transform: translateX(-50%); white-space: nowrap; }
 
 /* Semicircular angle dial, modelled on Gear Link's angle page. */
 .angle-dial { display: grid; gap: 8px; min-width: 0; }
