@@ -243,8 +243,10 @@ export function M484KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): 
           {anchor && state?.writable ? <TravelMonitor key={[...selectedIds].join(",")} locale={locale}
             indices={selected.map(key => key.index)} state={state} disabled={disabled} /> : null}
         </article>
-        {state?.writable ? <M484NativeCalibrationCard state={state} locale={locale} session={session} disabled={disabled} /> : null}
-        {state?.writable ? <M484CalibrationAuditCard state={state} locale={locale} session={session} disabled={disabled} /> : null}
+      </> : null}
+      {workspaceTab === "advanced" && state?.writable ? <>
+        <M484NativeCalibrationCard state={state} locale={locale} session={session} disabled={disabled} />
+        <M484CalibrationAuditCard state={state} locale={locale} session={session} disabled={disabled} />
       </> : null}
       {workspaceTab === "buttons" && state ? <M484KeymapCard identity={state.identity} fnMask={state.configuration.fnMask} advertisedRs={state.configuration.capabilities.advertisedRs} locale={locale} disabled={disabled || !state.writable} session={session} /> : null}
       {workspaceTab === "lighting" && state

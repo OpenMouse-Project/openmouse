@@ -624,7 +624,7 @@ export function OverviewPage({
   const m484 = keyboard?.workspace.vendorStatus?.m484;
   const tabs = keyboard
     ? availableKeyboardWorkspaceTabs(keyboard.family, keyboard.workspace.vendorStatus?.logitech, m484?.configuration,
-        m484 !== undefined && isM484KeymapReferenceBuild(m484.identity))
+        m484 !== undefined && isM484KeymapReferenceBuild(m484.identity), m484?.writable === true)
     : availableWorkspaceTabs(status !== null, cardAvailability(snapshot), { hideLighting: isNoirKsnakeStatus(status) });
   const workspaceTab = availableWorkspaceTab(snapshot.workspaceTab, tabs);
   const workspaceSnapshot = workspaceTab === snapshot.workspaceTab

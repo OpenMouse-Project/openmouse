@@ -44,12 +44,13 @@ export function logitechPerformanceControls(status?: LogitechPerformanceValues |
   };
 }
 
-export function availableKeyboardWorkspaceTabs(family?: string, logitech?: LogitechPerformanceValues & Pick<LogitechKeyboardState, "gameMode" | "onboardMemory"> | null, m484?: Pick<M484Configuration, "keys" | "lighting">, m484Keymap = false): readonly WorkspaceTab[] {
+export function availableKeyboardWorkspaceTabs(family?: string, logitech?: LogitechPerformanceValues & Pick<LogitechKeyboardState, "gameMode" | "onboardMemory"> | null, m484?: Pick<M484Configuration, "keys" | "lighting">, m484Keymap = false, m484Diagnostics = false): readonly WorkspaceTab[] {
   if (family === "m484") {
     const tabs: WorkspaceTab[] = ["overview"];
     if (m484?.keys.length) tabs.push("performance");
     if (m484Keymap) tabs.push("buttons");
     if (m484?.lighting) tabs.push("lighting");
+    if (m484Diagnostics && m484?.keys.length) tabs.push("advanced");
     return tabs;
   }
   if (family === "kochi") return ["overview"];

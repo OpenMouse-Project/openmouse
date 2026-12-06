@@ -82,9 +82,11 @@ export function M484NativeCalibrationCard({ state, locale, session, disabled }: 
   return <article className="setting-card keyboard-workspace-card">
     <div className="setting-heading"><h2>{t(locale, "kb.m484.nativeCalTitle")}</h2></div>
     <p className="setting-note">{t(locale, "kb.m484.nativeCalHint")}</p>
-    <M484KeyDeck layout={state.model.layout} label={t(locale, "kb.m484.nativeCalTitle")}
-      selected={new Set()} disabled={true} select={() => undefined} annotations={annotations} />
-    <p className="setting-note">{t(locale, "kb.m484.nativeCalLegend")}</p>
+    {running ? <>
+      <M484KeyDeck layout={state.model.layout} label={t(locale, "kb.m484.nativeCalTitle")}
+        selected={new Set()} disabled={true} select={() => undefined} annotations={annotations} />
+      <p className="setting-note">{t(locale, "kb.m484.nativeCalLegend")}</p>
+    </> : null}
     {running ? <p className="setting-note" role="status">{t(locale, stopping ? "kb.m484.nativeCalStopping" : terminal ? "kb.m484.nativeCalChecking" : progress === null ? "kb.m484.nativeCalAwait" : "kb.m484.nativeCalPress")}</p> : null}
     {running || progress !== null ? <>
       <progress value={visibleCount} max={physical.length} aria-label={t(locale, "kb.m484.nativeCalMask")} />

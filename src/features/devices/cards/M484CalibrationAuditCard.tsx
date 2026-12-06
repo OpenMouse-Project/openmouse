@@ -27,6 +27,7 @@ export function M484CalibrationAuditCard({ state, locale, session, disabled }: {
   state: State; locale: InterfaceLocale; session: unknown; disabled: boolean;
 }): ReactNode {
   const indices = state.configuration.keys.map(key => key.index);
+  const [expanded, setExpanded] = useState(false);
   const [selected, setSelected] = useState<number[]>([]);
   const [exercise, setExercise] = useState<Exercise>("selected");
   const [rawMode, setRawMode] = useState(false);
@@ -133,6 +134,14 @@ export function M484CalibrationAuditCard({ state, locale, session, disabled }: {
   const label = (index: number) => state.model.layout.keys.find(key => key.index === index)?.label ?? String(index);
   return <article className="setting-card keyboard-workspace-card">
     <div className="setting-heading"><h2>{t(locale, "kb.m484.auditTitle")}</h2></div>
+    <p className="setting-note">{t(locale, "kb.m484.auditSummary")}</p>
+    <div className="keyboard-selection-actions">
+      <button type="button" className="om-btn" aria-expanded={expanded} aria-controls="m484-sensor-diagnostics"
+        disabled={running} onClick={() => setExpanded(old => !old)}>
+        {t(locale, expanded ? "kb.m484.auditClose" : "kb.m484.auditOpen")}
+      </button>
+    </div>
+    {expanded ? <div id="m484-sensor-diagnostics" className="keyboard-fields">
     <Segmented options={[
       { value: "travel", label: t(locale, "kb.m484.auditTravel") },
       { value: "raw", label: t(locale, "kb.m484.auditRaw") },
@@ -155,7 +164,7 @@ export function M484CalibrationAuditCard({ state, locale, session, disabled }: {
       }} />
     <p className="setting-note">{t(locale, rawMode ? "kb.m484.auditRawLegend" : "kb.m484.auditLegend")}</p>
     <div className="keyboard-selection-actions">
-      <button type="button" className="om-btn is-primary" disabled={running ? false : disabled || (exercise === "selected" && !selected.length)}
+      <button type="button" className="om-btn" disabled={running ? false : disabled || (exercise === "selected" && !selected.length)}
         onClick={() => running ? active.current?.abort.abort() : start()}>{t(locale, running ? "map.stop" : "hw.start")}</button>
       {running ? <output>{seconds(elapsed)}</output> : null}
       {result ? <button type="button" className="om-btn is-sm" onClick={exportResult}>{t(locale, "kb.m484.auditExport")}</button> : null}
@@ -189,5 +198,6 @@ export function M484CalibrationAuditCard({ state, locale, session, disabled }: {
         </small>
       </div>)}
     </> : null}
+    </div> : null}
   </article>;
 }
