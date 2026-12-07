@@ -40,9 +40,11 @@ recognition is not hardware certification. See the [keyboard-protocol coverage
 ledgers](https://github.com/OpenMouse-Project/keyboard-protocol/tree/feat/keyboard-vendor-support/docs)
 for model-specific limits and capture requirements.
 
-The Redragon K721WRB (M82/M484) panel supports the verified Hall-effect
-settings, lighting, managed keymaps, macros and DKS/MT/TGL assignments, with
-model-specific diagnostics. Rappy Snappy (RS), Rapid Keystroke (RKRT),
+The Redragon K721WRB (M82/M484) is also supported through the keyboard-protocol
+driver. Its panel exposes Hall-effect settings, lighting, polling rate,
+anti-shake, managed base/Fn keymaps, media-mode rotary remapping, base-layer
+macros and DKS/MT/TGL assignments. Diagnostics include live travel, native
+all-key calibration and raw Hall telemetry. Rappy Snappy (RS), Rapid Keystroke (RKRT),
 Snap Tap (PRCS/SOCD), switch selection and configurable top/bottom dead zones
 are intentionally not exposed for the reference firmware. Hardware tests
 on V1_13_00 and static analysis of V1.13.01 indicate missing native execution
