@@ -44,12 +44,18 @@ The Redragon K721WRB (M82/M484) is also supported through the keyboard-protocol
 driver. Its panel exposes Hall-effect settings, lighting, polling rate,
 anti-shake, managed base/Fn keymaps, media-mode rotary remapping, macros
 and DKS/MT/TGL assignments on both layers. Diagnostics include live travel, native
-all-key calibration and raw Hall telemetry. Rappy Snappy (RS), Rapid Keystroke (RKRT),
+all-key calibration and raw Hall telemetry. Polling rate, media-mode rotary
+remapping and anti-shake are available here even where the manufacturer's web
+configurator does not expose them. Consecutive full-image replacement, including
+Fn macro replacement, removal and slot reuse, was verified on hardware.
+Assignments are host-managed because onboard readback is unavailable; no
+onboard profile switching was identified. Rappy Snappy (RS), Rapid Keystroke (RKRT),
 Snap Tap (PRCS/SOCD), switch selection and configurable top/bottom dead zones
 are intentionally not exposed for the reference firmware. Hardware tests
 on V1_13_00 and static analysis of V1.13.01 indicate missing native execution
 or command-dispatch support, rather than a missing UI control. In particular,
-an RS assignment suppressed A/D input until removed. See the M484 support
+the identified firmware handler rejects both RS and RKRT record types; an RS
+assignment suppressed A/D input until removed in a physical test. See the M484 support
 notes in [keyboard-protocol](https://github.com/OpenMouse-Project/keyboard-protocol)
 for the firmware evidence, verified features and recovery restrictions.
 
