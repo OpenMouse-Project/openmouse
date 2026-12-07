@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createM484ManagedKeymap, editM484ManagedAssignment, editM484ManagedFn, removeM484UnverifiedAssignments, m484FactoryKeymap, withM484KeymapBinding } from "@openmouse/keyboard-protocol/redragon";
-import { beginM484KeymapUpload, finishM484KeymapUpload, readM484KeymapJournal, m484PreviewJournalStorage } from "./m484-keymap-journal.ts";
+import { beginM484KeymapUpload, finishM484KeymapUpload, readM484KeymapJournal, m484PreviewJournalStorage, canReuseM484ApplyAuthorization } from "./m484-keymap-journal.ts";
 
 const identity = { board: "M484", hardwareCode: "22", deviceClass: "KB", makerCode: "FR",
   product: "7272USZAXNHJHERGB", firmware: "V1_13_00", build: "Aug 19 2024 13:42:28" };
@@ -75,4 +75,21 @@ test("journal preserves explicitly disabled base keys and Fn mouse assignments",
   assert.deepEqual(saved.target, disabled);
   assert.deepEqual(saved.target.disabledBase, [46]);
   assert.deepEqual(removeM484UnverifiedAssignments(saved.previous!), image);
+});
+
+test("Apply authorization is reusable only for the same live session and successful journal", () => {
+  const storage = memory();
+  const session = {};
+  assert.equal(canReuseM484ApplyAuthorization(null, session, null), false);
+  const pending = beginM484KeymapUpload(storage, identity, edited);
+  assert.equal(canReuseM484ApplyAuthorization({ session, journal: pending }, session, pending), false);
+  const submitted = finishM484KeymapUpload(storage, identity, pending);
+  const authorization = { session, journal: submitted };
+  assert.equal(canReuseM484ApplyAuthorization(authorization, session, readM484KeymapJournal(storage, identity)), true);
+  assert.equal(canReuseM484ApplyAuthorization(authorization, {}, submitted), false);
+  assert.equal(canReuseM484ApplyAuthorization(authorization, session, null), false);
+  const next = beginM484KeymapUpload(storage, identity, factory);
+  assert.equal(canReuseM484ApplyAuthorization(authorization, session, next), false);
+  const changed = finishM484KeymapUpload(storage, identity, next);
+  assert.equal(canReuseM484ApplyAuthorization(authorization, session, changed), false);
 });

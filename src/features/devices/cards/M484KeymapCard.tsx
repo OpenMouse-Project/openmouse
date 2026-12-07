@@ -6,7 +6,7 @@ import {
   REDRAGON_K721WRB_LAYOUT, type M484Identity, type M484OrdinaryAction, type M484ManagedKeymap, type M484ManagedAssignment,
 } from "@openmouse/keyboard-protocol/redragon";
 import * as control from "../../../device/controller";
-import { beginM484KeymapUpload, finishM484KeymapUpload, readM484KeymapJournal, m484PreviewJournalStorage, type M484KeymapJournal } from "../../../device/m484-keymap-journal";
+import { beginM484KeymapUpload, finishM484KeymapUpload, readM484KeymapJournal, m484PreviewJournalStorage, canReuseM484ApplyAuthorization, type M484ApplyAuthorization, type M484KeymapJournal } from "../../../device/m484-keymap-journal";
 import { t, type I18nKey } from "../../../i18n/index";
 import { downloadJson } from "../../../shared/download-json";
 import { OptionMenu } from "../../../shared/ui";
@@ -57,10 +57,12 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask }: 
   const [uploadFailed, setUploadFailed] = useState(false);
   const [uploading, setUploading] = useState(false);
   const inFlight = useRef(false);
+  const applyAuthorization = useRef<M484ApplyAuthorization | null>(null);
   const preview = control.isM484PreviewSession(session);
   const journalStorage = () => preview && typeof session === "object" && session !== null
     ? m484PreviewJournalStorage(session) : localStorage;
   useEffect(() => {
+    applyAuthorization.current = null;
     setDraft(null);
     setLayer("base");
     select(0);
@@ -162,7 +164,6 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask }: 
   const recoveryNeedsRemoval = !!journal?.previous && hasM484ManagedRapidSwitch(journal.previous);
   const submit = async (recover = false): Promise<void> => {
     if (locked || inFlight.current || storageFailed || (!draft && !recover) || (!recover && unsupportedRs)) return;
-    if (!window.confirm(t(locale, recover && recoveryNeedsRemoval ? "kb.m484.rsSafeRecoveryConfirm" : recover ? "kb.m484.keymapRecoveryConfirm" : "kb.m484.keymapConfirm"))) return;
     inFlight.current = true;
     setUploadFailed(false);
     setUploading(true);
@@ -178,8 +179,10 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask }: 
         const target = recover ? removeM484UnverifiedAssignments(saved?.previous ?? clean)
           : draft!;
         validateM484ManagedFn(target, fnMask);
-        if (target.fn.some(Boolean) && !window.confirm(t(locale, "kb.m484.fnConfirm"))) return;
         validateM484ManagedInstallation(target);
+        if ((recover || !canReuseM484ApplyAuthorization(applyAuthorization.current, session, saved))
+          && !window.confirm(t(locale, recover && recoveryNeedsRemoval ? "kb.m484.rsSafeRecoveryConfirm" : recover ? "kb.m484.keymapRecoveryConfirm" : "kb.m484.keymapConfirm"))) return;
+        applyAuthorization.current = null;
         const pending = beginM484KeymapUpload(journalStorage(), identity, target, recover);
         setJournal(pending);
         const accepted = await control.runKeyboardCommand({ kind: "m484ManagedKeymap", image: target,
@@ -187,6 +190,7 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask }: 
         if (accepted) {
           const submitted = finishM484KeymapUpload(journalStorage(), identity, pending);
           setJournal(submitted);
+          applyAuthorization.current = { session, journal: submitted };
           setDraft(target);
           setSpecialMode(false);
         }
@@ -224,6 +228,7 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask }: 
       } else image = parseM484ManagedKeymap(saved, identity);
       if (control.keyboardSession() !== session) return;
       validateM484ManagedFn(image, fnMask);
+      applyAuthorization.current = null;
       setDraft(image);
       setSpecialMode(false);
       setImportFailed(false);
@@ -238,7 +243,7 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask }: 
         <button type="button" className="om-btn is-primary" disabled={locked || !draft || unsupportedRs || specialMode || storageFailed || journal?.status === "pending"}
           onClick={() => void submit()}>{t(locale, "common.apply")}</button>
       </div>
-      <p className="setting-note">{t(locale, draft ? "kb.m484.keymapDraftNote" : displayed ? "kb.m484.keymapSaved" : "kb.m484.keymapFactoryNote")}</p>
+      <p className="setting-note">{t(locale, draft ? (journal?.status === "submitted" && JSON.stringify(draft) === JSON.stringify(journal.target) ? "kb.m484.keymapSubmitted" : "kb.m484.keymapDraftNote") : displayed ? "kb.m484.keymapSaved" : "kb.m484.keymapFactoryNote")}</p>
       {specialMode ? <p className="setting-note">{t(locale, "kb.m484.stageBeforeApply")}</p> : null}
       <div className="keyboard-selection-actions">
         {(["base", "fn"] as const).map(next => <button key={next} type="button" className="om-btn is-sm" aria-pressed={layer === next} disabled={locked}
@@ -297,17 +302,17 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask }: 
           <button type="button" className="om-btn is-sm" disabled={locked || fnBlocked || !!pair || binding.mark === "default"}
             onClick={() => { edit("factory"); setSpecialMode(false); }}>{t(locale, fnLayer ? "kb.m484.clearFnAssignment" : "kb.mchRestoreKey")}</button>
           <button type="button" className="om-btn is-sm" disabled={locked || !changed}
-            onClick={() => { setDraft(clean); setSpecialMode(false); }}>{t(locale, "kb.m484.resetDraft")}</button>
+            onClick={() => { applyAuthorization.current = null; setDraft(clean); setSpecialMode(false); }}>{t(locale, "kb.m484.resetDraft")}</button>
           <button type="button" className="om-btn is-sm" disabled={locked}
             onClick={() => downloadJson(draft, "redragon-k721wrb-managed-keymap.json")}>
             {t(locale, "kb.m484.saveDraft")}
           </button>
-        </> : <button type="button" className="om-btn is-sm" disabled={locked} onClick={() => { setDraft(clean); setSpecialMode(false); }}>{t(locale, "kb.m484.startDraft")}</button>}
+        </> : <button type="button" className="om-btn is-sm" disabled={locked} onClick={() => { applyAuthorization.current = null; setDraft(displayed ?? clean); setSpecialMode(false); }}>{t(locale, "kb.m484.startDraft")}</button>}
         <button type="button" className="om-btn is-sm" disabled={locked} onClick={() => inputRef.current?.click()}>{t(locale, "kb.m484.openDraft")}</button>
         <input ref={inputRef} type="file" accept=".json,application/json" hidden disabled={locked} onChange={event => void openDraft(event)} />
       </div>
       {journal ? <>
-        {journal.status === "pending" || draft ? <p className="setting-note" role="status">{t(locale, journal.status === "pending" ? "kb.m484.keymapPending" : "kb.m484.keymapSaved")}</p> : null}
+        {journal.status === "pending" ? <p className="setting-note" role="status">{t(locale, "kb.m484.keymapPending")}</p> : null}
         <div className="keyboard-selection-actions">
           {journal.status === "submitted" ? <button type="button" className="om-btn is-sm" disabled={locked}
             onClick={() => { setDraft(journal.target); setSpecialMode(false); }}>{t(locale, "kb.m484.keymapOpenSaved")}</button> : null}

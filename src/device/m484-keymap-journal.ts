@@ -6,6 +6,18 @@ export interface M484KeymapJournal {
   target: M484ManagedKeymap;
 }
 
+/** In-memory authorization is tied to the connected session and last successful submission. */
+export interface M484ApplyAuthorization {
+  session: unknown;
+  journal: M484KeymapJournal;
+}
+
+export function canReuseM484ApplyAuthorization(authorization: M484ApplyAuthorization | null,
+  session: unknown, current: M484KeymapJournal | null): boolean {
+  return authorization !== null && authorization.session === session && current?.status === "submitted"
+    && authorization.journal.status === "submitted" && JSON.stringify(authorization.journal) === JSON.stringify(current);
+}
+
 type KeymapStorage = Pick<Storage, "getItem" | "setItem">;
 
 const previewJournals = new WeakMap<object, KeymapStorage>();
