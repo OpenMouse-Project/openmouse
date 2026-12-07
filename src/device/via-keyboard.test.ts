@@ -408,6 +408,27 @@ describe("via-keyboard", () => {
     clearCustomViaDefinition(0x7470, 2);
   });
 
+  test("a reset keeps the custom definition when VIA cannot supply one", async () => {
+    installStorage();
+    let failure: "offline" | "notFound" | null = null;
+    const client = viaClient(async () => {
+      if (failure === "offline") throw new TypeError("network down");
+      if (failure === "notFound") return null;
+      return DEFINITION;
+    });
+    await client.command({ kind: "viaUseDefinition", text: CUSTOM_DEFINITION });
+
+    for (const mode of ["offline", "notFound"] as const) {
+      failure = mode;
+      await assert.rejects(client.command({ kind: "viaUseDefinition", text: null }), /VIA definition/);
+      const kept = (await client.command({ kind: "refresh" })).via!;
+      assert.equal(kept.definition?.name, "Custom Board");
+      assert.equal(kept.definitionSource, "custom");
+      assert.equal((await loadCustomViaDefinition(0x7470, 2))?.name, "Custom Board");
+    }
+    clearCustomViaDefinition(0x7470, 2);
+  });
+
   test("menu values load, a write is read back and saved to the board, and a button is sent without read-back", async () => {
     const hid = new FakeHid();
     const client = viaClient(async () => MENU_DEFINITION, hid);

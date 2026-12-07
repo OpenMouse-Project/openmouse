@@ -443,6 +443,9 @@ export class ViaKeyboardClient implements KeyboardClient {
       try {
         // Read the VIA definition without touching the saved override; delete it only after the read succeeds.
         const update = await this.load(true);
+        // A failed lookup resolves with an error on the workspace instead of throwing, so treat it as a
+        // failed reset too: clearing the override now would leave the board without any definition.
+        if (update.via?.definitionError) throw new Error("Unable to load the VIA definition.");
         clearCustomViaDefinition(this.device.vendorId, this.device.productId);
         return update;
       } catch (error) {
