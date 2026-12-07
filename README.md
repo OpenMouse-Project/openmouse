@@ -42,8 +42,8 @@ for model-specific limits and capture requirements.
 
 The Redragon K721WRB (M82/M484) is also supported through the keyboard-protocol
 driver. Its panel exposes Hall-effect settings, lighting, polling rate,
-anti-shake, managed base/Fn keymaps, media-mode rotary remapping, base-layer
-macros and DKS/MT/TGL assignments. Diagnostics include live travel, native
+anti-shake, managed base/Fn keymaps, media-mode rotary remapping, macros
+and DKS/MT/TGL assignments on both layers. Diagnostics include live travel, native
 all-key calibration and raw Hall telemetry. Rappy Snappy (RS), Rapid Keystroke (RKRT),
 Snap Tap (PRCS/SOCD), switch selection and configurable top/bottom dead zones
 are intentionally not exposed for the reference firmware. Hardware tests

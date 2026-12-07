@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createM484ManagedKeymap, editM484ManagedAssignment, m484FactoryKeymap, withM484KeymapBinding } from "@openmouse/keyboard-protocol/redragon";
+import { createM484ManagedKeymap, editM484ManagedAssignment, editM484ManagedFn, removeM484UnverifiedAssignments, m484FactoryKeymap, withM484KeymapBinding } from "@openmouse/keyboard-protocol/redragon";
 import { beginM484KeymapUpload, finishM484KeymapUpload, readM484KeymapJournal, m484PreviewJournalStorage } from "./m484-keymap-journal.ts";
 
 const identity = { board: "M484", hardwareCode: "22", deviceClass: "KB", makerCode: "FR",
@@ -36,13 +36,20 @@ test("unavailable storage and corrupt images block a write", () => {
 
 test("recovery journal retains complete advanced banks and the earlier ordinary remap", () => {
   const storage = memory();
-  const mixed = editM484ManagedAssignment(edited, 91, { kind: "mt", tapUsage: 13, holdUsage: 14, holdMs: 150 });
+  let mixed = editM484ManagedAssignment(edited, 91, { kind: "mt", tapUsage: 13, holdUsage: 14, holdMs: 150 });
+  mixed = editM484ManagedFn(mixed, 68, { kind: "macro", events: [{ usage: 4, pressed: true, delayMs: 20 }, { usage: 4, pressed: false, delayMs: 0 }] }, []);
+  mixed = editM484ManagedFn(mixed, 69, { kind: "mt", tapUsage: 4, holdUsage: 5, holdMs: 150 }, []);
+  mixed = editM484ManagedFn(mixed, 70, { kind: "dks", thresholdsMm: [0.2, 3.6, 3.6, 0.2], actions: [{ usage: 13, steps: [1, 0, 0, 0] }, null, null, null] }, []);
+  mixed = editM484ManagedFn(mixed, 91, { kind: "tgl", usage: 4 }, []);
   const first = beginM484KeymapUpload(storage, identity, mixed);
   finishM484KeymapUpload(storage, identity, first);
   const next = editM484ManagedAssignment(mixed, 16, { kind: "keyboard", usage: 0x68 });
   beginM484KeymapUpload(storage, identity, next);
   const recovered = readM484KeymapJournal(storage, identity)!;
   assert.deepEqual(recovered.previous, mixed);
+  assert.deepEqual(removeM484UnverifiedAssignments(recovered.previous!), mixed);
+  assert.deepEqual(recovered.target.fn, mixed.fn);
+  assert.deepEqual(recovered.target.macros, mixed.macros);
   assert.deepEqual(recovered.target.advanced, mixed.advanced);
   assert.deepEqual(recovered.target.base.slice(56,60), [0,0x68,0,0]);
 });
