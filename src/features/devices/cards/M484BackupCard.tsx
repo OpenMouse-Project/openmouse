@@ -16,6 +16,7 @@ export function M484BackupCard({ state, locale, session, disabled }: {
   disabled: boolean;
 }): ReactNode {
   const inputRef = useRef<HTMLInputElement>(null);
+  const importGeneration = useRef(0);
   const [pending, setPending] = useState<{ session: unknown; result: ImportResult } | null>(null);
   const selected = pending && pending.session === session ? pending.result : null;
 
@@ -30,6 +31,7 @@ export function M484BackupCard({ state, locale, session, disabled }: {
     const file = currentTarget.files?.[0];
     currentTarget.value = "";
     if (!file) return;
+    const generation = ++importGeneration.current;
     setPending(null);
     let result: ImportResult;
     try {
@@ -39,10 +41,12 @@ export function M484BackupCard({ state, locale, session, disabled }: {
     } catch {
       result = { error: "kb.m484.backupInvalid" };
     }
-    if (control.keyboardSession() === session) setPending({ session, result });
+    if (generation === importGeneration.current && control.keyboardSession() === session) setPending({ session, result });
   };
   const restore = async (backup: M484SettingsBackup): Promise<void> => {
-    if (await control.runKeyboardCommand({ kind: "m484RestoreSettings", backup }, session)) setPending(null);
+    const generation = importGeneration.current;
+    if (await control.runKeyboardCommand({ kind: "m484RestoreSettings", backup }, session) &&
+      generation === importGeneration.current && control.keyboardSession() === session) setPending(null);
   };
 
   return (
