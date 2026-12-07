@@ -373,13 +373,15 @@ export class ViaKeyboardClient implements KeyboardClient {
   open(): Promise<void> { return this.client.open(); }
   close(): Promise<void> { return this.client.close(); }
 
-  private async definition(): Promise<ViaDefinition | null> {
+  private async definition(skipCustom = false): Promise<ViaDefinition | null> {
     if (this.cachedDefinition) return this.cachedDefinition;
-    const custom = await loadCustomViaDefinition(this.device.vendorId, this.device.productId);
-    if (custom) {
-      this.cachedDefinition = custom;
-      this.customDefinition = true;
-      return custom;
+    if (!skipCustom) {
+      const custom = await loadCustomViaDefinition(this.device.vendorId, this.device.productId);
+      if (custom) {
+        this.cachedDefinition = custom;
+        this.customDefinition = true;
+        return custom;
+      }
     }
     this.cachedDefinition = await this.loadDefinition(this.device.vendorId, this.device.productId);
     this.customDefinition = false;
@@ -407,14 +409,14 @@ export class ViaKeyboardClient implements KeyboardClient {
     throw new Error("This command is only for VIA keyboards.");
   }
 
-  private async load(): Promise<Partial<KeyboardWorkspace>> {
+  private async load(skipCustom = false): Promise<Partial<KeyboardWorkspace>> {
     const status: KeyboardStatus = await this.client.readStatus();
     const via = status.via;
     const layerCount = via?.layerCount ?? 0;
     let definition: ViaDefinition | null = null;
     let definitionError: ViaWorkspace["definitionError"] = null;
     try {
-      definition = await this.definition();
+      definition = await this.definition(skipCustom);
       if (!definition) definitionError = "notFound";
     } catch {
       definitionError = "offline";
@@ -433,20 +435,17 @@ export class ViaKeyboardClient implements KeyboardClient {
   /** Replaces or clears the saved definition, then reads the board again with the new matrix and menus. */
   private async useDefinition(text: string | null): Promise<Partial<KeyboardWorkspace>> {
     if (text === null) {
-      const previousText = storedCustomText(this.device.vendorId, this.device.productId);
       const previousDefinition = this.cachedDefinition;
       const previousCustom = this.customDefinition;
       const previousWorkspace = this.workspace;
-      clearCustomViaDefinition(this.device.vendorId, this.device.productId);
       this.cachedDefinition = null;
       this.customDefinition = false;
       try {
-        return await this.load();
+        // Read the VIA definition without touching the saved override; delete it only after the read succeeds.
+        const update = await this.load(true);
+        clearCustomViaDefinition(this.device.vendorId, this.device.productId);
+        return update;
       } catch (error) {
-        // A failed read must not leave a cleared store with the old definition still reported.
-        if (previousText !== null) {
-          try { saveCustomViaDefinition(this.device.vendorId, this.device.productId, previousText); } catch { /* keep the load error */ }
-        }
         this.cachedDefinition = previousDefinition;
         this.customDefinition = previousCustom;
         this.workspace = previousWorkspace;

@@ -380,13 +380,26 @@ describe("via-keyboard", () => {
     assert.equal(kept.definitionSource, "via");
   });
 
-  test("a failed reset keeps the custom definition saved and active", async () => {
+  test("a failed reset leaves storage untouched and keeps the custom definition active", async () => {
     installStorage();
     const hid = new FakeHid();
     const client = viaClient(async () => DEFINITION, hid);
     await client.command({ kind: "viaUseDefinition", text: CUSTOM_DEFINITION });
+    const stored = globalThis.localStorage;
+    let writes = 0;
+    let removals = 0;
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      value: {
+        getItem: (key: string) => stored.getItem(key),
+        setItem: (key: string, value: string) => { writes += 1; stored.setItem(key, value); },
+        removeItem: (key: string) => { removals += 1; stored.removeItem(key); },
+      },
+    });
     hid.failStatus = true;
     await assert.rejects(client.command({ kind: "viaUseDefinition", text: null }), /read failed/);
+    assert.equal(writes, 0);
+    assert.equal(removals, 0);
     hid.failStatus = false;
     const kept = (await client.command({ kind: "refresh" })).via!;
     assert.equal(kept.definition?.name, "Custom Board");
