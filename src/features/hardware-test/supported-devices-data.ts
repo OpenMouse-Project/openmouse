@@ -271,6 +271,7 @@ export const SUPPORTED_DEVICES: readonly SupportedDeviceEntry[] = [
   { brand: "ATK", model: "F1 Ultimate 2.0", status: "likely" },
   { brand: "ATK", model: "A9 Mini +", status: "likely" },
   { brand: "ATK", model: "A9 Plus", status: "supported" },
+  { brand: "ATK", model: "ATK A9 Plus 2.0+", status: "pending" },
   { brand: "ATK", model: "VXE Mad R Major", status: "likely" },
   { brand: "ATK", model: "ZERO", status: "supported", pids: [0x1154, 0x1155] },
   { brand: "ATK", model: "VXE Zero Normal", status: "likely" },
