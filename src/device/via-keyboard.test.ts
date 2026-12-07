@@ -76,15 +76,15 @@ describe("via-definition", () => {
     assert.equal(viaDefinitionUrl(0x7470, 2), "https://usevia.app/definitions/v3/1953497090.json");
   });
 
-  test("a custom definition file parses and is stored per board", () => {
+  test("a custom definition file parses and is stored per board", async () => {
     installStorage();
-    assert.equal(loadCustomViaDefinition(0x7470, 2), null);
+    assert.equal(await loadCustomViaDefinition(0x7470, 2), null);
     saveCustomViaDefinition(0x7470, 2, DEFINITION);
-    assert.equal(loadCustomViaDefinition(0x7470, 2)?.name, "Test Board");
-    assert.equal(loadCustomViaDefinition(0x7470, 3), null);
+    assert.equal((await loadCustomViaDefinition(0x7470, 2))?.name, "Test Board");
+    assert.equal(await loadCustomViaDefinition(0x7470, 3), null);
     clearCustomViaDefinition(0x7470, 2);
-    assert.equal(loadCustomViaDefinition(0x7470, 2), null);
-    assert.throws(() => parseViaDefinitionFile("<html>"), /not json/);
+    assert.equal(await loadCustomViaDefinition(0x7470, 2), null);
+    await assert.rejects(parseViaDefinitionFile("<html>"), /not json/);
   });
 
   test("a definition loads, is cached, and survives going offline", async () => {
@@ -343,7 +343,7 @@ describe("via-keyboard", () => {
     assert.equal(cleared.definitionSource, "via");
     assert.equal(fetchCount, 1);
     await assert.rejects(next.command({ kind: "viaUseDefinition", text: "not json" }), /not json/);
-    assert.equal(loadCustomViaDefinition(0x7470, 2), null);
+    assert.equal(await loadCustomViaDefinition(0x7470, 2), null);
   });
 
   test("menu values load, a write is read back and saved to the board, and a button is sent without read-back", async () => {

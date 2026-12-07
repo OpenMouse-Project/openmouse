@@ -28,18 +28,20 @@ export function viaDefinitionUrl(vendorId: number, productId: number, version: "
 const customKey = (vendorId: number, productId: number): string => CUSTOM_PREFIX + viaVendorProductId(vendorId, productId);
 
 /** Parses a VIA definition file; throws when the JSON or the definition is not valid. */
-export function parseViaDefinitionFile(text: string): ViaDefinition {
+export async function parseViaDefinitionFile(text: string): Promise<ViaDefinition> {
   let raw: unknown;
   try { raw = JSON.parse(text.replace(/^\uFEFF/, "")); } catch { throw new Error("not json"); }
-  return parseViaDefinition(raw);
+  // Raw-file conversion only runs for custom files, so it stays out of the main bundle.
+  const { normalizeRawViaDefinition } = await import("./via-definition-file.ts");
+  return parseViaDefinition(normalizeRawViaDefinition(raw));
 }
 
 /** The custom definition stored for a board, or null when none is stored. */
-export function loadCustomViaDefinition(vendorId: number, productId: number): ViaDefinition | null {
+export async function loadCustomViaDefinition(vendorId: number, productId: number): Promise<ViaDefinition | null> {
   let text: string | null = null;
   try { text = localStorage.getItem(customKey(vendorId, productId)); } catch { return null; }
   if (text === null) return null;
-  try { return parseViaDefinitionFile(text); } catch { return null; }
+  try { return await parseViaDefinitionFile(text); } catch { return null; }
 }
 
 /** Stores a definition file for a board. The caller parses it first, so a bad file is never stored. */
@@ -369,7 +371,7 @@ export class ViaKeyboardClient implements KeyboardClient {
 
   private async definition(): Promise<ViaDefinition | null> {
     if (this.cachedDefinition) return this.cachedDefinition;
-    const custom = loadCustomViaDefinition(this.device.vendorId, this.device.productId);
+    const custom = await loadCustomViaDefinition(this.device.vendorId, this.device.productId);
     if (custom) {
       this.cachedDefinition = custom;
       this.customDefinition = true;
@@ -431,7 +433,7 @@ export class ViaKeyboardClient implements KeyboardClient {
       this.cachedDefinition = null;
       this.customDefinition = false;
     } else {
-      const definition = parseViaDefinitionFile(text);
+      const definition = await parseViaDefinitionFile(text);
       saveCustomViaDefinition(this.device.vendorId, this.device.productId, text);
       this.cachedDefinition = definition;
       this.customDefinition = true;

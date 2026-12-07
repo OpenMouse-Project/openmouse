@@ -33,7 +33,7 @@ export function ViaDefinitionCard({ snapshot }: { snapshot: ControlSnapshot }): 
     if (file.size > MAX_DEFINITION_BYTES) return setPending({ error: "size" });
     try {
       const text = await file.text();
-      setPending({ definition: parseViaDefinitionFile(text), text });
+      setPending({ definition: await parseViaDefinitionFile(text), text });
     } catch {
       setPending({ error: "invalid" });
     }
