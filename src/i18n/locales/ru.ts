@@ -543,6 +543,7 @@ export const ru: Record<I18nKey, string> = {
   "light.stripLeds": "Светодиоды ленты",
   "light.rgbZones": "RGB-зоны",
   "light.effect": "Эффект подсветки",
+  "light.effectsTitle": "Эффект",
   "light.brightness": "Яркость",
   "light.brightnessAria": "Яркость подсветки",
   "light.colour": "Цвет",

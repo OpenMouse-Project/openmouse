@@ -544,6 +544,7 @@ export const ko: Record<I18nKey, string> = {
   "light.stripLeds": "라이트 스트립 LED",
   "light.rgbZones": "RGB 구역",
   "light.effect": "조명 효과",
+  "light.effectsTitle": "효과",
   "light.brightness": "밝기",
   "light.brightnessAria": "조명 밝기",
   "light.colour": "색상",

@@ -543,6 +543,7 @@ export const ar: Record<I18nKey, string> = {
   "light.stripLeds": "مصابيح الشريط الضوئي",
   "light.rgbZones": "مناطق RGB",
   "light.effect": "تأثير الإضاءة",
+  "light.effectsTitle": "التأثير",
   "light.brightness": "السطوع",
   "light.brightnessAria": "سطوع الإضاءة",
   "light.colour": "اللون",

@@ -544,6 +544,7 @@ export const es: Record<I18nKey, string> = {
   "light.stripLeds": "LEDs de la tira",
   "light.rgbZones": "Zonas RGB",
   "light.effect": "Efecto de iluminación",
+  "light.effectsTitle": "Efecto",
   "light.brightness": "Brillo",
   "light.brightnessAria": "Brillo de la iluminación",
   "light.colour": "Color",

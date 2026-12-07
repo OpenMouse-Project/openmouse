@@ -544,6 +544,7 @@ export const zh: Record<I18nKey, string> = {
   "light.stripLeds": "灯带 LED",
   "light.rgbZones": "RGB 分区",
   "light.effect": "灯光效果",
+  "light.effectsTitle": "效果",
   "light.brightness": "亮度",
   "light.brightnessAria": "灯光亮度",
   "light.colour": "颜色",

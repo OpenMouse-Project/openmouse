@@ -486,6 +486,7 @@ export const vi: Record<I18nKey, string> = {
   "light.stripLeds": "LED dải sáng",
   "light.rgbZones": "Vùng RGB",
   "light.effect": "Hiệu ứng đèn",
+  "light.effectsTitle": "Hiệu ứng",
   "light.brightness": "Độ sáng",
   "light.brightnessAria": "Độ sáng đèn",
   "light.colour": "Màu",

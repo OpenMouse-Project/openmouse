@@ -532,6 +532,7 @@ export const tr: Record<I18nKey, string> = {
   "light.stripLeds": "Işık şeridi LED'leri",
   "light.rgbZones": "RGB bölgeleri",
   "light.effect": "Aydınlatma efekti",
+  "light.effectsTitle": "Efekt",
   "light.brightness": "Parlaklık",
   "light.brightnessAria": "Aydınlatma parlaklığı",
   "light.colour": "Renk",
