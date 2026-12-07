@@ -233,8 +233,13 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask }: 
   };
   return (
     <article id="keyboard-bindings-card" className="setting-card keyboard-workspace-card">
-      <div className="setting-heading"><h2>{t(locale, "kb.mchRemapTitle")}</h2></div>
+      <div className="setting-heading">
+        <h2>{t(locale, "kb.mchRemapTitle")}</h2>
+        <button type="button" className="om-btn is-primary" disabled={locked || !draft || unsupportedRs || specialMode || storageFailed || journal?.status === "pending"}
+          onClick={() => void submit()}>{t(locale, "common.apply")}</button>
+      </div>
       <p className="setting-note">{t(locale, draft ? "kb.m484.keymapDraftNote" : displayed ? "kb.m484.keymapSaved" : "kb.m484.keymapFactoryNote")}</p>
+      {specialMode ? <p className="setting-note">{t(locale, "kb.m484.stageBeforeApply")}</p> : null}
       <div className="keyboard-selection-actions">
         {(["base", "fn"] as const).map(next => <button key={next} type="button" className="om-btn is-sm" aria-pressed={layer === next} disabled={locked}
           onClick={() => {
@@ -312,10 +317,7 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask }: 
             onClick={() => void submit(true)}>{t(locale, recoveryNeedsRemoval ? "kb.m484.rsSafeRecovery" : journal.previous ? "kb.m484.keymapRecover" : "kb.m484.keymapRecoverClean")}</button>
         </div>
       </> : null}
-      <button type="button" className="om-btn is-primary" disabled={locked || !draft || unsupportedRs || specialMode || storageFailed || journal?.status === "pending"}
-        onClick={() => void submit()}>{t(locale, "common.apply")}</button>
       {unsupportedRs ? <p className="setting-note" role="alert">{t(locale, "kb.m484.rsUnsupported")}</p> : null}
-      {specialMode ? <p className="setting-note">{t(locale, "kb.m484.stageBeforeApply")}</p> : null}
       {storageFailed ? <p role="alert" className="setting-note">{t(locale, "kb.m484.keymapStorageError")}</p> : null}
       {uploadFailed && !storageFailed ? <p role="alert" className="setting-note">{t(locale, "kb.m484.keymapUploadError")}</p> : null}
       {importFailed ? <p role="alert" className="setting-note">{t(locale, "kb.m484.badDraft")}</p> : null}

@@ -49,8 +49,8 @@ all-key calibration and raw Hall telemetry. Polling rate, media-mode rotary
 remapping and anti-shake are available here even where the manufacturer's web
 configurator does not expose them. Consecutive full-image replacement, including
 Fn macro replacement, removal and slot reuse, was verified on hardware.
-The newly exposed mouse buttons, Fn mouse/wheel and explicit disable controls
-are based on firmware analysis and require a physical smoke test.
+Subsequent hardware testing confirmed key disabling and Fn mouse inputs,
+including Mouse 4 and Mouse 5.
 Assignments are host-managed because onboard readback is unavailable; no
 onboard profile switching was identified. Rappy Snappy (RS), Rapid Keystroke (RKRT),
 Snap Tap (PRCS/SOCD), switch selection and configurable top/bottom dead zones
