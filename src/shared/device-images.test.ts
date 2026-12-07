@@ -151,6 +151,10 @@ test("Dareu A950 PRO Mg resolves by name", () => {
   assert.equal(deviceImage(null, "Dareu A950 PRO Mg"), CDN + "dareu-a950-pro-mg.png");
 });
 
+test("Dareu A950 Wing resolves by name", () => {
+  assert.equal(deviceImage(null, "Dareu A950 Wing"), CDN + "dareu-a950-wing.png");
+});
+
 test("Cooler Master MM711 resolves by name", () => {
   assert.equal(deviceImage(null, "Cooler Master MM711"), CDN + "coolermaster-mm711.png");
   assert.equal(deviceImage(null, "MM711"), CDN + "coolermaster-mm711.png");
