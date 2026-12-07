@@ -583,7 +583,7 @@ aside.testing-note strong { display: none; }
 }
 
 
-.m484-key-layout { position: relative; }
+.m484-key-layout { position: relative; direction: ltr; }
 .m484-key-layout > .keyboard-key {
   position: absolute;
   min-height: 0;
