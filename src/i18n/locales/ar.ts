@@ -224,7 +224,7 @@ export const ar: Record<I18nKey, string> = {
   "fw.failed": "Check failed.",
   "fw.toastUpToDate": "البرنامج الثابت لـ {name} محدّث",
   "fw.toastAvailable": "يتوفر تحديث للبرنامج الثابت لـ {name}",
-  "fw.toastUnknown": "لا توجد بيانات برنامج ثابت لـ {name} بعد",
+  "fw.toastUnknown": "تعذّر التأكد من أن البرنامج الثابت لـ {name} محدّث",
   "fw.toastFailed": "تعذّر البحث عن تحديثات البرنامج الثابت",
   "fw.toastFailedDetail": "تحقق من اتصالك وحاول مرة أخرى.",
   "fw.current": "Current v{version}",

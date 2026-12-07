@@ -224,7 +224,7 @@ export const fr: Record<I18nKey, string> = {
   "fw.failed": "Check failed.",
   "fw.toastUpToDate": "Le firmware de {name} est à jour",
   "fw.toastAvailable": "Mise à jour du firmware disponible pour {name}",
-  "fw.toastUnknown": "Pas encore de données firmware pour {name}",
+  "fw.toastUnknown": "Impossible de confirmer que le firmware de {name} est à jour",
   "fw.toastFailed": "Impossible de vérifier les mises à jour du firmware",
   "fw.toastFailedDetail": "Vérifiez votre connexion et réessayez.",
   "fw.current": "Current v{version}",

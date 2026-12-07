@@ -224,7 +224,7 @@ export const ru: Record<I18nKey, string> = {
   "fw.failed": "Check failed.",
   "fw.toastUpToDate": "Прошивка {name} актуальна",
   "fw.toastAvailable": "Доступно обновление прошивки для {name}",
-  "fw.toastUnknown": "Данных о прошивке {name} пока нет",
+  "fw.toastUnknown": "Не удалось подтвердить, что прошивка {name} актуальна",
   "fw.toastFailed": "Не удалось проверить обновления прошивки",
   "fw.toastFailedDetail": "Проверьте подключение и попробуйте снова.",
   "fw.current": "Current v{version}",

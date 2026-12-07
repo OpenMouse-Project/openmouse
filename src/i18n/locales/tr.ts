@@ -224,7 +224,7 @@ export const tr: Record<I18nKey, string> = {
   "fw.failed": "Kontrol başarısız.",
   "fw.toastUpToDate": "{name} yazılımı güncel",
   "fw.toastAvailable": "{name} için yazılım güncellemesi var",
-  "fw.toastUnknown": "{name} için henüz yazılım verisi yok",
+  "fw.toastUnknown": "{name} yazılımının güncel olduğu doğrulanamadı",
   "fw.toastFailed": "Yazılım güncellemeleri kontrol edilemedi",
   "fw.toastFailedDetail": "Bağlantınızı kontrol edip tekrar deneyin.",
   "fw.current": "Mevcut v{version}",

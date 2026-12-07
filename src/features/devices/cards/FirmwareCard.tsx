@@ -98,20 +98,25 @@ export function FirmwareCard({
 
   // Only a Check click toasts; the silent load on mount does not.
   async function checkNow(): Promise<void> {
+    // Captured before the fetch: a device switch mid-check must not mix two devices' identities.
+    const ref = status ? deviceRef(status) : null;
+    const toastFailed = (): void => control.pushToast("error", t(locale, "fw.toastFailed"), t(locale, "fw.toastFailedDetail"));
     setChecking(true);
     setError(null);
     try {
-      const { manifest: next } = await loadFirmwareManifest({ force: true });
+      const { manifest: next, fromCache } = await loadFirmwareManifest({ force: true });
       setManifest(next);
       setManifestDate(next.updatedAt ?? null);
-      if (status) {
-        const outcome = firmwareCheckOutcome(describeFirmware(deviceRef(status), mergeManifest(next, manifestEntries)));
-        const [kind, key] = CHECK_TOASTS[outcome];
-        control.pushToast(kind, tp(locale, key, { name: status.name }));
+      // A forced load only returns the cache when the fetch failed: keep showing it, but don't call it a result.
+      if (fromCache) {
+        toastFailed();
+      } else if (ref) {
+        const [kind, key] = CHECK_TOASTS[firmwareCheckOutcome(describeFirmware(ref, mergeManifest(next, manifestEntries)))];
+        control.pushToast(kind, tp(locale, key, { name: ref.name }));
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
-      control.pushToast("error", t(locale, "fw.toastFailed"), t(locale, "fw.toastFailedDetail"));
+      toastFailed();
     } finally {
       setChecking(false);
     }

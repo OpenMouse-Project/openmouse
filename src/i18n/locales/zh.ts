@@ -224,7 +224,7 @@ export const zh: Record<I18nKey, string> = {
   "fw.failed": "Check failed.",
   "fw.toastUpToDate": "{name} 的固件已是最新版本",
   "fw.toastAvailable": "{name} 有可用的固件更新",
-  "fw.toastUnknown": "暂无 {name} 的固件数据",
+  "fw.toastUnknown": "无法确认 {name} 的固件是否为最新版本",
   "fw.toastFailed": "无法检查固件更新",
   "fw.toastFailedDetail": "请检查网络连接后重试。",
   "fw.current": "Current v{version}",

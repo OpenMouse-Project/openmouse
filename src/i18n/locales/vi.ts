@@ -224,7 +224,7 @@ export const vi: Record<I18nKey, string> = {
   "fw.failed": "Check failed.",
   "fw.toastUpToDate": "Firmware của {name} đã là bản mới nhất",
   "fw.toastAvailable": "Có bản cập nhật firmware cho {name}",
-  "fw.toastUnknown": "Chưa có dữ liệu firmware cho {name}",
+  "fw.toastUnknown": "Không thể xác nhận firmware của {name} đã là bản mới nhất",
   "fw.toastFailed": "Không thể kiểm tra cập nhật firmware",
   "fw.toastFailedDetail": "Hãy kiểm tra kết nối và thử lại.",
   "fw.current": "Current v{version}",

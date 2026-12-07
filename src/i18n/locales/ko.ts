@@ -224,7 +224,7 @@ export const ko: Record<I18nKey, string> = {
   "fw.failed": "Check failed.",
   "fw.toastUpToDate": "{name} 펌웨어가 최신 상태입니다",
   "fw.toastAvailable": "{name} 펌웨어 업데이트가 있습니다",
-  "fw.toastUnknown": "아직 {name}의 펌웨어 정보가 없습니다",
+  "fw.toastUnknown": "{name} 펌웨어가 최신인지 확인하지 못했습니다",
   "fw.toastFailed": "펌웨어 업데이트를 확인하지 못했습니다",
   "fw.toastFailedDetail": "연결을 확인하고 다시 시도하세요.",
   "fw.current": "Current v{version}",

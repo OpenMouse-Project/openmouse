@@ -224,7 +224,7 @@ export const ja: Record<I18nKey, string> = {
   "fw.failed": "Check failed.",
   "fw.toastUpToDate": "{name} のファームウェアは最新です",
   "fw.toastAvailable": "{name} のファームウェア更新があります",
-  "fw.toastUnknown": "{name} のファームウェア情報はまだありません",
+  "fw.toastUnknown": "{name} のファームウェアが最新か確認できませんでした",
   "fw.toastFailed": "ファームウェア更新を確認できませんでした",
   "fw.toastFailedDetail": "接続を確認して、もう一度お試しください。",
   "fw.current": "Current v{version}",

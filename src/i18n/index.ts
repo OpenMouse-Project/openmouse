@@ -288,7 +288,7 @@ const en = {
   "fw.failed": "Check failed.",
   "fw.toastUpToDate": "{name} firmware is up to date",
   "fw.toastAvailable": "Firmware update available for {name}",
-  "fw.toastUnknown": "No firmware data for {name} yet",
+  "fw.toastUnknown": "Couldn't confirm {name} firmware is up to date",
   "fw.toastFailed": "Couldn't check for firmware updates",
   "fw.toastFailedDetail": "Check your connection and try again.",
   "fw.current": "Current v{version}",
