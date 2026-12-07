@@ -2134,6 +2134,7 @@ const en = {
   "kb.viaDefinitionCustomNote": "Load a VIA definition file when VIA has no layout for this board, or to replace the one it serves. The file is kept in this browser for this keyboard.",
   "kb.viaDefinitionLoad": "Load definition",
   "kb.viaDefinitionReset": "Use VIA definition",
+  "kb.viaDefinitionResetFailed": "Unable to load the VIA definition.",
   "kb.viaDefinitionSummary": "{name}: {rows} by {cols} matrix, {keys} keys",
   "kb.viaDefinitionConfirm": "Use this layout definition for the keyboard?",
   "kb.viaDefinitionMismatch": "This file is for {id}, not this keyboard ({board}). Use it only if you are sure it matches.",

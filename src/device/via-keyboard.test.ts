@@ -304,7 +304,11 @@ describe("via-keyboard", () => {
     async readMacros() { return { count: this.macroSlots.length, bufferSize: 16, macros: this.macroSlots.map((slot) => [...slot]) }; }
     async writeMacros(macros: number[][]): Promise<void> { this.macroSlots = macros.map((slot) => [...slot]); }
     keymapData = [[4, 5], [6, 7]];
-    async readKeymap(): Promise<number[][]> { return this.keymapData.map((layer) => [...layer]); }
+    failKeymap = false;
+    async readKeymap(): Promise<number[][]> {
+      if (this.failKeymap) throw new Error("keymap read failed");
+      return this.keymapData.map((layer) => [...layer]);
+    }
     async writeKeymap(layers: number[][]): Promise<void> { this.keymapData = this.keymapData.map((layer, index) => (layers[index] ? [...layers[index]!] : layer)); }
     async setKeycode(layer: number, row: number, col: number, keycode: number): Promise<number> {
       this.writes.push([layer, row, col, keycode]);
@@ -427,6 +431,34 @@ describe("via-keyboard", () => {
       assert.equal((await loadCustomViaDefinition(0x7470, 2))?.name, "Custom Board");
     }
     clearCustomViaDefinition(0x7470, 2);
+  });
+
+  test("a reset that cannot read the VIA keymap keeps the custom definition", async () => {
+    installStorage();
+    const hid = new FakeHid();
+    const client = viaClient(async () => DEFINITION, hid);
+    await client.command({ kind: "viaUseDefinition", text: CUSTOM_DEFINITION });
+    hid.failKeymap = true;
+    await assert.rejects(client.command({ kind: "viaUseDefinition", text: null }), /keymap read failed/);
+    hid.failKeymap = false;
+    assert.equal((await loadCustomViaDefinition(0x7470, 2))?.name, "Custom Board");
+    const kept = (await client.command({ kind: "refresh" })).via!;
+    assert.equal(kept.definition?.name, "Custom Board");
+    assert.equal(kept.definitionSource, "custom");
+    clearCustomViaDefinition(0x7470, 2);
+  });
+
+  test("a custom definition whose keymap cannot be read is not stored", async () => {
+    installStorage();
+    const hid = new FakeHid();
+    const client = viaClient(async () => DEFINITION, hid);
+    hid.failKeymap = true;
+    await assert.rejects(client.command({ kind: "viaUseDefinition", text: CUSTOM_DEFINITION }), /keymap read failed/);
+    assert.equal(await loadCustomViaDefinition(0x7470, 2), null);
+    hid.failKeymap = false;
+    const kept = (await client.command({ kind: "refresh" })).via!;
+    assert.equal(kept.definition?.name, "Test Board");
+    assert.equal(kept.definitionSource, "via");
   });
 
   test("menu values load, a write is read back and saved to the board, and a button is sent without read-back", async () => {
