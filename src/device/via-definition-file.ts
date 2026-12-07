@@ -112,24 +112,19 @@ function keyFromLabel(key: string, alignment: number, decal: boolean): Omit<Buil
 
 function buildKeys(layout: Layout): BuiltKey[] {
   const keys: BuiltKey[] = [];
-  let x = 0;
   let y = 0;
-  let w = 1;
-  let h = 1;
   let r = 0;
   let rx = 0;
   let ry = 0;
   let alignment = 0;
-  let decal = false;
-  let extra: Pick<BuiltKey, "x2" | "y2" | "w2" | "h2"> = {};
 
   for (const row of layout.keymap) {
     if (!Array.isArray(row)) continue;
-    x = 0;
-    w = 1;
-    h = 1;
-    decal = false;
-    extra = {};
+    let x = 0;
+    let w = 1;
+    let h = 1;
+    let decal = false;
+    let extra: Pick<BuiltKey, "x2" | "y2" | "w2" | "h2"> = {};
     for (const entry of row) {
       if (typeof entry === "string") {
         keys.push({ ...keyFromLabel(entry, alignment, decal), x: x + rx, y, w, h, r, rx, ry, ...extra });
@@ -249,7 +244,11 @@ function layoutFromKle(layout: Layout): { width: number; height: number; keys: S
     optionKeys[group] = {};
     for (const [choice, keys] of options) {
       const delta = choice === 0 ? { x: 0, y: 0 } : { x: pivotPoint(pivot(keys)).x - base.x, y: pivotPoint(pivot(keys)).y - base.y };
-      optionKeys[group]![choice] = keys.map((key) => viaKey(key, minX + delta.x, minY + delta.y));
+      optionKeys[group]![choice] = keys.map((key) => {
+        const normalized = viaKey(key, minX, minY);
+        // Move the alternative over the default, but keep its rotation origin anchored to the board.
+        return { ...normalized, x: normalized.x - delta.x, y: normalized.y - delta.y };
+      });
     }
   }
 

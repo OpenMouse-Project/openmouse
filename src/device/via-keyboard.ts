@@ -44,13 +44,14 @@ export async function loadCustomViaDefinition(vendorId: number, productId: numbe
   try { return await parseViaDefinitionFile(text); } catch { return null; }
 }
 
-/** Stores a definition file for a board. The caller parses it first, so a bad file is never stored. */
+/** Stores a definition file for a board. Throws when the browser refuses the write. The caller parses it first. */
 export function saveCustomViaDefinition(vendorId: number, productId: number, text: string): void {
-  try { localStorage.setItem(customKey(vendorId, productId), text); } catch { /* storage blocked or full */ }
+  localStorage.setItem(customKey(vendorId, productId), text);
 }
 
+/** Removes a saved definition. Throws when the browser refuses the write. */
 export function clearCustomViaDefinition(vendorId: number, productId: number): void {
-  try { localStorage.removeItem(customKey(vendorId, productId)); } catch { /* storage blocked */ }
+  localStorage.removeItem(customKey(vendorId, productId));
 }
 
 function readCache(id: number): string | null {

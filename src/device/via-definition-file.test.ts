@@ -41,6 +41,25 @@ test("a raw VIA definition file becomes the key list the shared parser reads", a
   assert.deepEqual(definition.optionKeys[0]?.[1]?.map((key) => [key.row, key.col, key.x, key.y]), [[1, 2, 1, 1]]);
 });
 
+test("a rotated layout alternative keeps its rotation origin anchored", async () => {
+  const definition = await parseViaDefinitionFile(JSON.stringify({
+    ...RAW,
+    matrix: { rows: 2, cols: 2 },
+    layouts: {
+      labels: ["Rotated"],
+      keymap: [
+        ["0,0"],
+        ["1,0\n\n\n0,0"],
+        [{ x: 1, r: 30, rx: 1, ry: 1 }, "1,1\n\n\n0,1"],
+      ],
+    },
+  }));
+  const first = definition.optionKeys[0]?.[0]?.[0];
+  const second = definition.optionKeys[0]?.[1]?.[0];
+  assert.deepEqual([second?.x, second?.y], [first?.x, first?.y]);
+  assert.deepEqual([second?.rx, second?.ry], [1, 1]);
+});
+
 test("a normalized VIA definition is left in its own shape", () => {
   const served = {
     name: "Served Board",

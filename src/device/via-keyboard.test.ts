@@ -87,6 +87,19 @@ describe("via-definition", () => {
     await assert.rejects(parseViaDefinitionFile("<html>"), /not json/);
   });
 
+  test("a custom definition that cannot be stored is reported", () => {
+    installStorage();
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      value: {
+        getItem: () => null,
+        setItem: () => { throw new Error("quota"); },
+        removeItem: () => undefined,
+      },
+    });
+    assert.throws(() => saveCustomViaDefinition(0x7470, 2, DEFINITION), /quota/);
+  });
+
   test("a definition loads, is cached, and survives going offline", async () => {
     const storage = installStorage();
     const definition = await loadViaDefinition(0x7470, 2, answer(DEFINITION));
