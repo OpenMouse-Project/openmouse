@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test, { describe } from "node:test";
-import { createViaLayoutFile, viaBackupFromLayoutFile, viaLayoutFileName, hexToViaColor, viaColorToHex, loadViaDefinition, viaDefinitionUrl, createViaBackup, parseViaBackup, viaBackupFileName, viaBackupProblem, type ViaWorkspace, ViaKeyboardClient } from "./via-keyboard.ts";
+import { createViaLayoutFile, viaBackupFromLayoutFile, viaLayoutFileName, hexToViaColor, viaColorToHex, loadViaDefinition, viaDefinitionUrl, createViaBackup, parseViaBackup, viaBackupFileName, viaBackupProblem, parseViaDefinitionFile, loadCustomViaDefinition, saveCustomViaDefinition, clearCustomViaDefinition, type ViaWorkspace, ViaKeyboardClient } from "./via-keyboard.ts";
 import { parseViaDefinition } from "@openmouse/keyboard-protocol/via";
 import { type ViaHidClient } from "@openmouse/keyboard-protocol/drivers/via/hid";
 import { createKeyboardClient, createSupportedClient, listLogicalDevices } from "./device-clients.ts";
@@ -43,7 +43,11 @@ describe("via-definition", () => {
     const data = new Map<string, string>();
     Object.defineProperty(globalThis, "localStorage", {
       configurable: true,
-      value: { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => void data.set(key, value) },
+      value: {
+        getItem: (key: string) => data.get(key) ?? null,
+        setItem: (key: string, value: string) => void data.set(key, value),
+        removeItem: (key: string) => void data.delete(key),
+      },
     });
     return data;
   }
@@ -70,6 +74,17 @@ describe("via-definition", () => {
 
   test("definitions are fetched by vendor and product id", () => {
     assert.equal(viaDefinitionUrl(0x7470, 2), "https://usevia.app/definitions/v3/1953497090.json");
+  });
+
+  test("a custom definition file parses and is stored per board", () => {
+    installStorage();
+    assert.equal(loadCustomViaDefinition(0x7470, 2), null);
+    saveCustomViaDefinition(0x7470, 2, DEFINITION);
+    assert.equal(loadCustomViaDefinition(0x7470, 2)?.name, "Test Board");
+    assert.equal(loadCustomViaDefinition(0x7470, 3), null);
+    clearCustomViaDefinition(0x7470, 2);
+    assert.equal(loadCustomViaDefinition(0x7470, 2), null);
+    assert.throws(() => parseViaDefinitionFile("<html>"), /not json/);
   });
 
   test("a definition loads, is cached, and survives going offline", async () => {
@@ -103,7 +118,7 @@ describe("via-backup", () => {
     layouts: { labels: ["Split"], width: 2, height: 1, keys: [{ row: 0, col: 0, x: 0, y: 0, ...KEY }, { row: 0, col: 1, x: 1, y: 0, ...KEY }] },
   });
   const WORKSPACE: ViaWorkspace = {
-    protocolVersion: 11, layerCount: 2, definition: DEFINITION, definitionError: null, layoutChoices: [1],
+    protocolVersion: 11, layerCount: 2, definition: DEFINITION, definitionSource: "via", definitionError: null, layoutChoices: [1],
     keymap: [[4, 5], [6, 7]], menus: [], values: {}, macros: { count: 2, bufferSize: 16, macros: [[0x61], []] },
     encoders: [[[0x4e, 0x4b]], [[0x5222, 0x0306]]],
   };
@@ -152,7 +167,7 @@ describe("via-layout-file", () => {
     layouts: { labels: ["Split"], width: 2, height: 1, keys: [{ row: 0, col: 0, x: 0, y: 0, ...KEY }, { row: 0, col: 1, x: 1, y: 0, ...KEY }] },
   });
   const WORKSPACE: ViaWorkspace = {
-    protocolVersion: 11, layerCount: 2, definition: DEFINITION, definitionError: null, layoutChoices: [0],
+    protocolVersion: 11, layerCount: 2, definition: DEFINITION, definitionSource: "via", definitionError: null, layoutChoices: [0],
     keymap: [[0x04, 0x5221], [0x422c, 0x0306]], menus: [], values: {}, macros: { count: 1, bufferSize: 16, macros: [[0x61, 0x62]] },
     encoders: [[[0x4e, 0x4b]], [[0x5222, 0x0306]]],
   };
@@ -188,6 +203,19 @@ describe("via-keyboard", () => {
     return { vendorId: 0x7470, productId: 0x0002, productName: "Test VIA Board", opened: false,
       collections: [{ usagePage, usage, inputReports: [], outputReports: [], featureReports: [], children: [] }],
     } as unknown as HIDDevice;
+  }
+
+  function installStorage(): Map<string, string> {
+    const data = new Map<string, string>();
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      value: {
+        getItem: (key: string) => data.get(key) ?? null,
+        setItem: (key: string, value: string) => void data.set(key, value),
+        removeItem: (key: string) => void data.delete(key),
+      },
+    });
+    return data;
   }
 
   test("a VIA raw HID collection is a keyboard, not a mouse", async () => {
@@ -279,12 +307,43 @@ describe("via-keyboard", () => {
     const client = viaClient(async () => DEFINITION, hid);
     const loaded = await client.command({ kind: "refresh" });
     assert.equal(loaded.via?.definitionError, null);
+    assert.equal(loaded.via?.definitionSource, "via");
     assert.deepEqual(loaded.via?.keymap, [[4, 5], [6, 7]]);
     const updated = await client.command({ kind: "viaSetKey", layer: 1, row: 0, col: 1, keycode: 0x29 });
     assert.deepEqual(updated.via?.keymap, [[4, 5], [6, 0x29]]);
     assert.deepEqual(hid.writes, [[1, 0, 1, 0x29]]);
     await assert.rejects(client.command({ kind: "viaSetKey", layer: 0, row: 1, col: 0, keycode: 4 }), RangeError);
     await assert.rejects(client.command({ kind: "viaSetKey", layer: 2, row: 0, col: 0, keycode: 4 }), RangeError);
+  });
+
+  test("a custom definition is saved, used before VIA, and can be cleared", async () => {
+    installStorage();
+    const custom = JSON.stringify({
+      name: "Custom Board", vendorProductId: 0x74700002, firmwareVersion: 0, menus: [], keycodes: [],
+      matrix: { rows: 1, cols: 2 },
+      layouts: { width: 2, height: 1, keys: [{ row: 0, col: 0, x: 0, y: 0, ...KEY }, { row: 0, col: 1, x: 1, y: 0, ...KEY }] },
+    });
+    let fetchCount = 0;
+    const fallback = async (): Promise<typeof DEFINITION> => { fetchCount += 1; return DEFINITION; };
+    const client = viaClient(fallback, new FakeHid());
+    const applied = (await client.command({ kind: "viaUseDefinition", text: custom })).via!;
+    assert.equal(applied.definition?.name, "Custom Board");
+    assert.equal(applied.definitionSource, "custom");
+    assert.equal(fetchCount, 0);
+
+    // A new session picks the saved definition before asking VIA.
+    const next = viaClient(fallback, new FakeHid());
+    const loaded = (await next.command({ kind: "refresh" })).via!;
+    assert.equal(loaded.definition?.name, "Custom Board");
+    assert.equal(loaded.definitionSource, "custom");
+    assert.equal(fetchCount, 0);
+
+    const cleared = (await next.command({ kind: "viaUseDefinition", text: null })).via!;
+    assert.equal(cleared.definition?.name, "Test Board");
+    assert.equal(cleared.definitionSource, "via");
+    assert.equal(fetchCount, 1);
+    await assert.rejects(next.command({ kind: "viaUseDefinition", text: "not json" }), /not json/);
+    assert.equal(loadCustomViaDefinition(0x7470, 2), null);
   });
 
   test("menu values load, a write is read back and saved to the board, and a button is sent without read-back", async () => {
