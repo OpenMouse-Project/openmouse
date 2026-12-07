@@ -61,3 +61,18 @@ test("preview recovery storage is ephemeral and scoped to the synthetic session"
   assert.equal(m484PreviewJournalStorage(first).getItem("record"), "synthetic");
   assert.equal(m484PreviewJournalStorage(second).getItem("record"), null);
 });
+
+test("journal preserves explicitly disabled base keys and Fn mouse assignments", () => {
+  const storage = memory();
+  const disabled = editM484ManagedAssignment(factory, 46, { kind: "disabled" });
+  const image = editM484ManagedFn(disabled, 68, { kind: "mouse", button: 16 }, []);
+  const first = beginM484KeymapUpload(storage, identity, image);
+  finishM484KeymapUpload(storage, identity, first);
+  const next = editM484ManagedFn(image, 68, { kind: "disabled" }, []);
+  beginM484KeymapUpload(storage, identity, next);
+  const saved = readM484KeymapJournal(storage, identity)!;
+  assert.deepEqual(saved.previous, image);
+  assert.deepEqual(saved.target, disabled);
+  assert.deepEqual(saved.target.disabledBase, [46]);
+  assert.deepEqual(removeM484UnverifiedAssignments(saved.previous!), image);
+});

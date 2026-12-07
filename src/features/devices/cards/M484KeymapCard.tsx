@@ -23,14 +23,16 @@ const mediaActions: readonly [number, I18nKey][] = [
   [0x14, "prof.nextTrack"], [0x15, "prof.prevTrack"], [0x16, "map.stop"],
 ];
 const mouseActions = [
-  [1, "map.buttonLeft"], [2, "map.buttonRight"],
-] as const satisfies readonly [1 | 2, I18nKey][];
+  [1, "kb.m484.mouse1"], [2, "kb.m484.mouse2"], [4, "kb.m484.mouse3"],
+  [8, "kb.m484.mouse4"], [16, "kb.m484.mouse5"],
+] as const satisfies readonly [1 | 2 | 4 | 8 | 16, I18nKey][];
 const knobLabels = {
   press: "kb.m484.knobPress", clockwise: "kb.m484.directionClockwise", counterclockwise: "kb.m484.directionCounterclockwise",
 } as const;
 const mediaKnob = K721WRB_ROTARY_ACTIONS.filter(action => action.mode === "media");
 function actionId(action: M484OrdinaryAction): string {
   switch (action.kind) {
+    case "disabled": return "disabled";
     case "keyboard": return `key:${action.usage}`;
     case "combination": return `combo:${action.modifier}:${action.usage}`;
     case "media": return `media:${action.code}`;
@@ -82,6 +84,7 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask }: 
   const factory = m484FactoryKeymap(identity);
   if (!factory) return null;
   const actions: { action: M484OrdinaryAction; label: string }[] = [
+    { action: { kind: "disabled" }, label: t(locale, "kb.m484.disabledAssignment") },
     ...keyboardActions,
     ...mediaActions.map(([code, label]) => ({ action: { kind: "media" as const, code }, label: t(locale, label) })),
     ...mouseActions.map(([button, label]) => ({ action: { kind: "mouse" as const, button }, label: t(locale, label) })),
@@ -103,6 +106,7 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask }: 
     if (fnLayer && protectedIndices.has(position)) return { lines: [{ text: t(locale, "adv.locked"), tone: "muted" }], description: t(locale, "kb.m484.fnProtected") };
     const { mark, action } = inspectM484ManagedBinding(activeImage, factory.base, position, layer);
     if (mark === "default") return { lines: [], description: t(locale, fnLayer ? "kb.m484.fnDefault" : "kb.default") };
+    if (action?.kind === "disabled") return { lines: [{ text: t(locale, "kb.m484.disabledAssignment"), tone: "muted" }], description: t(locale, "kb.m484.disabledAssignment"), custom: true };
     if (mark === "rs") return { lines: [{ text: "RS", tone: "accent" }], description: t(locale, "kb.m484.rapidSwitch"), custom: true };
     if (mark === "macro" || mark === "mt" || mark === "dks" || mark === "tgl") {
       const text = mark === "macro" ? t(locale, "tab.macro") : mark.toUpperCase();
@@ -135,7 +139,8 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask }: 
       return true;
     } catch { setEditFailed(true); return false; }
   };
-  const current = binding.action;
+  const fnBlocked = fnLayer && (!physical || protectedIndices.has(index));
+  const current = fnBlocked ? undefined : binding.action;
   const modifier = current?.kind === "combination" ? current.modifier : 0;
   const usage = current?.kind === "keyboard" || current?.kind === "combination" ? current.usage : 0;
   const canCombine = usage >= 4 && usage <= 0xa4;
@@ -145,7 +150,6 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask }: 
     ...keyboardActions.filter(item => item.action.usage >= 0xe0 && item.action.usage <= 0xe7)
       .map(item => ({ value: String(item.action.usage), label: item.label })),
   ];
-  const fnBlocked = fnLayer && (!physical || protectedIndices.has(index));
   const removePair = () => {
     if (!draft || locked) return;
     try {
@@ -267,10 +271,10 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask }: 
           setSpecialMode(false);
           return true;
         }} /> : <>
-        <M484AssignmentPicker locale={locale} value={actionValue} disabled={!draft || locked || fnBlocked} options={options.filter(option => isM484ManagedOrdinaryAction(option.action, layer))}
+        <M484AssignmentPicker locale={locale} value={actionValue} disabled={!draft || locked || fnBlocked} options={options.filter(option => isM484ManagedOrdinaryAction(option.action, layer) && (physical || option.action.kind !== "disabled"))}
           onChange={value => {
             const option = options.find(option => option.value === value);
-            if (draft && option && isM484ManagedOrdinaryAction(option.action, layer)) {
+            if (draft && option && (physical || option.action.kind !== "disabled") && isM484ManagedOrdinaryAction(option.action, layer)) {
               const output = option.action;
               edit(modifier && output.kind === "keyboard" && output.usage >= 4 && output.usage <= 0xa4
                 ? { kind: "combination", modifier, usage: output.usage } : output);
@@ -286,7 +290,7 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask }: 
       <div className="keyboard-selection-actions">
         {draft ? <>
           <button type="button" className="om-btn is-sm" disabled={locked || fnBlocked || !!pair || binding.mark === "default"}
-            onClick={() => { edit("factory"); setSpecialMode(false); }}>{t(locale, "kb.mchRestoreKey")}</button>
+            onClick={() => { edit("factory"); setSpecialMode(false); }}>{t(locale, fnLayer ? "kb.m484.clearFnAssignment" : "kb.mchRestoreKey")}</button>
           <button type="button" className="om-btn is-sm" disabled={locked || !changed}
             onClick={() => { setDraft(clean); setSpecialMode(false); }}>{t(locale, "kb.m484.resetDraft")}</button>
           <button type="button" className="om-btn is-sm" disabled={locked}

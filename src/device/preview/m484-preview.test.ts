@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { M484PreviewClient } from "./m484-preview.ts";
-import { addM484ManagedRapidSwitch, createM484ManagedKeymap, editM484ManagedFn, m484FactoryKeymap, type M484ManagedAssignment } from "@openmouse/keyboard-protocol/redragon";
+import { addM484ManagedRapidSwitch, createM484ManagedKeymap, editM484ManagedAssignment, editM484ManagedFn, m484FactoryKeymap, type M484ManagedAssignment } from "@openmouse/keyboard-protocol/redragon";
 
 test("M484 preview provides synthetic writable settings and keeps changes in its own session", async () => {
   const a = new M484PreviewClient(), b = new M484PreviewClient();
@@ -36,4 +36,18 @@ test("M484 preview accepts verified Fn assignments and rejects unsupported Rapid
   await client.command({ kind: "m484ManagedKeymap", image, authorization: "replace-both-maps-and-banks" });
   await assert.rejects(client.command({ kind: "m484ManagedKeymap", image: addM484ManagedRapidSwitch(image, 68, 70),
     authorization: "replace-both-maps-and-banks" }), /Rapid Switch/);
+});
+
+test("M484 preview accepts disabled keys and mouse outputs on both editable layers", async () => {
+  const client = new M484PreviewClient();
+  const status = (await client.command({ kind: "refresh" })).vendorStatus!.m484!;
+  const identity = status.identity;
+  let image = createM484ManagedKeymap(identity, m484FactoryKeymap(identity)!.base);
+  image = editM484ManagedAssignment(image, 46, { kind: "disabled" });
+  image = editM484ManagedAssignment(image, 68, { kind: "mouse", button: 16 });
+  image = editM484ManagedFn(image, 69, { kind: "mouse", button: 8 }, status.configuration.fnMask);
+  image = editM484ManagedFn(image, 70, { kind: "wheel", direction: -1 }, status.configuration.fnMask);
+  await client.command({ kind: "m484ManagedKeymap", image, authorization: "replace-both-maps-and-banks" });
+  image = editM484ManagedFn(image, 69, { kind: "disabled" }, status.configuration.fnMask);
+  await client.command({ kind: "m484ManagedKeymap", image, authorization: "replace-both-maps-and-banks" });
 });

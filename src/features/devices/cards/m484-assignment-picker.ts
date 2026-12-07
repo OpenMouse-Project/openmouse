@@ -21,6 +21,7 @@ export interface M484AssignmentOption {
 
 export function m484AssignmentCategory(action: M484OrdinaryAction): M484AssignmentCategory | null {
   if (!isM484ManagedOrdinaryAction(action)) return null;
+  if (action.kind === "disabled") return "other";
   if (action.kind === "media") return "media";
   if (action.kind === "wheel" || action.kind === "mouse") return "mouse";
   if (action.kind !== "keyboard") return null;
@@ -34,7 +35,7 @@ export function m484AssignmentCategory(action: M484OrdinaryAction): M484Assignme
   return "other";
 }
 
-/** Only validated outputs, with duplicate labels for one binding collapsed. */
+/** Only supported outputs, with duplicate labels for one binding collapsed. */
 export function m484AssignmentCatalog(options: readonly M484AssignmentOption[]) {
   const seen = new Set<string>();
   const entries = options.filter(option => {
