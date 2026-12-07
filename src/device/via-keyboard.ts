@@ -36,10 +36,13 @@ export async function parseViaDefinitionFile(text: string): Promise<ViaDefinitio
   return parseViaDefinition(normalizeRawViaDefinition(raw));
 }
 
+function storedCustomText(vendorId: number, productId: number): string | null {
+  try { return localStorage.getItem(customKey(vendorId, productId)); } catch { return null; }
+}
+
 /** The custom definition stored for a board, or null when none is stored. */
 export async function loadCustomViaDefinition(vendorId: number, productId: number): Promise<ViaDefinition | null> {
-  let text: string | null = null;
-  try { text = localStorage.getItem(customKey(vendorId, productId)); } catch { return null; }
+  const text = storedCustomText(vendorId, productId);
   if (text === null) return null;
   try { return await parseViaDefinitionFile(text); } catch { return null; }
 }
@@ -430,10 +433,25 @@ export class ViaKeyboardClient implements KeyboardClient {
   /** Replaces or clears the saved definition, then reads the board again with the new matrix and menus. */
   private async useDefinition(text: string | null): Promise<Partial<KeyboardWorkspace>> {
     if (text === null) {
+      const previousText = storedCustomText(this.device.vendorId, this.device.productId);
+      const previousDefinition = this.cachedDefinition;
+      const previousCustom = this.customDefinition;
+      const previousWorkspace = this.workspace;
       clearCustomViaDefinition(this.device.vendorId, this.device.productId);
       this.cachedDefinition = null;
       this.customDefinition = false;
-      return this.load();
+      try {
+        return await this.load();
+      } catch (error) {
+        // A failed read must not leave a cleared store with the old definition still reported.
+        if (previousText !== null) {
+          try { saveCustomViaDefinition(this.device.vendorId, this.device.productId, previousText); } catch { /* keep the load error */ }
+        }
+        this.cachedDefinition = previousDefinition;
+        this.customDefinition = previousCustom;
+        this.workspace = previousWorkspace;
+        throw error;
+      }
     }
 
     const previousDefinition = this.cachedDefinition;

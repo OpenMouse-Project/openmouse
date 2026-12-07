@@ -1,4 +1,4 @@
-import { useEffect, useState, type ChangeEvent, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type ReactNode } from "react";
 import { viaActiveKeys, type ViaDefinition } from "@openmouse/keyboard-protocol/via";
 import * as control from "../../../device/controller";
 import type { ControlSnapshot } from "../../../device/types";
@@ -18,10 +18,16 @@ export function ViaDefinitionCard({ snapshot }: { snapshot: ControlSnapshot }): 
   const keyboard = snapshot.keyboard;
   const via = keyboard?.workspace.via ?? null;
   const [pending, setPending] = useState<Pending>(null);
+  const generation = useRef(0);
+  const fileInput = useRef<HTMLInputElement>(null);
   const vendorId = keyboard?.vendorId;
   const productId = keyboard?.productId;
   // A pending confirmation belongs to one board; do not carry it to another keyboard.
-  useEffect(() => { setPending(null); }, [vendorId, productId]);
+  useEffect(() => {
+    generation.current += 1;
+    setPending(null);
+    return () => { generation.current += 1; };
+  }, [vendorId, productId]);
   if (!keyboard) return null;
 
   const locale = snapshot.preferences.locale;
@@ -34,21 +40,31 @@ export function ViaDefinitionCard({ snapshot }: { snapshot: ControlSnapshot }): 
     const file = input.files?.[0];
     input.value = "";
     if (!file) return;
+    const selection = ++generation.current;
     if (file.size > MAX_DEFINITION_BYTES) return setPending({ error: "size" });
     try {
       const text = await file.text();
-      setPending({ definition: await parseViaDefinitionFile(text), text });
+      const definition = await parseViaDefinitionFile(text);
+      if (generation.current !== selection) return;
+      setPending({ definition, text });
     } catch {
-      setPending({ error: "invalid" });
+      if (generation.current === selection) setPending({ error: "invalid" });
     }
   };
 
   const apply = (text: string): void => {
+    generation.current += 1;
     setPending(null);
     void control.applyKeyboardCommand({ kind: "viaUseDefinition", text });
   };
 
+  const cancel = (): void => {
+    generation.current += 1;
+    setPending(null);
+  };
+
   const reset = (): void => {
+    generation.current += 1;
     setPending(null);
     void control.applyKeyboardCommand({ kind: "viaUseDefinition", text: null });
   };
@@ -61,9 +77,8 @@ export function ViaDefinitionCard({ snapshot }: { snapshot: ControlSnapshot }): 
       <div className="setting-heading"><div><h2>{t(locale, "kb.viaDefinitionCustomTitle")}</h2>
         <small className="setting-note">{t(locale, "kb.viaDefinitionCustomNote")}</small></div></div>
       <div className="keyboard-selection-actions">
-        <label className="om-btn is-sm" aria-disabled={busy}>{t(locale, "kb.viaDefinitionLoad")}
-          <input type="file" accept=".json,application/json" hidden disabled={busy} onChange={(event) => void choose(event)} />
-        </label>
+        <button type="button" className="om-btn is-sm" disabled={busy} onClick={() => fileInput.current?.click()}>{t(locale, "kb.viaDefinitionLoad")}</button>
+        <input ref={fileInput} type="file" accept=".json,application/json" hidden disabled={busy} onChange={(event) => void choose(event)} />
         {custom ? <button type="button" className="om-btn is-sm" disabled={busy} onClick={reset}>{t(locale, "kb.viaDefinitionReset")}</button> : null}
       </div>
       {definition ? <dl className="keyboard-identity">
@@ -87,7 +102,7 @@ export function ViaDefinitionCard({ snapshot }: { snapshot: ControlSnapshot }): 
           })}</p>
           : <p>{t(locale, "kb.viaDefinitionConfirm")}</p>}
         <button type="button" className="om-btn is-primary is-sm" disabled={busy} onClick={() => apply(pending.text)}>{t(locale, "kb.viaDefinitionApply")}</button>
-        <button type="button" className="om-btn is-ghost is-sm" disabled={busy} onClick={() => setPending(null)}>{t(locale, "common.cancel")}</button>
+        <button type="button" className="om-btn is-ghost is-sm" disabled={busy} onClick={cancel}>{t(locale, "common.cancel")}</button>
       </div> : null}
     </article>
   );

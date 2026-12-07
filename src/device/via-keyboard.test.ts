@@ -291,9 +291,11 @@ describe("via-keyboard", () => {
     }
     async saveCustomChannel(channel: number, _legacy = false): Promise<void> { this.saved.push(channel); }
     writes: number[][] = [];
+    failStatus = false;
     async open(): Promise<void> {}
     async close(): Promise<void> {}
     async readStatus() {
+      if (this.failStatus) throw new Error("read failed");
       return { brand: "VIA", name: "Test VIA Board", firmwareVersion: null, via: { protocolVersion: 9, layerCount: 2, layoutOptions: null, macroCount: this.macroSlots.length } };
     }
     layoutBits = 0;
@@ -376,6 +378,21 @@ describe("via-keyboard", () => {
     const kept = (await client.command({ kind: "refresh" })).via!;
     assert.equal(kept.definition?.name, "Test Board");
     assert.equal(kept.definitionSource, "via");
+  });
+
+  test("a failed reset keeps the custom definition saved and active", async () => {
+    installStorage();
+    const hid = new FakeHid();
+    const client = viaClient(async () => DEFINITION, hid);
+    await client.command({ kind: "viaUseDefinition", text: CUSTOM_DEFINITION });
+    hid.failStatus = true;
+    await assert.rejects(client.command({ kind: "viaUseDefinition", text: null }), /read failed/);
+    hid.failStatus = false;
+    const kept = (await client.command({ kind: "refresh" })).via!;
+    assert.equal(kept.definition?.name, "Custom Board");
+    assert.equal(kept.definitionSource, "custom");
+    assert.equal((await loadCustomViaDefinition(0x7470, 2))?.name, "Custom Board");
+    clearCustomViaDefinition(0x7470, 2);
   });
 
   test("menu values load, a write is read back and saved to the board, and a button is sent without read-back", async () => {
