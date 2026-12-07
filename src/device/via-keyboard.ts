@@ -433,13 +433,25 @@ export class ViaKeyboardClient implements KeyboardClient {
       clearCustomViaDefinition(this.device.vendorId, this.device.productId);
       this.cachedDefinition = null;
       this.customDefinition = false;
-    } else {
-      const definition = await parseViaDefinitionFile(text);
-      saveCustomViaDefinition(this.device.vendorId, this.device.productId, text);
-      this.cachedDefinition = definition;
-      this.customDefinition = true;
+      return this.load();
     }
-    return this.load();
+
+    const previousDefinition = this.cachedDefinition;
+    const previousCustom = this.customDefinition;
+    const previousWorkspace = this.workspace;
+    try {
+      this.cachedDefinition = await parseViaDefinitionFile(text);
+      this.customDefinition = true;
+      const update = await this.load();
+      // Persist only after the board accepted the new matrix, so a failed read cannot leave a stored override.
+      saveCustomViaDefinition(this.device.vendorId, this.device.productId, text);
+      return update;
+    } catch (error) {
+      this.cachedDefinition = previousDefinition;
+      this.customDefinition = previousCustom;
+      this.workspace = previousWorkspace;
+      throw error;
+    }
   }
 
   /** Encoders are numbered by the definition (ei); a board without them, or one that refuses to answer, simply has none. */

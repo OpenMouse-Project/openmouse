@@ -247,6 +247,12 @@ describe("via-keyboard", () => {
     layouts: { width: 2, height: 1, keys: [{ row: 0, col: 0, x: 0, y: 0, ...KEY }, { row: 0, col: 1, x: 1, y: 0, ...KEY }] },
   });
 
+  const CUSTOM_DEFINITION = JSON.stringify({
+    name: "Custom Board", vendorProductId: 0x74700002, firmwareVersion: 0, menus: [], keycodes: [],
+    matrix: { rows: 1, cols: 2 },
+    layouts: { width: 2, height: 1, keys: [{ row: 0, col: 0, x: 0, y: 0, ...KEY }, { row: 0, col: 1, x: 1, y: 0, ...KEY }] },
+  });
+
   const MENU_DEFINITION = parseViaDefinition({
     name: "Test Board", vendorProductId: 0x74700002, firmwareVersion: 0, keycodes: [],
     matrix: { rows: 1, cols: 2 },
@@ -331,15 +337,10 @@ describe("via-keyboard", () => {
 
   test("a custom definition is saved, used before VIA, and can be cleared", async () => {
     installStorage();
-    const custom = JSON.stringify({
-      name: "Custom Board", vendorProductId: 0x74700002, firmwareVersion: 0, menus: [], keycodes: [],
-      matrix: { rows: 1, cols: 2 },
-      layouts: { width: 2, height: 1, keys: [{ row: 0, col: 0, x: 0, y: 0, ...KEY }, { row: 0, col: 1, x: 1, y: 0, ...KEY }] },
-    });
     let fetchCount = 0;
     const fallback = async (): Promise<typeof DEFINITION> => { fetchCount += 1; return DEFINITION; };
     const client = viaClient(fallback, new FakeHid());
-    const applied = (await client.command({ kind: "viaUseDefinition", text: custom })).via!;
+    const applied = (await client.command({ kind: "viaUseDefinition", text: CUSTOM_DEFINITION })).via!;
     assert.equal(applied.definition?.name, "Custom Board");
     assert.equal(applied.definitionSource, "custom");
     assert.equal(fetchCount, 0);
@@ -357,6 +358,24 @@ describe("via-keyboard", () => {
     assert.equal(fetchCount, 1);
     await assert.rejects(next.command({ kind: "viaUseDefinition", text: "not json" }), /not json/);
     assert.equal(await loadCustomViaDefinition(0x7470, 2), null);
+  });
+
+  test("a custom definition that cannot be stored leaves the current layout in place", async () => {
+    installStorage();
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      value: {
+        getItem: () => null,
+        setItem: () => { throw new Error("quota"); },
+        removeItem: () => undefined,
+      },
+    });
+    const client = viaClient(async () => DEFINITION, new FakeHid());
+    await client.command({ kind: "refresh" });
+    await assert.rejects(client.command({ kind: "viaUseDefinition", text: CUSTOM_DEFINITION }), /quota/);
+    const kept = (await client.command({ kind: "refresh" })).via!;
+    assert.equal(kept.definition?.name, "Test Board");
+    assert.equal(kept.definitionSource, "via");
   });
 
   test("menu values load, a write is read back and saved to the board, and a button is sent without read-back", async () => {

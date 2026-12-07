@@ -1,5 +1,5 @@
-import { useState, type ChangeEvent, type CSSProperties, type ReactNode } from "react";
-import type { ViaDefinition } from "@openmouse/keyboard-protocol/via";
+import { useEffect, useState, type ChangeEvent, type CSSProperties, type ReactNode } from "react";
+import { viaActiveKeys, type ViaDefinition } from "@openmouse/keyboard-protocol/via";
 import * as control from "../../../device/controller";
 import type { ControlSnapshot } from "../../../device/types";
 import { parseViaDefinitionFile } from "../../../device/via-keyboard";
@@ -18,6 +18,10 @@ export function ViaDefinitionCard({ snapshot }: { snapshot: ControlSnapshot }): 
   const keyboard = snapshot.keyboard;
   const via = keyboard?.workspace.via ?? null;
   const [pending, setPending] = useState<Pending>(null);
+  const vendorId = keyboard?.vendorId;
+  const productId = keyboard?.productId;
+  // A pending confirmation belongs to one board; do not carry it to another keyboard.
+  useEffect(() => { setPending(null); }, [vendorId, productId]);
   if (!keyboard) return null;
 
   const locale = snapshot.preferences.locale;
@@ -74,7 +78,7 @@ export function ViaDefinitionCard({ snapshot }: { snapshot: ControlSnapshot }): 
           name: displayText(locale, pending.definition.name),
           rows: pending.definition.matrix.rows,
           cols: pending.definition.matrix.cols,
-          keys: pending.definition.keys.filter((key) => key.row >= 0).length,
+          keys: viaActiveKeys(pending.definition, []).filter((key) => key.row >= 0).length,
         })}</p>
         {mismatch
           ? <p role="alert" style={ERROR_STYLE}>{tp(locale, "kb.viaDefinitionMismatch", {
