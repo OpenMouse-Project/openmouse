@@ -243,7 +243,9 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask }: 
         <button type="button" className="om-btn is-primary" disabled={locked || !draft || unsupportedRs || specialMode || storageFailed || journal?.status === "pending"}
           onClick={() => void submit()}>{t(locale, "common.apply")}</button>
       </div>
-      <p className="setting-note">{t(locale, draft ? (journal?.status === "submitted" && JSON.stringify(draft) === JSON.stringify(journal.target) ? "kb.m484.keymapSubmitted" : "kb.m484.keymapDraftNote") : displayed ? "kb.m484.keymapSaved" : "kb.m484.keymapFactoryNote")}</p>
+      <p className="setting-note">{t(locale, draft && journal?.status === "submitted" && JSON.stringify(draft) === JSON.stringify(journal.target)
+        ? canReuseM484ApplyAuthorization(applyAuthorization.current, session, journal) ? "kb.m484.keymapSubmitted" : "kb.m484.keymapSaved"
+        : draft ? "kb.m484.keymapDraftNote" : displayed ? "kb.m484.keymapSaved" : "kb.m484.keymapFactoryNote")}</p>
       {specialMode ? <p className="setting-note">{t(locale, "kb.m484.stageBeforeApply")}</p> : null}
       <div className="keyboard-selection-actions">
         {(["base", "fn"] as const).map(next => <button key={next} type="button" className="om-btn is-sm" aria-pressed={layer === next} disabled={locked}
