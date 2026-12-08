@@ -110,16 +110,11 @@ export const BUDGET_BYTES: Record<string, number> = {
   // measured 4,805,489 bytes of JS together; main 1,726,831 bytes.
   // 2026-12-06: the ROG Harpe Ace Mini brings the .js total to 5,159,614, still
   // inside 5.2 MB; the device delta over upstream main (5,005,580) is 154,034.
-  // 2026-12-07: Redragon K721WRB support (lazy keyboard panel, protocol
-  // session, managed keymap, diagnostics, preview and strings) adds 119,060
-  // bytes of JS (5,173,992 -> 5,293,052) and 1,750 bytes of CSS (211,753 ->
-  // 213,503). Measured locally against upstream 0524851, with application
-  // d5d5a85 and locally packed keyboard-protocol 11d71a4. CSS stays within
-  // its existing cap; 5.3 MB originally left 6,948 bytes of JS margin.
-  // 2026-12-08: session drafts, operation exclusion, balanced macro capture
-  // and fault diagnostics bring CI to 5,301,857 bytes (913 passing tests).
-  // Allow 3 kB more for these review fixes; keep the main and CSS caps.
-  ".js": 5_303_000,
+  // 2026-12-08: @openmouse/protocol 0.71.0 -> 0.72.0 (Bloody W70 Max, HECATE
+  // G3M Pro, ROCCAT Kone XP, Instant A825 writes, INPHIC IN9, Dareu A950 Wing,
+  // Lamzu Atlantis OG, Scimitar Elite Wireless SE, Redragon M913) measured
+  // 5,248,645 bytes of JS. 5.35 MB leaves room for keyboard-protocol 1.14.0.
+  ".js": 5_350_000,
 };
 
 // main-*.js measured 1,511,619 bytes right after the split (posthog ~377 kB
@@ -143,11 +138,9 @@ export const BUDGET_BYTES: Record<string, number> = {
 // main chunk: 1,854,987 bytes, of which 65,931 is the device (upstream main
 // 85c89c4 measures 1,789,056 on the same tree and protocol). 1.87 MB keeps a
 // margin for the next upstream merge instead of riding 13 bytes from the edge.
-// 2026-12-07: Redragon K721WRB discovery, adapter and English fallback
-// strings contribute to a measured main increase of 19,733 bytes
-// (1,867,254 -> 1,886,987) in the same comparison above. The session and
-// panel remain lazy-loaded; 1.9 MB leaves 13,013 bytes of margin.
-export const MAIN_CHUNK_BUDGET_BYTES = 1_900_000;
+// 2026-12-08: protocol 0.72.0 drivers referenced from main measured 1,890,333
+// bytes; 1.93 MB keeps a margin for the next bump.
+export const MAIN_CHUNK_BUDGET_BYTES = 1_930_000;
 
 export const ASSETS = join("dist", "assets");
 
