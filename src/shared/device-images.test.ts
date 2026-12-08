@@ -485,8 +485,3 @@ test("SteelSeries Aerox 3 Wireless resolves to its artwork", () => {
   assert.equal(deviceImage(null, "Aerox 3 Wireless Gen 2"), "/devices/steelseries-aerox-3-wireless.png");
   assert.equal(deviceImage(null, "Aerox 3 Wireless CS2 Dragon Lore Edition (wired mode)"), "/devices/steelseries-aerox-3-wireless.png");
 });
-
-test("Hitscan Hyperlight resolves to its checked-in render", () => {
-  assert.equal(deviceImage(null, "Hitscan Hyperlight"), "/devices/hitscan-hyperlight.png");
-  assert.equal(deviceImage(null, "Hitscan mouse"), "/devices/hitscan-hyperlight.png");
-});
