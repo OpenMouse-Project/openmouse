@@ -151,6 +151,7 @@ function computeCardAvailability(snapshot: ControlSnapshot): CardAvailability {
     || (status.angleSnapping != null && ui?.hideAngleSnapping !== true)
     || (status.rippleControl != null && ui?.hideRippleControl !== true)
     || (status.performanceMode != null && !traits.eggFamily && !traits.finalmouse)
+    || status.trackingTrajectory != null
     || status.hyperMode != null
     || status.turboMode != null
     || status.buttonCombination != null

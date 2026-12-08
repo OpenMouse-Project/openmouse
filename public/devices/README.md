@@ -405,3 +405,8 @@ the official product render on a transparent 700×700 canvas. Served from
 `public/devices/steelseries-aerox-3-wireless.png` via `LOCAL_OVERRIDES` until a
 maintainer uploads it to the bucket.
 
+`hitscan-hyperlight.png` is the Hitscan Hyperlight, taken from Hitscan's official
+website; image credit to Hitscan. Served from
+`public/devices/hitscan-hyperlight.png` via `LOCAL_OVERRIDES` until a maintainer
+uploads it to the bucket. Vendor product art: confirm redistribution terms
+before including it in a public release package.

@@ -458,9 +458,16 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
     && (status.pollingRateHz ?? 0) >= 8000;
   const angleLabel = t(locale, status.brand === "LunaFury" ? "luna.sensorAngle" : "adv.angleTune");
 
-  const performanceLabel = lunafurySettingLabel(status, locale, "performanceMode") ?? (status.brand === "CRDRAKO"
+  const performanceLabel = lunafurySettingLabel(status, locale, "performanceMode") ?? (status.brand === "VAXEE"
     ? t(locale, "adv.competitive")
-    : status.brand === "Teevolution" ? t(locale, "adv.highestPerf") : t(locale, "adv.perfMode"));
+    : status.brand === "CRDRAKO" ? t(locale, "adv.competitive") : status.brand === "Teevolution" ? t(locale, "adv.highestPerf") : t(locale, "adv.perfMode"));
+  const vaxeeWired = status.brand === "VAXEE" && status.connectionType === "Wired";
+  const confirmedVaxeePerformance = snapshot.deviceStatus?.brand === "VAXEE"
+    ? snapshot.deviceStatus.performanceMode
+    : null;
+  const performanceModeDisabled = locked
+    || (vaxeeWired && confirmedVaxeePerformance === true)
+    || (vaxeeWired && snapshot.gameProfileDraft && confirmedVaxeePerformance === false);
 
   const hyperModeControl = (
     <SwitchRow
@@ -556,10 +563,25 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
         labelId="performance-mode-label"
         label={displayText(locale, performanceLabel)}
         value={status.performanceMode}
+        disabled={performanceModeDisabled}
         hidden={status.performanceMode == null || traits.eggFamily || traits.finalmouse || !lunafuryTrackingVisible(status)}
-        disabled={locked}
         onChange={(next) => control.applyPulsarToggle("performanceMode", next)}
       />
+      {status.brand === "VAXEE" && status.trackingTrajectory != null ? (
+        <div id="vaxee-trajectory-row" className="field-label spaced">
+          <span>{t(locale, "luna.trackingMode")}</span>
+          <OptionMenu
+            id="vaxee-trajectory"
+            ariaLabel={t(locale, "luna.trackingMode")}
+            options={[
+              { value: "Smooth", label: t(locale, "kb.mchRtSmooth") },
+              { value: "Stable", label: t(locale, "kb.mchRtStable") },
+            ]}
+            value={status.trackingTrajectory}
+            onChange={(next) => control.applyTrackingTrajectory(next as "Smooth" | "Stable")}
+          />
+        </div>
+      ) : null}
       {status.brand !== "LunaFury" ? hyperModeControl : null}
       <SwitchRow
         id="turbo-mode-toggle"

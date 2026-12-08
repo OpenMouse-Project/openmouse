@@ -474,11 +474,21 @@ test("AULA SC590 Pro resolves its hosted artwork by name", () => {
   assert.equal(deviceImage(null, "AULA-SC590Pro"), "https://img.openmouse.app/aula-sc590-pro.png");
 });
 
+test("ROCCAT Kone XP resolves its hosted artwork by name, the Kone XP Air does not", () => {
+  assert.equal(deviceImage(null, "ROCCAT Kone XP"), "https://img.openmouse.app/roccat-kone-xp.png");
+  assert.notEqual(deviceImage(null, "ROCCAT Kone XP Air"), "https://img.openmouse.app/roccat-kone-xp.png");
+});
+
 test("SteelSeries Aerox 3 Wireless resolves to its artwork", () => {
   assert.equal(deviceImage(null, "SteelSeries Aerox 3 Wireless"), "/devices/steelseries-aerox-3-wireless.png");
   assert.equal(deviceImage(null, "Aerox 3 Wireless (wired mode)"), "/devices/steelseries-aerox-3-wireless.png");
   assert.equal(deviceImage(null, "Aerox 3 Wireless Gen 2"), "/devices/steelseries-aerox-3-wireless.png");
   assert.equal(deviceImage(null, "Aerox 3 Wireless CS2 Dragon Lore Edition (wired mode)"), "/devices/steelseries-aerox-3-wireless.png");
+});
+
+test("Hitscan Hyperlight resolves to its checked-in render", () => {
+  assert.equal(deviceImage(null, "Hitscan Hyperlight"), "/devices/hitscan-hyperlight.png");
+  assert.equal(deviceImage(null, "Hitscan mouse"), "/devices/hitscan-hyperlight.png");
 });
 
 test("K721WRB artwork is keyed to the confirmed retail name instead of the shared USB ID", () => {
