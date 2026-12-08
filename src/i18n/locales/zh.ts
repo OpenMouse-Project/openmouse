@@ -740,6 +740,8 @@ export const zh: Record<I18nKey, string> = {
   "adv.eggAngleTuningNote": "传感器角度的原始偏移为 −127 到 +127；0 表示传感器不旋转。",
   "adv.eggForceMaxFps": "强制传感器最大 FPS",
   "adv.eggLedLiftOff": "抬起鼠标时关闭 LED",
+  "adv.eggCpiDownshift": "CPI 降档调节",
+  "adv.eggSmoothingTuning": "平滑度调节",
   "adv.eggHanded": "左手模式",
   "adv.eggHandedTitle": "按键布局",
   "adv.eggHandedNote": "交换左右键，方便左手使用。",

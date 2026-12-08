@@ -740,6 +740,8 @@ export const pt: Record<I18nKey, string> = {
   "adv.eggAngleTuningNote": "Deslocamento bruto do ângulo do sensor de −127 a +127; 0 deixa o sensor sem rotação.",
   "adv.eggForceMaxFps": "Forçar os FPS máximos do sensor",
   "adv.eggLedLiftOff": "Desativar o LED ao levantar o mouse",
+  "adv.eggCpiDownshift": "Ajuste de redução de CPI",
+  "adv.eggSmoothingTuning": "Ajuste de suavização",
   "adv.eggHanded": "Modo canhoto",
   "adv.eggHandedTitle": "Layout dos botões",
   "adv.eggHandedNote": "Troca os botões esquerdo e direito para uso com a mão esquerda.",

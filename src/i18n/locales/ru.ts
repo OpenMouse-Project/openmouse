@@ -739,6 +739,8 @@ export const ru: Record<I18nKey, string> = {
   "adv.eggAngleTuningNote": "Исходное смещение угла сенсора от −127 до +127; 0 оставляет сенсор неповёрнутым.",
   "adv.eggForceMaxFps": "Форсировать максимальные FPS сенсора",
   "adv.eggLedLiftOff": "Отключать светодиод при отрыве",
+  "adv.eggCpiDownshift": "Настройка понижения CPI",
+  "adv.eggSmoothingTuning": "Настройка сглаживания",
   "adv.eggHanded": "Режим для левшей",
   "adv.eggHandedTitle": "Раскладка кнопок",
   "adv.eggHandedNote": "Меняет местами левую и правую кнопки для использования левой рукой.",

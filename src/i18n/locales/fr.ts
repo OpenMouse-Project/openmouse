@@ -740,6 +740,8 @@ export const fr: Record<I18nKey, string> = {
   "adv.eggAngleTuningNote": "Décalage brut de l'angle du capteur de −127 à +127 ; 0 laisse le capteur non pivoté.",
   "adv.eggForceMaxFps": "Forcer les FPS maximaux du capteur",
   "adv.eggLedLiftOff": "Désactiver la LED au soulèvement de la souris",
+  "adv.eggCpiDownshift": "Réglage de réduction CPI",
+  "adv.eggSmoothingTuning": "Réglage du lissage",
   "adv.eggHanded": "Mode gaucher",
   "adv.eggHandedTitle": "Disposition des boutons",
   "adv.eggHandedNote": "Permute les boutons gauche et droit pour une utilisation de la main gauche.",

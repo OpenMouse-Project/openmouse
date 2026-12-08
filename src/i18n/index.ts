@@ -805,6 +805,8 @@ const en = {
   "adv.eggAngleTuningNote": "Raw sensor-angle offset from −127 to +127; 0 leaves the sensor unrotated.",
   "adv.eggForceMaxFps": "Force max sensor FPS",
   "adv.eggLedLiftOff": "Disable LED on lift-off",
+  "adv.eggCpiDownshift": "CPI downshift tuning",
+  "adv.eggSmoothingTuning": "Smoothing tuning",
   "adv.eggHanded": "Left-handed mode",
   "adv.eggHandedTitle": "Button layout",
   "adv.eggHandedNote": "Swaps the left and right buttons for left-hand use.",

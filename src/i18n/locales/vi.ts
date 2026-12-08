@@ -682,6 +682,8 @@ export const vi: Record<I18nKey, string> = {
   "adv.eggAngleTuningNote": "Độ lệch góc cảm biến thô từ −127 đến +127; 0 để cảm biến không xoay.",
   "adv.eggForceMaxFps": "Buộc FPS tối đa của cảm biến",
   "adv.eggLedLiftOff": "Tắt LED khi nhấc chuột",
+  "adv.eggCpiDownshift": "Tinh chỉnh giảm CPI",
+  "adv.eggSmoothingTuning": "Tinh chỉnh làm mượt",
   "adv.eggHanded": "Chế độ thuận tay trái",
   "adv.eggHandedTitle": "Bố cục nút",
   "adv.eggHandedNote": "Hoán đổi nút trái và nút phải để dùng bằng tay trái.",

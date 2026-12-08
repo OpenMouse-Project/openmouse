@@ -740,6 +740,8 @@ export const de: Record<I18nKey, string> = {
   "adv.eggAngleTuningNote": "Roher Sensorwinkel-Versatz von −127 bis +127; 0 lässt den Sensor ungedreht.",
   "adv.eggForceMaxFps": "Maximale Sensor-FPS erzwingen",
   "adv.eggLedLiftOff": "LED beim Abheben deaktivieren",
+  "adv.eggCpiDownshift": "CPI-Downshift-Tuning",
+  "adv.eggSmoothingTuning": "Glättungs-Tuning",
   "adv.eggHanded": "Linkshänder-Modus",
   "adv.eggHandedTitle": "Tastenlayout",
   "adv.eggHandedNote": "Tauscht die linke und rechte Taste für die Verwendung mit der linken Hand.",

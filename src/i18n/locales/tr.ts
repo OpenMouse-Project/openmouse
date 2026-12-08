@@ -728,6 +728,8 @@ export const tr: Record<I18nKey, string> = {
   "adv.eggAngleTuningNote": "−127 ile +127 arasında ham sensör açısı kaydırması; 0 sensörü döndürmeden bırakır.",
   "adv.eggForceMaxFps": "Maksimum sensör FPS değerini zorla",
   "adv.eggLedLiftOff": "Fare kaldırıldığında LED'i kapat",
+  "adv.eggCpiDownshift": "CPI düşürme ayarı",
+  "adv.eggSmoothingTuning": "Yumuşatma ayarı",
   "adv.eggHanded": "Sol el modu",
   "adv.eggHandedTitle": "Tuş düzeni",
   "adv.eggHandedNote": "Sol elle kullanım için sol ve sağ tuşları yer değiştirir.",

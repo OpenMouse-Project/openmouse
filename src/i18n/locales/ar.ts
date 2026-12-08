@@ -739,6 +739,8 @@ export const ar: Record<I18nKey, string> = {
   "adv.eggAngleTuningNote": "إزاحة زاوية المستشعر الخام من −127 إلى +127؛ القيمة 0 تُبقي المستشعر دون تدوير.",
   "adv.eggForceMaxFps": "فرض أقصى FPS للمستشعر",
   "adv.eggLedLiftOff": "إيقاف المؤشر عند رفع الماوس",
+  "adv.eggCpiDownshift": "ضبط خفض CPI",
+  "adv.eggSmoothingTuning": "ضبط التنعيم",
   "adv.eggHanded": "وضع اليد اليسرى",
   "adv.eggHandedTitle": "تخطيط الأزرار",
   "adv.eggHandedNote": "يبدّل الزرين الأيسر والأيمن للاستخدام باليد اليسرى.",

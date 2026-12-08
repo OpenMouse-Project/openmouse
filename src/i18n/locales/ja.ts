@@ -740,6 +740,8 @@ export const ja: Record<I18nKey, string> = {
   "adv.eggAngleTuningNote": "センサー角度の生オフセットは−127〜+127です。0ではセンサーは回転しません。",
   "adv.eggForceMaxFps": "センサー最大FPSを強制",
   "adv.eggLedLiftOff": "リフトオフ時にLEDを無効化",
+  "adv.eggCpiDownshift": "CPIダウンシフト調整",
+  "adv.eggSmoothingTuning": "スムージング調整",
   "adv.eggHanded": "左利きモード",
   "adv.eggHandedTitle": "ボタンレイアウト",
   "adv.eggHandedNote": "左手で使用するために左右のボタンを入れ替えます。",
