@@ -110,7 +110,9 @@ export const BUDGET_BYTES: Record<string, number> = {
   // measured 4,805,489 bytes of JS together; main 1,726,831 bytes.
   // 2026-12-06: the ROG Harpe Ace Mini brings the .js total to 5,159,614, still
   // inside 5.2 MB; the device delta over upstream main (5,005,580) is 154,034.
-  ".js": 5_200_000,
+  // 2026-12-08: @openmouse/protocol 0.72.0 adds INPHIC IN9 (M9094) support on
+  // the XCTECH/Kmart driver: measured 5,248,707 bytes total JS.
+  ".js": 5_260_000,
 };
 
 // main-*.js measured 1,511,619 bytes right after the split (posthog ~377 kB
@@ -134,7 +136,9 @@ export const BUDGET_BYTES: Record<string, number> = {
 // main chunk: 1,854,987 bytes, of which 65,931 is the device (upstream main
 // 85c89c4 measures 1,789,056 on the same tree and protocol). 1.87 MB keeps a
 // margin for the next upstream merge instead of riding 13 bytes from the edge.
-export const MAIN_CHUNK_BUDGET_BYTES = 1_870_000;
+// 2026-12-08: @openmouse/protocol 0.72.0 adds INPHIC IN9 (M9094) support:
+// measured 1,890,334 bytes for main.
+export const MAIN_CHUNK_BUDGET_BYTES = 1_900_000;
 
 export const ASSETS = join("dist", "assets");
 
