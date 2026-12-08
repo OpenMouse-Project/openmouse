@@ -2,6 +2,7 @@ import { RedragonKeyboardClient } from "./redragon-keyboard.ts";
 import { ArbiterKeyboardClient } from "./arbiter-keyboard.ts";
 import { AulaKeyboardClient } from "./aula-keyboard.ts";
 import { GloriousKeyboardClient } from "./glorious-keyboard.ts";
+import { HoltekKeyboardClient } from "./holtek-keyboard.ts";
 import { KochiKeyboardClient } from "./kochi-keyboard.ts";
 import type { KeyboardClient } from "./keyboard-client.ts";
 import { WuqueKeyboardClient } from "./wuque-keyboard.ts";
@@ -136,7 +137,7 @@ export function isKeyboardClient(client: SupportedClient | KeyboardClient): clie
     || client instanceof RazerKeyboardClient || client instanceof LogitechKeyboardClient || client instanceof SteelSeriesKeyboardClient
     || client instanceof KeychronKeyboardClient || client instanceof ArbiterKeyboardClient || client instanceof MchoseKeyboardClient
     || client instanceof AulaKeyboardClient
-    || client instanceof RedragonKeyboardClient || client instanceof GloriousKeyboardClient || client instanceof ViaKeyboardClient;
+    || client instanceof RedragonKeyboardClient || client instanceof GloriousKeyboardClient || client instanceof HoltekKeyboardClient || client instanceof ViaKeyboardClient;
 }
 
 /**
@@ -165,6 +166,7 @@ export function createKeyboardClient(device: HIDDevice): KeyboardClient | null {
   if (keychronHallEffectEnabled() && KeychronKeyboardClient.isSupported(device)) return new KeychronKeyboardClient(device);
   // Ahead of VIA: the GMMK Eternal's stock firmware uses QMK's raw HID page.
   if (GloriousKeyboardClient.isSupported(device)) return new GloriousKeyboardClient(device);
+  if (HoltekKeyboardClient.isSupported(device)) return new HoltekKeyboardClient(device);
   if (ViaKeyboardClient.isSupported(device)) return new ViaKeyboardClient(device);
   return null;
 }

@@ -14,6 +14,8 @@ import type { LogitechKeyboardCommand } from './logitech-keyboard.ts';
 import type { SteelSeriesKeyboardCommand } from './steelseries-keyboard.ts';
 import type { KeychronKeyboardCommand, KeychronWorkspace } from './keychron-keyboard.ts';
 import type { ViaKeyboardCommand, ViaWorkspace } from './via-keyboard.ts';
+import type { HoltekKeyboardCommand } from './holtek-keyboard.ts';
+import type { HoltekKeyboardState } from '@openmouse/keyboard-protocol/holtek';
 
 export interface WootingRgbView {
   core: WootingRgbCore | null;
@@ -51,11 +53,12 @@ export interface KeyboardWorkspace {
   arbiter?: ArbiterWorkspace | null;
   glorious?: GloriousWorkspace | null;
   mchose?: MchoseWorkspace | null;
+  holtek?: HoltekKeyboardState | null;
   aula?: AulaWorkspace | null;
 }
 export const emptyKeyboardWorkspace = (): KeyboardWorkspace => ({ global: null, lighting: null, custom: [], shell: null, layer: null, styles: [], defaults: [], macro: null, higher: null, adc: null });
 export type KeyboardCommand =
-  | RazerKeyboardCommand | LogitechKeyboardCommand | SteelSeriesKeyboardCommand | KeychronKeyboardCommand | ViaKeyboardCommand
+  | RazerKeyboardCommand | LogitechKeyboardCommand | SteelSeriesKeyboardCommand | KeychronKeyboardCommand | ViaKeyboardCommand | HoltekKeyboardCommand
   | { kind: 'refresh' }
   | { kind: 'wootingKeyActuation'; keys: number | readonly number[]; actuationMm: number | null }
   | { kind: 'wootingKeyRapidTrigger'; keys: number | readonly number[]; target: WootingRapidTriggerTarget | null }
