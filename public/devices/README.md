@@ -399,3 +399,15 @@ the official product render on a transparent 700×700 canvas. Served from
 `public/devices/steelseries-aerox-3-wireless.png` via `LOCAL_OVERRIDES` until a
 maintainer uploads it to the bucket.
 
+`xinmeng-m3.png` is the top-down render of the black forged-carbon Xinmeng M3
+(`0x3151:0x5043` wired, `0x3151:0x5045` 2.4 GHz, `0x3151:0x503C` Bluetooth;
+matched by the verified model name `XINMENG M3` / `XINMENG-M3` because the
+RY6601 PIDs are shared across brands). Sourced from a retail product render
+(`https://bitbyte.com.bd/wp-content/uploads/2026/08/m3-black.webp`), white
+backdrop keyed out with edge de-haloing, trimmed and centered at 644 px tall on
+a transparent 700×700 canvas to match the other mice. **Needs a maintainer
+upload** to the `openmouse-devices` R2 bucket — the name mapping in
+`src/shared/device-images.ts` is in place, so the panel falls back to its
+placeholder until the file is uploaded. Vendor product art: confirm
+redistribution terms before including it in a public release package.
+
