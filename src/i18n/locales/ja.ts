@@ -544,6 +544,7 @@ export const ja: Record<I18nKey, string> = {
   "light.stripLeds": "ライトストリップLED",
   "light.rgbZones": "RGBゾーン",
   "light.effect": "ライティングエフェクト",
+  "light.effectsTitle": "エフェクト",
   "light.brightness": "明るさ",
   "light.brightnessAria": "ライティングの明るさ",
   "light.colour": "カラー",

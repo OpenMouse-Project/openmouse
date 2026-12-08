@@ -280,17 +280,20 @@ export function LightingCard({
         </div>
       ) : null}
 
-      <Segmented
-        id={`${prefix}-modes`}
-        className="lighting-modes"
-        ariaLabel={t(locale, "light.effect")}
-        options={lighting.modes
-          .filter((candidate) => !showPower || candidate !== "Off")
-          .map((candidate) => ({ value: candidate, label: candidate }))}
-        value={showPower && off ? null : mode}
-        disabled={effectDisabled || (showPower && off)}
-        onChange={(next) => stageLighting({ mode: next as typeof mode })}
-      />
+      <div id={`${prefix}-effect-row`} className="lighting-speed-row">
+        <div className="setting-heading tight"><div><h2>{t(locale, "light.effectsTitle")}</h2></div></div>
+        <Segmented
+          id={`${prefix}-modes`}
+          className="lighting-modes"
+          ariaLabel={t(locale, "light.effect")}
+          options={lighting.modes
+            .filter((candidate) => !showPower || candidate !== "Off")
+            .map((candidate) => ({ value: candidate, label: candidate }))}
+          value={showPower && off ? null : mode}
+          disabled={effectDisabled || (showPower && off)}
+          onChange={(next) => stageLighting({ mode: next as typeof mode })}
+        />
+      </div>
 
       {brightnessLevels.length > 0 && (!showPower || mode !== "Off") ? (
         <div id={`${prefix}-brightness-row`} className="lighting-speed-row">

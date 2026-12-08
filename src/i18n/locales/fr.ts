@@ -544,6 +544,7 @@ export const fr: Record<I18nKey, string> = {
   "light.stripLeds": "LED du bandeau",
   "light.rgbZones": "Zones RGB",
   "light.effect": "Effet d'éclairage",
+  "light.effectsTitle": "Effet",
   "light.brightness": "Luminosité",
   "light.brightnessAria": "Luminosité de l'éclairage",
   "light.colour": "Couleur",

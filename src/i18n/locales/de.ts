@@ -544,6 +544,7 @@ export const de: Record<I18nKey, string> = {
   "light.stripLeds": "Lichtleisten-LEDs",
   "light.rgbZones": "RGB-Zonen",
   "light.effect": "Beleuchtungseffekt",
+  "light.effectsTitle": "Effekt",
   "light.brightness": "Helligkeit",
   "light.brightnessAria": "Beleuchtungshelligkeit",
   "light.colour": "Farbe",

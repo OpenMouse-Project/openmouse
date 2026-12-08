@@ -609,6 +609,7 @@ const en = {
   "light.stripLeds": "Lightstrip LEDs",
   "light.rgbZones": "RGB zones",
   "light.effect": "Lighting effect",
+  "light.effectsTitle": "Effect",
   "light.brightness": "Brightness",
   "light.brightnessAria": "Lighting brightness",
   "light.colour": "Colour",
