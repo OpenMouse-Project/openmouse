@@ -29,8 +29,10 @@ function KeySettingsCard({ locale, state, selected, label, disabled }: {
   const anchor = selected[0]!;
   const writable = state.writable && selected.every(key => isM484WritableTriggerMode(key.mode));
   const ranges = m484TriggerRanges(travelLimits);
-  const rapid = selected.every(key => key.mode !== M484_TRIGGER_MODE.off);
-  const mixedRapid = selected.some(key => key.mode !== M484_TRIGGER_MODE.off) && !rapid;
+  const isRapid = (key: KeySettings) => key.mode === M484_TRIGGER_MODE.linked || key.mode === M484_TRIGGER_MODE.independent;
+  const unknownRapid = selected.some(key => !isM484WritableTriggerMode(key.mode));
+  const rapid = selected.every(isRapid);
+  const mixedRapid = selected.some(isRapid) && !rapid;
   const linked = selected.every(key => key.mode === M484_TRIGGER_MODE.linked);
   const mixedLinked = !linked && selected.some(key => key.mode === M484_TRIGGER_MODE.linked);
   const formatter = new Intl.NumberFormat(locale, { style: "unit", unit: "millimeter", maximumFractionDigits: 3 });
@@ -52,7 +54,7 @@ function KeySettingsCard({ locale, state, selected, label, disabled }: {
     <fieldset className="keyboard-fields" disabled={disabled} aria-label={label}>
       {writable ? <SwitchRow id="m484-rapid-trigger" label={mixedRapid ? `${t(locale, "kb.rapidGroup")} · ${t(locale, "kb.wootingMixed")}` : t(locale, "kb.rapidGroup")} value={rapid}
         disabled={disabled} onChange={rapidTrigger => void write({ rapidTrigger })} /> :
-        <dl className="keyboard-identity"><div><dt>{t(locale, "kb.rapidGroup")}</dt><dd>{t(locale, rapid ? "common.on" : "common.off")}</dd></div></dl>}
+        <dl className="keyboard-identity"><div><dt>{t(locale, "kb.rapidGroup")}</dt><dd>{t(locale, unknownRapid ? "kb.m484.rtUnknown" : mixedRapid ? "kb.wootingMixed" : rapid ? "common.on" : "common.off")}</dd></div></dl>}
       {writable && rapid ? <SwitchRow id="m484-rapid-linked"
         label={mixedLinked ? `${t(locale, "kb.mchRapidLinked")} · ${t(locale, "kb.wootingMixed")}` : t(locale, "kb.mchRapidLinked")}
         value={linked} disabled={disabled} onChange={rapidLinked => void write({ rapidLinked })} /> : null}
@@ -221,7 +223,7 @@ function M484SessionPanel({ snapshot }: { snapshot: ControlSnapshot }): ReactNod
         {config.pollingRateHz !== null ? <article className="setting-card keyboard-workspace-card">
           {pollingOptions.includes(config.pollingRateHz)
             ? <RateSlider id="m484-polling" locale={locale} options={pollingOptions} valueHz={config.pollingRateHz}
-                label={t(locale, "kb.pollingRate")} disabled={disabled}
+                label={t(locale, "kb.pollingRate")} disabled={disabled || !state?.writable}
                 onChange={hz => void control.runKeyboardCommand({ kind: "m484Polling", hz }, session)} />
             : <><div className="setting-heading"><h2>{t(locale, "kb.pollingRate")}</h2></div>
                 <output>{`${config.pollingRateHz} Hz`}</output></>}
@@ -258,7 +260,7 @@ function M484SessionPanel({ snapshot }: { snapshot: ControlSnapshot }): ReactNod
       </> : null}
       {workspaceTab === "buttons" && state ? <M484KeymapCard identity={state.identity} fnMask={state.configuration.fnMask} locale={locale} disabled={disabled || !state.writable} session={session} /> : null}
       {workspaceTab === "lighting" && state
-        ? <M484LightingCard state={state} locale={locale} session={session} disabled={disabled} /> : null}
+        ? <M484LightingCard state={state} locale={locale} session={session} disabled={disabled || !state.writable} /> : null}
     </section>
   );
 }
