@@ -260,6 +260,7 @@ let active: SupportedClient | null = null;
 /** The active keyboard, when the selected device is one. Mutually exclusive with `active`. */
 let activeKeyboard: KeyboardClient | null = null;
 let stopKeyboardBrightness: (() => void) | undefined;
+let stopKeyboardLink: (() => void) | undefined;
 let keyboardIdentity: KeyboardIdentityView | null = null;
 let keyboardPolling: KeyboardPollingView | null = null;
 let keyboardMatrix: readonly (readonly number[])[] = [];
@@ -4263,6 +4264,8 @@ function clearActiveClients(): void {
 function clearActiveKeyboard(): Promise<void> | undefined {
   stopKeyboardBrightness?.();
   stopKeyboardBrightness = undefined;
+  stopKeyboardLink?.();
+  stopKeyboardLink = undefined;
   const keyboard = activeKeyboard;
   const orphan = existingM484DraftSession(keyboard)?.close();
   activeKeyboard = null;
@@ -4701,6 +4704,15 @@ async function activateKeyboardClientNow(client: KeyboardClient, manualDeparture
       emit();
     });
   }
+  // As handleSharedLightspeedChange does for keyboards on a LIGHTSPEED receiver.
+  stopKeyboardLink = client.watchLink?.((online) => {
+    if (activeKeyboard !== client) return;
+    if (online) void runKeyboardCommand({ kind: "refresh" }, client);
+    else {
+      keyboardStatusText = st("ctl.notConnected");
+      emit();
+    }
+  });
   readStatus = keyboardIdentity.name;
   await refreshSidebar();
   rememberActiveDevice(client.device);
