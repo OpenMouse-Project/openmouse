@@ -53,7 +53,7 @@ function pointerTrack(min: number, max: number): { toPosition: (value: number) =
 }
 /** A typed percentage such as "150" or "150%"; the slider clamps it to the range. */
 const parsePercent = (text: string): number | null => {
-  const value = Number(text.replace("%", "").replace(",", ".").trim());
+  const value = Number(text.replace(/%/g, "").replace(/,/g, ".").trim());
   return text.trim() && Number.isFinite(value) ? Math.round(value) : null;
 };
 

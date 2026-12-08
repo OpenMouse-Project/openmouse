@@ -453,6 +453,7 @@ export function StepperSlider({
               if (next !== null && next !== value) commit(next);
             }}
             onKeyDown={(event) => {
+              if (event.isComposing || event.keyCode === 229) return;
               if (event.key !== "Enter" && event.key !== "Escape") return;
               event.preventDefault();
               cancelTyped.current = event.key === "Escape";
@@ -483,6 +484,15 @@ export function StepperSlider({
           aria-valuetext={shownText}
           style={fillStyle}
           onInput={(event) => setDragging(fromInput(Number(event.currentTarget.value)))}
+          onKeyDown={track ? (event) => {
+            const rtl = event.currentTarget.matches(":dir(rtl)");
+            const delta = { ArrowUp: step, ArrowDown: -step, ArrowRight: rtl ? -step : step, ArrowLeft: rtl ? step : -step,
+              PageUp: step * 10, PageDown: -step * 10 }[event.key];
+            const next = event.key === "Home" ? min : event.key === "End" ? max : delta === undefined ? null : value + delta;
+            if (next === null) return;
+            event.preventDefault();
+            commit(next);
+          } : undefined}
           onPointerCancel={() => { if (!pending.current) setDragging(null); }}
           onBlur={() => { if (!pending.current) setDragging(null); }}
         />

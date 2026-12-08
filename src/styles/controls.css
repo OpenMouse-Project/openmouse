@@ -312,6 +312,7 @@ input[type="range"]:disabled { opacity: 0.45; cursor: default; }
   font-variant-numeric: tabular-nums; text-align: end; cursor: text;
 }
 .stepper-slider-head input.stepper-slider-readout:is(:hover, :focus):not(:disabled) { background: var(--well); box-shadow: var(--inset-shadow); }
+.stepper-slider-head input.stepper-slider-readout:focus-visible:not(:disabled) { box-shadow: var(--inset-shadow), var(--focus); }
 .slider-field { display: grid; grid-template-columns: minmax(0, 1fr) minmax(72px, 96px); gap: 12px; align-items: end; }
 .slider-field-input { display: grid; gap: 6px; color: var(--text-3); font-size: var(--fs-meta); }
 .slider-field-input input { width: 100%; text-align: end; font-variant-numeric: tabular-nums; }
@@ -332,6 +333,7 @@ input[type="range"]:disabled { opacity: 0.45; cursor: default; }
 /* Placed labels sit centred under the thumb (14px wide) at their value; 38px is a button plus the gap. */
 .stepper-slider-scale.is-placed { position: relative; height: 1lh; padding: 0; }
 .stepper-slider-scale.is-placed > span { position: absolute; left: calc(38px + 7px + var(--at) * (100% - 90px)); transform: translateX(-50%); white-space: nowrap; }
+[dir="rtl"] .stepper-slider-scale.is-placed > span { left: auto; right: calc(38px + 7px + var(--at) * (100% - 90px)); transform: translateX(50%); }
 
 /* Semicircular angle dial, modelled on Gear Link's angle page. */
 .angle-dial { display: grid; gap: 8px; min-width: 0; }
