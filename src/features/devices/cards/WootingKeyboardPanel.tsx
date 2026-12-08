@@ -63,6 +63,7 @@ const AKC_KIND_LABELS = {
 
 const AKC_KINDS = Object.keys(AKC_KIND_LABELS) as WootingAkcPayloadWrite["kind"][];
 const AKC_LIMIT = 40;
+const DKS_POINT_KEYS = ["kb.wootingDksPoint0", "kb.wootingDksPoint1", "kb.wootingDksPoint2", "kb.wootingDksPoint3"] as const;
 
 const KEY_LABEL_BY_MATRIX = new Map<number, string>();
 for (const key of WOOTING_60_LAYOUT.flat()) {
@@ -231,7 +232,7 @@ function WootingAkcEditor({ locale, matrixKey, busy, canSave, onSave }: {
                   <label className="keyboard-field"><span>{t(locale, "kb.wootingAkcKeybind")}</span><input name={`dksKey${action}`} type="number" step={1} disabled={busy} /></label>
                   {[0, 1, 2, 3].map((point) => (
                     <label className="keyboard-field" key={point}>
-                      <span>{displayText(locale, wootingDksChangeLabel(point))}</span>
+                      <span>{t(locale, DKS_POINT_KEYS[point])}</span>
                       <select name={`dksTransition${action}-${point}`} defaultValue={0} disabled={busy}>
                         {[0, 1, 2, 3].map((change) => <option key={change} value={change}>{displayText(locale, wootingDksChangeLabel(change))}</option>)}
                       </select>
