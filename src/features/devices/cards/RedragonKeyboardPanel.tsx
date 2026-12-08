@@ -258,7 +258,7 @@ function M484SessionPanel({ snapshot, session }: { snapshot: ControlSnapshot; se
         <M484NativeCalibrationCard state={state} locale={locale} session={session} disabled={disabled} />
         <M484CalibrationAuditCard state={state} locale={locale} session={session} disabled={disabled} />
       </> : null}
-      {workspaceTab === "buttons" && liveState ? <M484KeymapCard identity={liveState.identity} fnMask={liveState.configuration.fnMask} locale={locale} disabled={disabled || !liveState.writable} session={session} /> : null}
+      {workspaceTab === "buttons" && state ? <M484KeymapCard identity={state.identity} fnMask={state.configuration.fnMask} locale={locale} disabled={disabled || !liveState?.writable} session={session} /> : null}
       {workspaceTab === "lighting" && state
         ? <M484LightingCard state={state} locale={locale} session={session} disabled={disabled || !state.writable} /> : null}
     </section>
