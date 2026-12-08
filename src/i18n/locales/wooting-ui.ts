@@ -55,5 +55,5 @@ export const WOOTING_UI_STRINGS = {
   "rgb.effect.snake": "Snake",
   "rgb.effect.heatmap": "Heatmap",
   "rgb.effect.noise": "Noise",
-  "rgb.effect.spiral": "Spiral",
+  "rgb.effect.spiral": "Spiral"
 } as const;

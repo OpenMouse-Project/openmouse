@@ -32,6 +32,9 @@ function resolveDeviceImageFilename(_device: HIDDevice | null | undefined, displ
 
 function computeDeviceImageFilename(displayName: string): string {
   if (/^redragon k721wrb(?: \(preview data\))?$/i.test(displayName)) return "redragon-k721wrb.png";
+  if (/\bredragon\b.*\bm913\b|\bm913\b.*\bredragon\b|\bimpact\s*elite\b/i.test(displayName)) {
+    return "redragon-m913.png";
+  }
   if (/\bg915\s*x\b.*\btkl\b/i.test(displayName)) return "logitech-g915-x-tkl.png";
   if (/\bk400\s*plus\b/i.test(displayName)) return "logitech-k400-plus.png";
   // Lightspeed receivers are shared product IDs, so paired G502 X variants

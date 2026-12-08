@@ -55,6 +55,7 @@ export interface CardAvailability {
   buttonMapping: boolean;
   asusButtons: boolean;
   ksnakeMacros: boolean;
+  redragonMacros: boolean;
   xiaomiMacros: boolean;
   leobogMacros: boolean;
   x11Macros: boolean;
@@ -118,6 +119,7 @@ const NOTHING: CardAvailability = {
   buttonMapping: false,
   asusButtons: false,
   ksnakeMacros: false,
+  redragonMacros: false,
   xiaomiMacros: false,
   leobogMacros: false,
   x11Macros: false,
@@ -201,6 +203,10 @@ function computeCardAvailability(snapshot: ControlSnapshot): CardAvailability {
     // with local slots because this firmware does not expose a reliable macro
     // read through the browser.
     ksnakeMacros: ui?.family === "ksnake" || isNoirKsnake,
+    // The Impact Elite keeps one macro region per button, named and written
+    // through the OEM command channel.
+    redragonMacros: ui?.family === "redragon"
+      && (ui?.defaultDisplayName ?? status.name) === "Redragon Impact Elite",
     // The Xiaomi Mi Gaming Mouse exposes per-button custom combos and macros
     // through the vendor control interface.
     xiaomiMacros: ui?.family === "xiaomi",

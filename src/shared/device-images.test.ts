@@ -530,3 +530,8 @@ test("K721WRB artwork is keyed to the confirmed retail name instead of the share
   assert.notEqual(deviceImage(dev(0x0416, 0x7372), "Gaming keyboard", "keyboard"), schematic);
   assert.notEqual(deviceImage(dev(0x2e3c, 0xc365), "Redragon K721WRB-RGB-M", "keyboard"), schematic);
 });
+
+test("Redragon M913 Impact Elite resolves to its CDN artwork", () => {
+  assert.equal(deviceImage(null, "Redragon Impact Elite"), CDN + "redragon-m913.png");
+  assert.equal(deviceImage(null, "Redragon M913"), CDN + "redragon-m913.png");
+});
