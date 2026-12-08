@@ -57,12 +57,13 @@ test("a Naga profile replays its own controls and media actions, and skips anoth
     name: "Razer Naga V2 HyperSpeed",
     razerButtonControls: ["leftClick", "side10", "side12"],
     razerButtonOptions: ["Left Click", "Mouse Button 4", "Mute", "Disabled"],
-    razerButtonMappings: { leftClick: "Left Click", side10: "Mouse Button 4", side12: "Mute" },
+    razerButtonMappings: { leftClick: "Left Click", side10: "Mouse Button 4", side12: "Disabled" },
   });
   h.control.applyGameProfileSnapshot({
     razerButtonMappings: { side10: "Disabled", side12: "Mute", mouse4: "Mouse Button 4" },
   });
-  assert.deepEqual(h.staged(), ["razer-button-side10"]);
+  // Mute is only in the Naga's own option list, not the shared one.
+  assert.deepEqual(h.staged(), ["razer-button-side10", "razer-button-side12"]);
 });
 
 test("a model that does not list its controls still replays a control whose read failed", () => {
