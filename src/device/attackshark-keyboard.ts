@@ -61,8 +61,12 @@ export class AttackSharkKeyboardClient implements KeyboardClient {
     if (command.kind === "refresh") {
       const vendorStatus = await driver.readStatus();
       const attackSharkActuation = await driver.readActuationTravel();
-      const attackSharkRelease = await driver.readReleaseTravel();
-      return { vendorStatus, attackSharkActuation, attackSharkRelease };
+      try {
+        const attackSharkRelease = await driver.readReleaseTravel();
+        return { vendorStatus, attackSharkActuation, attackSharkRelease, attackSharkReleaseReadFailed: false };
+      } catch {
+        return { vendorStatus, attackSharkActuation, attackSharkRelease: null, attackSharkReleaseReadFailed: true };
+      }
     }
     if (command.kind === "attackSharkReadKeymap") {
       const platform = navigator.userAgent.match(/Android/i) ? 2
@@ -71,7 +75,7 @@ export class AttackSharkKeyboardClient implements KeyboardClient {
       return { attackSharkKeymap: await driver.readKeymap(platform) };
     }
     if (command.kind === "attackSharkReadRelease") {
-      return { attackSharkRelease: await driver.readReleaseTravel() };
+      return { attackSharkRelease: await driver.readReleaseTravel(), attackSharkReleaseReadFailed: false };
     }
     if (command.kind === "attackSharkSetActuation") {
       if (!Number.isInteger(command.count) || command.count < 20 || command.count > 660) {
@@ -86,7 +90,7 @@ export class AttackSharkKeyboardClient implements KeyboardClient {
     }
     if (command.kind === "attackSharkSetKeyRelease") {
       const attackSharkRelease = await driver.writeReleaseSlot(command.slot, command.count);
-      return { attackSharkRelease };
+      return { attackSharkRelease, attackSharkReleaseReadFailed: false };
     }
     throw new Error("This command is not supported by the Attack Shark R82 HE yet.");
   }

@@ -4230,6 +4230,12 @@ export async function runKeyboardCommand(command: KeyboardCommand, session?: unk
     if (command.kind === "attackSharkSetKeyRelease") {
       keyboardWorkspace = { ...keyboardWorkspace, attackSharkRelease: null };
     }
+    if (command.kind === "attackSharkSetActuation" || command.kind === "attackSharkSetKeyActuation") {
+      keyboardWorkspace = { ...keyboardWorkspace, attackSharkActuation: null };
+    }
+    if (command.kind === "attackSharkReadRelease") {
+      keyboardWorkspace = { ...keyboardWorkspace, attackSharkRelease: null, attackSharkReleaseReadFailed: true };
+    }
     keyboardStatusText = error instanceof Error ? error.message : st("kb.readFailed");
     return false;
   } finally {

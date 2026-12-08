@@ -83,6 +83,7 @@ export const es: Record<I18nKey, string> = {
   "kb.r82ApplyThisKey": "Aplicar a esta tecla",
   "kb.r82KeyWriteNotice": "Solo se cambiará esta posición. Revisá la tecla y el número: las etiquetas siguen el mapa guardado y pueden reflejar reasignaciones.",
   "kb.r82ReleaseRead": "Leer puntos de liberación",
+  "kb.r82ReleaseReadFailed": "No se pudieron leer los puntos de liberación. Los valores de actuación siguen disponibles; intenta volver a leer los de liberación.",
   "kb.r82ActuationReleaseLegend": "Cada fila muestra primero la actuación y después la liberación.",
   "kb.r82KeyReleaseInput": "Punto de liberación (mm)",
   "kb.r82ActuationShowSlots": "Ver los 128 valores leídos",

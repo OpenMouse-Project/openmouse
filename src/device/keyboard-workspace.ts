@@ -41,6 +41,8 @@ export interface KeyboardWorkspace {
   attackSharkActuation?: readonly number[] | null;
   /** R82 HE per-key release point in raw 0.005 mm firmware counts. */
   attackSharkRelease?: readonly number[] | null;
+  /** Whether the most recent release-point read failed. */
+  attackSharkReleaseReadFailed?: boolean | null;
   /** Active base keymap, one decoded assignment per protocol slot. */
   attackSharkKeymap?: readonly AttackSharkKeymapEntry[] | null;
   /** HB68 mode; independent of the Wuque global-settings structure. */

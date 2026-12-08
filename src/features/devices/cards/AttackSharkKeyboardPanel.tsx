@@ -125,6 +125,7 @@ export function AttackSharkKeyboardPanel({ snapshot }: { snapshot: ControlSnapsh
                   })}
                 </ol>
                 <small className="setting-note">{text("r82KeyMapNotice")}</small>
+                {keyboard.workspace.attackSharkReleaseReadFailed ? <p className="keyboard-status" role="status">{text("r82ReleaseReadFailed")}</p> : null}
                 {!releaseValues ? <button type="button" className="om-btn" disabled={busy} onClick={() => void control.applyKeyboardCommand({ kind: "attackSharkReadRelease" })}>{text("r82ReleaseRead")}</button> : <small className="setting-note">{text("r82ActuationReleaseLegend")}</small>}
                 <form className="keyboard-fields" onSubmit={submitKey}>
                   <div className="keyboard-field-grid">

@@ -447,6 +447,7 @@ export const VENDOR_KEYBOARD_UI_STRINGS = {
   "kb.r82ApplyThisKey": "Apply to this key",
   "kb.r82KeyWriteNotice": "Only this slot will be changed. Check the key label and slot; labels follow the saved keymap and may be remapped.",
   "kb.r82ReleaseRead": "Read release values",
+  "kb.r82ReleaseReadFailed": "Release values could not be read. Actuation values are still available; try reading release values again.",
   "kb.r82ActuationReleaseLegend": "Each row shows actuation first, then release.",
   "kb.r82KeyReleaseInput": "Release point (mm)",
   "kb.r82ActuationShowSlots": "Show all 128 read values",
