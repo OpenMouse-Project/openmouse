@@ -2168,4 +2168,5 @@ export const ja: Record<I18nKey, string> = {
   "kb.aulaPerKeyTitle": "キーごとのカスタムRGB",
   "kb.aulaPerKeyNote": "キーを選択して色を設定します。適用するとキーボードのライティングがカスタムに切り替わります。",
   "kb.aulaPerKeyApply": "キーの色を適用",
+  "kb.asMacroInvalidHex": "無効な16進バイト: {token}"
 }

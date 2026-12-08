@@ -1,4 +1,4 @@
-import { t } from "../../../i18n/index";
+import { t, tp } from "../../../i18n/index";
 import * as control from "../../../device/controller";
 import type { ControlSnapshot } from "../../../device/types";
 import { parseAttackSharkMacroHex, type AttackSharkWorkspace } from "../../../device/attackshark-workspace";
@@ -86,13 +86,13 @@ function MacroCard({ locale, macro, busy }: { locale: ControlSnapshot["preferenc
     setText(macro.data.map((value) => value.toString(16).padStart(2, "0")).join(" "));
   }, [macro]);
   const write = () => {
-    try {
-      const data = parseAttackSharkMacroHex(text);
-      setError(null);
-      control.applyKeyboardCommand({ kind: "attacksharkMacroWrite", slot, data });
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+    const parsed = parseAttackSharkMacroHex(text);
+    if (!parsed.ok) {
+      setError(tp(locale, "kb.asMacroInvalidHex", { token: parsed.token }));
+      return;
     }
+    setError(null);
+    control.applyKeyboardCommand({ kind: "attacksharkMacroWrite", slot, data: parsed.data });
   };
   return <Card title={t(locale, "kb.macro")}>
     <fieldset disabled={busy} className="keyboard-fields">

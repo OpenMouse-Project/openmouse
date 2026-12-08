@@ -2166,4 +2166,5 @@ export const tr: Record<I18nKey, string> = {
   "kb.aulaPerKeyTitle": "Tuş başına özel RGB",
   "kb.aulaPerKeyNote": "Bir veya daha fazla tuş seçip renk belirleyin. Uygulamak aydınlatmayı Özel moduna geçirir.",
   "kb.aulaPerKeyApply": "Tuş rengini uygula",
+  "kb.asMacroInvalidHex": "Geçersiz onaltılık bayt: {token}"
 };

@@ -2166,4 +2166,5 @@ export const ar: Record<I18nKey, string> = {
   "kb.aulaPerKeyTitle": "إضاءة RGB مخصصة لكل مفتاح",
   "kb.aulaPerKeyNote": "اختر مفتاحاً أو أكثر وحدد لوناً. يؤدي التطبيق إلى تحويل إضاءة لوحة المفاتيح إلى الوضع المخصص.",
   "kb.aulaPerKeyApply": "تطبيق لون المفتاح",
+  "kb.asMacroInvalidHex": "بايت سادس عشري غير صالح: {token}"
 };

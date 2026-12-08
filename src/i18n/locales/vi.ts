@@ -2173,4 +2173,5 @@ export const vi: Record<I18nKey, string> = {
   "kb.aulaPerKeyTitle": "RGB tùy chỉnh từng phím",
   "kb.aulaPerKeyNote": "Chọn một hoặc nhiều phím và chọn màu. Áp dụng sẽ chuyển đèn bàn phím sang chế độ Tùy chỉnh.",
   "kb.aulaPerKeyApply": "Áp dụng màu phím",
+  "kb.asMacroInvalidHex": "Byte hex không hợp lệ: {token}"
 }

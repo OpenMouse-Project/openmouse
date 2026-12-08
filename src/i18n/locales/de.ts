@@ -2196,4 +2196,5 @@ export const de: Record<I18nKey, string> = {
   "kb.aulaPerKeyTitle": "Einzeltasten-RGB",
   "kb.aulaPerKeyNote": "Eine oder mehrere Tasten auswählen und Farbe festlegen. Beim Anwenden wird auf Benutzerdefiniert umgeschaltet.",
   "kb.aulaPerKeyApply": "Tastenfarbe anwenden",
+  "kb.asMacroInvalidHex": "Ungültiges Hex-Byte: {token}"
 }

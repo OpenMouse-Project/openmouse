@@ -2168,4 +2168,5 @@ export const ru: Record<I18nKey, string> = {
   "kb.aulaPerKeyTitle": "Поклавишная RGB-подсветка",
   "kb.aulaPerKeyNote": "Выберите одну или несколько клавиш и задайте цвет. Применение переключит подсветку в Пользовательский режим.",
   "kb.aulaPerKeyApply": "Применить цвет клавиш",
+  "kb.asMacroInvalidHex": "Недопустимый шестнадцатеричный байт: {token}"
 }
