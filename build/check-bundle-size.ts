@@ -114,7 +114,9 @@ export const BUDGET_BYTES: Record<string, number> = {
   // G3M Pro, ROCCAT Kone XP, Instant A825 writes, INPHIC IN9, Dareu A950 Wing,
   // Lamzu Atlantis OG, Scimitar Elite Wireless SE, Redragon M913) measured
   // 5,248,645 bytes of JS. 5.35 MB leaves room for keyboard-protocol 1.14.0.
-  ".js": 5_350_000,
+  // 2026-12-08: the AULA HERO 68 XS panel (#1912), lazy-loaded, brings the .js
+  // total to 5,363,979 bytes; main stays at 1,848,689.
+  ".js": 5_450_000,
 };
 
 // main-*.js measured 1,511,619 bytes right after the split (posthog ~377 kB
