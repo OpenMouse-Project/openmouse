@@ -485,7 +485,7 @@ export function StepperSlider({
           style={fillStyle}
           onInput={(event) => setDragging(fromInput(Number(event.currentTarget.value)))}
           onKeyDown={track ? (event) => {
-            const rtl = event.currentTarget.matches(":dir(rtl)");
+            const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
             const delta = { ArrowUp: step, ArrowDown: -step, ArrowRight: rtl ? -step : step, ArrowLeft: rtl ? step : -step,
               PageUp: step * 10, PageDown: -step * 10 }[event.key];
             const next = event.key === "Home" ? min : event.key === "End" ? max : delta === undefined ? null : value + delta;
