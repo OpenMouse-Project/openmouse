@@ -128,6 +128,18 @@ test("a K85 travel edit writes the physical key's slot and returns the read-back
   assert.equal(write[8], 14);
 });
 
+test("a conflicting press and release dead zone is rejected before writing", async () => {
+  const fake = new FakeK85();
+  const client = new AttackSharkKeyboardClient(fake.hid);
+  const trigger = await client.readTrigger();
+  const key = trigger.keys[0]!;
+  await assert.rejects(
+    client.writeTrigger(key.row, key.col, { deadBandPressMm: 0.3, deadBandReleaseMm: 0.5 }),
+    /one shared dead zone/,
+  );
+  assert.equal(fake.sent.some((frame) => frame[0] === 0x65), false);
+});
+
 test("lighting reads and writes flow through the workspace", async () => {
   const fake = new FakeK85();
   const client = new AttackSharkKeyboardClient(fake.hid);

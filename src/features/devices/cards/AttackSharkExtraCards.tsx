@@ -1,7 +1,7 @@
 import { t, tp } from "../../../i18n/index";
 import * as control from "../../../device/controller";
 import type { ControlSnapshot } from "../../../device/types";
-import { parseAttackSharkMacroHex, type AttackSharkWorkspace } from "../../../device/attackshark-workspace";
+import { attackSharkCalibrationSummary, parseAttackSharkMacroHex, type AttackSharkWorkspace } from "../../../device/attackshark-workspace";
 import { YC500_LIGHT_EFFECTS, type Yc500Lighting } from "@openmouse/keyboard-protocol/attackshark";
 import { StepperSlider } from "../../../shared/ui";
 import { ColorPicker } from "../../../shared/ColorPicker";
@@ -26,6 +26,10 @@ function LightingCard({ locale, lighting, busy }: { locale: ControlSnapshot["pre
       <button type="button" className="om-btn" disabled={busy} onClick={() => control.applyKeyboardCommand({ kind: "attacksharkLightingRead" })}>{t(locale, "kb.refresh")}</button>
     </Card>;
   }
+  return <LightingControls locale={locale} lighting={lighting} busy={busy} />;
+}
+
+function LightingControls({ locale, lighting, busy }: { locale: ControlSnapshot["preferences"]["locale"]; lighting: Yc500Lighting; busy: boolean }): ReactNode {
   const [effect, setEffect] = useState(lighting.effect);
   const [brightness, setBrightness] = useState(lighting.brightness);
   const [speed, setSpeed] = useState(lighting.speed);
@@ -115,14 +119,13 @@ function CalibrationCard({ locale, calibration, busy }: { locale: ControlSnapsho
     if (!window.confirm(t(locale, "kb.calibration"))) return;
     control.applyKeyboardCommand({ kind: "attacksharkCalibration", active: true });
   };
+  const summary = attackSharkCalibrationSummary(calibration);
   return <Card title={t(locale, "kb.calibration")}>
     <fieldset disabled={busy} className="keyboard-fields">
       <button type="button" className="om-btn" onClick={() => control.applyKeyboardCommand({ kind: "attacksharkCalibrationRead" })}>{t(locale, "kb.keychronCalRead")}</button>
       <button type="button" className="om-btn" onClick={start}>{t(locale, "kb.mchCalibrationStart")}</button>
       <button type="button" className="om-btn" onClick={() => control.applyKeyboardCommand({ kind: "attacksharkCalibration", active: false })}>{t(locale, "kb.mchCalibrationEnd")}</button>
-      {calibration
-        ? <p className="setting-note">{`${calibration.values.length} / ${calibration.maximums.length} · ${Math.min(...calibration.values)}–${Math.max(...calibration.values)}`}</p>
-        : <p className="setting-note">{t(locale, "kb.readFirst")}</p>}
+      <p className="setting-note">{summary ?? t(locale, "kb.readFirst")}</p>
     </fieldset>
   </Card>;
 }

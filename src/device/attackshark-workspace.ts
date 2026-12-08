@@ -30,3 +30,11 @@ export function parseAttackSharkMacroHex(text: string): AttackSharkMacroParse {
   }
   return { ok: true, data };
 }
+
+/** Counts plus the observed value range, without Infinity on an empty read. */
+export function attackSharkCalibrationSummary(calibration: AttackSharkWorkspace["calibration"]): string | null {
+  if (!calibration) return null;
+  const counts = `${calibration.values.length} / ${calibration.maximums.length}`;
+  if (calibration.values.length === 0) return counts;
+  return `${counts} · ${Math.min(...calibration.values)}–${Math.max(...calibration.values)}`;
+}

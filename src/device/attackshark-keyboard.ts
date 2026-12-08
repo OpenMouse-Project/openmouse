@@ -31,9 +31,9 @@ export function attackSharkKeyLabel(usage: number): string {
 /**
  * OpenMouse wrapper around the Attack Shark K85 YC3121 driver.
  *
- * Keys are addressed by their keymap slot: row = slot / 16, col = slot % 16.
- * The slot-to-key assignment comes from the board's own keymap, so a remap on
- * the keyboard moves the label with it.
+ * Positions come from the factory physical layout in
+ * `attackshark-layout.ts`: the trigger panel labels the physical key while
+ * the current keymap entry supplies its assigned usage.
  */
 export class AttackSharkKeyboardClient implements KeyboardClient {
   readonly family = "attackshark";
@@ -181,6 +181,9 @@ export class AttackSharkKeyboardClient implements KeyboardClient {
       if (patch.rapidTriggerReleaseMm !== undefined) {
         await this.client.writeRapidTriggerReleaseMm(slot, patch.rapidTriggerReleaseMm);
         rapidTriggerTouched = true;
+      }
+      if (patch.deadBandPressMm !== undefined && patch.deadBandReleaseMm !== undefined && patch.deadBandPressMm !== patch.deadBandReleaseMm) {
+        throw new RangeError("The Attack Shark K85 has one shared dead zone; press and release must match.");
       }
       const deadzone = patch.deadBandPressMm ?? patch.deadBandReleaseMm;
       if (deadzone !== undefined) await this.client.writeDeadzoneMm(slot, deadzone);

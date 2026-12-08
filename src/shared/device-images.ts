@@ -265,12 +265,10 @@ function computeDeviceImageFilename(displayName: string): string {
 const DEVICE_IMAGE_BASE_URL = "https://img.openmouse.app/";
 
 /**
- * TEMPORARY local override — see `public/devices/README.md` →
- * `attackshark-r2.png`. The real Attack Shark R2 render is checked into the
- * repo (`public/devices/attackshark-r2.png`, served at `/devices/...`) so the
- * panel shows correct art while the R2 upload awaits. Once the file is up in
- * the bucket, delete this map, the file under `public/devices/`, and the
- * README note.
+ * TEMPORARY local overrides for artwork that is not in the R2 bucket yet (see
+ * `public/devices/README.md`). Each file is checked into `public/devices/` and
+ * served from `/devices/...`. Once a file is uploaded to the bucket, remove
+ * its entry here and the local copy.
  */
 const LOCAL_OVERRIDES: Readonly<Record<string, string>> = {
   "attackshark-r2.png": "/devices/attackshark-r2.png",

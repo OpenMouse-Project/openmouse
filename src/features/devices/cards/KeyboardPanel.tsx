@@ -252,7 +252,7 @@ export function KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): Reac
             {keyboard.family === "attackshark" ? (
               <StepperSlider
                 id="keyboard-dead-shared"
-                label={t(locale, "kb.deadGroup")}
+                label={t(locale, "kb.deadZone")}
                 value={selectedKey.deadBandPressMm}
                 min={DEAD_ZONE.min}
                 max={DEAD_ZONE.max}
