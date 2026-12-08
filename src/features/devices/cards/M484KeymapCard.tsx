@@ -312,8 +312,11 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask }: 
           <button type="button" className="om-btn is-sm" disabled={locked || fnBlocked || !!pair || binding.mark === "default"}
             onClick={() => { edit("factory"); setSpecialMode(false); }}>{t(locale, fnLayer ? "kb.m484.clearFnAssignment" : "kb.mchRestoreKey")}</button>
           <button type="button" className="om-btn is-sm" disabled={locked || !changed}
-            onClick={() => { applyAuthorization.current = null; setDraft(clean); setSpecialMode(false); }}>{t(locale, "kb.m484.resetDraft")}</button>
-          <button type="button" className="om-btn is-sm" disabled={locked}
+            onClick={() => {
+              if (store.dirty && !window.confirm(t(locale, "kb.m484.discardDraftConfirm"))) return;
+              applyAuthorization.current = null; setDraft(clean); setSpecialMode(false);
+            }}>{t(locale, "kb.m484.resetDraft")}</button>
+          <button type="button" className="om-btn is-sm" disabled={operation !== null}
             onClick={() => downloadJson(draft, "redragon-k721wrb-managed-keymap.json")}>
             {t(locale, "kb.m484.saveDraft")}
           </button>
@@ -329,7 +332,7 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask }: 
               if (store.dirty && !window.confirm(t(locale, "kb.m484.discardDraftConfirm"))) return;
               setDraft(journal.target, journal.target); setSpecialMode(false);
             }}>{t(locale, "kb.m484.keymapOpenSaved")}</button> : null}
-          <button type="button" className="om-btn is-sm" disabled={locked}
+          <button type="button" className="om-btn is-sm" disabled={operation !== null}
             onClick={() => downloadJson(journal, "redragon-k721wrb-recovery-journal.json")}>{t(locale, "kb.m484.keymapSaveJournal")}</button>
           <button type="button" className="om-btn is-sm" disabled={locked || storageFailed}
             onClick={() => void submit(true)}>{t(locale, recoveryNeedsRemoval ? "kb.m484.rsSafeRecovery" : journal.previous ? "kb.m484.keymapRecover" : "kb.m484.keymapRecoverClean")}</button>
