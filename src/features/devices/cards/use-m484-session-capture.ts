@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { bindM484CaptureLifecycle } from "./m484-capture-lifecycle.ts";
 
 /** Stop an active capture on navigation, session replacement or page exit. */
@@ -6,7 +6,7 @@ export function useM484SessionCapture<T>(session: unknown, abort: (capture: T) =
   const active = useRef<T | null>(null);
   const callbacks = useRef({ abort, cleanup });
   callbacks.current = { abort, cleanup };
-  useEffect(() => bindM484CaptureLifecycle(window, active,
+  useLayoutEffect(() => bindM484CaptureLifecycle(window, active,
     capture => callbacks.current.abort(capture), () => callbacks.current.cleanup?.()), [session]);
   return active;
 }
