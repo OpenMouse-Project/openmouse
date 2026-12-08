@@ -172,6 +172,11 @@ export class AttackSharkKeyboardClient implements KeyboardClient {
     return this.guard(async () => {
       const slot = Number.isInteger(row) && Number.isInteger(col) ? k85SlotForPosition(row, col) : null;
       if (slot === null) throw new RangeError("Attack Shark K85 key position is out of range.");
+      const deadPress = patch.deadBandPressMm;
+      const deadRelease = patch.deadBandReleaseMm;
+      if (deadPress !== undefined && deadRelease !== undefined && Math.abs(deadPress - deadRelease) > 1e-9) {
+        throw new RangeError("The Attack Shark K85 has one shared dead zone; press and release must match.");
+      }
       let rapidTriggerTouched = false;
       if (patch.travelMm !== undefined) await this.client.writeTravelMm(slot, patch.travelMm);
       if (patch.rapidTriggerPressMm !== undefined) {
@@ -182,10 +187,7 @@ export class AttackSharkKeyboardClient implements KeyboardClient {
         await this.client.writeRapidTriggerReleaseMm(slot, patch.rapidTriggerReleaseMm);
         rapidTriggerTouched = true;
       }
-      if (patch.deadBandPressMm !== undefined && patch.deadBandReleaseMm !== undefined && patch.deadBandPressMm !== patch.deadBandReleaseMm) {
-        throw new RangeError("The Attack Shark K85 has one shared dead zone; press and release must match.");
-      }
-      const deadzone = patch.deadBandPressMm ?? patch.deadBandReleaseMm;
+      const deadzone = deadPress ?? deadRelease;
       if (deadzone !== undefined) await this.client.writeDeadzoneMm(slot, deadzone);
       if (rapidTriggerTouched) {
         const mode = (await this.client.readMagnetismModes())[slot];

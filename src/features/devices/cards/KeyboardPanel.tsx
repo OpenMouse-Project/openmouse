@@ -258,7 +258,7 @@ export function KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): Reac
                 max={DEAD_ZONE.max}
                 step={precision}
                 scale={DEAD_ZONE.scale}
-                formatValue={millimetres}
+                formatValue={(value) => value.toFixed(3)}
                 disabled={disabled}
                 onCommit={(value) => control.applyKeyboardTrigger({ deadBandPressMm: value })}
               />

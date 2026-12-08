@@ -134,7 +134,7 @@ test("a conflicting press and release dead zone is rejected before writing", asy
   const trigger = await client.readTrigger();
   const key = trigger.keys[0]!;
   await assert.rejects(
-    client.writeTrigger(key.row, key.col, { deadBandPressMm: 0.3, deadBandReleaseMm: 0.5 }),
+    client.writeTrigger(key.row, key.col, { travelMm: 1.5, deadBandPressMm: 0.3, deadBandReleaseMm: 0.5 }),
     /one shared dead zone/,
   );
   assert.equal(fake.sent.some((frame) => frame[0] === 0x65), false);
