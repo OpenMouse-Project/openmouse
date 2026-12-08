@@ -14,16 +14,18 @@ import {
   Usb,
   type LucideIcon,
 } from "lucide-react";
-import { lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { detachedM484Drafts } from "../../device/m484-draft-session.ts";
+import { downloadJson } from "../../shared/download-json";
 import * as control from "../../device/controller";
 import { isNoirE1Status, isNoirKsnakeStatus, isNoirS1Status, noirBrandLabel } from "../../device/noir.ts";
 import type { ControlSnapshot, WorkspaceTab } from "../../device/types";
 import { t, tp, connectionLink, connectionText, type I18nKey } from "../../i18n/index";
 import { Diagnostics, LogitechDetails } from "./Diagnostics";
-import { KeychronNapeLayers } from "./KeychronNapeLayers";
-import { Profiles } from "../profiles/Profiles";
-import { MagneticButtons } from "./MagneticButtons";
-import { Superstrike } from "../superstrike/Superstrike";
+const KeychronNapeLayers = lazy(() => import("./KeychronNapeLayers").then((m) => ({ default: m.KeychronNapeLayers })));
+const Profiles = lazy(() => import("../profiles/Profiles").then((m) => ({ default: m.Profiles })));
+const MagneticButtons = lazy(() => import("./MagneticButtons").then((m) => ({ default: m.MagneticButtons })));
+const Superstrike = lazy(() => import("../superstrike/Superstrike").then((m) => ({ default: m.Superstrike })));
 import { ButtonMap, buttonMapAvailable } from "../buttons/ButtonMap";
 import { DpiCard } from "./cards/DpiCard";
 import { KeyboardPanel } from "./cards/KeyboardPanel";
@@ -82,7 +84,8 @@ import { X11ShortcutCard } from "./cards/X11ShortcutCard";
 import { cardAvailability } from "./cards/availability";
 import { TeevolutionProfileCard } from "./cards/teevolution/ProfileCard";
 import { deviceImage } from "../../shared/device-images";
-import { BatteryIcon } from "../../shared/ui";
+import { SHARED_FAMILY_MODELS } from "../../device/shared-models";
+import { BatteryIcon, OptionMenu } from "../../shared/ui";
 import { BatteryHistoryPanel, CurrentSetupPanel, DeviceHero } from "./DeviceHero";
 import { DevicesHome } from "./DevicesHome";
 import { availableKeyboardWorkspaceTabs, availableWorkspaceTab, availableWorkspaceTabs } from "./workspace-tabs";
@@ -330,6 +333,41 @@ export function DeviceShowcaseSidebar({ snapshot }: { snapshot: ControlSnapshot 
   );
 }
 
+function SharedModelCard({ snapshot }: {
+  snapshot: ControlSnapshot;
+}): ReactNode {
+  const family = snapshot.status?.ui?.family;
+  const models = family ? SHARED_FAMILY_MODELS[family] : undefined;
+  if (!family || !models?.length) return null;
+  const locale = snapshot.preferences.locale;
+  const selected = snapshot.selectedDeviceModel ?? "";
+  return (
+    <section id="shared-device-model-settings" className="om-panel">
+      <div className="om-panel-head">
+        <h2>{t(locale, "dev.modelCard")}</h2>
+      </div>
+      <div className="setting-row">
+        <div className="setting-label">
+          <span className="setting-title">{t(locale, "dev.modelLabel")}</span>
+          <span className="setting-description">{t(locale, "dev.modelNote")}</span>
+        </div>
+        <div className="setting-control">
+          <OptionMenu
+            id="shared-device-model-select"
+            ariaLabel={t(locale, "dev.modelLabel")}
+            options={[
+              { value: "", label: t(locale, "dev.modelAuto") },
+              ...models.map((entry) => ({ value: entry.name, label: entry.name })),
+            ]}
+            value={selected}
+            onChange={(next) => control.setDeviceModel(family, next || null)}
+          />
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function OverviewContent({ snapshot }: {
   snapshot: ControlSnapshot;
 }): ReactNode {
@@ -342,6 +380,7 @@ function OverviewContent({ snapshot }: {
     <>
       <M2NexProfileOverview snapshot={snapshot} />
       <CurrentSetupPanel snapshot={snapshot} />
+      <SharedModelCard snapshot={snapshot} />
       <div className={`om-overview-grid${status.batteryPercent === null ? " is-single" : ""}`}>
         <BatteryHistoryPanel snapshot={snapshot} />
         <section id="firmware-update-settings" className="device-data" aria-label={displayText(__uiLocale, "Firmware update")}>
@@ -539,9 +578,9 @@ export function Workspace({
         </section>
       ) : null}
 
-      {showProfiles ? <Profiles snapshot={snapshot} onShareProfile={onShareProfile} /> : null}
+      {showProfiles ? <Suspense fallback={null}><Profiles snapshot={snapshot} onShareProfile={onShareProfile} /></Suspense> : null}
       {showTeevolutionProfiles ? <TeevolutionProfileCard snapshot={snapshot} /> : null}
-      {showNapeLayers ? <KeychronNapeLayers snapshot={snapshot} /> : null}
+      {showNapeLayers ? <Suspense fallback={null}><KeychronNapeLayers snapshot={snapshot} /></Suspense> : null}
       {showReceiver ? <section className="settings-grid receiver-settings device-data" role="tabpanel" aria-labelledby="workspace-tab-receiver">
         {status.keychronReceiver ? slotCards([
           <KeychronReceiverButtonsCard key="keychron-receiver-buttons" snapshot={snapshot} />,
@@ -550,7 +589,7 @@ export function Workspace({
         <button type="button" className="om-btn" disabled={snapshot.settingInProgress}
           onClick={() => void control.refreshKeychronReceiver()}>{t(locale, "magnetic.refreshReceiver")}</button>
       </section> : null}
-      {showMagnetic ? <MagneticButtons snapshot={snapshot} /> : null}
+      {showMagnetic ? <Suspense fallback={null}><MagneticButtons snapshot={snapshot} /></Suspense> : null}
 
       {performance.length > 0 || showSuperstrike || showButtonMap || showAsusButtons ? (
         <section
@@ -572,7 +611,7 @@ export function Workspace({
           ) : null}
           <div className="performance-main">
             {/* The HITS card keeps its own card chrome, first, beside the mouse panel. */}
-            {showSuperstrike ? <Superstrike snapshot={snapshot} /> : null}
+            {showSuperstrike ? <Suspense fallback={null}><Superstrike snapshot={snapshot} /></Suspense> : null}
             {showButtonMap ? <ButtonMap snapshot={snapshot} /> : null}
             {showAsusButtons ? <AsusButtonMappingCard snapshot={snapshot} /> : null}
             {performance.length > 0 ? (
@@ -642,6 +681,25 @@ export function Workspace({
   );
 }
 
+/** Detached drafts remain available even with no connected keyboard. */
+function M484RecoveryCard(): ReactNode {
+  const locale = useUiLocale();
+  const drafts = useSyncExternalStore(detachedM484Drafts.subscribe, detachedM484Drafts.getSnapshot);
+  if (!drafts.length) return null;
+  return <article className="setting-card">
+    <div className="setting-heading"><div><h2>{t(locale, "kb.m484.recoveryTitle")}</h2>
+      <p className="setting-note">{t(locale, "kb.m484.recoveryHint")}</p></div></div>
+    {drafts.map(({ id, image, recordedAt }) => <div key={id} className="keyboard-selection-actions">
+      <span>{tp(locale, "kb.m484.recoveryEntry", { firmware: image.identity.firmware, time: new Date(recordedAt).toLocaleString(locale) })}</span>
+      <button type="button" className="om-btn is-sm" onClick={() =>
+        downloadJson(image, `redragon-k721wrb-recovery-${id}.json`)}>{t(locale, "kb.m484.saveDraft")}</button>
+      <button type="button" className="om-btn is-sm" onClick={() => {
+        if (window.confirm(t(locale, "kb.m484.discardDraftConfirm"))) detachedM484Drafts.remove(id);
+      }}>{t(locale, "kb.viaMacroDiscard")}</button>
+    </div>)}
+  </article>;
+}
+
 /** The device overview: status, workspace tabs and the active device's cards. */
 export function OverviewPage({
   snapshot,
@@ -657,8 +715,11 @@ export function OverviewPage({
   const { preferences } = snapshot;
 
   const keyboard = snapshot.keyboard;
+  const m484 = keyboard?.workspace.vendorStatus?.m484;
+  const faultedM484 = keyboard?.faulted ? keyboard.workspace.m484FaultedStatus : undefined;
   const tabs = keyboard
-    ? availableKeyboardWorkspaceTabs(keyboard.family, keyboard.workspace.vendorStatus?.logitech)
+    ? availableKeyboardWorkspaceTabs(keyboard.family, keyboard.workspace.vendorStatus?.logitech, m484?.configuration ?? faultedM484?.configuration,
+        m484?.writable === true || faultedM484 !== undefined, m484?.writable === true || faultedM484 !== undefined)
     : availableWorkspaceTabs(status !== null, cardAvailability(snapshot), { hideLighting: isNoirKsnakeStatus(status) });
   const workspaceTab = availableWorkspaceTab(snapshot.workspaceTab, tabs);
   const workspaceSnapshot = workspaceTab === snapshot.workspaceTab
@@ -687,6 +748,7 @@ export function OverviewPage({
 
   return (
     <section className={`page page-overview${showingDeviceDashboard ? " om-page om-device-page" : ""}`} ref={panel}>
+      <M484RecoveryCard />
       {showingDeviceDashboard ? (
         <>
           <DeviceHero

@@ -64,7 +64,11 @@ function deviceBrand(device: SidebarDevice): string {
 }
 
 function deviceId(device: SidebarDevice): string {
-  return `${deviceBrand(device)}:${device.name}`;
+  return device.profileDeviceId ?? `${deviceBrand(device)}:${device.name}`;
+}
+
+function deviceProfileName(device: SidebarDevice): string {
+  return device.profileDeviceName ?? device.name;
 }
 
 function selectedIndex(devices: SidebarDevice[]): number | null {
@@ -229,7 +233,7 @@ export function GameProfilePanel({
         if (keep) {
           const profile: BridgeProfile = {
             application: profileApplication(game),
-            device: { id: deviceId(device), name: device.name },
+            device: { id: deviceId(device), name: deviceProfileName(device) },
             enabled: next.autoApply,
             settings: {
               dpi: next.settings.dpi ?? null,

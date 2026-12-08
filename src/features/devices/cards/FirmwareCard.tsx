@@ -1,19 +1,22 @@
 import { displayText } from "../../../i18n/index";
 import { useEffect, useState, type ReactNode } from "react";
+import type { MouseStatus } from "@openmouse/protocol/drivers/mouse-types";
 import {
   describeFirmware,
   dismissDfuVersion,
   dismissKeyFor,
+  firmwareCheckOutcome,
   isDfuDismissed,
   loadFirmwareManifest,
   type DfuInfo,
+  type FirmwareDeviceRef,
   type FirmwareManifest,
   type FirmwareManifestEntry,
   type FirmwareRow,
 } from "../../../device/firmware-updates";
-import type { ControlSnapshot } from "../../../device/types";
+import type { ControlSnapshot, ToastKind } from "../../../device/types";
 import * as control from "../../../device/controller";
-import { t, tp } from "../../../i18n/index";
+import { t, tp, type I18nKey } from "../../../i18n/index";
 
 function formatDate(locale: string, iso: string | null): string {
   if (!iso) return "";
@@ -24,6 +27,38 @@ function formatDate(locale: string, iso: string | null): string {
   } catch {
     return iso.slice(0, 10);
   }
+}
+
+const CHECK_TOASTS = {
+  available: ["info", "fw.toastAvailable"],
+  current: ["success", "fw.toastUpToDate"],
+  unknown: ["info", "fw.toastUnknown"],
+} as const satisfies Record<ReturnType<typeof firmwareCheckOutcome>, readonly [ToastKind, I18nKey]>;
+
+function deviceRef(status: MouseStatus): FirmwareDeviceRef {
+  // HID identity ("046d_xxxx") lets generated manifest entries match by
+  // interfaceId instead of name guessing; null falls back to name matching.
+  const hid = control.getActiveDevice();
+  return {
+    brand: status.brand,
+    name: status.name,
+    modelId: status.modelId ?? null,
+    firmware: status.firmware ?? [],
+    interfaceId: hid ? (hid.vendorId.toString(16).padStart(4, '0') + '_' + hid.productId.toString(16).padStart(4, '0')) : null,
+  };
+}
+
+// Entries the caller knows better than the downloaded manifest: vendors with
+// no depot to generate from. They match through the same name/model rules and
+// stay available when the fetch fails, which is when the card has nothing else.
+function mergeManifest<M extends FirmwareManifest | null>(manifest: M, entries: readonly FirmwareManifestEntry[]): M | FirmwareManifest {
+  if (entries.length === 0) return manifest;
+  return {
+    manifestVersion: manifest?.manifestVersion ?? 0,
+    updatedAt: manifest?.updatedAt ?? "",
+    source: manifest?.source ?? "local",
+    devices: [...entries, ...(manifest?.devices ?? [])],
+  };
 }
 
 export function FirmwareCard({
@@ -61,15 +96,27 @@ export function FirmwareCard({
     };
   }, []);
 
+  // Only a Check click toasts; the silent load on mount does not.
   async function checkNow(): Promise<void> {
+    // Captured before the fetch: a device switch mid-check must not mix two devices' identities.
+    const ref = status ? deviceRef(status) : null;
+    const toastFailed = (): void => control.pushToast("error", t(locale, "fw.toastFailed"), t(locale, "fw.toastFailedDetail"));
     setChecking(true);
     setError(null);
     try {
-      const { manifest: next } = await loadFirmwareManifest({ force: true });
+      const { manifest: next, fromCache } = await loadFirmwareManifest({ force: true });
       setManifest(next);
       setManifestDate(next.updatedAt ?? null);
+      // A forced load only returns the cache when the fetch failed: keep showing it, but don't call it a result.
+      if (fromCache) {
+        toastFailed();
+      } else if (ref) {
+        const [kind, key] = CHECK_TOASTS[firmwareCheckOutcome(describeFirmware(ref, mergeManifest(next, manifestEntries)))];
+        control.pushToast(kind, tp(locale, key, { name: ref.name }));
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
+      toastFailed();
     } finally {
       setChecking(false);
     }
@@ -77,31 +124,12 @@ export function FirmwareCard({
 
   if (!status) return null;
 
-  // HID identity ("046d_xxxx") lets generated manifest entries match by
-  // interfaceId instead of name guessing; null falls back to name matching.
-  const hid = control.getActiveDevice();
-  const ref = {
-    brand: status.brand,
-    name: status.name,
-    modelId: status.modelId ?? null,
-    firmware: status.firmware ?? [],
-    interfaceId: hid ? (hid.vendorId.toString(16).padStart(4, '0') + '_' + hid.productId.toString(16).padStart(4, '0')) : null,
-  };
+  const ref = deviceRef(status);
   const deviceKey = dismissKeyFor(ref);
 
   // Re-read dismissals after a Later click (same render pass otherwise).
   void dismissTick;
-  // Entries the caller knows better than the downloaded manifest: vendors with
-  // no depot to generate from. They match through the same name/model rules and
-  // stay available when the fetch fails, which is when the card has nothing else.
-  const mergedManifest: FirmwareManifest | null = manifestEntries.length > 0
-    ? {
-      manifestVersion: manifest?.manifestVersion ?? 0,
-      updatedAt: manifest?.updatedAt ?? "",
-      source: manifest?.source ?? "local",
-      devices: [...manifestEntries, ...(manifest?.devices ?? [])],
-    }
-    : manifest;
+  const mergedManifest = mergeManifest(manifest, manifestEntries);
   const rows: FirmwareRow[] = mergedManifest
     ? describeFirmware(ref, mergedManifest)
     : [{ device: "mouse", info: null, parts: ref.firmware.map((element) => ({ element, name: null, version: null })) }];
