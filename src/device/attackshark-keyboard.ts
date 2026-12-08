@@ -61,7 +61,8 @@ export class AttackSharkKeyboardClient implements KeyboardClient {
     if (command.kind === "refresh") {
       const vendorStatus = await driver.readStatus();
       const attackSharkActuation = await driver.readActuationTravel();
-      return { vendorStatus, attackSharkActuation };
+      const attackSharkRelease = await driver.readReleaseTravel();
+      return { vendorStatus, attackSharkActuation, attackSharkRelease };
     }
     if (command.kind === "attackSharkReadKeymap") {
       const platform = navigator.userAgent.match(/Android/i) ? 2

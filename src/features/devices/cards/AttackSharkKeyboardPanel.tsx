@@ -7,7 +7,7 @@ function formatMm(count: number): string {
   return `${(count * 0.005).toFixed(3)} mm`;
 }
 
-function keyLabel(kind: number, usage: number, text: (key: string) => string): string {
+function keyLabel(kind: number, usage: number, text: (key: string) => string, keyText: (key: string) => string): string {
   if (kind === 0) {
     if (usage === 0) return text("r82KeyUnassigned");
     if (usage >= 0x04 && usage <= 0x1d) return String.fromCharCode(usage + 0x3d);
@@ -19,7 +19,12 @@ function keyLabel(kind: number, usage: number, text: (key: string) => string): s
       0x33: ";", 0x34: "'", 0x35: "`", 0x36: ",", 0x37: ".", 0x38: "/",
       0x39: "Caps Lock", 0x4f: "Right", 0x50: "Left", 0x51: "Down", 0x52: "Up",
     };
+    const translated: Partial<Record<number, string>> = {
+      0x28: "enter", 0x29: "escape", 0x2a: "backspace", 0x2b: "tab", 0x2c: "space",
+      0x49: "insert", 0x4a: "home", 0x4b: "pageUp", 0x4c: "delete", 0x4d: "end", 0x4e: "pageDown",
+    };
     if (usage >= 0x3a && usage <= 0x45) return `F${usage - 0x39}`;
+    if (translated[usage]) return keyText(translated[usage]!);
     return known[usage] ?? `${text("r82KeyHidUsage")} 0x${usage.toString(16).padStart(2, "0").toUpperCase()}`;
   }
   if (kind === 1) return text("r82KeyMouseButton");
@@ -34,6 +39,7 @@ export function AttackSharkKeyboardPanel({ snapshot }: { snapshot: ControlSnapsh
   if (!keyboard) return null;
   const locale = snapshot.preferences.locale;
   const text = (key: string) => displayText(locale, t(locale, `kb.${key}` as Parameters<typeof t>[1]));
+  const keyText = (key: string) => displayText(locale, t(locale, `key.${key}` as Parameters<typeof t>[1]));
   const values = keyboard.workspace.attackSharkActuation ?? null;
   const releaseValues = keyboard.workspace.attackSharkRelease ?? null;
   const keymap = keyboard.workspace.attackSharkKeymap ?? null;
@@ -114,7 +120,7 @@ export function AttackSharkKeyboardPanel({ snapshot }: { snapshot: ControlSnapsh
                 <ol>
                   {values.map((value, index) => {
                     const entry = keymap[index];
-                    const label = entry ? keyLabel(entry.kind, entry.usage, text) : text("r82KeyMapUnavailable");
+                    const label = entry ? keyLabel(entry.kind, entry.usage, text, keyText) : text("r82KeyMapUnavailable");
                     return <li key={index}><span>{label} · {index + 1}</span><strong>{releaseValues ? `${formatMm(value)} / ${formatMm(releaseValues[index] ?? 0)}` : formatMm(value)}</strong></li>;
                   })}
                 </ol>
@@ -127,7 +133,7 @@ export function AttackSharkKeyboardPanel({ snapshot }: { snapshot: ControlSnapsh
                       <select required value={selectedSlot} onChange={(event) => setSelectedSlot(event.currentTarget.value)} disabled={busy}>
                         <option value="">{text("r82KeyChoose")}</option>
                         {keymap.map((entry, index) => entry.kind === 0 && entry.usage > 0
-                          ? <option key={index} value={index}>{keyLabel(entry.kind, entry.usage, text)} · {index + 1}</option>
+                          ? <option key={index} value={index}>{keyLabel(entry.kind, entry.usage, text, keyText)} · {index + 1}</option>
                           : null)}
                       </select>
                     </label>

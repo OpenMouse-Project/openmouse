@@ -14,7 +14,7 @@ import type { LogitechKeyboardCommand } from './logitech-keyboard.ts';
 import type { SteelSeriesKeyboardCommand } from './steelseries-keyboard.ts';
 import type { KeychronKeyboardCommand, KeychronWorkspace } from './keychron-keyboard.ts';
 import type { ViaKeyboardCommand, ViaWorkspace } from './via-keyboard.ts';
-import type { Ry5088KeymapEntry as AttackSharkKeymapEntry } from '@openmouse/keyboard-protocol/attackshark';
+import type { AttackSharkKeymapEntry } from '@openmouse/keyboard-protocol/attackshark';
 
 export interface WootingRgbView {
   core: WootingRgbCore | null;
