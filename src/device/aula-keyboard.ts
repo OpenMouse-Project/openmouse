@@ -30,11 +30,19 @@ export class AulaKeyboardClient implements KeyboardClient {
   private readonly product: AulaProduct | undefined;
   private status: KeyboardStatus | null = null;
   private current: AulaWorkspace | null = null;
+  private pendingRecovery: Partial<KeyboardWorkspace> | null = null;
 
   constructor(device: HIDDevice) {
     this.device = device;
     this.client = new AulaKeyboardHidClient(device);
     this.product = AulaKeyboardHidClient.productFor(device);
+  }
+
+  /** Partial state confirmed on the keyboard when a multi-step command fails part-way. */
+  recoveredWorkspace(): Partial<KeyboardWorkspace> | null {
+    const recovered = this.pendingRecovery;
+    this.pendingRecovery = null;
+    return recovered;
   }
 
   get name(): string {
@@ -75,16 +83,28 @@ export class AulaKeyboardClient implements KeyboardClient {
           return { aula: this.patchState({ pollingRateHz: hz }) };
         }
         case "aulaProfile": {
+          const layer = this.current?.keymapLayer ?? 0;
           await this.client.setActiveProfile(command.profile);
           this.status = null;
-          return { aula: await this.readFullWorkspace(product, this.current?.keymapLayer ?? 0) };
+          this.current = null;
+          this.pendingRecovery = { aula: undefined };
+          const workspace = await this.readFullWorkspace(product, layer);
+          this.pendingRecovery = null;
+          return { aula: workspace };
         }
         case "aulaSystem": {
+          const prev = this.current;
+          if (!prev) throw new Error("Read the keyboard before changing it.");
           const mode = await this.client.setSystemMode(command.mode);
           const system = mode === "macOS" ? 1 : 0;
-          const layer = this.current?.keymapLayer ?? 0;
+          const layer = prev.keymapLayer;
+          this.current = null;
+          this.pendingRecovery = { aula: undefined };
           const keymap = await this.client.readKeymap(layer, system, ALL_KEY_IDS);
-          return { aula: this.patch({ state: { ...this.current!.state, systemMode: mode }, keymap }) };
+          this.pendingRecovery = null;
+          const next: AulaWorkspace = { ...prev, state: { ...prev.state, systemMode: mode }, keymap };
+          this.current = next;
+          return { aula: next };
         }
         case "aulaLighting": {
           const confirmed = await this.client.setLighting(command.zone, command.state);
@@ -116,24 +136,38 @@ export class AulaKeyboardClient implements KeyboardClient {
         case "aulaKeymap": {
           const system = this.systemCode();
           const confirmed = await this.client.setKeymap(command.layer, system, command.entries);
+          const sameLayer = this.current?.keymapLayer === command.layer;
+          const keymap = sameLayer
+            ? mergeByKeyId(this.current?.keymap ?? [], confirmed)
+            : await this.client.readKeymap(command.layer, system, ALL_KEY_IDS);
           return {
             aula: this.patch({
               keymapLayer: command.layer,
-              keymap: mergeByKeyId(this.current?.keymap ?? [], confirmed),
+              keymap,
             }),
           };
         }
         case "aulaPerKeyRgb": {
           const confirmed = await this.client.setPerKeyRgb(command.entries);
           const perKeyRgb = mergeByKeyId(this.current?.perKeyRgb ?? [], confirmed);
-          let mainLighting: AulaLightingState | null = this.current?.state.mainLighting ?? null;
-          if (mainLighting && mainLighting.mode !== CUSTOM_EFFECT) {
+          const withRgb = this.patch({ perKeyRgb });
+          this.pendingRecovery = { aula: withRgb };
+          let mainLighting: AulaLightingState | null = withRgb.state.mainLighting;
+          if (!mainLighting) {
+            const fresh = await this.client.readStatus();
+            mainLighting = fresh.aula?.mainLighting ?? null;
+          }
+          if (!mainLighting) {
+            throw new Error("Per-key colors were saved, but the keyboard did not report its lighting mode. Refresh or retry to switch to Custom lighting.");
+          }
+          if (mainLighting.mode !== CUSTOM_EFFECT) {
             mainLighting = await this.client.setLighting("main", { ...mainLighting, mode: CUSTOM_EFFECT });
           }
+          this.pendingRecovery = null;
           return {
             aula: this.patch({
               perKeyRgb,
-              ...(mainLighting ? { state: { ...this.current!.state, mainLighting } } : {}),
+              state: { ...this.current!.state, mainLighting },
             }),
           };
         }

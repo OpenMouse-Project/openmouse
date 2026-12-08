@@ -38,7 +38,9 @@ function buildReplyBody(options: {
   return body;
 }
 
-function fakeAulaDevice(): HIDDevice {
+function fakeAulaDevice(options?: {
+  failCmd?: (cmd: number, param: number) => boolean;
+}): HIDDevice {
   const listeners = new Set<(event: HIDInputReportEvent) => void>();
   let rxChunks: Uint8Array[] = [];
   let devSeq = 1;
@@ -74,6 +76,7 @@ function fakeAulaDevice(): HIDDevice {
     const page = body[4]!;
     const len = body[5]!;
     const payload = body.subarray(6, 6 + len);
+    if (options?.failCmd?.(cmd, param)) return;
 
     if (cmd === AULA_COMMAND.readInfo) {
       if (param === AULA_INFO_PARAM.modelId) return sendBody(buildReplyBody({ cmd, param, data: [0x12, 0x00, 0x00, 0x00, 0x00, 0x10] }));
@@ -285,4 +288,47 @@ test("AulaKeyboardClient reads workspace and applies verified commands", async (
   assert.equal(painted.aula?.state.mainLighting?.mode, 19);
 
   await client.close();
+});
+
+test("AulaKeyboardClient recovers partial state on multi-step failures", async () => {
+  // 1. Profile switch confirms, then reload fails -> invalidates old workspace.
+  let failReadProfile = false;
+  const c1 = new AulaKeyboardClient(fakeAulaDevice({
+    failCmd: (cmd, param) => failReadProfile && cmd === AULA_COMMAND.readInfo && param === AULA_INFO_PARAM.modelId,
+  }));
+  await c1.readIdentity();
+  await c1.command({ kind: "refresh" });
+  failReadProfile = true;
+  await assert.rejects(() => c1.command({ kind: "aulaProfile", profile: 1 }));
+  assert.equal(c1.faulted, true);
+  assert.deepEqual(c1.recoveredWorkspace(), { aula: undefined });
+  assert.equal(c1.recoveredWorkspace(), null);
+  await c1.close();
+
+  // 2. OS mode switch confirms, then keymap read fails -> invalidates old workspace.
+  let failKeymap = false;
+  const c2 = new AulaKeyboardClient(fakeAulaDevice({
+    failCmd: (cmd) => failKeymap && cmd === AULA_COMMAND.readKeymap,
+  }));
+  await c2.readIdentity();
+  await c2.command({ kind: "refresh" });
+  failKeymap = true;
+  await assert.rejects(() => c2.command({ kind: "aulaSystem", mode: "macOS" }));
+  assert.equal(c2.faulted, true);
+  assert.deepEqual(c2.recoveredWorkspace(), { aula: undefined });
+  await c2.close();
+
+  // 3. Per-key RGB confirms, then switching main lighting mode fails -> retains confirmed perKeyRgb.
+  let failLighting = false;
+  const c3 = new AulaKeyboardClient(fakeAulaDevice({
+    failCmd: (cmd, param) => failLighting && cmd === AULA_COMMAND.writeParam && param === AULA_PARAM.mainLighting,
+  }));
+  await c3.readIdentity();
+  await c3.command({ kind: "refresh" });
+  failLighting = true;
+  await assert.rejects(() => c3.command({ kind: "aulaPerKeyRgb", entries: [{ keyId: 0x0001, r: 10, g: 20, b: 30 }] }));
+  assert.equal(c3.faulted, true);
+  const recovered = c3.recoveredWorkspace();
+  assert.equal(recovered?.aula?.perKeyRgb.find((e) => e.keyId === 0x0001)?.b, 30);
+  await c3.close();
 });

@@ -228,15 +228,23 @@ function MagneticDeckCard({
   const [dzBottomMm, setDzBottomMm] = useState((primaryDz?.bottomUm ?? 25) / 1000);
   const [dzEnabled, setDzEnabled] = useState(primaryDz?.enabled ?? false);
 
+  const contextKey = `${aula.activeProfile ?? ""}:${aula.state.systemMode ?? ""}`;
+
   useEffect(() => {
     setTravelMm(primaryTravel / 1000);
+  }, [contextKey, primaryKey, primaryTravel]);
+
+  useEffect(() => {
     setRtEnabled(primaryRt?.enabled ?? false);
     setRtPressMm((primaryRt?.pressUm || 100) / 1000);
     setRtReleaseMm((primaryRt?.releaseUm || 100) / 1000);
+  }, [contextKey, primaryKey, primaryRt]);
+
+  useEffect(() => {
     setDzTopMm((primaryDz?.topUm ?? 26) / 1000);
     setDzBottomMm((primaryDz?.bottomUm ?? 25) / 1000);
     setDzEnabled(primaryDz?.enabled ?? false);
-  }, [primaryKey, primaryTravel, primaryRt, primaryDz]);
+  }, [contextKey, primaryKey, primaryDz]);
 
   const toggleKey = (keyId: number) => {
     setSelected((prev) => (prev.includes(keyId) ? prev.filter((id) => id !== keyId) : [...prev, keyId]));
@@ -541,18 +549,20 @@ function RemapCard({
         >
           {t(locale, "kb.aulaRemapApply")}
         </button>
-        <button
-          type="button"
-          className="om-btn"
-          disabled={disabled || currentCode === selectedKey.defaultKeycode}
-          onClick={() => void control.applyKeyboardCommand({
-            kind: "aulaKeymap",
-            layer: aula.keymapLayer,
-            entries: [{ keyId: selectedId, keycode: selectedKey.defaultKeycode }],
-          })}
-        >
-          {t(locale, "kb.aulaRemapReset")}
-        </button>
+        {aula.keymapLayer === 0 && aula.state.systemMode === "Windows" ? (
+          <button
+            type="button"
+            className="om-btn"
+            disabled={disabled || currentCode === selectedKey.defaultKeycode}
+            onClick={() => void control.applyKeyboardCommand({
+              kind: "aulaKeymap",
+              layer: aula.keymapLayer,
+              entries: [{ keyId: selectedId, keycode: selectedKey.defaultKeycode }],
+            })}
+          >
+            {t(locale, "kb.aulaRemapReset")}
+          </button>
+        ) : null}
       </div>
     </article>
   );
@@ -695,6 +705,14 @@ export function AulaKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): 
   return (
     <section className="keyboard-panel" data-workspace-host role="tabpanel" aria-labelledby={`workspace-tab-${snapshot.workspaceTab}`}>
       {keyboard.trigger.statusText ? <output className="keyboard-status" role="status">{displayText(locale, keyboard.trigger.statusText)}</output> : null}
+      {faulted ? (
+        <div className="mchose-fault" role="alert">
+          <p className="setting-note">{t(locale, "kb.mchFaulted")}</p>
+          <button type="button" className="om-btn" disabled={busy} onClick={() => void control.reconnectKeyboard()}>
+            {t(locale, "kb.mchReconnect")}
+          </button>
+        </div>
+      ) : null}
 
       {snapshot.workspaceTab === "overview" ? (
         <>
