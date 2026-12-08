@@ -1941,7 +1941,7 @@ export const vi: Record<I18nKey, string> = {
   "dev.modelCard": "Mẫu chuột",
   "dev.modelLabel": "Mẫu",
   "dev.modelAuto": "Mặc định (thiết bị báo cáo)",
-  "dev.modelNote": "ID USB này được dùng chung bởi nhiều chuột OEM. Hãy chọn mẫu của bạn để đặt tên và hình ảnh.",
+  "dev.modelNote": "ID USB này được dùng chung bởi nhiều chuột OEM. Hãy chọn mẫu của bạn để đặt tên và hình ảnh khi có sẵn.",
   "dev.readOnly": "Thiết bị được đặt ở chế độ chỉ đọc. Thiết bị cần được kiểm tra thêm trước khi có thể thay đổi cài đặt.",
   "dev.receiverOnly": "Bộ thu không thể phát hiện chuột.",
   "home.receiver": "Bộ thu",

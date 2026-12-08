@@ -1936,7 +1936,7 @@ export const fr: Record<I18nKey, string> = {
   "dev.modelCard": "Modèle de souris",
   "dev.modelLabel": "Modèle",
   "dev.modelAuto": "Par défaut (signalé par l'appareil)",
-  "dev.modelNote": "Cet identifiant USB est partagé par plusieurs souris OEM. Choisissez votre modèle pour définir le nom et l'illustration.",
+  "dev.modelNote": "Cet identifiant USB est partagé par plusieurs souris OEM. Choisissez votre modèle pour définir le nom et l'illustration lorsqu'elle est disponible.",
   "dev.readOnly": "L'appareil est configuré en lecture seule. Il a besoin de tests supplémentaires avant que les réglages puissent être modifiés.",
   "dev.receiverOnly": "Le récepteur ne peut pas détecter la souris.",
   "home.receiver": "Récepteur",

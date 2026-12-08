@@ -1936,7 +1936,7 @@ export const zh: Record<I18nKey, string> = {
   "dev.modelCard": "鼠标型号",
   "dev.modelLabel": "型号",
   "dev.modelAuto": "默认（设备报告）",
-  "dev.modelNote": "此 USB ID 由多个 OEM 鼠标共享。选择您的型号以设置名称和外观图。",
+  "dev.modelNote": "此 USB ID 由多个 OEM 鼠标共享。选择您的型号以设置名称和外观图（如有）。",
   "dev.readOnly": "该设备已设为只读。在可以更改设置之前，它还需要更多测试。",
   "dev.receiverOnly": "接收器无法检测到鼠标。",
   "home.receiver": "接收器",

@@ -1936,7 +1936,7 @@ export const ja: Record<I18nKey, string> = {
   "dev.modelCard": "マウスモデル",
   "dev.modelLabel": "モデル",
   "dev.modelAuto": "デフォルト（デバイス報告値）",
-  "dev.modelNote": "このUSB IDは複数のOEMマウスで共有されています。モデルを選択すると名前と画像が設定されます。",
+  "dev.modelNote": "このUSB IDは複数のOEMマウスで共有されています。モデルを選択すると名前と（利用可能な場合は）画像が設定されます。",
   "dev.readOnly": "このデバイスは読み取り専用に設定されています。設定を変更できるようになるには、さらにテストが必要です。",
   "dev.receiverOnly": "レシーバーがマウスを検出できません。",
   "home.receiver": "レシーバー",

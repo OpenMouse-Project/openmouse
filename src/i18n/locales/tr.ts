@@ -1934,7 +1934,7 @@ export const tr: Record<I18nKey, string> = {
   "dev.modelCard": "Fare modeli",
   "dev.modelLabel": "Model",
   "dev.modelAuto": "Varsayılan (aygıtın bildirdiği)",
-  "dev.modelNote": "Bu USB kimliği birden fazla OEM fare tarafından paylaşılıyor. Adı ve görseli ayarlamak için modelinizi seçin.",
+  "dev.modelNote": "Bu USB kimliği birden fazla OEM fare tarafından paylaşılıyor. Adı ve varsa görseli ayarlamak için modelinizi seçin.",
   "dev.readOnly": "Cihaz salt okunur olarak ayarlı. Ayarların değiştirilebilmesi için daha fazla test gerekiyor.",
   "dev.receiverOnly": "Alıcı fareyi algılayamıyor.",
   "home.receiver": "Alıcı",

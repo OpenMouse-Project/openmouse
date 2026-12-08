@@ -1936,7 +1936,7 @@ export const ko: Record<I18nKey, string> = {
   "dev.modelCard": "마우스 모델",
   "dev.modelLabel": "모델",
   "dev.modelAuto": "기본값 (장치 보고 값)",
-  "dev.modelNote": "이 USB ID는 여러 OEM 마우스에서 공유됩니다. 이름과 이미지를 설정하려면 모델을 선택하세요.",
+  "dev.modelNote": "이 USB ID는 여러 OEM 마우스에서 공유됩니다. 이름과 이미지(있는 경우)를 설정하려면 모델을 선택하세요.",
   "dev.readOnly": "이 장치는 읽기 전용으로 설정되어 있습니다. 설정을 변경하려면 추가 테스트가 필요합니다.",
   "dev.receiverOnly": "수신기가 마우스를 감지할 수 없습니다.",
   "home.receiver": "수신기",

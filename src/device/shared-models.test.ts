@@ -63,14 +63,42 @@ test("loadSelectedDeviceModel and saveSelectedDeviceModel persist per device key
     },
   });
   try {
-    saveSelectedDeviceModel("sades-a825", "EvoFox Phantom Air", "path-a");
-    saveSelectedDeviceModel("sades-a825", "Sades Kaze", "path-b");
+    assert.equal(saveSelectedDeviceModel("sades-a825", "EvoFox Phantom Air", "path-a"), true);
+    assert.equal(saveSelectedDeviceModel("sades-a825", "Sades Kaze", "path-b"), true);
     assert.equal(loadSelectedDeviceModel("sades-a825", "path-a"), "EvoFox Phantom Air");
     assert.equal(loadSelectedDeviceModel("sades-a825", "path-b"), "Sades Kaze");
     assert.equal(loadSelectedDeviceModel("sades-a825"), null);
-    saveSelectedDeviceModel("sades-a825", null, "path-a");
+    assert.equal(saveSelectedDeviceModel("sades-a825", null, "path-a"), true);
     assert.equal(loadSelectedDeviceModel("sades-a825", "path-a"), null);
     assert.equal(loadSelectedDeviceModel("sades-a825", "path-b"), "Sades Kaze");
+  } finally {
+    if (prevDesc) {
+      Object.defineProperty(globalThis, "localStorage", prevDesc);
+    } else {
+      delete (globalThis as { localStorage?: Storage }).localStorage;
+    }
+  }
+});
+
+test("saveSelectedDeviceModel retains session selection when localStorage.setItem throws", () => {
+  const prevDesc = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    writable: true,
+    value: {
+      get length() { return 0; },
+      clear() {},
+      getItem() { return null; },
+      key() { return null; },
+      removeItem() {},
+      setItem() { throw new Error("QuotaExceededError"); },
+    },
+  });
+  try {
+    assert.equal(saveSelectedDeviceModel("sades-a825", "EvoFox Phantom Air", "path-throw"), false);
+    assert.equal(loadSelectedDeviceModel("sades-a825", "path-throw"), "EvoFox Phantom Air");
+    assert.equal(saveSelectedDeviceModel("sades-a825", null, "path-throw"), false);
+    assert.equal(loadSelectedDeviceModel("sades-a825", "path-throw"), null);
   } finally {
     if (prevDesc) {
       Object.defineProperty(globalThis, "localStorage", prevDesc);

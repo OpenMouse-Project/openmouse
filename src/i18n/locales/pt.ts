@@ -1936,7 +1936,7 @@ export const pt: Record<I18nKey, string> = {
   "dev.modelCard": "Modelo do mouse",
   "dev.modelLabel": "Modelo",
   "dev.modelAuto": "Padrão (informado pelo dispositivo)",
-  "dev.modelNote": "Este ID USB é compartilhado por vários mouses OEM. Escolha seu modelo para definir o nome e a imagem.",
+  "dev.modelNote": "Este ID USB é compartilhado por vários mouses OEM. Escolha seu modelo para definir o nome e a imagem quando disponível.",
   "dev.readOnly": "O dispositivo está configurado como somente leitura. Ele precisa de mais testes antes que as configurações possam ser alteradas.",
   "dev.receiverOnly": "O receptor não consegue detectar o mouse.",
   "home.receiver": "Receptor",

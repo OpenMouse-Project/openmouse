@@ -125,7 +125,7 @@ const en = {
   "dev.modelCard": "Mouse model",
   "dev.modelLabel": "Model",
   "dev.modelAuto": "Default (reported by device)",
-  "dev.modelNote": "This USB ID is shared by multiple OEM mice. Pick your model to set the name and artwork.",
+  "dev.modelNote": "This USB ID is shared by multiple OEM mice. Pick your model to set the name and artwork when available.",
   "dev.readOnly": "Device is set to read-only. It needs more testing before settings can be changed.",
   "dev.receiverOnly": "The receiver cannot detect the mouse.",
   "home.receiver": "Receiver",

@@ -18,6 +18,7 @@ export const SHARED_FAMILY_MODELS: Readonly<Record<string, readonly SharedFamily
 };
 
 const STORAGE_KEY = "openmouse-device-models-v1";
+const sessionModels = new Map<string, string | null>();
 
 function readMap(): Record<string, string> {
   try {
@@ -45,27 +46,35 @@ export function loadSelectedDeviceModel(
   deviceRecordKey?: string | null,
 ): string | null {
   if (!family) return null;
+  const key = sharedModelStorageKey(family, deviceRecordKey);
+  if (sessionModels.has(key)) return sessionModels.get(key) ?? null;
   const map = readMap();
-  return map[sharedModelStorageKey(family, deviceRecordKey)] ?? null;
+  return map[key] ?? null;
 }
 
 export function saveSelectedDeviceModel(
   family: string,
   modelName: string | null,
   deviceRecordKey?: string | null,
-): void {
+): boolean {
+  const key = sharedModelStorageKey(family, deviceRecordKey);
   try {
-    if (typeof localStorage === "undefined") return;
+    if (typeof localStorage === "undefined") {
+      sessionModels.set(key, modelName);
+      return false;
+    }
     const map = readMap();
-    const key = sharedModelStorageKey(family, deviceRecordKey);
     if (!modelName) {
       delete map[key];
     } else {
       map[key] = modelName;
     }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
+    sessionModels.delete(key);
+    return true;
   } catch {
-    // Ignore storage quota or sandbox errors.
+    sessionModels.set(key, modelName);
+    return false;
   }
 }
 

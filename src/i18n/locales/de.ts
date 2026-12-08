@@ -1964,7 +1964,7 @@ export const de: Record<I18nKey, string> = {
   "dev.modelCard": "Mausmodell",
   "dev.modelLabel": "Modell",
   "dev.modelAuto": "Standard (vom Gerät gemeldet)",
-  "dev.modelNote": "Diese USB-ID wird von mehreren OEM-Mäusen geteilt. Wähle dein Modell für Name und Abbildung.",
+  "dev.modelNote": "Diese USB-ID wird von mehreren OEM-Mäusen geteilt. Wähle dein Modell für Name und Abbildung, sofern verfügbar.",
   "dev.readOnly": "Das Gerät ist schreibgeschützt eingestellt. Es braucht weitere Tests, bevor Einstellungen geändert werden können.",
   "dev.receiverOnly": "Der Empfänger kann die Maus nicht erkennen.",
   "home.receiver": "Empfänger",

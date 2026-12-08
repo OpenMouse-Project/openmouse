@@ -1944,7 +1944,7 @@ export const es: Record<I18nKey, string> = {
   "dev.modelCard": "Modelo de ratón",
   "dev.modelLabel": "Modelo",
   "dev.modelAuto": "Predeterminado (informado por el dispositivo)",
-  "dev.modelNote": "Este ID USB es compartido por varios ratones OEM. Elige tu modelo para definir el nombre y la imagen.",
+  "dev.modelNote": "Este ID USB es compartido por varios ratones OEM. Elige tu modelo para definir el nombre y la imagen cuando esté disponible.",
   "dev.readOnly": "El dispositivo está configurado como de solo lectura. Necesita más pruebas antes de que se puedan cambiar los ajustes.",
   "dev.receiverOnly": "El receptor no puede detectar el ratón.",
   "home.receiver": "Receptor",

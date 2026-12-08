@@ -730,6 +730,9 @@ function buildSnapshot(): ControlSnapshot {
           ...entry,
           name: status.name,
           detail: entry.kind === "keyboard" ? entry.detail : `${status.brand} · ${connectionText(interfacePreferences.locale, connectionLink(status), "ctl.connected")}`,
+          ...(rawStatus && entry.kind !== "keyboard"
+            ? { profileDeviceId: `${rawStatus.brand}:${rawStatus.name}`, profileDeviceName: rawStatus.name }
+            : {}),
         }
       : entry))
     : sidebarDevices;
@@ -737,6 +740,7 @@ function buildSnapshot(): ControlSnapshot {
     deviceStatus: effectiveDeviceStatus,
     status,
     selectedDeviceModel,
+    profileDeviceName: deviceStatus?.name ?? null,
     keyboard: buildKeyboardView(),
     // ASUS surfaces come from the real device too: a preview fixture must not
     // claim a remap page or a profile action the driver cannot serve.
@@ -3111,7 +3115,11 @@ function saveInterfacePreferences(): void {
 
 export function setDeviceModel(family: string, modelName: string | null): void {
   const recordKey = activeDeviceRecordKey();
-  saveSelectedDeviceModel(family, modelName, recordKey);
+  const saved = saveSelectedDeviceModel(family, modelName, recordKey);
+  if (!saved && !prefsSaveWarned) {
+    prefsSaveWarned = true;
+    pushToast("warning", "Settings will not be saved", "This browser blocked storage, so the change applies until reload.");
+  }
   if (latestDeviceStatus) {
     const effective = applySharedModelOverride(
       latestDeviceStatus,
@@ -3124,8 +3132,10 @@ export function setDeviceModel(family: string, modelName: string | null): void {
     if (activeDevice) {
       recordDeviceStatus(activeDevice, effective);
       const detail = `${effective.brand} · ${connectionText(interfacePreferences.locale, connectionLink(effective), "ctl.connected")}`;
+      const profileDeviceId = `${latestDeviceStatus.brand}:${latestDeviceStatus.name}`;
+      const profileDeviceName = latestDeviceStatus.name;
       sidebarDevices = sidebarDevices.map((entry) => (entry.selected && entry.kind !== "keyboard"
-        ? { ...entry, name: effective.name, detail }
+        ? { ...entry, name: effective.name, detail, profileDeviceId, profileDeviceName }
         : entry));
     }
   }
@@ -3575,10 +3585,12 @@ function applyStatusInner(deviceStatus: MouseStatus, statusKey?: string): void {
   if (activeDevice) {
     recordDeviceStatus(activeDevice, effectiveStatus);
     const detail = `${effectiveStatus.brand} · ${connectionText(interfacePreferences.locale, connectionLink(effectiveStatus), "ctl.connected")}`;
+    const profileDeviceId = `${deviceStatus.brand}:${deviceStatus.name}`;
+    const profileDeviceName = deviceStatus.name;
     const listed = sidebarDevices.find((entry) => entry.selected && entry.kind !== "keyboard");
-    if (listed && (listed.name !== effectiveStatus.name || listed.detail !== detail)) {
+    if (listed && (listed.name !== effectiveStatus.name || listed.detail !== detail || listed.profileDeviceId !== profileDeviceId)) {
       sidebarDevices = sidebarDevices.map((entry) => (entry === listed
-        ? { ...entry, name: effectiveStatus.name, detail }
+        ? { ...entry, name: effectiveStatus.name, detail, profileDeviceId, profileDeviceName }
         : entry));
     }
   }
@@ -3697,6 +3709,9 @@ async function sidebarEntries(devices: HIDDevice[]): Promise<SidebarDevice[]> {
       kind: sidebarEntryForm(client),
       transport,
       canForget: slot === null,
+      ...(rawEntryStatus
+        ? { profileDeviceId: `${rawEntryStatus.brand}:${rawEntryStatus.name}`, profileDeviceName: rawEntryStatus.name }
+        : {}),
     });
   }
   return entries;
