@@ -171,6 +171,15 @@ test("Delux M800 Mini and M800 family resolve by name", () => {
   assert.equal(deviceImage(null, "Delux M800 Pro"), "/devices/delux-m800-mini.png");
 });
 
+test("INPHIC IN9 and AULA HERO 68 XS resolve by verified model name", () => {
+  // 248a:5b2f is shared with Delux M800 Pro; 372e:106c is a shared 8K receiver.
+  assert.equal(deviceImage(dev(0x248a, 0x5b2f), "INPHIC IN9"), CDN + "inphic-in9.png");
+  assert.equal(deviceImage(dev(0x248a, 0x5b2f), "INPHIC IN9 Pro"), CDN + "unknown-device.png");
+  assert.equal(deviceImage(dev(0x248a, 0x5b2f), "Delux M800 Pro"), "/devices/delux-m800-mini.png");
+  assert.equal(deviceImage(dev(0x372e, 0x106c), "AULA HERO 68 XS"), CDN + "aula-hero-68-xs.png");
+  assert.equal(deviceImage(dev(0x372e, 0x106c), "8K Wireless Receiver"), CDN + "unknown-device.png");
+});
+
 test("ROG Harpe Ace Aim Lab Edition resolves by name on every connection", () => {
   assert.equal(deviceImage(null, "ROG Harpe Ace Aim Lab Edition"), "/devices/asus-rog-harpe-ace-aim-lab.png");
   assert.equal(deviceImage(null, "ROG Omni receiver"), CDN + "unknown-device.png");

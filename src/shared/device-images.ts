@@ -184,6 +184,11 @@ function computeDeviceImageFilename(displayName: string): string {
   if (/\bmm711\b/i.test(displayName)) return "coolermaster-mm711.png";
   if (/\baula\s+sc380\s*pro\b/i.test(displayName)) return "aula-sc380-pro.png";
   if (/\baula[\s-]+sc590\s*pro\b/i.test(displayName)) return "aula-sc590-pro.png";
+  // AULA HERO 68 XS shares its 8K wireless receiver PID (372e:106c); match by verified name.
+  if (/\baula[\s-]+hero[\s-]*68[\s-]*xs\b/i.test(displayName)) return "aula-hero-68-xs.png";
+  // INPHIC IN9 shares receiver PID 248a:5b2f with Delux M800 Pro; match by
+  // reported model name (excluding IN9 Pro, which is a separate model).
+  if (/\binphic[\s-]+in9\b(?!\s*pro\b)/i.test(displayName)) return "inphic-in9.png";
   if (/\bsora\s*v3\b/i.test(displayName)) return "ninjutso-sora-v3.png";
   if (/\bsora\s*v2\b/i.test(displayName)) return "ninjutso-sora-v2.png";
   if (/\bninjutso\b.*\bten\b/i.test(displayName)) return "ninjutso-ten.png";
