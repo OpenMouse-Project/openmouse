@@ -158,10 +158,10 @@ export function RedragonKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot 
     key = ++nextSessionKey;
     sessionKeys.set(session, key);
   }
-  return <M484SessionPanel key={key} snapshot={snapshot} />;
+  return <M484SessionPanel key={key} snapshot={snapshot} session={session} />;
 }
 
-function M484SessionPanel({ snapshot }: { snapshot: ControlSnapshot }): ReactNode {
+function M484SessionPanel({ snapshot, session }: { snapshot: ControlSnapshot; session: object }): ReactNode {
   const [selectedIndices, setSelectedIndices] = useState<readonly number[] | null>(null);
   const keyboard = snapshot.keyboard;
   if (!keyboard) return null;
@@ -184,7 +184,6 @@ function M484SessionPanel({ snapshot }: { snapshot: ControlSnapshot }): ReactNod
     setSelectedIndices([...next]);
   };
   const disabled = keyboard.trigger.busy || keyboard.faulted === true;
-  const session = control.keyboardSession();
   const pollingOptions = state ? [...m484WritablePollingRates(state.identity)] : [];
   const annotations = new Map<number, M484KeyAnnotation>();
   if (config) {
