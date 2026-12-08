@@ -103,6 +103,7 @@ export const SUPPORTED_DEVICES: readonly SupportedDeviceEntry[] = [
   { brand: "AJAZZ", model: "NJ08", status: "pr", pids: [0x2158] },
   { brand: "Ryunix", model: "KYU Pro MX1", status: "supported", pids: [0x26e, 0x26f] },
   { brand: "Delux", model: "M800 Mini", status: "supported", pids: [0xfa60, 0xfa55] },
+  { brand: "INPHIC", model: "IN9", status: "supported", pids: [0x5b2f] },
   { brand: "Dareu", model: "A950 PRO Mg", status: "supported", pids: [0x1114, 0x1117] },
   { brand: "Attack Shark", model: "X3", status: "bridge" },
   { brand: "Attack Shark", model: "X11", status: "bridge", pids: [0xfa60, 0xfa55] },
