@@ -117,8 +117,10 @@ export const BUDGET_BYTES: Record<string, number> = {
   // 2026-12-08: K721WRB support and recovery controls, plus upstream VIA,
   // firmware and localization changes: 5,397,794 bytes measured at b707a73.
   // AULA HERO 68 XS (#1912) brings upstream to 5,363,979 bytes.
-  // Retain upstream's 5.45 MB cap for now; verify the combined build.
-  ".js": 5_450_000,
+  // Combined CI build at effd9c1: 5,497,601 bytes vs upstream 790b62a
+  // at 5,370,898 (+126,703). Main and CSS remain within upstream caps.
+  // 5.55 MB leaves 52,399 bytes of headroom for the combined build.
+  ".js": 5_550_000,
 };
 
 // main-*.js measured 1,511,619 bytes right after the split (posthog ~377 kB
