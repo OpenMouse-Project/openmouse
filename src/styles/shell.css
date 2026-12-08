@@ -224,7 +224,8 @@ a.news-banner-link:hover { text-decoration-color: var(--text-2); }
 .toast-copy span { color: var(--text-2); font-size: var(--fs-meta); overflow-wrap: anywhere; }
 .toast-action { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; color: var(--accent); font-size: var(--fs-meta); font-weight: 600; }
 .toast-action svg { width: 13px; height: 13px; }
-.toast-dismiss { display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--r-sm); color: var(--text-3); }
+/* Negative block margin: the 26px hit area must not make a one-line toast taller than its title line. */
+.toast-dismiss { display: grid; place-items: center; width: 26px; height: 26px; margin-block: -4px; border-radius: var(--r-sm); color: var(--text-3); }
 .toast-dismiss:hover { background: var(--glint); color: var(--text-1); }
 .toast-dismiss svg { width: 14px; height: 14px; }
 .toast-prominent { box-shadow: var(--lit), inset 0 0 0 1px var(--accent-line), var(--shadow-float); }

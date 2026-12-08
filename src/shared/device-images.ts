@@ -77,6 +77,9 @@ function computeDeviceImageFilename(displayName: string): string {
   // R2 shares PID 0x402D with the Lingbao M5 Pro, so it can only be told apart
   // by the name the gearhub driver reads back from the device id.
   if (/\battack\s*shark\s*r2\b/i.test(displayName)) return "attackshark-r2.png";
+  // Xinmeng M3 shares RY6601 PIDs (0x5043/0x5045/0x503C) with other brands,
+  // so it resolves from the verified model name reported by the driver.
+  if (/\bxinmeng\s*[-_]?\s*m3\b/i.test(displayName)) return "xinmeng-m3.png";
   if (/\bdelux\b.*\bm800/i.test(displayName) || /\bm800\s*(mini|pro)?\b/i.test(displayName)) {
     return "delux-m800-mini.png";
   }
@@ -176,8 +179,8 @@ function computeDeviceImageFilename(displayName: string): string {
   if (/\ba7\s*v3\b/i.test(displayName)) return "mchose-a7-v3.png";
   if (/\ba7\s*v2\b/i.test(displayName)) return "mchose-a7-v2.png";
   if (/\ba950\s*pro\s*mg\b/i.test(displayName)) return "dareu-a950-pro-mg.png";
+  if (/\ba950\s*wing\b/i.test(displayName)) return "dareu-a950-wing.png";
   if (/\baerox\s*3\s*wireless\b/i.test(displayName)) return "steelseries-aerox-3-wireless.png";
-  // The Hitscan Hyperlight is Hitscan's only mouse.
   if (/\bhitscan\b|\bhyperlight\b/i.test(displayName)) return "hitscan-hyperlight.png";
   if (/\bmm711\b/i.test(displayName)) return "coolermaster-mm711.png";
   if (/\baula\s+sc380\s*pro\b/i.test(displayName)) return "aula-sc380-pro.png";
@@ -286,7 +289,6 @@ const LOCAL_OVERRIDES: Readonly<Record<string, string>> = {
   "scyrox-v6.png": "/devices/scyrox-v6.png",
   "scyrox-v8.png": "/devices/scyrox-v8.png",
   "scyrox-v8s.png": "/devices/scyrox-v8s.png",
-  "hitscan-hyperlight.png": "/devices/hitscan-hyperlight.png",
 };
 
 export type DeviceImageKind = "mouse" | "keyboard";
