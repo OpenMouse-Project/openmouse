@@ -115,8 +115,11 @@ export const BUDGET_BYTES: Record<string, number> = {
   // bytes of JS (5,173,992 -> 5,293,052) and 1,750 bytes of CSS (211,753 ->
   // 213,503). Measured locally against upstream 0524851, with application
   // d5d5a85 and locally packed keyboard-protocol 11d71a4. CSS stays within
-  // its existing cap; 5.3 MB leaves 6,948 bytes of JS margin.
-  ".js": 5_300_000,
+  // its existing cap; 5.3 MB originally left 6,948 bytes of JS margin.
+  // 2026-12-08: session drafts, operation exclusion, balanced macro capture
+  // and fault diagnostics bring CI to 5,301,857 bytes (913 passing tests).
+  // Allow 3 kB more for these review fixes; keep the main and CSS caps.
+  ".js": 5_303_000,
 };
 
 // main-*.js measured 1,511,619 bytes right after the split (posthog ~377 kB
