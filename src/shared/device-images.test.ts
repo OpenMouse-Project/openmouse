@@ -514,7 +514,7 @@ test("EvoFox Phantom Air resolves by name without claiming generic 0x30fa:0x1440
 });
 
 test("K721WRB artwork is keyed to the confirmed retail name instead of the shared USB ID", () => {
-  const schematic = "/devices/redragon-k721wrb-layout.svg";
+  const schematic = CDN + "redragon-k721wrb.png";
   assert.equal(deviceImage(dev(0x0416, 0x7372), "Redragon K721WRB", "keyboard"), schematic);
   assert.equal(deviceImage(null, "Redragon K721WRB (preview data)", "keyboard"), schematic);
   assert.notEqual(deviceImage(dev(0x0416, 0x7372), "Gaming keyboard", "keyboard"), schematic);
