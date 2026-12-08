@@ -505,3 +505,10 @@ test("Hitscan Hyperlight resolves to its CDN artwork", () => {
   assert.equal(deviceImage(null, "Hitscan Hyperlight"), CDN + "hitscan-hyperlight.png");
   assert.equal(deviceImage(null, "Hitscan mouse"), CDN + "hitscan-hyperlight.png");
 });
+
+test("EvoFox Phantom Air resolves by name without claiming generic 0x30fa:0x1440 siblings", () => {
+  assert.equal(deviceImage(null, "EvoFox Phantom Air"), CDN + "evofox-phantom-air.png");
+  assert.equal(deviceImage(null, "EvoFox Phantom Air (Wired)"), CDN + "evofox-phantom-air.png");
+  assert.equal(isUnknownDevice(null, "EvoFox Phantom Air"), false);
+  assert.equal(isUnknownDevice(dev(0x30fa, 0x1440), "USB GAMING MOUSE"), true);
+});

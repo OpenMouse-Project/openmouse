@@ -245,6 +245,7 @@ export interface KeyboardView {
 export interface ControlSnapshot {
   deviceStatus: MouseStatus | null;
   status: MouseStatus | null;
+  selectedDeviceModel?: string | null;
   /** Populated only while a keyboard device is active; mouse `status` stays null then. */
   keyboard: KeyboardView | null;
   /**

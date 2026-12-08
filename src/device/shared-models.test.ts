@@ -1,0 +1,81 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import type { MouseStatus } from "@openmouse/protocol/drivers/mouse-types";
+import {
+  applySharedModelOverride,
+  loadSelectedDeviceModel,
+  resolveSharedFamilyModel,
+  saveSelectedDeviceModel,
+  SHARED_FAMILY_MODELS,
+} from "./shared-models.ts";
+
+function a825Status(): MouseStatus {
+  return {
+    brand: "Sades",
+    name: "USB GAMING MOUSE",
+    ui: { family: "sades-a825" },
+    batteryPercent: null,
+    batteryState: "Unknown",
+    dpi: 1600,
+    pollingRateHz: 1000,
+    activeProfile: 1,
+    connectionType: "Wired",
+  };
+}
+
+test("SHARED_FAMILY_MODELS includes EvoFox Phantom Air for sades-a825", () => {
+  const models = SHARED_FAMILY_MODELS["sades-a825"] ?? [];
+  assert.equal(models.some((m) => m.name === "EvoFox Phantom Air" && m.brand === "Amkette"), true);
+});
+
+test("resolveSharedFamilyModel matches known models and ignores unknown ones", () => {
+  assert.deepEqual(resolveSharedFamilyModel("sades-a825", "EvoFox Phantom Air"), {
+    name: "EvoFox Phantom Air",
+    brand: "Amkette",
+  });
+  assert.equal(resolveSharedFamilyModel("sades-a825", "Unknown Mouse"), null);
+  assert.equal(resolveSharedFamilyModel("other-family", "EvoFox Phantom Air"), null);
+});
+
+test("applySharedModelOverride overrides brand and name without mutating input", () => {
+  const base = a825Status();
+  const overridden = applySharedModelOverride(base, "EvoFox Phantom Air");
+  assert.equal(overridden?.name, "EvoFox Phantom Air");
+  assert.equal(overridden?.brand, "Amkette");
+  assert.equal(base.name, "USB GAMING MOUSE");
+  assert.equal(applySharedModelOverride(base, null), base);
+  assert.equal(applySharedModelOverride(null, "EvoFox Phantom Air"), null);
+});
+
+test("loadSelectedDeviceModel and saveSelectedDeviceModel persist per device key and handle missing storage", () => {
+  const store = new Map<string, string>();
+  const prevDesc = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    writable: true,
+    value: {
+      get length() { return store.size; },
+      clear() { store.clear(); },
+      getItem(k: string) { return store.get(k) ?? null; },
+      key(i: number) { return [...store.keys()][i] ?? null; },
+      removeItem(k: string) { store.delete(k); },
+      setItem(k: string, v: string) { store.set(k, v); },
+    },
+  });
+  try {
+    saveSelectedDeviceModel("sades-a825", "EvoFox Phantom Air", "path-a");
+    saveSelectedDeviceModel("sades-a825", "Sades Kaze", "path-b");
+    assert.equal(loadSelectedDeviceModel("sades-a825", "path-a"), "EvoFox Phantom Air");
+    assert.equal(loadSelectedDeviceModel("sades-a825", "path-b"), "Sades Kaze");
+    assert.equal(loadSelectedDeviceModel("sades-a825"), null);
+    saveSelectedDeviceModel("sades-a825", null, "path-a");
+    assert.equal(loadSelectedDeviceModel("sades-a825", "path-a"), null);
+    assert.equal(loadSelectedDeviceModel("sades-a825", "path-b"), "Sades Kaze");
+  } finally {
+    if (prevDesc) {
+      Object.defineProperty(globalThis, "localStorage", prevDesc);
+    } else {
+      delete (globalThis as { localStorage?: Storage }).localStorage;
+    }
+  }
+});

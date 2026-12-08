@@ -90,6 +90,11 @@ import {
   VXE_R1_SE_PLUS_RECEIVER,
 } from "./atk";
 import {
+  applySharedModelOverride,
+  loadSelectedDeviceModel,
+  saveSelectedDeviceModel,
+} from "./shared-models";
+import {
   DEFAULT_INTERFACE_PREFERENCES,
   loadInterfacePreferences,
   saveInterfacePreferences as persistInterfacePreferences,
@@ -713,12 +718,25 @@ function buildSnapshot(): ControlSnapshot {
   const suppressedPending = interfacePreferences.instantFlash && !manualFlashBatch;
   const changes = pendingChanges();
   const previewStatus = deviceStatus ? withPendingChanges(deviceStatus) : null;
-  const status = previewStatus?.ui?.family === "steelseries-rival650" && clientHasMethod("updateVerifiedButtonsMapping")
+  const rawStatus = previewStatus?.ui?.family === "steelseries-rival650" && clientHasMethod("updateVerifiedButtonsMapping")
     ? rival650ButtonStatus(previewStatus)
     : previewStatus;
+  const selectedDeviceModel = loadSelectedDeviceModel(rawStatus?.ui?.family, activeDeviceRecordKey());
+  const effectiveDeviceStatus = applySharedModelOverride(deviceStatus, selectedDeviceModel);
+  const status = applySharedModelOverride(rawStatus, selectedDeviceModel);
+  const devices = status
+    ? sidebarDevices.map((entry) => (entry.selected
+      ? {
+          ...entry,
+          name: status.name,
+          detail: entry.kind === "keyboard" ? entry.detail : `${status.brand} · ${connectionText(interfacePreferences.locale, connectionLink(status), "ctl.connected")}`,
+        }
+      : entry))
+    : sidebarDevices;
   return {
-    deviceStatus,
+    deviceStatus: effectiveDeviceStatus,
     status,
+    selectedDeviceModel,
     keyboard: buildKeyboardView(),
     // ASUS surfaces come from the real device too: a preview fixture must not
     // claim a remap page or a profile action the driver cannot serve.
@@ -741,7 +759,7 @@ function buildSnapshot(): ControlSnapshot {
     connectDisabled,
     connectLabel,
     toasts,
-    devices: sidebarDevices,
+    devices,
     hasActiveDevice: activeDevice !== null,
     activeDeviceKey: activeDeviceKey(),
     activeDeviceRecordKey: activeDeviceRecordKey(),
@@ -3091,6 +3109,29 @@ function saveInterfacePreferences(): void {
   emit();
 }
 
+export function setDeviceModel(family: string, modelName: string | null): void {
+  const recordKey = activeDeviceRecordKey();
+  saveSelectedDeviceModel(family, modelName, recordKey);
+  if (latestDeviceStatus) {
+    const effective = applySharedModelOverride(
+      latestDeviceStatus,
+      loadSelectedDeviceModel(latestDeviceStatus.ui?.family, recordKey),
+    ) ?? latestDeviceStatus;
+    const withPending = withPendingChanges(effective);
+    const battery = withPending.batteryPercent;
+    const charging = batteryMode(withPending.batteryState) === "charging" ? "⚡" : "";
+    setPageTitle(battery === null ? withPending.name : `${charging}${battery}% - ${withPending.name}`);
+    if (activeDevice) {
+      recordDeviceStatus(activeDevice, effective);
+      const detail = `${effective.brand} · ${connectionText(interfacePreferences.locale, connectionLink(effective), "ctl.connected")}`;
+      sidebarDevices = sidebarDevices.map((entry) => (entry.selected && entry.kind !== "keyboard"
+        ? { ...entry, name: effective.name, detail }
+        : entry));
+    }
+  }
+  emit();
+}
+
 export function setPreference<K extends keyof InterfacePreferences>(
   key: K,
   value: InterfacePreferences[K],
@@ -3509,14 +3550,18 @@ function applyStatusInner(deviceStatus: MouseStatus, statusKey?: string): void {
   }
   latestDeviceStatus = deviceStatus;
   latestDiagnosticStatus = deviceStatus;
+  const effectiveStatus = applySharedModelOverride(
+    deviceStatus,
+    loadSelectedDeviceModel(deviceStatus.ui?.family, activeDeviceRecordKey()),
+  ) ?? deviceStatus;
   // Battery samples are recorded at device-update cadence; renders read the
   // cache via batteryDetail instead of touching storage on every frame.
-  const sampleMode = batteryMode(deviceStatus.batteryState);
-  if (deviceStatus.batteryPercent !== null && sampleMode) {
-    recordBatterySample(localStorage, deviceStatus.name, deviceStatus.batteryPercent, sampleMode, Date.now());
+  const sampleMode = batteryMode(effectiveStatus.batteryState);
+  if (effectiveStatus.batteryPercent !== null && sampleMode) {
+    recordBatterySample(localStorage, effectiveStatus.name, effectiveStatus.batteryPercent, sampleMode, Date.now());
   }
   lastRenderedStatusKey = statusKey ?? JSON.stringify(deviceStatus);
-  const status = withPendingChanges(deviceStatus);
+  const status = withPendingChanges(effectiveStatus);
 
   const battery = status.batteryPercent;
   const charging = batteryMode(status.batteryState) === "charging" ? "⚡" : "";
@@ -3528,10 +3573,13 @@ function applyStatusInner(deviceStatus: MouseStatus, statusKey?: string): void {
   // status poll, racing the content above which just rendered from this status.
   // Only the open entry's name follows the status, e.g. a receiver whose mouse comes back.
   if (activeDevice) {
-    recordDeviceStatus(activeDevice, deviceStatus);
+    recordDeviceStatus(activeDevice, effectiveStatus);
+    const detail = `${effectiveStatus.brand} · ${connectionText(interfacePreferences.locale, connectionLink(effectiveStatus), "ctl.connected")}`;
     const listed = sidebarDevices.find((entry) => entry.selected && entry.kind !== "keyboard");
-    if (listed && listed.name !== deviceStatus.name) {
-      sidebarDevices = sidebarDevices.map((entry) => (entry === listed ? { ...entry, name: deviceStatus.name } : entry));
+    if (listed && (listed.name !== effectiveStatus.name || listed.detail !== detail)) {
+      sidebarDevices = sidebarDevices.map((entry) => (entry === listed
+        ? { ...entry, name: effectiveStatus.name, detail }
+        : entry));
     }
   }
   deviceStatusText = st("ctl.connected");
@@ -3620,7 +3668,12 @@ async function sidebarEntries(devices: HIDDevice[]): Promise<SidebarDevice[]> {
       });
       continue;
     }
-    const status = deviceStatuses.get(device);
+    const rawEntryStatus = deviceStatuses.get(device);
+    const entryKey = persistableDeviceKey(device) ?? deviceStorageKey(device);
+    const status = applySharedModelOverride(
+      rawEntryStatus ?? null,
+      loadSelectedDeviceModel(rawEntryStatus?.ui?.family, entryKey),
+    );
     // A mouse not opened since the reload keeps the name it last reported,
     // rather than its receiver's ("SCYROX 8K Dongle", "USB Receiver").
     const name = status?.name
