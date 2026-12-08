@@ -14,7 +14,9 @@ import {
   Usb,
   type LucideIcon,
 } from "lucide-react";
-import { lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { detachedM484Drafts } from "../../device/m484-draft-session.ts";
+import { downloadJson } from "../../shared/download-json";
 import * as control from "../../device/controller";
 import { isNoirE1Status, isNoirKsnakeStatus, isNoirS1Status, noirBrandLabel } from "../../device/noir.ts";
 import type { ControlSnapshot, WorkspaceTab } from "../../device/types";
@@ -642,6 +644,25 @@ export function Workspace({
   );
 }
 
+/** Detached drafts remain available even with no connected keyboard. */
+function M484RecoveryCard(): ReactNode {
+  const locale = useUiLocale();
+  const drafts = useSyncExternalStore(detachedM484Drafts.subscribe, detachedM484Drafts.getSnapshot);
+  if (!drafts.length) return null;
+  return <article className="setting-card">
+    <div className="setting-heading"><div><h2>{t(locale, "kb.m484.recoveryTitle")}</h2>
+      <p className="setting-note">{t(locale, "kb.m484.recoveryHint")}</p></div></div>
+    {drafts.map(({ id, image, recordedAt }) => <div key={id} className="keyboard-selection-actions">
+      <span>Redragon K721WRB · {image.identity.firmware} · {new Date(recordedAt).toLocaleString(locale)}</span>
+      <button type="button" className="om-btn is-sm" onClick={() =>
+        downloadJson(image, `redragon-k721wrb-recovery-${id}.json`)}>{t(locale, "kb.m484.saveDraft")}</button>
+      <button type="button" className="om-btn is-sm" onClick={() => {
+        if (window.confirm(t(locale, "kb.m484.discardDraftConfirm"))) detachedM484Drafts.remove(id);
+      }}>{t(locale, "kb.viaMacroDiscard")}</button>
+    </div>)}
+  </article>;
+}
+
 /** The device overview: status, workspace tabs and the active device's cards. */
 export function OverviewPage({
   snapshot,
@@ -690,6 +711,7 @@ export function OverviewPage({
 
   return (
     <section className={`page page-overview${showingDeviceDashboard ? " om-page om-device-page" : ""}`} ref={panel}>
+      <M484RecoveryCard />
       {showingDeviceDashboard ? (
         <>
           <DeviceHero

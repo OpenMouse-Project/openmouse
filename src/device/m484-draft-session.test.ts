@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createM484ManagedKeymap, editM484ManagedAssignment, m484FactoryKeymap } from "@openmouse/keyboard-protocol/redragon";
-import { m484DraftSession, existingM484DraftSession } from "./m484-draft-session.ts";
+import { m484DraftSession, existingM484DraftSession, M484DetachedDrafts } from "./m484-draft-session.ts";
 
 const identity = { board: "M484", hardwareCode: "22", deviceClass: "KB", makerCode: "FR",
   product: "7272USZAXNHJHERGB", firmware: "V1_13_00", build: "Aug 19 2024 13:42:28" };
@@ -59,4 +59,55 @@ test("M484 session loss returns an unsaved recovery image and ignores stale comp
   assert.equal(store.dirty, false);
   assert.equal(store.begin("upload"), false);
   assert.equal(m484DraftSession({}).getSnapshot().draft, null);
+});
+
+test("M484 detached recovery survives session closure and retains multiple independent drafts", () => {
+  const recoveries = new M484DetachedDrafts();
+  const first = m484DraftSession({});
+  const second = m484DraftSession({});
+  first.setDraft(edited, submitted);
+  second.setDraft(submitted, factory);
+  recoveries.retain(first.close()!);
+  recoveries.retain(second.close()!);
+  const items = recoveries.getSnapshot();
+  assert.equal(items.length, 2);
+  assert.notEqual(items[0]!.id, items[1]!.id);
+  assert.equal(items[0]!.image, edited);
+  assert.equal(items[1]!.image, submitted);
+  // A new session, even for an identical keyboard, never inherits a recovery.
+  assert.equal(m484DraftSession({}).getSnapshot().draft, null);
+  recoveries.remove(items[0]!.id);
+  assert.deepEqual(recoveries.getSnapshot(), [items[1]]);
+  recoveries.remove(items[1]!.id);
+  assert.equal(recoveries.getSnapshot().length, 0);
+});
+
+test("M484 teardown permission rechecks dirty state after asynchronous preparation", async () => {
+  const store = m484DraftSession({});
+  store.setDraft(submitted, submitted);
+  const noPrompt = () => { throw new Error("automatic activation must not prompt"); };
+  assert.equal(store.permitDeparture(false, noPrompt), true);
+  let finishProbe!: () => void;
+  const probe = new Promise<void>(resolve => { finishProbe = resolve; });
+  const activation = probe.then(() => store.permitDeparture(false, noPrompt));
+  store.setDraft(edited, submitted);
+  finishProbe();
+  assert.equal(await activation, false);
+  assert.equal(store.getSnapshot().draft, edited);
+  assert.equal(store.permitDeparture(true, () => false), false);
+  assert.equal(store.getSnapshot().draft, edited);
+  assert.equal(store.permitDeparture(true, () => true), true);
+  assert.equal(store.close(), null);
+});
+
+test("M484 active imports and uploads block both manual and automatic teardown", () => {
+  const store = m484DraftSession({});
+  const noPrompt = () => { throw new Error("an operation must block before confirmation"); };
+  for (const kind of ["import", "upload"] as const) {
+    assert.equal(store.begin(kind), true);
+    assert.equal(store.permitDeparture(false, noPrompt), false);
+    assert.equal(store.permitDeparture(true, noPrompt), false);
+    store.end();
+  }
+  assert.equal(store.permitDeparture(false, noPrompt), true);
 });
