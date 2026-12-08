@@ -74,6 +74,9 @@ function computeDeviceImageFilename(displayName: string): string {
   // R2 shares PID 0x402D with the Lingbao M5 Pro, so it can only be told apart
   // by the name the gearhub driver reads back from the device id.
   if (/\battack\s*shark\s*r2\b/i.test(displayName)) return "attackshark-r2.png";
+  // Xinmeng M3 shares RY6601 PIDs (0x5043/0x5045/0x503C) with other brands,
+  // so it resolves from the verified model name reported by the driver.
+  if (/\bxinmeng\s*[-_]?\s*m3\b/i.test(displayName)) return "xinmeng-m3.png";
   if (/\bdelux\b.*\bm800/i.test(displayName) || /\bm800\s*(mini|pro)?\b/i.test(displayName)) {
     return "delux-m800-mini.png";
   }
