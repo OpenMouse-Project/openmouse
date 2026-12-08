@@ -120,7 +120,6 @@ function TravelMonitor({ locale, indices, state, disabled }: {
       operation.current = null;
       clear();
       setWatching(false);
-      setSamples([]);
     });
   };
 
@@ -168,7 +167,8 @@ function M484SessionPanel({ snapshot, session }: { snapshot: ControlSnapshot; se
 
   const { locale } = snapshot.preferences;
   const { workspaceTab } = snapshot;
-  const state = keyboard.workspace.vendorStatus?.m484;
+  const liveState = keyboard.workspace.vendorStatus?.m484;
+  const state = liveState ?? (keyboard.faulted ? keyboard.workspace.m484FaultedStatus : undefined);
   const layout = state?.model.layout;
   const config = state?.configuration;
   const keys = config?.keys ?? [];
@@ -204,6 +204,7 @@ function M484SessionPanel({ snapshot, session }: { snapshot: ControlSnapshot; se
 
   return (
     <section className="keyboard-panel" data-workspace-host role="tabpanel" aria-labelledby={`workspace-tab-${workspaceTab}`}>
+      {!liveState && state ? <p className="setting-note" role="status">{t(locale, "kb.m484.faultedSnapshot")}</p> : null}
       {keyboard.trigger.statusText ? <output className="keyboard-status" role="status">{displayText(locale, keyboard.trigger.statusText)}</output> : null}
       {workspaceTab === "overview" ? <>
         <article className="setting-card keyboard-identity-card">
@@ -216,7 +217,7 @@ function M484SessionPanel({ snapshot, session }: { snapshot: ControlSnapshot; se
             {t(locale, "kb.refresh")}
           </button>
         </article>
-        {state ? <M484BackupCard state={state} locale={locale} session={session} disabled={disabled} /> : null}
+        {liveState ? <M484BackupCard state={liveState} locale={locale} session={session} disabled={disabled} /> : null}
       </> : null}
       {workspaceTab === "performance" && config && layout ? <>
         {config.pollingRateHz !== null ? <article className="setting-card keyboard-workspace-card">
@@ -257,7 +258,7 @@ function M484SessionPanel({ snapshot, session }: { snapshot: ControlSnapshot; se
         <M484NativeCalibrationCard state={state} locale={locale} session={session} disabled={disabled} />
         <M484CalibrationAuditCard state={state} locale={locale} session={session} disabled={disabled} />
       </> : null}
-      {workspaceTab === "buttons" && state ? <M484KeymapCard identity={state.identity} fnMask={state.configuration.fnMask} locale={locale} disabled={disabled || !state.writable} session={session} /> : null}
+      {workspaceTab === "buttons" && liveState ? <M484KeymapCard identity={liveState.identity} fnMask={liveState.configuration.fnMask} locale={locale} disabled={disabled || !liveState.writable} session={session} /> : null}
       {workspaceTab === "lighting" && state
         ? <M484LightingCard state={state} locale={locale} session={session} disabled={disabled || !state.writable} /> : null}
     </section>
