@@ -4,6 +4,7 @@ import { LogitechKeyboardPanel } from "./LogitechKeyboardPanel";
 import { KochiKeyboardPanel } from "./KochiKeyboardPanel";
 import { WootingKeyboardPanel } from "./WootingKeyboardPanel";
 import { KeyboardWorkspaceCards } from "./KeyboardWorkspaceCards";
+import { AttackSharkExtraCards } from "./AttackSharkExtraCards";
 import { lazy, Suspense, type ReactNode } from "react";
 import * as control from "../../../device/controller";
 import type { ControlSnapshot, KeyboardTriggerKey } from "../../../device/types";
@@ -281,7 +282,8 @@ export function KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): Reac
           </p>
         )}
       </article>
-      <KeyboardWorkspaceCards snapshot={snapshot} />
+      {keyboard.family === "attackshark" ? <AttackSharkExtraCards snapshot={snapshot} /> : null}
+      {keyboard.family === undefined || keyboard.family === "wuque" ? <KeyboardWorkspaceCards snapshot={snapshot} /> : null}
     </section>
   );
 }

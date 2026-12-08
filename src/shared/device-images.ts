@@ -77,6 +77,7 @@ function computeDeviceImageFilename(displayName: string): string {
   // R2 shares PID 0x402D with the Lingbao M5 Pro, so it can only be told apart
   // by the name the gearhub driver reads back from the device id.
   if (/\battack\s*shark\s*r2\b/i.test(displayName)) return "attackshark-r2.png";
+  if (/\battack\s*shark\s*k85\b/i.test(displayName)) return "attackshark-k85.png";
   // Xinmeng M3 shares RY6601 PIDs (0x5043/0x5045/0x503C) with other brands,
   // so it resolves from the verified model name reported by the driver.
   if (/\bxinmeng\s*[-_]?\s*m3\b/i.test(displayName)) return "xinmeng-m3.png";
@@ -273,6 +274,7 @@ const DEVICE_IMAGE_BASE_URL = "https://img.openmouse.app/";
  */
 const LOCAL_OVERRIDES: Readonly<Record<string, string>> = {
   "attackshark-r2.png": "/devices/attackshark-r2.png",
+  "attackshark-k85.png": "/devices/attackshark-k85.png",
   "delux-m800-mini.png": "/devices/delux-m800-mini.png",
   "ipi-float-88.png": "/devices/ipi-float-88.png",
   "asus-rog-harpe-ace-aim-lab.png": "/devices/asus-rog-harpe-ace-aim-lab.png",

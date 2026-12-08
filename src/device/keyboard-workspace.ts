@@ -1,5 +1,7 @@
 import type { ArbiterCommand, ArbiterWorkspace } from './arbiter-workspace.ts';
+import type { AttackSharkWorkspace } from './attackshark-workspace.ts';
 import type { AulaCommand, AulaWorkspace } from './aula-workspace.ts';
+import type { Yc500Lighting } from '@openmouse/keyboard-protocol/attackshark';
 import type { GloriousCommand, GloriousWorkspace } from './glorious-workspace.ts';
 import type { M484Command } from './redragon-keyboard.ts';
 import type { MchoseCommand, MchoseWorkspace } from './mchose-workspace.ts';
@@ -52,6 +54,7 @@ export interface KeyboardWorkspace {
   glorious?: GloriousWorkspace | null;
   mchose?: MchoseWorkspace | null;
   aula?: AulaWorkspace | null;
+  attackshark?: AttackSharkWorkspace | null;
 }
 export const emptyKeyboardWorkspace = (): KeyboardWorkspace => ({ global: null, lighting: null, custom: [], shell: null, layer: null, styles: [], defaults: [], macro: null, higher: null, adc: null });
 export type KeyboardCommand =
@@ -84,6 +87,12 @@ export type KeyboardCommand =
   | GloriousCommand
   | MchoseCommand
   | AulaCommand
+  | { kind: "attacksharkLighting"; lighting: Yc500Lighting }
+  | { kind: "attacksharkLightingRead" }
+  | { kind: "attacksharkMacroRead"; slot: number }
+  | { kind: "attacksharkMacroWrite"; slot: number; data: readonly number[] }
+  | { kind: "attacksharkCalibrationRead" }
+  | { kind: "attacksharkCalibration"; active: boolean }
   | M484Command;
 
 function integer(value: number, max: number): void {
