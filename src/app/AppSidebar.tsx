@@ -11,10 +11,10 @@ import {
   Settings as SettingsIcon,
   type LucideIcon,
 } from "lucide-react";
-import { memo, useCallback, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useState, type ReactNode } from "react";
 import type { ControlSnapshot, SidebarDevice } from "../device/types";
 import type { MouseStatus } from "@openmouse/protocol/drivers/mouse-types";
-import { deviceImage, placeholderImage } from "../shared/device-images";
+import { deviceImageCandidates } from "../shared/device-images";
 import { BridgeStatusButton } from "../features/bridge/BridgeStatus";
 import { BatteryIcon } from "../shared/ui";
 import { useUiLocale } from "../shared/ui-locale";
@@ -86,7 +86,16 @@ const SidebarDeviceRow = memo(function SidebarDeviceRow({
   localeTableRevision: number;
 }): ReactNode {
   const locale = useUiLocale();
-  const image = deviceImage({ vendorId: device.vendorId, productId: device.productId } as HIDDevice, device.name, device.kind);
+  const candidates = deviceImageCandidates(
+    { vendorId: device.vendorId, productId: device.productId } as HIDDevice,
+    device.name,
+    device.kind,
+  );
+  const [candidateIndex, setCandidateIndex] = useState(0);
+  useEffect(() => {
+    setCandidateIndex(0);
+  }, [device.name, device.kind]);
+  const image = candidates[Math.min(candidateIndex, candidates.length - 1)]!;
   const openDevice = useCallback(() => open(device.index), [open, device.index]);
   return (
     <li>
@@ -102,9 +111,8 @@ const SidebarDeviceRow = memo(function SidebarDeviceRow({
             alt=""
             loading="lazy"
             draggable={false}
-            onError={(event) => {
-              event.currentTarget.onerror = null;
-              event.currentTarget.src = placeholderImage(device.kind);
+            onError={() => {
+              setCandidateIndex((i) => (i + 1 < candidates.length ? i + 1 : i));
             }}
           />
           {live ? <span className="om-side-device-live" /> : null}

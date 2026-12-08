@@ -135,7 +135,6 @@ function computeDeviceImageFilename(displayName: string): string {
   if (/\bviper\b(?!\s*(ultimate|8khz|mini|v2|v3|v4))/i.test(displayName)) return "razer-viper.webp";
   if (/\bxm2\s*8k\b/i.test(displayName)) return "endgame-gear-xm2-8k.png";
   if (/\bxm2w\b/i.test(displayName)) return "endgame-gear-xm2w.png";
-  if (/\bel1\b/i.test(displayName)) return "endgame-gear-el1.png";
   // WLMouse receivers are shared across models — the 1K dongle enumerates under
   // one product id whatever it is paired with — so the model only arrives in the
   // name the driver reads back from the mouse.
@@ -314,6 +313,81 @@ function withPlaceholder(filename: string, displayName: string, kind: DeviceImag
 
 function imageUrl(filename: string): string {
   return LOCAL_OVERRIDES[filename] ?? DEVICE_IMAGE_BASE_URL + filename;
+}
+
+/**
+ * Kebab-case filename guesses derived from a device's display name for
+ * `img.openmouse.app/<slug>.png` (e.g. "Endgame Gear EL1" ->
+ * ["endgame-gear-el1.png"], "Keychron G6 HE 8K" ->
+ * ["keychron-g6-he-8k.png", "keychron-g6-he.png"]).
+ * Mirrors the desktop app's automatic title-based artwork lookup so newly
+ * uploaded renders work without hardcoding a rule per model.
+ */
+function slugImageCandidates(displayName: string): string[] {
+  const base = displayName
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  if (!base) return [];
+  const out: string[] = [];
+  const push = (slug: string) => {
+    if (!slug) return;
+    const file = `${slug}.png`;
+    if (!out.includes(file)) out.push(file);
+  };
+  push(base);
+  const suffixes = [
+    "-gaming-mouse",
+    "-wireless-mouse",
+    "-mouse",
+    "-wireless",
+    "-wired",
+    "-receiver",
+    "-dongle",
+    "-8k",
+    "-4k",
+    "-2k",
+    "-1k",
+  ];
+  let cur = base;
+  for (let pass = 0; pass < 3; pass += 1) {
+    let stripped = false;
+    for (const suffix of suffixes) {
+      if (cur.endsWith(suffix) && cur.length > suffix.length) {
+        cur = cur.slice(0, -suffix.length);
+        push(cur);
+        stripped = true;
+        break;
+      }
+    }
+    if (!stripped) break;
+  }
+  return out;
+}
+
+/**
+ * Ordered artwork URL candidates for a device: explicit name rule first when
+ * known, then kebab-case slug guesses derived from the display name, and the
+ * mouse/keyboard placeholder last.
+ */
+export function deviceImageCandidates(
+  device: HIDDevice | null | undefined,
+  displayName = "",
+  kind: DeviceImageKind = "mouse",
+): string[] {
+  const urls: string[] = [];
+  const push = (url: string) => {
+    if (url && !urls.includes(url)) urls.push(url);
+  };
+  const resolved = resolveDeviceImageFilename(device, displayName);
+  if (resolved !== UNKNOWN_DEVICE_FILENAME && resolved !== UNKNOWN_KEYBOARD_FILENAME) {
+    push(imageUrl(resolved));
+  }
+  for (const slug of slugImageCandidates(displayName)) {
+    push(imageUrl(slug));
+  }
+  push(imageUrl(withPlaceholder(UNKNOWN_DEVICE_FILENAME, displayName, kind)));
+  return urls;
 }
 
 export function deviceImage(

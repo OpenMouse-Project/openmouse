@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { deviceImage, isUnknownDevice, placeholderImage } from "./device-images.ts";
+import { deviceImage, deviceImageCandidates, isUnknownDevice, placeholderImage } from "./device-images.ts";
 
 const CDN = "https://img.openmouse.app/";
 
@@ -288,9 +288,27 @@ test("Endgame Gear XM2 8K and XM2w resolve to their own renders", () => {
   assert.equal(deviceImage(null, "Endgame Gear XM2w 4K"), CDN + "endgame-gear-xm2w.png");
 });
 
-test("Endgame Gear EL1 resolves to its own render", () => {
-  assert.equal(deviceImage(null, "EL1"), CDN + "endgame-gear-el1.png");
-  assert.equal(deviceImage(null, "Endgame Gear EL1"), CDN + "endgame-gear-el1.png");
+test("deviceImageCandidates derives kebab-case slug fallbacks from display name automatically", () => {
+  assert.deepEqual(deviceImageCandidates(null, "Endgame Gear EL1"), [
+    CDN + "endgame-gear-el1.png",
+    CDN + "unknown-device.png",
+  ]);
+  assert.deepEqual(deviceImageCandidates(null, "Endgame Gear EL1 8K Gaming Mouse"), [
+    CDN + "endgame-gear-el1-8k-gaming-mouse.png",
+    CDN + "endgame-gear-el1-8k.png",
+    CDN + "endgame-gear-el1.png",
+    CDN + "unknown-device.png",
+  ]);
+  assert.deepEqual(deviceImageCandidates(null, "OP1 8K"), [
+    CDN + "endgame-gear-op1-8k.png",
+    CDN + "op1-8k.png",
+    CDN + "op1.png",
+    CDN + "unknown-device.png",
+  ]);
+  assert.deepEqual(deviceImageCandidates(null, "Custom Board 65", "keyboard"), [
+    CDN + "custom-board-65.png",
+    "/devices/unknown-keyboard.png",
+  ]);
 });
 
 test("WLMouse Beast X / Beast Mini / Beast X Pro have no render and fall back to unknown", () => {
