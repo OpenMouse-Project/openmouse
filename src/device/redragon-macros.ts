@@ -259,3 +259,6 @@ export function saveRedragonMacroStore(store: RedragonMacroStore): boolean {
   for (const listener of listeners) listener();
   return true;
 }
+
+/** Library macro id each button's still-unapplied first assignment writes, by button. */
+export const pendingRedragonAssignments = new Map<string, string>();

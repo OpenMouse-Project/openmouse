@@ -11,6 +11,7 @@ import {
   keyNameForUsage,
   loadRedragonMacroStore,
   onRedragonMacroStoreChange,
+  pendingRedragonAssignments,
   redragonEventsToText,
   redragonTextToEvents,
   saveRedragonMacroStore,
@@ -123,16 +124,19 @@ export function RedragonMacroCard({ snapshot }: { snapshot: ControlSnapshot }): 
    * so the standard pending-change dialog can write the new macro to the mouse.
    */
   const restageAssigned = (macro: { id: string; name: string; repeat: RedragonMacroRepeat; events: RedragonMacroEvent[] }): void => {
-    // Reject oversized macros; never stage a truncated prefix.
-    if (toHardwareEvents(macro.events).length > REDRAGON_MACRO_MAX_EVENTS) { setMacroTooLong(true); return; }
-    setMacroTooLong(false);
     const assignments = storeRef.current.assignments;
     const device = control.redragonMacroDeviceKey();
     const prefix = `${device ?? "unknown"}::`;
-    for (const key of Object.keys(assignments)) {
-      if (!key.startsWith(prefix) || assignments[key] !== macro.id) continue;
-      control.assignRedragonMacro(key.slice(prefix.length), toHardwareMacro(macro));
+    const buttons = Object.keys(assignments)
+      .filter((key) => key.startsWith(prefix) && assignments[key] === macro.id)
+      .map((key) => key.slice(prefix.length));
+    if (toHardwareEvents(macro.events).length > REDRAGON_MACRO_MAX_EVENTS) {
+      setMacroTooLong(true);
+      for (const button of buttons) dropPendingChange(`redragon-macro-${button}`);
+      return;
     }
+    setMacroTooLong(false);
+    for (const button of buttons) control.assignRedragonMacro(button, toHardwareMacro(macro));
   };
 
   // Stop recording: re-stage the completed macro once (not per event).
@@ -183,8 +187,15 @@ export function RedragonMacroCard({ snapshot }: { snapshot: ControlSnapshot }): 
   // Live recording of keyboard + mouse.
   useEffect(() => {
     if (!recording) return undefined;
+    const held = new Set<string>();
     const appendEvent = (event: RedragonMacroEvent): void => {
-      if (recorded.current.length >= REDRAGON_MACRO_MAX_EVENTS) return;
+      const id = `${event.kind}:${event.code}`;
+      if (event.press) {
+        if (held.has(id) || recorded.current.length + held.size + 2 > REDRAGON_MACRO_MAX_EVENTS) return;
+        held.add(id);
+      } else if (!held.delete(id)) {
+        return;
+      }
       const now = performance.now();
       const previous = lastRecordedAt.current;
       const next = [...recorded.current];
@@ -220,7 +231,6 @@ export function RedragonMacroCard({ snapshot }: { snapshot: ControlSnapshot }): 
       event.preventDefault(); event.stopPropagation(); appendEvent({ kind: "mouse", code, press: true, delayMs: 0 });
     };
     const onMouseUp = (event: MouseEvent): void => {
-      if (event.target instanceof Element && event.target.closest("[data-macro-recorder-control]")) return;
       const code = MOUSE_BUTTON_BITS[event.button]; if (code === undefined) return;
       event.preventDefault(); event.stopPropagation(); appendEvent({ kind: "mouse", code, press: false, delayMs: 0 });
     };
@@ -260,17 +270,23 @@ export function RedragonMacroCard({ snapshot }: { snapshot: ControlSnapshot }): 
   };
 
   const deleteMacro = (id: string): void => {
-    const macros = store.macros.filter((macro) => macro.id !== id);
-    const assignments = { ...store.assignments };
     const device = control.redragonMacroDeviceKey();
     const prefix = `${device ?? "unknown"}::`;
-    const assignedKeys = Object.keys(assignments).filter((key) => key.startsWith(prefix) && assignments[key] === id);
-    // Also drop any still-pending first-time assignment to this macro.
-    const pendingMacroKeys = snapshot.pending.keys.filter((k) => k.startsWith("redragon-macro-"));
+    const assignedKeys = Object.keys(store.assignments).filter((key) => key.startsWith(prefix) && store.assignments[key] === id);
+    const assignedButtons = new Set(assignedKeys.map((key) => key.slice(prefix.length)));
+    for (const [button, macroId] of pendingRedragonAssignments) {
+      if (macroId !== id || assignedButtons.has(button)) continue;
+      pendingRedragonAssignments.delete(button);
+      dropPendingChange(`redragon-macro-${button}`);
+    }
 
     const commit = (): void => {
-      persist({ macros, assignments: { ...assignments } });
-      if (selectedId !== id) return;
+      const latest = storeRef.current;
+      const macros = latest.macros.filter((macro) => macro.id !== id);
+      const assignments = { ...latest.assignments };
+      for (const key of assignedKeys) delete assignments[key];
+      persist({ ...latest, macros, assignments });
+      if (selectedIdRef.current !== id) return;
       const first = macros[0];
       setSelectedId(first?.id ?? null);
       setText(normalizeText(first ? redragonEventsToText(first.events) : ""));
@@ -282,13 +298,9 @@ export function RedragonMacroCard({ snapshot }: { snapshot: ControlSnapshot }): 
 
     // Clear assignments from the app library only after hardware clears commit;
     // on Discard nothing has been persisted and the mouse keeps the macro.
-    for (const k of pendingMacroKeys) { dropPendingChange(k);
-      // a pending assignment to this deleted macro must not be applied
-    }
-    let remaining = assignedKeys.length;
-    for (const key of assignedKeys) {
-      const button = key.slice(prefix.length);
-      delete assignments[key];
+    let remaining = assignedButtons.size;
+    for (const button of assignedButtons) {
+      pendingRedragonAssignments.delete(button);
       control.clearRedragonMacro(button, () => { remaining -= 1; if (remaining === 0) commit(); });
     }
   };

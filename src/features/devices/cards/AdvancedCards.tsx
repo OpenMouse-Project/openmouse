@@ -61,7 +61,7 @@ import {
 } from "../../../device/finalmouse-slx.ts";
 import { lunafurySettingLabel, lunafuryTrackingVisible } from "../../../device/lunafury-labels.ts";
 import * as control from "../../../device/controller";
-import { loadRedragonMacroStore, saveRedragonMacroStore, toHardwareEvents, toHardwareMacro, REDRAGON_MACRO_MAX_EVENTS, redragonAssignedMacroId, redragonAssignmentKey } from "../../../device/redragon-macros";
+import { loadRedragonMacroStore, saveRedragonMacroStore, toHardwareEvents, toHardwareMacro, REDRAGON_MACRO_MAX_EVENTS, redragonAssignedMacroId, redragonAssignmentKey, pendingRedragonAssignments } from "../../../device/redragon-macros";
 import {
   LEOBOG_MACRO_DOM_BUTTON,
   LEOBOG_MACRO_MOUSE_CHOICES,
@@ -3922,9 +3922,14 @@ export function ButtonMappingCard({ snapshot }: { snapshot: ControlSnapshot }): 
                             const current = loadRedragonMacroStore();
                             const macro = current.macros.find((entry) => entry.id === value);
                             if (!macro) return;
-                            if (toHardwareEvents(macro.events).length > REDRAGON_MACRO_MAX_EVENTS) return;
+                            if (toHardwareEvents(macro.events).length > REDRAGON_MACRO_MAX_EVENTS) {
+                              control.pushToast("warning", t(locale, "macro.tooLong"));
+                              return;
+                            }
+                            pendingRedragonAssignments.set(button, macro.id);
                             // Commit the assignment only after the hardware write succeeds.
                             control.assignRedragonMacro(button, toHardwareMacro(macro), () => {
+                              pendingRedragonAssignments.delete(button);
                               const latest = loadRedragonMacroStore();
                               saveRedragonMacroStore({ ...latest, assignments: { ...latest.assignments, [redragonAssignmentKey(control.redragonMacroDeviceKey(), button)]: macro.id } });
                             });

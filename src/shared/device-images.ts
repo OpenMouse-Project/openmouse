@@ -280,7 +280,6 @@ const DEVICE_IMAGE_BASE_URL = "https://img.openmouse.app/";
  * README note.
  */
 const LOCAL_OVERRIDES: Readonly<Record<string, string>> = {
-  "redragon-m913.png": "/devices/redragon-m913.png",
   "attackshark-r2.png": "/devices/attackshark-r2.png",
   "delux-m800-mini.png": "/devices/delux-m800-mini.png",
   "ipi-float-88.png": "/devices/ipi-float-88.png",
@@ -330,9 +329,6 @@ export function placeholderImage(kind: DeviceImageKind = "mouse"): string {
 }
 
 export function deviceImageFilename(displayName = ""): string {
-  if (/\bredragon\b.*\bm913\b|\bm913\b.*\bredragon\b|\bimpact\s*elite\b/i.test(displayName)) {
-    return "redragon-m913.png";
-  }
   return resolveDeviceImageFilename(null, displayName);
 }
 
