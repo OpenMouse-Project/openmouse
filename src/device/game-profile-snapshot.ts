@@ -31,6 +31,7 @@ export const GAME_PROFILE_FIELDS = [
   "sensorModeStored",
   "powerMode",
   "motionSync",
+  "trackingTrajectory",
   "angleSnapping",
   "rippleControl",
   "performanceMode",
