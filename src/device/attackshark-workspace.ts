@@ -11,3 +11,15 @@ export interface AttackSharkWorkspace {
 }
 
 export const emptyAttackSharkWorkspace = (): AttackSharkWorkspace => ({ lighting: null, macro: null, calibration: null });
+
+/**
+ * Parse a whitespace/comma separated macro draft. Every token must be a
+ * complete one- or two-digit hexadecimal byte: `1g` and `1.5` are rejected
+ * instead of being truncated to `01` by parseInt.
+ */
+export function parseAttackSharkMacroHex(text: string): number[] {
+  return text.trim().split(/[\s,]+/).filter(Boolean).map((token) => {
+    if (!/^[0-9a-f]{1,2}$/i.test(token)) throw new Error(`Invalid hex byte: ${token}`);
+    return Number.parseInt(token, 16);
+  });
+}

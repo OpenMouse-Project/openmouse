@@ -1,11 +1,11 @@
 import { t } from "../../../i18n/index";
 import * as control from "../../../device/controller";
 import type { ControlSnapshot } from "../../../device/types";
-import type { AttackSharkWorkspace } from "../../../device/attackshark-workspace";
+import { parseAttackSharkMacroHex, type AttackSharkWorkspace } from "../../../device/attackshark-workspace";
 import { YC500_LIGHT_EFFECTS, type Yc500Lighting } from "@openmouse/keyboard-protocol/attackshark";
 import { StepperSlider } from "../../../shared/ui";
 import { ColorPicker } from "../../../shared/ColorPicker";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 const rgbToHex = (color: { r: number; g: number; b: number }): string =>
   `#${[color.r, color.g, color.b].map((value) => value.toString(16).padStart(2, "0")).join("")}`;
@@ -78,13 +78,16 @@ function MacroCard({ locale, macro, busy }: { locale: ControlSnapshot["preferenc
   const [slot, setSlot] = useState(macro?.slot ?? 0);
   const [text, setText] = useState(macro ? macro.data.map((value) => value.toString(16).padStart(2, "0")).join(" ") : "");
   const [error, setError] = useState<string | null>(null);
+  // A successful Read returns a new macro object even when the bytes match.
+  // Reset the draft then, but leave it alone when the Read failed.
+  useEffect(() => {
+    if (!macro) return;
+    setSlot(macro.slot);
+    setText(macro.data.map((value) => value.toString(16).padStart(2, "0")).join(" "));
+  }, [macro]);
   const write = () => {
     try {
-      const data = text.trim().split(/[\s,]+/).filter(Boolean).map((value) => {
-        const byte = Number.parseInt(value, 16);
-        if (!Number.isInteger(byte) || byte < 0 || byte > 255) throw new Error(value);
-        return byte;
-      });
+      const data = parseAttackSharkMacroHex(text);
       setError(null);
       control.applyKeyboardCommand({ kind: "attacksharkMacroWrite", slot, data });
     } catch (caught) {

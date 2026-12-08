@@ -249,6 +249,20 @@ export function KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): Reac
             />
             </section>
             <section className="keyboard-tuning-group"><h4>{t(locale, "kb.deadGroup")}</h4><p>{t(locale, "kb.deadHint")}</p>
+            {keyboard.family === "attackshark" ? (
+              <StepperSlider
+                id="keyboard-dead-shared"
+                label={t(locale, "kb.deadGroup")}
+                value={selectedKey.deadBandPressMm}
+                min={DEAD_ZONE.min}
+                max={DEAD_ZONE.max}
+                step={precision}
+                scale={DEAD_ZONE.scale}
+                formatValue={millimetres}
+                disabled={disabled}
+                onCommit={(value) => control.applyKeyboardTrigger({ deadBandPressMm: value })}
+              />
+            ) : <>
             <StepperSlider
               id="keyboard-dead-press"
               label={t(locale, "kb.deadBandPress")}
@@ -273,6 +287,7 @@ export function KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): Reac
               disabled={disabled}
               onCommit={(value) => control.applyKeyboardTrigger({ deadBandReleaseMm: value })}
             />
+            </>}
             </section>
           </div>
           </div>

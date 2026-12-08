@@ -67,7 +67,7 @@ export const K85_LAYOUT_ROWS: readonly (readonly K85LayoutKey[])[] = [
   [key("`", 0x35), key("1", 0x1e), key("2", 0x1f), key("3", 0x20), key("4", 0x21), key("5", 0x22), key("6", 0x23), key("7", 0x24), key("8", 0x25), key("9", 0x26), key("0", 0x27), key("-", 0x2d), key("=", 0x2e), key("Backspace", 0x2a), key("Home", 0x4a)],
   [key("Tab", 0x2b), key("Q", 0x14), key("W", 0x1a), key("E", 0x08), key("R", 0x15), key("T", 0x17), key("Y", 0x1c), key("U", 0x18), key("I", 0x0c), key("O", 0x12), key("P", 0x13), key("[", 0x2f), key("]", 0x30), key("\\", 0x31), key("PgUp", 0x4b)],
   [key("Caps", 0x39), key("A", 0x04), key("S", 0x16), key("D", 0x07), key("F", 0x09), key("G", 0x0a), key("H", 0x0b), key("J", 0x0d), key("K", 0x0e), key("L", 0x0f), key(";", 0x33), key("'", 0x34), key("Enter", 0x28), key("PgDn", 0x4e)],
-  [key("L-Shift", 0xe1), key("Z", 0x1d), key("X", 0x1b), key("C", 0x06), key("V", 0x19), key("B", 0x05), key("N", 0x11), key("M", 0x10), key(",", 0x36), key(".", 0x37), key("/", 0x38), key("ISO \\", 0x64), key("R-Shift", 0xe5), key("End", 0x4d)],
+  [key("L-Shift", 0xe1), key("Z", 0x1d), key("X", 0x1b), key("C", 0x06), key("V", 0x19), key("B", 0x05), key("N", 0x11), key("M", 0x10), key(",", 0x36), key(".", 0x37), key("/", 0x38), key("R-Shift", 0xe5), key("End", 0x4d)],
   [key("LCtrl", 0xe0), key("Win", 0xe3), key("LAlt", 0xe2), key("Space", 0x2c), key("RAlt", 0xe6), codeKey("Fn", [3, 0, 226, 0]), key("RCtrl", 0xe4), key("Left", 0x50), key("Down", 0x51), key("Up", 0x52), key("Right", 0x4f)],
   [codeKey("Knob down", [3, 0, 234, 0]), codeKey("Knob up", [3, 0, 233, 0]), codeKey("Knob press", [10, 1, 0, 0])],
 ];

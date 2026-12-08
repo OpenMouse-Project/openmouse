@@ -105,7 +105,7 @@ test("the K85 trigger view follows the physical keyboard rows", async () => {
   const client = new AttackSharkKeyboardClient(fake.hid);
   const trigger = await client.readTrigger();
   assert.equal(trigger.matrix.length, 7);
-  assert.equal(trigger.keys.length, 86);
+  assert.equal(trigger.keys.length, 85);
   assert.equal(trigger.keys[0]?.keycodeName, "Esc");
   assert.equal(trigger.keys[0]?.travelMm, 0.5);
   assert.equal(trigger.keys[0]?.deadBandPressMm, 0.3);
