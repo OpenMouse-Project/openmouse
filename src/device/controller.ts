@@ -3763,7 +3763,7 @@ function confirmM484Departure(): boolean {
   if (draft?.getSnapshot().operation) return false;
   if (!draft?.dirty) return true;
   if (!window.confirm(st("kb.m484.discardDraftConfirm"))) return false;
-  draft.close();
+  draft.discard();
   return true;
 }
 
@@ -4188,12 +4188,6 @@ function clearActiveKeyboard(): void {
   const orphan = existingM484DraftSession(keyboard)?.close();
   activeKeyboard = null;
   if (keyboard) void keyboard.close().catch(() => undefined);
-  if (orphan) {
-    const href = URL.createObjectURL(new Blob([JSON.stringify(orphan, null, 2)], { type: "application/json" }));
-    pushToast("warning", st("pend.region"), st("kb.m484.detachedDraft"), {
-      persistent: true, action: { label: st("kb.m484.openRecoveryDraft"), href },
-    });
-  }
   keyboardIdentity = null;
   keyboardWorkspace = emptyKeyboardWorkspace();
   keyboardPolling = null;
@@ -4203,6 +4197,12 @@ function clearActiveKeyboard(): void {
   keyboardSelectedKeys = [];
   keyboardBusy = false;
   keyboardStatusText = null;
+  if (orphan) {
+    const href = URL.createObjectURL(new Blob([JSON.stringify(orphan, null, 2)], { type: "application/json" }));
+    pushToast("warning", st("pend.region"), st("kb.m484.detachedDraft"), {
+      persistent: true, action: { label: st("kb.m484.openRecoveryDraft"), href },
+    });
+  }
 }
 
 /**
