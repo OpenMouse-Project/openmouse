@@ -1795,7 +1795,7 @@ export function RazerButtonCard({ snapshot }: { snapshot: ControlSnapshot }): Re
               data-pending-key={row.pendingKey}
             >
               <span>{displayText(locale, row.name)}</span>
-              {row.locked ? <output>{displayText(locale, row.current)}</output> : capturing?.control === rowControl && capturing?.layer === layer ? (
+              {row.locked ? <output>{row.current ? displayText(locale, row.current) : t(locale, "adv.razerLayerUnknown")}</output> : capturing?.control === rowControl && capturing?.layer === layer ? (
                 <span className="button-remap-capture">
                   <small className="setting-note">{t(locale, "adv.pressKey")}</small>
                   <button type="button" className="ghost" onClick={() => setCapturing(null)}>
@@ -1815,7 +1815,9 @@ export function RazerButtonCard({ snapshot }: { snapshot: ControlSnapshot }): Re
                       ? [{ value: RAZER_KEY_OPTION, label: t(locale, "adv.keyboardShortcut") }]
                       : []),
                   ]}
-                  value={row.current || null}
+                  // "" selects the unread option above, so the closed menu
+                  // reads "Not read" rather than a bare dash.
+                  value={row.current}
                   disabled={busy}
                   onChange={applyRazerRow}
                 />

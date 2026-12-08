@@ -2603,12 +2603,14 @@ export function applyGameProfileSnapshot(snapshot: GameProfileSnapshot): void {
   for (const [button, action] of Object.entries(s.buttonMappings ?? {})) applyDeviceButtonMapping(button, action);
   // The connected mouse's own controls and options: the Naga has its own
   // control set and offers media, DPI and tilt actions the shared list lacks.
-  // A control the mouse does not report (another model's, from a profile saved
-  // on it) is skipped rather than written to an id this mouse may use for
-  // something else.
-  const razerControls = status.razerButtonControls ?? Object.keys(status.razerButtonMappings ?? {});
+  // Only a driver that lists its controls is filtered by them: a mapping from
+  // another model's profile is skipped rather than written to an id this mouse
+  // may use for something else. Other clients refuse foreign controls
+  // themselves, and their mappings dict is not a list of what they have (a
+  // control whose read failed is just missing from it).
+  const razerControls = status.razerButtonControls;
   for (const [control, mapping] of Object.entries(s.razerButtonMappings ?? {})) {
-    if (!razerControls.includes(control)) continue;
+    if (razerControls && !razerControls.includes(control)) continue;
     const razerOptions: readonly string[] = status.razerButtonOptions ?? C().RAZER_BUTTON_MAPPINGS;
     if (razerOptions.includes(mapping)) {
       applyRazerButtonMapping(control as RazerButtonControl, mapping as RazerButtonMapping);
