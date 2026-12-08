@@ -69,17 +69,18 @@ export class LogitechKeyboardClient implements KeyboardClient {
   watchLink(listener: (online: boolean) => void): () => void {
     let stopped = false;
     let generation = 0;
-    const reapply = async (): Promise<boolean> => {
+    const reapply = async (live: () => boolean): Promise<boolean> => {
       try {
-        return await this.reapplyRemembered();
+        return await this.reapplyRemembered(live);
       } catch {
         await new Promise(resolve => setTimeout(resolve, REAPPLY_RETRY_MS));
-        return await this.reapplyRemembered().catch(() => false);
+        if (!live()) return false;
+        return await this.reapplyRemembered(live).catch(() => false);
       }
     };
     const online = (always: boolean): void => {
       const run = ++generation;
-      void reapply().then((written) => {
+      void reapply(() => !stopped && run === generation).then((written) => {
         if (stopped || run !== generation || (!written && !always)) return;
         this.initialStatus = null;
         listener(true);
@@ -103,12 +104,21 @@ export class LogitechKeyboardClient implements KeyboardClient {
   }
 
   /** Write each remembered setting that differs from what the keyboard reports. Returns whether any was written. */
-  private async reapplyRemembered(): Promise<boolean> {
+  private async reapplyRemembered(live: () => boolean): Promise<boolean> {
+    const check = (): void => { if (!live()) throw new Error("Keyboard link watch stopped."); };
+    check();
     const state = (await this.client.readStatus()).logitech;
     if (!state) return false;
+    check();
     const saved = rememberedLogitechSettings(state.productId);
     let written = false;
+    let incomplete = false;
+    if (saved.fnInversion !== undefined && state.fnInversion == null) incomplete = true;
+    if (saved.disabledKeys && !state.disabledKeys) incomplete = true;
+    if (saved.pointerSpeed !== undefined && !state.touchpad?.pointerSpeed) incomplete = true;
+    if (Object.keys(saved.gestures ?? {}).length && !state.touchpad) incomplete = true;
     if (saved.fnInversion !== undefined && state.fnInversion != null && state.fnInversion !== saved.fnInversion) {
+      check();
       await this.client.setFnInversion(saved.fnInversion);
       written = true;
     }
@@ -117,6 +127,7 @@ export class LogitechKeyboardClient implements KeyboardClient {
       const wanted = saved.disabledKeys.filter(key => supported.includes(key));
       const current = state.disabledKeys.disabled;
       if (wanted.length !== current.length || wanted.some(key => !current.includes(key))) {
+        check();
         await this.client.setDisabledKeys(wanted);
         written = true;
       }
@@ -124,6 +135,7 @@ export class LogitechKeyboardClient implements KeyboardClient {
     for (const [id, enabled] of Object.entries(saved.gestures ?? {})) {
       const gesture = state.touchpad?.gestures.find(entry => entry.id === Number(id) && entry.canEnable);
       if (gesture && gesture.enabled !== enabled) {
+        check();
         await this.client.setGesture(gesture.id, enabled);
         written = true;
       }
@@ -131,9 +143,11 @@ export class LogitechKeyboardClient implements KeyboardClient {
     const speed = state.touchpad?.pointerSpeed;
     if (saved.pointerSpeed !== undefined && speed && speed.value !== saved.pointerSpeed
       && saved.pointerSpeed >= speed.min && saved.pointerSpeed <= speed.max) {
+      check();
       await this.client.setPointerSpeed(saved.pointerSpeed);
       written = true;
     }
+    if (incomplete) throw new Error("A remembered Logitech keyboard setting could not be read.");
     return written;
   }
 

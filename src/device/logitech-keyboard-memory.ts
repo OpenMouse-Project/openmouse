@@ -38,7 +38,20 @@ function readAll(store: Store | null): Record<string, LogitechRememberedSettings
 const modelKey = (productId: number): string => productId.toString(16).padStart(4, "0");
 
 export function rememberedLogitechSettings(productId: number, store: Store | null = defaultStore()): LogitechRememberedSettings {
-  return readAll(store)[modelKey(productId)] ?? {};
+  const raw: unknown = readAll(store)[modelKey(productId)];
+  if (!raw || typeof raw !== "object") return {};
+  const entry = raw as Record<string, unknown>;
+  const out: LogitechRememberedSettings = {};
+  if (typeof entry.fnInversion === "boolean") out.fnInversion = entry.fnInversion;
+  if (Array.isArray(entry.disabledKeys) && entry.disabledKeys.every(key => typeof key === "string")) {
+    out.disabledKeys = entry.disabledKeys as LogitechDisableKey[];
+  }
+  if (entry.gestures && typeof entry.gestures === "object" && !Array.isArray(entry.gestures)) {
+    const gestures = Object.entries(entry.gestures).filter(([id, on]) => /^\d+$/.test(id) && typeof on === "boolean");
+    if (gestures.length) out.gestures = Object.fromEntries(gestures) as Record<string, boolean>;
+  }
+  if (Number.isInteger(entry.pointerSpeed)) out.pointerSpeed = entry.pointerSpeed as number;
+  return out;
 }
 
 export function rememberLogitechSetting(

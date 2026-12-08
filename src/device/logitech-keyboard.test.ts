@@ -241,3 +241,49 @@ test("a keyboard with nothing remembered is left as it is", async (t) => {
   assert.deepEqual(writes, []);
   assert.deepEqual(events, []);
 });
+
+test("a remembered setting that cannot be read yet is retried, and stopping cancels the retry", async (t) => {
+  withMemoryStorage(t);
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const settle = async () => { for (let i = 0; i < 20; i += 1) await new Promise(resolve => setImmediate(resolve)); };
+  const make = () => {
+    const client = new LogitechKeyboardClient(device);
+    const inner = driverOf(client);
+    const writes: string[] = [];
+    const state = { unreadable: 0 };
+    let link: (online: boolean) => void = () => undefined;
+    inner.readStatus = async () => {
+      const status = k400Status();
+      if (state.unreadable > 0 && state.unreadable--) (status.logitech as { fnInversion: boolean | null }).fnInversion = null;
+      return status;
+    };
+    inner.setFnInversion = async (on: boolean) => { writes.push(`fn ${on}`); return on; };
+    inner.watchLink = (listener: (online: boolean) => void) => { link = listener; return () => undefined; };
+    return { client, writes, state, up: () => link(true) };
+  };
+
+  const first = make();
+  await first.client.command({ kind: "logitechFnInversion", enabled: true });
+  first.writes.length = 0;
+  first.state.unreadable = 1;
+  const events: boolean[] = [];
+  first.client.watchLink(online => events.push(online));
+  await settle();
+  assert.deepEqual(first.writes, []);
+  assert.deepEqual(events, []);
+  t.mock.timers.tick(1_000);
+  await settle();
+  assert.deepEqual(first.writes, ["fn true"]);
+  assert.deepEqual(events, [true]);
+
+  const second = make();
+  await second.client.command({ kind: "logitechFnInversion", enabled: true });
+  second.writes.length = 0;
+  second.state.unreadable = 1;
+  const stop = second.client.watchLink(() => undefined);
+  await settle();
+  stop();
+  t.mock.timers.tick(1_000);
+  await settle();
+  assert.deepEqual(second.writes, []);
+});

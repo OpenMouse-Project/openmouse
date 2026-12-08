@@ -27,3 +27,11 @@ test("unreadable or missing storage remembers nothing and does not throw", () =>
   const full = { getItem: () => null, setItem: () => { throw new Error("quota"); } };
   rememberLogitechSetting(0x404d, { fnInversion: true }, full);
 });
+
+test("malformed remembered settings are dropped field by field", () => {
+  const items = new Map<string, string>([[LOGITECH_SETTINGS_STORAGE_KEY, JSON.stringify({
+    "4024": { fnInversion: "yes", disabledKeys: "capsLock", gestures: { "45": true, x: true, "34": 1 }, pointerSpeed: "300" },
+  })]]);
+  const store = { getItem: (key: string) => items.get(key) ?? null, setItem: (key: string, value: string) => { items.set(key, value); } };
+  assert.deepEqual(rememberedLogitechSettings(0x4024, store), { gestures: { "45": true } });
+});
