@@ -287,3 +287,35 @@ test("a remembered setting that cannot be read yet is retried, and stopping canc
   await settle();
   assert.deepEqual(second.writes, []);
 });
+
+test("a write made before a failed attempt still reports the keyboard back", async (t) => {
+  withMemoryStorage(t);
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const settle = async () => { for (let i = 0; i < 20; i += 1) await new Promise(resolve => setImmediate(resolve)); };
+  const client = new LogitechKeyboardClient(device);
+  const inner = driverOf(client);
+  let fn = false;
+  let speedUnreadable = false;
+  inner.readStatus = async () => {
+    const status = k400Status({ fn });
+    if (speedUnreadable) {
+      speedUnreadable = false;
+      (status.logitech!.touchpad as { pointerSpeed: unknown }).pointerSpeed = null;
+    }
+    return status;
+  };
+  inner.setFnInversion = async (on: boolean) => { fn = on; return on; };
+  inner.setPointerSpeed = async (value: number) => value;
+  inner.watchLink = () => () => undefined;
+  await client.command({ kind: "logitechFnInversion", enabled: true });
+  await client.command({ kind: "logitechPointerSpeed", value: 256 });
+  fn = false;
+  speedUnreadable = true;
+  const events: boolean[] = [];
+  client.watchLink(online => events.push(online));
+  await settle();
+  t.mock.timers.tick(1_000);
+  await settle();
+  assert.equal(fn, true);
+  assert.deepEqual(events, [true]);
+});
