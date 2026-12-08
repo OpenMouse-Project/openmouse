@@ -1434,7 +1434,15 @@ export function EggV2SensorCard({ snapshot }: { snapshot: ControlSnapshot }): Re
           <OptionMenu
             id="egg-cpi-downshift-select"
             ariaLabel={t(locale, "adv.eggCpiDownshift")}
-            options={EGG_CPI_DOWNSHIFT_OPTIONS.map((mode) => ({ value: mode, label: mode }))}
+            options={EGG_CPI_DOWNSHIFT_OPTIONS.map((mode) => ({
+              value: mode,
+              label: t(locale, ({
+                "Default": "adv.eggDownshiftDefault",
+                "Medium Timer Only": "adv.eggDownshiftMediumTimer",
+                "Light Timer Only": "adv.eggDownshiftLightTimer",
+                "Force Off": "adv.eggDownshiftForceOff",
+              } as const)[mode]),
+            }))}
             value={status.eggCpiDownshift}
             onChange={(next) => control.applyEggCpiDownshift(next as EggCpiDownshift)}
           />
@@ -1446,7 +1454,14 @@ export function EggV2SensorCard({ snapshot }: { snapshot: ControlSnapshot }): Re
           <OptionMenu
             id="egg-smoothing-tuning-select"
             ariaLabel={t(locale, "adv.eggSmoothingTuning")}
-            options={EGG_SMOOTHING_TUNING_OPTIONS.map((mode) => ({ value: mode, label: mode }))}
+            options={EGG_SMOOTHING_TUNING_OPTIONS.map((mode) => ({
+              value: mode,
+              label: t(locale, ({
+                "Force Off": "adv.eggSmoothingForceOff",
+                "Ripple Control Off": "adv.eggSmoothingRippleOff",
+                "Ripple Control On": "adv.eggSmoothingRippleOn",
+              } as const)[mode]),
+            }))}
             value={status.eggSmoothingTuning}
             onChange={(next) => control.applyEggSmoothingTuning(next as EggSmoothingTuning)}
           />
