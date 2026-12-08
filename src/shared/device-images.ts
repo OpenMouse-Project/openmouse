@@ -62,6 +62,8 @@ function computeDeviceImageFilename(displayName: string): string {
   if (/\bcobra\b/i.test(displayName)) return "razer-cobra.webp";
   if (/\bnape\s*pro\b/i.test(displayName)) return "unknown-device.png";
   if (/\bko-one\b/i.test(displayName)) return "crdrako-ko-one.png";
+  // ROCCAT Kone XP (wired 0x1e7d:0x2c8b); the Kone XP Air is a different shell.
+  if (/\bkone\s*xp\b(?!\s*air)/i.test(displayName)) return "roccat-kone-xp.png";
   // VXE R1 family: the series render was never uploaded to the bucket, so
   // this returns the locally committed R1 SE art (the family shares the shell).
   if (/\bvxe\s+r1(?:\s+(?:se\+?|pro(?:\s+max)?))?\b/i.test(displayName)) {

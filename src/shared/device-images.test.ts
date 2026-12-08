@@ -474,6 +474,11 @@ test("AULA SC590 Pro resolves its hosted artwork by name", () => {
   assert.equal(deviceImage(null, "AULA-SC590Pro"), "https://img.openmouse.app/aula-sc590-pro.png");
 });
 
+test("ROCCAT Kone XP resolves its hosted artwork by name, the Kone XP Air does not", () => {
+  assert.equal(deviceImage(null, "ROCCAT Kone XP"), "https://img.openmouse.app/roccat-kone-xp.png");
+  assert.notEqual(deviceImage(null, "ROCCAT Kone XP Air"), "https://img.openmouse.app/roccat-kone-xp.png");
+});
+
 test("SteelSeries Aerox 3 Wireless resolves to its artwork", () => {
   assert.equal(deviceImage(null, "SteelSeries Aerox 3 Wireless"), "/devices/steelseries-aerox-3-wireless.png");
   assert.equal(deviceImage(null, "Aerox 3 Wireless (wired mode)"), "/devices/steelseries-aerox-3-wireless.png");
