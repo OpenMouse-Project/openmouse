@@ -105,7 +105,9 @@ export const BUDGET_BYTES: Record<string, number> = {
   // against upstream main on the same protocol 0.69.0. The Razer Hypershift
   // layer in main's #1805 does not touch CSS, so the delta is unchanged. 214 kB
   // leaves the same kind of margin upstream keeps on its own 192 kB.
-  ".css": 214_000,
+  // 2026-12-08: the K400 Plus editable, centred pointer-speed slider (#1886)
+  // brings CSS to 214,480 bytes.
+  ".css": 216_000,
   // 2026-12-03: shared LIGHTSPEED (#1651) plus the G915 X TKL editor (#1724)
   // measured 4,805,489 bytes of JS together; main 1,726,831 bytes.
   // 2026-12-06: the ROG Harpe Ace Mini brings the .js total to 5,159,614, still

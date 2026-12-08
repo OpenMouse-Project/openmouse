@@ -20,6 +20,8 @@ const GESTURE_LABELS: ReadonlyMap<number, I18nKey> = new Map([
   [34, "kb.logitechGestureFnClick"],
 ]);
 const GESTURE_ORDER = [...GESTURE_LABELS.keys()];
+/** Gesture 34 is Fn + click suppression: enabled turns tapping off, so its switch shows the opposite. */
+const INVERTED_GESTURES: ReadonlySet<number> = new Set([34]);
 
 const KEY_LABELS: Readonly<Record<LogitechDisableKey, I18nKey>> = {
   capsLock: "kb.logitechDisableCapsLock",
@@ -29,8 +31,31 @@ const KEY_LABELS: Readonly<Record<LogitechDisableKey, I18nKey>> = {
   windows: "kb.logitechDisableWindows",
 };
 
-/** Pointer speed as a percentage of the normal scale factor. */
-const percent = (scale: number): string => `${Math.round(scale * 100 / LOGITECH_POINTER_SCALE_NORMAL)}%`;
+/** Pointer speed in whole percent of the normal scale factor, and back. */
+const toPercent = (scale: number): number => Math.round(scale * 100 / LOGITECH_POINTER_SCALE_NORMAL);
+const toScale = (percent: number, min: number, max: number): number =>
+  Math.max(min, Math.min(max, Math.round(percent * LOGITECH_POINTER_SCALE_NORMAL / 100)));
+const percentText = (percent: number): string => `${percent}%`;
+/**
+ * The slider puts normal speed (100%) in the middle: the left half covers
+ * the minimum to 100%, the right half 100% to the maximum. Dragging within
+ * 4% of 100% snaps to it; the buttons and typed values do not snap.
+ */
+const POINTER_SNAP_PERCENT = 4;
+function pointerTrack(min: number, max: number): { toPosition: (value: number) => number; fromPosition: (position: number) => number } {
+  return {
+    toPosition: value => value <= 100 ? (value - min) / (100 - min) / 2 : 0.5 + (value - 100) / (max - 100) / 2,
+    fromPosition: (position) => {
+      const value = Math.round(position <= 0.5 ? min + position * 2 * (100 - min) : 100 + (position - 0.5) * 2 * (max - 100));
+      return Math.abs(value - 100) <= POINTER_SNAP_PERCENT ? 100 : value;
+    },
+  };
+}
+/** A typed percentage such as "150" or "150%"; the slider clamps it to the range. */
+const parsePercent = (text: string): number | null => {
+  const value = Number(text.replace(/%/g, "").replace(/,/g, ".").trim());
+  return text.trim() && Number.isFinite(value) ? Math.round(value) : null;
+};
 
 export function LogitechInputCards({ locale, busy, status }: { locale: InterfaceLocale; busy: boolean; status: LogitechKeyboardState }): ReactNode {
   const disabledKeys = status.disabledKeys;
@@ -43,11 +68,12 @@ export function LogitechInputCards({ locale, busy, status }: { locale: Interface
     {disabledKeys?.supported.length ? <article className="setting-card keyboard-workspace-card">
       <div className="setting-heading"><Keyboard aria-hidden /><h2>{t(locale, "kb.logitechDisableKeys")}</h2></div>
       {disabledKeys.supported.map(key => {
-        const disabled = disabledKeys.disabled.includes(key);
-        return <SwitchRow key={key} label={t(locale, KEY_LABELS[key])} disabled={busy} value={disabled}
-          onChange={off => void control.applyKeyboardCommand({
+        // On means the key works; off means the keyboard ignores it.
+        const enabled = !disabledKeys.disabled.includes(key);
+        return <SwitchRow key={key} label={t(locale, KEY_LABELS[key])} disabled={busy} value={enabled}
+          onChange={on => void control.applyKeyboardCommand({
             kind: "logitechDisabledKeys",
-            keys: off ? [...disabledKeys.disabled, key] : disabledKeys.disabled.filter(entry => entry !== key),
+            keys: on ? disabledKeys.disabled.filter(entry => entry !== key) : [...disabledKeys.disabled, key],
           })} />;
       })}
       <p className="setting-note">{t(locale, "kb.logitechDisableKeysVolatile")}</p>
@@ -55,13 +81,17 @@ export function LogitechInputCards({ locale, busy, status }: { locale: Interface
     {gestures.length || speed ? <article className="setting-card keyboard-workspace-card">
       <div className="setting-heading"><MousePointer2 aria-hidden /><h2>{t(locale, "kb.logitechTouchpad")}</h2></div>
       {speed ? <StepperSlider id="logitech-pointer-speed" label={t(locale, "kb.logitechPointerSpeed")}
-        value={speed.value} min={speed.min} max={speed.max} step={8}
-        scale={[percent(speed.min), percent(LOGITECH_POINTER_SCALE_NORMAL), percent(speed.max)]}
-        formatValue={percent} disabled={busy}
-        onCommit={value => control.applyKeyboardCommand({ kind: "logitechPointerSpeed", value })} /> : null}
+        value={toPercent(speed.value)} min={toPercent(speed.min)} max={toPercent(speed.max)} step={1}
+        scale={[percentText(toPercent(speed.min)), "100%", percentText(toPercent(speed.max))]}
+        formatValue={percentText} disabled={busy} parseReadout={parsePercent}
+        track={toPercent(speed.min) < 100 && toPercent(speed.max) > 100 ? pointerTrack(toPercent(speed.min), toPercent(speed.max)) : undefined}
+        scaleAt={[toPercent(speed.min), 100, toPercent(speed.max)]}
+        onCommit={percent => control.applyKeyboardCommand({ kind: "logitechPointerSpeed", value: toScale(percent, speed.min, speed.max) })} /> : null}
       {gestures.map(gesture => <SwitchRow key={gesture.id} label={t(locale, GESTURE_LABELS.get(gesture.id)!)} disabled={busy}
-        value={gesture.enabled}
-        onChange={enabled => void control.applyKeyboardCommand({ kind: "logitechGesture", gesture: gesture.id, enabled })} />)}
+        value={INVERTED_GESTURES.has(gesture.id) ? !gesture.enabled : gesture.enabled}
+        onChange={on => void control.applyKeyboardCommand({
+          kind: "logitechGesture", gesture: gesture.id, enabled: INVERTED_GESTURES.has(gesture.id) ? !on : on,
+        })} />)}
       {anyVolatile ? <p className="setting-note">{t(locale, "kb.logitechTouchpadVolatile")}</p> : null}
     </article> : null}
   </>;
