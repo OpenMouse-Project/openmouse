@@ -484,6 +484,7 @@ test("SteelSeries Aerox 3 Wireless resolves to its artwork", () => {
 test("K721WRB artwork is keyed to the confirmed retail name instead of the shared USB ID", () => {
   const schematic = "/devices/redragon-k721wrb-layout.svg";
   assert.equal(deviceImage(dev(0x0416, 0x7372), "Redragon K721WRB", "keyboard"), schematic);
+  assert.equal(deviceImage(null, "Redragon K721WRB (preview data)", "keyboard"), schematic);
   assert.notEqual(deviceImage(dev(0x0416, 0x7372), "Gaming keyboard", "keyboard"), schematic);
   assert.notEqual(deviceImage(dev(0x2e3c, 0xc365), "Redragon K721WRB-RGB-M", "keyboard"), schematic);
 });
