@@ -417,3 +417,9 @@ upload** to the `openmouse-devices` R2 bucket — the name mapping in
 placeholder until the file is uploaded. Vendor product art: confirm
 redistribution terms before including it in a public release package.
 
+`evofox-phantom-air.png` is the Amkette EvoFox Phantom Air (wired `0x30fa:0x1440`,
+Instant A825; matched by name because `0x30fa:0x1440` reports the generic
+`INSTANT USB  Gaming Mouse` string shared with Sades Kaze, AJAZZ NJ08, etc.).
+Source image: `https://www.amkette.com/cdn/shop/files/phantom-Air-RD.png?v=1749807947`
+from Amkette's official product page. **Needs a maintainer upload** to the
+`openmouse-devices` R2 bucket.

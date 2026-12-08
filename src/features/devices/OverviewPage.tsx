@@ -82,7 +82,8 @@ import { X11ShortcutCard } from "./cards/X11ShortcutCard";
 import { cardAvailability } from "./cards/availability";
 import { TeevolutionProfileCard } from "./cards/teevolution/ProfileCard";
 import { deviceImage } from "../../shared/device-images";
-import { BatteryIcon } from "../../shared/ui";
+import { SHARED_FAMILY_MODELS } from "../../device/shared-models";
+import { BatteryIcon, OptionMenu } from "../../shared/ui";
 import { BatteryHistoryPanel, CurrentSetupPanel, DeviceHero } from "./DeviceHero";
 import { DevicesHome } from "./DevicesHome";
 import { availableKeyboardWorkspaceTabs, availableWorkspaceTab, availableWorkspaceTabs } from "./workspace-tabs";
@@ -330,6 +331,41 @@ export function DeviceShowcaseSidebar({ snapshot }: { snapshot: ControlSnapshot 
   );
 }
 
+function SharedModelCard({ snapshot }: {
+  snapshot: ControlSnapshot;
+}): ReactNode {
+  const family = snapshot.status?.ui?.family;
+  const models = family ? SHARED_FAMILY_MODELS[family] : undefined;
+  if (!family || !models?.length) return null;
+  const locale = snapshot.preferences.locale;
+  const selected = snapshot.selectedDeviceModel ?? "";
+  return (
+    <section id="shared-device-model-settings" className="om-panel">
+      <div className="om-panel-head">
+        <h2>{t(locale, "dev.modelCard")}</h2>
+      </div>
+      <div className="setting-row">
+        <div className="setting-label">
+          <span className="setting-title">{t(locale, "dev.modelLabel")}</span>
+          <span className="setting-description">{t(locale, "dev.modelNote")}</span>
+        </div>
+        <div className="setting-control">
+          <OptionMenu
+            id="shared-device-model-select"
+            ariaLabel={t(locale, "dev.modelLabel")}
+            options={[
+              { value: "", label: t(locale, "dev.modelAuto") },
+              ...models.map((entry) => ({ value: entry.name, label: entry.name })),
+            ]}
+            value={selected}
+            onChange={(next) => control.setDeviceModel(family, next || null)}
+          />
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function OverviewContent({ snapshot }: {
   snapshot: ControlSnapshot;
 }): ReactNode {
@@ -342,6 +378,7 @@ function OverviewContent({ snapshot }: {
     <>
       <M2NexProfileOverview snapshot={snapshot} />
       <CurrentSetupPanel snapshot={snapshot} />
+      <SharedModelCard snapshot={snapshot} />
       <div className={`om-overview-grid${status.batteryPercent === null ? " is-single" : ""}`}>
         <BatteryHistoryPanel snapshot={snapshot} />
         <section id="firmware-update-settings" className="device-data" aria-label={displayText(__uiLocale, "Firmware update")}>

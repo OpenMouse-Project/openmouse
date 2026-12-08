@@ -246,6 +246,7 @@ function computeDeviceImageFilename(displayName: string): string {
   // The driver reports the model as "Mi Gaming Mouse" for both the wired
   // (0x5009) and wireless (0x500b) PIDs, so one name rule covers both.
   if (/mi\s*gaming\s*mouse/i.test(displayName)) return "xiaomi-mi-gaming-mouse.png";
+  if (/\bevofox\s*phantom\s*air\b/i.test(displayName)) return "evofox-phantom-air.png";
   return "unknown-device.png";
 }
 
