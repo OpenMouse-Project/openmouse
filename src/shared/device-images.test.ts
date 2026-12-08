@@ -496,3 +496,8 @@ test("Xinmeng M3 resolves by name across USB, 2.4 GHz, and Bluetooth without cla
   assert.equal(deviceImage(dev(0x3151, 0x5045), "GearHub RY6601 mouse"), CDN + "unknown-device.png");
   assert.equal(deviceImage(dev(0x3151, 0x5045), "2.4G Wireless Mouse"), CDN + "unknown-device.png");
 });
+
+test("Hitscan Hyperlight resolves to its CDN artwork", () => {
+  assert.equal(deviceImage(null, "Hitscan Hyperlight"), CDN + "hitscan-hyperlight.png");
+  assert.equal(deviceImage(null, "Hitscan mouse"), CDN + "hitscan-hyperlight.png");
+});
