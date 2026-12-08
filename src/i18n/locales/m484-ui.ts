@@ -7,6 +7,7 @@ export const M484_UI_STRINGS = {
   "kb.m484.discardDraftConfirm": "Discard unsaved keymap changes? Save a draft file first if you want to keep them.",
   "kb.m484.detachedDraft": "Unsaved keymap retained in the device overview.",
   "kb.m484.recoveryTitle": "Unsaved keymap recovery",
+  "kb.m484.recoveryEntry": "Redragon K721WRB · {firmware} · {time}",
   "kb.m484.recoveryHint": "These drafts were not applied to hardware. Save a draft and import it manually on the intended keyboard. Discard only after saving or when no longer needed.",
   "kb.m484.faultedSnapshot": "Last reported settings (not current). Reconnect before making changes; diagnostic reports can still be exported.",
   "kb.m484.keymapDraftNote": "Local draft. Apply sends the complete keymap, including Fn assignments and macros.",

@@ -653,7 +653,7 @@ function M484RecoveryCard(): ReactNode {
     <div className="setting-heading"><div><h2>{t(locale, "kb.m484.recoveryTitle")}</h2>
       <p className="setting-note">{t(locale, "kb.m484.recoveryHint")}</p></div></div>
     {drafts.map(({ id, image, recordedAt }) => <div key={id} className="keyboard-selection-actions">
-      <span>Redragon K721WRB · {image.identity.firmware} · {new Date(recordedAt).toLocaleString(locale)}</span>
+      <span>{tp(locale, "kb.m484.recoveryEntry", { firmware: image.identity.firmware, time: new Date(recordedAt).toLocaleString(locale) })}</span>
       <button type="button" className="om-btn is-sm" onClick={() =>
         downloadJson(image, `redragon-k721wrb-recovery-${id}.json`)}>{t(locale, "kb.m484.saveDraft")}</button>
       <button type="button" className="om-btn is-sm" onClick={() => {

@@ -114,7 +114,10 @@ export const BUDGET_BYTES: Record<string, number> = {
   // G3M Pro, ROCCAT Kone XP, Instant A825 writes, INPHIC IN9, Dareu A950 Wing,
   // Lamzu Atlantis OG, Scimitar Elite Wireless SE, Redragon M913) measured
   // 5,248,645 bytes of JS. 5.35 MB leaves room for keyboard-protocol 1.14.0.
-  ".js": 5_350_000,
+  // 2026-12-08: K721WRB support and recovery controls, plus upstream VIA,
+  // firmware and localization changes: 5,397,794 bytes measured at b707a73.
+  // Allow 5.42 MB for the measured build and subsequent upstream integration.
+  ".js": 5_420_000,
 };
 
 // main-*.js measured 1,511,619 bytes right after the split (posthog ~377 kB
