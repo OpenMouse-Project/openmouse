@@ -2,7 +2,7 @@ import {
   ATTACK_SHARK_R82_HE_CONFIG_USAGE,
   ATTACK_SHARK_R82_HE_CONFIG_USAGE_PAGE,
   ATTACK_SHARK_R82_HE_PRODUCT_ID,
-  ATTACK_SHARK_R82_HE_VENDOR_ID,
+  ATTACK_SHARK_VENDOR_ID,
 } from "@openmouse/keyboard-protocol/attackshark";
 import type { KeyboardClient } from "./keyboard-client.ts";
 import type { KeyboardCommand, KeyboardWorkspace } from "./keyboard-workspace.ts";
@@ -19,7 +19,7 @@ export class AttackSharkKeyboardClient implements KeyboardClient {
   constructor(device: HIDDevice) { this.device = device; }
 
   static isSupported(device: HIDDevice): boolean {
-    return device.vendorId === ATTACK_SHARK_R82_HE_VENDOR_ID
+    return device.vendorId === ATTACK_SHARK_VENDOR_ID
       && device.productId === ATTACK_SHARK_R82_HE_PRODUCT_ID
       && this.hasConfigCollection(device.collections);
   }
