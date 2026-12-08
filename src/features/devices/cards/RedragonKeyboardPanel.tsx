@@ -118,6 +118,8 @@ function TravelMonitor({ locale, indices, state, disabled }: {
     }, session).finally(() => {
       if (operation.current !== abort) return;
       operation.current = null;
+      // Preserve the last received samples, including those awaiting the next paint.
+      setSamples([...pending.current.values()].slice(-6).reverse());
       clear();
       setWatching(false);
     });
