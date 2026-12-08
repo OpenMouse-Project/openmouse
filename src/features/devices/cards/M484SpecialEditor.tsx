@@ -1,5 +1,5 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { appendTimedMacroEvent } from "../../../shared/macro-timing.ts";
+import { appendM484RecordedEvent, finishM484Recording } from "./m484-macro-recording.ts";
 import { M484_MACRO_EVENT_LIMIT, type M484ManagedAssignment, type M484MacroEvent } from "@openmouse/keyboard-protocol/redragon";
 import { t, type I18nKey } from "../../../i18n/index";
 import { OptionMenu } from "../../../shared/ui";
@@ -55,6 +55,7 @@ export function M484SpecialEditor({ existing, disabled, locale, stage }: {
   );
   const stop = () => {
     setRecording(false);
+    buffer.current = finishM484Recording(buffer.current, performance.now() - lastTime.current);
     if (buffer.current.length) update({ kind: "macro", events: buffer.current });
   };
   const capture = (event: KeyboardEvent<HTMLButtonElement>, pressed: boolean) => {
@@ -65,11 +66,10 @@ export function M484SpecialEditor({ existing, disabled, locale, stage }: {
     const usage = keys.find(key => key.code === event.code)?.value;
     if (usage === undefined) return;
     const events = buffer.current;
-    const latest = [...events].reverse().find(item => item.usage === usage);
-    if ((latest?.pressed ?? false) === pressed) return;
-    if (events.length === M484_MACRO_EVENT_LIMIT) return;
     const now = performance.now();
-    buffer.current = appendTimedMacroEvent(events, { usage, pressed, delayMs: 0 }, now - lastTime.current);
+    const next = appendM484RecordedEvent(events, usage, pressed, events.length ? now - lastTime.current : null);
+    if (next === events) return;
+    buffer.current = next;
     lastTime.current = now;
     update({ kind: "macro", events: buffer.current });
   };
