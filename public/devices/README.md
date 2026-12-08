@@ -332,6 +332,12 @@ package:
   render from Dareu's driver panel
   (`https://driver.dareu.com/allinone/products/1117/TM271F.png?v=1.3.24`). It
   is vendor product art; request licensing review before publishing it in R2.
+- `dareu-a950-wing.png` — **needs a maintainer upload.** The mapping covers
+  the A950 Wing mouse (`0x260d:0x1196`) and its 8K receiver (`0x260d:0x1154`),
+  by the name the driver reports ("Dareu A950 Wing"). Suggested source: the
+  transparent 330×620 top-down render from Dareu's driver panel
+  (`https://driver.dareu.com/allinone/products/1196/TM275D.png`). It is vendor
+  product art; request licensing review before publishing it in R2.
 
 - `coolermaster-mm711.png` — Cooler Master MM711 wired gaming mouse (`0x2516:0x0101`).
   **Needs a maintainer upload** to the `openmouse-devices` R2 bucket; the mapping in
