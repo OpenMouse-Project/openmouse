@@ -110,7 +110,10 @@ export const BUDGET_BYTES: Record<string, number> = {
   // measured 4,805,489 bytes of JS together; main 1,726,831 bytes.
   // 2026-12-06: the ROG Harpe Ace Mini brings the .js total to 5,159,614, still
   // inside 5.2 MB; the device delta over upstream main (5,005,580) is 154,034.
-  ".js": 5_200_000,
+  // 2026-12-08: @openmouse/keyboard-protocol 1.12.0 -> 1.13.0 + AULA HERO 68 XS
+  // client, lazy panel (actuation, remap, lighting, per-key RGB) and 12-locale
+  // strings bring .js to 5,263,567 bytes.
+  ".js": 5_280_000,
 };
 
 // main-*.js measured 1,511,619 bytes right after the split (posthog ~377 kB
@@ -134,7 +137,9 @@ export const BUDGET_BYTES: Record<string, number> = {
 // main chunk: 1,854,987 bytes, of which 65,931 is the device (upstream main
 // 85c89c4 measures 1,789,056 on the same tree and protocol). 1.87 MB keeps a
 // margin for the next upstream merge instead of riding 13 bytes from the edge.
-export const MAIN_CHUNK_BUDGET_BYTES = 1_870_000;
+// 2026-12-08: AULA HERO 68 XS keyboard client and English strings in main
+// bring main-*.js to 1,902,024 bytes (AulaKeyboardPanel itself is lazy-loaded).
+export const MAIN_CHUNK_BUDGET_BYTES = 1_910_000;
 
 export const ASSETS = join("dist", "assets");
 
