@@ -14,7 +14,7 @@ import type { LogitechKeyboardCommand } from './logitech-keyboard.ts';
 import type { SteelSeriesKeyboardCommand } from './steelseries-keyboard.ts';
 import type { KeychronKeyboardCommand, KeychronWorkspace } from './keychron-keyboard.ts';
 import type { ViaKeyboardCommand, ViaWorkspace } from './via-keyboard.ts';
-import type { Ry5088KeymapEntry } from '@openmouse/keyboard-protocol/attackshark';
+import type { Ry5088KeymapEntry as AttackSharkR82HEKeymapEntry } from '@openmouse/keyboard-protocol/attackshark';
 
 export interface WootingRgbView {
   core: WootingRgbCore | null;
@@ -42,7 +42,7 @@ export interface KeyboardWorkspace {
   /** R82 HE per-key release point in raw 0.005 mm firmware counts. */
   attackSharkRelease?: readonly number[] | null;
   /** Active base keymap, one decoded assignment per protocol slot. */
-  attackSharkKeymap?: readonly Ry5088KeymapEntry[] | null;
+  attackSharkKeymap?: readonly AttackSharkR82HEKeymapEntry[] | null;
   /** HB68 mode; independent of the Wuque global-settings structure. */
   systemMode?: "win" | "mac";
   global: WuqueGlobalState | null;
@@ -213,3 +213,4 @@ export async function runKeyboardCommand(client: WuqueHidClient, command: Keyboa
     default: throw new Error('This command is only for a different keyboard brand.');
   }
 }
+
