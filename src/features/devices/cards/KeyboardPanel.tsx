@@ -17,6 +17,7 @@ const AulaKeyboardPanel = lazy(() => import("./AulaKeyboardPanel").then(({ AulaK
 const ViaKeyboardPanel = lazy(() => import("./ViaKeyboardPanel").then(({ ViaKeyboardPanel }) => ({ default: ViaKeyboardPanel })));
 const GloriousKeyboardPanel = lazy(() => import("./GloriousKeyboardPanel").then(({ GloriousKeyboardPanel }) => ({ default: GloriousKeyboardPanel })));
 const SteelSeriesKeyboardPanel = lazy(() => import("./SteelSeriesKeyboardPanel").then(({ SteelSeriesKeyboardPanel }) => ({ default: SteelSeriesKeyboardPanel })));
+const AttackSharkKeyboardPanel = lazy(() => import("./AttackSharkKeyboardPanel").then(({ AttackSharkKeyboardPanel }) => ({ default: AttackSharkKeyboardPanel })));
 
 const TRAVEL = { min: 0.1, max: 4, step: 0.1, scale: ["0.1", "", "4.0"] as const };
 const RAPID_TRIGGER = { min: 0.1, max: 2, step: 0.1, scale: ["0.1", "", "2.0"] as const };
@@ -46,6 +47,7 @@ export function KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): Reac
   if (keyboard.family === "mchose") return <Suspense fallback={null}><MchoseKeyboardPanel snapshot={snapshot} /></Suspense>;
   if (keyboard.family === "aula") return <Suspense fallback={null}><AulaKeyboardPanel snapshot={snapshot} /></Suspense>;
   if (keyboard.family === "via") return <Suspense fallback={null}><ViaKeyboardPanel snapshot={snapshot} /></Suspense>;
+  if (keyboard.family === "attackshark") return <Suspense fallback={null}><AttackSharkKeyboardPanel snapshot={snapshot} /></Suspense>;
   const locale = snapshot.preferences.locale;
   const { identity, polling, trigger } = keyboard;
   const busy = trigger.busy;

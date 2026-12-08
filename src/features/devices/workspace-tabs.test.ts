@@ -10,6 +10,7 @@ test("HB68 exposes only system mode; Wooting exposes key tuning and global setti
   assert.deepEqual(availableKeyboardWorkspaceTabs("aula"), ["overview", "performance", "buttons", "lighting"]);
   assert.equal(availableWorkspaceTab("performance", availableKeyboardWorkspaceTabs("kochi")), "overview");
   assert.deepEqual(availableKeyboardWorkspaceTabs("keychron"), ["overview", "performance", "buttons", "profiles", "advanced"]);
+  assert.deepEqual(availableKeyboardWorkspaceTabs("attackshark"), ["overview", "performance"]);
   assert.equal(availableWorkspaceTab("lighting", availableKeyboardWorkspaceTabs("keychron")), "overview");
   assert.equal(availableWorkspaceTab("advanced", availableKeyboardWorkspaceTabs("keychron")), "advanced");
   assert.deepEqual(availableKeyboardWorkspaceTabs("wooting"), ["overview", "performance", "lighting", "profiles", "advanced"]);

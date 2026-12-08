@@ -14,6 +14,7 @@ import type { LogitechKeyboardCommand } from './logitech-keyboard.ts';
 import type { SteelSeriesKeyboardCommand } from './steelseries-keyboard.ts';
 import type { KeychronKeyboardCommand, KeychronWorkspace } from './keychron-keyboard.ts';
 import type { ViaKeyboardCommand, ViaWorkspace } from './via-keyboard.ts';
+import type { Ry5088KeymapEntry } from '@openmouse/keyboard-protocol/attackshark';
 
 export interface WootingRgbView {
   core: WootingRgbCore | null;
@@ -36,6 +37,12 @@ export interface KeyboardWorkspace {
   /** Keychron Hall-effect state; set only while the experimental flag is on. */
   keychron?: KeychronWorkspace | null;
   via?: ViaWorkspace | null;
+  /** R82 HE actuation in raw 0.005 mm firmware counts, one value per slot. */
+  attackSharkActuation?: readonly number[] | null;
+  /** R82 HE per-key release point in raw 0.005 mm firmware counts. */
+  attackSharkRelease?: readonly number[] | null;
+  /** Active base keymap, one decoded assignment per protocol slot. */
+  attackSharkKeymap?: readonly Ry5088KeymapEntry[] | null;
   /** HB68 mode; independent of the Wuque global-settings structure. */
   systemMode?: "win" | "mac";
   global: WuqueGlobalState | null;
@@ -57,6 +64,11 @@ export const emptyKeyboardWorkspace = (): KeyboardWorkspace => ({ global: null, 
 export type KeyboardCommand =
   | RazerKeyboardCommand | LogitechKeyboardCommand | SteelSeriesKeyboardCommand | KeychronKeyboardCommand | ViaKeyboardCommand
   | { kind: 'refresh' }
+  | { kind: 'attackSharkReadKeymap' }
+  | { kind: 'attackSharkReadRelease' }
+  | { kind: 'attackSharkSetKeyActuation'; slot: number; count: number }
+  | { kind: 'attackSharkSetKeyRelease'; slot: number; count: number }
+  | { kind: 'attackSharkSetActuation'; count: number }
   | { kind: 'wootingKeyActuation'; keys: number | readonly number[]; actuationMm: number | null }
   | { kind: 'wootingKeyRapidTrigger'; keys: number | readonly number[]; target: WootingRapidTriggerTarget | null }
   | { kind: 'wootingRgbApply'; core?: WootingRgbCoreWrite; colors1?: readonly (readonly number[])[]; colors2?: readonly (readonly number[])[]; save: boolean }

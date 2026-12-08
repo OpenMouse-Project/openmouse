@@ -1,0 +1,92 @@
+import {
+  ATTACK_SHARK_R82_HE_CONFIG_USAGE,
+  ATTACK_SHARK_R82_HE_CONFIG_USAGE_PAGE,
+  ATTACK_SHARK_R82_HE_PRODUCT_ID,
+  ATTACK_SHARK_R82_HE_VENDOR_ID,
+} from "@openmouse/keyboard-protocol/attackshark";
+import type { KeyboardClient } from "./keyboard-client.ts";
+import type { KeyboardCommand, KeyboardWorkspace } from "./keyboard-workspace.ts";
+import type { KeyboardIdentityView } from "./types.ts";
+
+/** The HID implementation stays lazy and exposes identity plus actuation controls. */
+export class AttackSharkKeyboardClient implements KeyboardClient {
+  readonly family = "attackshark" as const;
+  readonly brand = "Attack Shark";
+  readonly device: HIDDevice;
+  private identityConfirmed = false;
+  private loaded: Promise<import("@openmouse/keyboard-protocol/drivers/attackshark/hid").AttackSharkR82HEKeyboardHidClient> | null = null;
+
+  constructor(device: HIDDevice) { this.device = device; }
+
+  static isSupported(device: HIDDevice): boolean {
+    return device.vendorId === ATTACK_SHARK_R82_HE_VENDOR_ID
+      && device.productId === ATTACK_SHARK_R82_HE_PRODUCT_ID
+      && this.hasConfigCollection(device.collections);
+  }
+
+  private static hasConfigCollection(collections: readonly HIDCollectionInfo[]): boolean {
+    return collections.some((collection) =>
+      (collection.usagePage === ATTACK_SHARK_R82_HE_CONFIG_USAGE_PAGE && collection.usage === ATTACK_SHARK_R82_HE_CONFIG_USAGE)
+      || this.hasConfigCollection(collection.children));
+  }
+
+  get name(): string { return this.identityConfirmed ? "Attack Shark R82 HE" : (this.device.productName || "R82 HE keyboard"); }
+
+  private driver() {
+    this.loaded ??= import("@openmouse/keyboard-protocol/drivers/attackshark/hid")
+      .then(({ AttackSharkR82HEKeyboardHidClient }) => new AttackSharkR82HEKeyboardHidClient(this.device));
+    return this.loaded;
+  }
+
+  async open(): Promise<void> { await (await this.driver()).open(); }
+  async close(): Promise<void> { if (this.loaded) await (await this.loaded).close(); }
+
+  async readIdentity(): Promise<KeyboardIdentityView> {
+    const status = await (await this.driver()).readStatus();
+    this.identityConfirmed = true;
+    return {
+      brand: status.brand,
+      name: status.name,
+      boardId: null,
+      capabilities: null,
+      firmwareVersion: status.firmwareVersion,
+      appVersion: null,
+      pcbVersion: null,
+      serial: null,
+    };
+  }
+
+  async command(command: KeyboardCommand): Promise<Partial<KeyboardWorkspace>> {
+    const driver = await this.driver();
+    if (command.kind === "refresh") {
+      const vendorStatus = await driver.readStatus();
+      const attackSharkActuation = await driver.readActuationTravel();
+      return { vendorStatus, attackSharkActuation };
+    }
+    if (command.kind === "attackSharkReadKeymap") {
+      const platform = navigator.userAgent.match(/Android/i) ? 2
+        : navigator.userAgent.match(/iPhone|iPad|iPod/i) ? 3
+          : navigator.userAgent.match(/Mac/i) ? 1 : 0;
+      return { attackSharkKeymap: await driver.readKeymap(platform) };
+    }
+    if (command.kind === "attackSharkReadRelease") {
+      return { attackSharkRelease: await driver.readReleaseTravel() };
+    }
+    if (command.kind === "attackSharkSetActuation") {
+      if (!Number.isInteger(command.count) || command.count < 20 || command.count > 660) {
+        throw new RangeError("R82 HE actuation must be between 0.100 and 3.300 mm in 0.005 mm steps.");
+      }
+      const attackSharkActuation = await driver.writeActuationTravel(Array.from({ length: 128 }, () => command.count));
+      return { attackSharkActuation };
+    }
+    if (command.kind === "attackSharkSetKeyActuation") {
+      const attackSharkActuation = await driver.writeActuationSlot(command.slot, command.count);
+      return { attackSharkActuation };
+    }
+    if (command.kind === "attackSharkSetKeyRelease") {
+      const attackSharkRelease = await driver.writeReleaseSlot(command.slot, command.count);
+      return { attackSharkRelease };
+    }
+    throw new Error("This command is not supported by the Attack Shark R82 HE yet.");
+  }
+}
