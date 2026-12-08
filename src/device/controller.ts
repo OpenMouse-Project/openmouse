@@ -2601,8 +2601,16 @@ export function applyGameProfileSnapshot(snapshot: GameProfileSnapshot): void {
   if (typeof s.eggLedLiftOffDisabled === "boolean") applyEggLedLiftOff(s.eggLedLiftOffDisabled);
 
   for (const [button, action] of Object.entries(s.buttonMappings ?? {})) applyDeviceButtonMapping(button, action);
+  // The connected mouse's own controls and options: the Naga has its own
+  // control set and offers media, DPI and tilt actions the shared list lacks.
+  // A control the mouse does not report (another model's, from a profile saved
+  // on it) is skipped rather than written to an id this mouse may use for
+  // something else.
+  const razerControls = status.razerButtonControls ?? Object.keys(status.razerButtonMappings ?? {});
   for (const [control, mapping] of Object.entries(s.razerButtonMappings ?? {})) {
-    if ((C().RAZER_BUTTON_MAPPINGS as readonly string[]).includes(mapping)) {
+    if (!razerControls.includes(control)) continue;
+    const razerOptions: readonly string[] = status.razerButtonOptions ?? C().RAZER_BUTTON_MAPPINGS;
+    if (razerOptions.includes(mapping)) {
       applyRazerButtonMapping(control as RazerButtonControl, mapping as RazerButtonMapping);
       continue;
     }
@@ -7576,7 +7584,7 @@ function razerToggleClient(): ToggleControlClient | null {
   return razerClientWith("setToggleControl") as ToggleControlClient | null;
 }
 
-/** The Viper Mini's client carries the keyboard-mapping write; others do not. */
+/** The Viper Mini's and the Naga V2 HyperSpeed's clients carry the keyboard-mapping write; others do not. */
 type KeyboardMappingClient = {
   setKeyboardMapping(control: RazerButtonControl, key: RazerKeyAction, layer?: number): Promise<string>;
 };
@@ -7617,8 +7625,8 @@ export function applyRazerButtonMapping(
 
 /**
  * Assigns a keyboard key to a Razer control. Only models whose firmware has
- * been checked for the encoding get here: the Viper Mini stores
- * `02 02 <mods> <usage>` and physically sends it, confirmed with `wev`.
+ * been checked for the encoding get here: the Viper Mini and the Naga V2
+ * HyperSpeed store `02 02 <mods> <usage>` and physically send it.
  */
 export function applyRazerKeyMapping(
   control: RazerButtonControl,
