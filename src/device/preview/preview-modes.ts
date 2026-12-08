@@ -26,6 +26,7 @@ export const PREVIEW_KEYS = [
   "m3k",
   "atk",
   "atk-f1",
+  "atk-a9-plus-2-0",
   "orbital",
   "razer",
   "razer-viper-v2",
@@ -91,6 +92,7 @@ export function parsePreviewMode(value: string | null): PreviewMode | null {
     case "m3k": return "m3k";
     case "atk": return "atk";
     case "atk-f1": return "atk-f1";
+    case "atk-a9-plus-2-0": return "atk-a9-plus-2-0";
     case "orbital": return "orbital";
     case "razer": return "razer";
     case "razer-viper-v2": return "razer-viper-v2";

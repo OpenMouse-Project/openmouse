@@ -56,3 +56,10 @@ test("LunaFury competitive mode enables before tracking and disables after it", 
   assert.equal(lunafurySettingPriority(status, "performanceMode", true), undefined);
   assert.equal(lunafurySettingPriority(null, "hyperMode", true), undefined);
 });
+
+test("VAXEE Competitive enables before polling and Standard disables after it", () => {
+  const status = { brand: "VAXEE" as const };
+  assert.equal(lunafurySettingPriority(status, "performanceMode", true), -1);
+  assert.equal(lunafurySettingPriority(status, "performanceMode", false), 1);
+  assert.equal(lunafurySettingPriority({ brand: "Logitech" as const }, "performanceMode", true), undefined);
+});
