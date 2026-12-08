@@ -5,9 +5,15 @@ import vm from "node:vm";
 import ts from "typescript";
 import * as pending from "./pending-changes.ts";
 import * as snapshots from "./game-profile-snapshot.ts";
+import * as dpiPresets from "./dpi-presets.ts";
+import * as traits from "./traits.ts";
 
 function controllerHarness() {
   pending.clearPendingChanges();
+  let now = Date.now();
+  class TestDate extends Date {
+    static now(): number { return now; }
+  }
   const timers: (() => void)[] = [];
   const exports: any = {};
   const mocks = new Map();
@@ -15,12 +21,15 @@ function controllerHarness() {
 export function testSelect(client) { clearActiveClients(); clearPendingChanges(); active = client; activeDevice = client.device; latestDeviceStatus = { name: "Same model", dpi: 800, pollingRateHz: 1000, supportedPollingRates: [500,1000] }; dpiOptions = [800,1200,1600,3200]; }
 export function testDisconnect() { clearActiveClients(); clearPendingChanges(); activeDevice = null; latestDeviceStatus = null; }
 export function testReading(value) { refreshInProgress = value; }
+export function testReport(patch) { latestDeviceStatus = { ...latestDeviceStatus, ...patch }; }
 `;
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const localStorage = { getItem: () => null };
-  const context = { exports, structuredClone, __BUILD_CHANNEL__: "stable", __BUILD_ID__: "test", __APP_VERSION__: "test", localStorage, window: { localStorage, setTimeout: (callback: () => void) => { timers.push(callback); return 1; }, clearTimeout() {} }, setTimeout, clearTimeout, console, require: (name: string) => {
+  const context = { exports, structuredClone, Date: TestDate, __BUILD_CHANNEL__: "stable", __BUILD_ID__: "test", __APP_VERSION__: "test", localStorage, window: { localStorage, setTimeout: (callback: () => void) => { timers.push(callback); return 1; }, clearTimeout() {} }, setTimeout, clearTimeout, console, require: (name: string) => {
     if (name.endsWith("pending-changes")) return pending;
     if (name.endsWith("game-profile-snapshot")) return snapshots;
+    if (name.endsWith("dpi-presets")) return dpiPresets;
+    if (name.endsWith("/traits")) return traits;
     if (name.endsWith("interface-preferences")) return { loadInterfacePreferences: () => ({ locale: "en", reducedMotion: false }) };
     if (name.endsWith("i18n/index")) return { t: (_locale: string, key: string) => key, tp: (_locale: string, key: string) => key };
     if (!mocks.has(name)) mocks.set(name, new Proxy({}, { get: (target: any, key) => target[key] ??= function () {} }));
@@ -30,7 +39,7 @@ export function testReading(value) { refreshInProgress = value; }
   const a = { device: {}, readStatus: async () => { throw new Error("fake read denied"); } };
   const b = { device: {}, readStatus: async () => { throw new Error("fake read denied"); } };
   exports.testSelect(a);
-  return { control: exports, a, b, timers, async drain() { for (let i = 0; i < 30; i++) { timers.splice(0).forEach((callback) => callback()); await Promise.resolve(); } } };
+  return { control: exports, a, b, timers, advance(ms: number) { now += ms; }, async drain() { for (let i = 0; i < 30; i++) { timers.splice(0).forEach((callback) => callback()); await Promise.resolve(); } } };
 }
 
 test("an abandoned profile write never restores A's staged edits into B", async () => {
@@ -51,6 +60,125 @@ test("controller owner tokens change across an A/B/A session switch", () => {
   h.control.testSelect(h.b); h.control.testSelect(h.a);
   assert.notEqual(h.control.getGameProfileOwner(), first);
   assert.equal(h.control.isGameProfileOwner(first), false);
+});
+
+test("hardware test restores a target accepted before its acknowledgment failed", async () => {
+  const h = controllerHarness();
+  const writes: number[] = [];
+  Object.assign(h.a, { setDpi: async (dpi: number) => {
+    writes.push(dpi);
+    if (dpi === 1600) throw new Error("Acknowledgment timed out after applying DPI");
+  } });
+  const running = h.control.flashHardwareTestSetting(h.control.getGameProfileOwner(), {
+    currentRaw: 800,
+    targetRaw: 1600,
+    stageTarget: () => h.control.applyDpiValue(1600),
+    stageRestore: () => h.control.applyDpiValue(800, { force: true }),
+    read: (status: { dpi: number } | null) => status?.dpi,
+  });
+  await h.drain();
+  assert.equal(await running, "writeUnconfirmed");
+  assert.deepEqual(writes, [1600, 800]);
+  assert.deepEqual(pending.pendingChanges(), []);
+});
+
+test("hardware test skips unverified defaults even when the settings panel is ready", async () => {
+  const h = controllerHarness();
+  h.control.testReport({ ui: { settingsReady: true, valuesVerified: false } });
+  const result = await h.control.flashHardwareTestSetting(h.control.getGameProfileOwner(), {
+    currentRaw: 800,
+    targetRaw: 1600,
+    stageTarget: () => assert.fail("the settings are unverified"),
+    stageRestore: () => assert.fail("nothing was written"),
+    read: (status: { dpi: number } | null) => status?.dpi,
+  });
+  assert.equal(result, "changed");
+  assert.deepEqual(pending.pendingChanges(), []);
+});
+
+for (const waitingFor of ["a refresh", "the flash pause"]) {
+  test(`hardware test skips its write when the device baseline changes during ${waitingFor}`, async () => {
+    const h = controllerHarness();
+    Object.assign(h.a, { setDpi: async () => assert.fail("the original DPI changed") });
+    h.control.testReading(waitingFor === "a refresh");
+    const running = h.control.flashHardwareTestSetting(h.control.getGameProfileOwner(), {
+      currentRaw: 800,
+      targetRaw: 1600,
+      stageTarget: () => h.control.applyDpiValue(1600),
+      stageRestore: () => assert.fail("nothing was written"),
+      read: (status: { dpi: number } | null) => status?.dpi,
+    });
+    assert.equal(pending.pendingChangeCount(), 1);
+    h.control.testReport({ dpi: 1200 });
+    h.control.testReading(false);
+    await h.drain();
+    assert.equal(await running, "changed");
+    assert.deepEqual(pending.pendingChanges(), []);
+  });
+}
+
+test("hardware test reports a refresh timeout before any write was sent", async () => {
+  const h = controllerHarness();
+  const writes: number[] = [];
+  Object.assign(h.a, { setDpi: async (dpi: number) => { writes.push(dpi); } });
+  h.control.testReading(true);
+  const running = h.control.flashHardwareTestSetting(h.control.getGameProfileOwner(), {
+    currentRaw: 800,
+    targetRaw: 1600,
+    stageTarget: () => h.control.applyDpiValue(1600),
+    stageRestore: () => h.control.applyDpiValue(800, { force: true }),
+    read: (status: { dpi: number } | null) => status?.dpi,
+  });
+  h.advance(5001);
+  await h.drain();
+  assert.equal(await running, "writeNotSent");
+  assert.deepEqual(writes, []);
+  assert.deepEqual(pending.pendingChanges(), []);
+});
+
+for (const cancelAfterDispatch of [false, true]) {
+  test(`hardware test handles cancellation ${cancelAfterDispatch ? "after" : "before"} write dispatch`, async () => {
+    const h = controllerHarness();
+    let cancelled = false;
+    const writes: number[] = [];
+    Object.assign(h.a, { setDpi: async (dpi: number) => {
+      writes.push(dpi);
+      h.control.testReport({ dpi });
+      cancelled = true;
+    } });
+    const running = h.control.flashHardwareTestSetting(h.control.getGameProfileOwner(), {
+      currentRaw: 800,
+      targetRaw: 1600,
+      stageTarget: () => h.control.applyDpiValue(1600),
+      stageRestore: () => h.control.applyDpiValue(800, { force: true }),
+      read: (status: { dpi: number } | null) => status?.dpi,
+      isCancelled: () => cancelled,
+    });
+    if (!cancelAfterDispatch) cancelled = true;
+    await h.drain();
+    assert.equal(await running, cancelAfterDispatch ? "restored" : "cancelled");
+    assert.deepEqual(writes, cancelAfterDispatch ? [1600, 800] : []);
+    assert.deepEqual(pending.pendingChanges(), []);
+  });
+}
+
+test("hardware test leaves another connection's staged settings alone when restoration becomes stale", async () => {
+  const h = controllerHarness();
+  const otherEdit = { key: "other-device-dpi", label: "Other device DPI", command: "DPI", progress: "DPI", apply: async () => {} };
+  Object.assign(h.a, { setDpi: async () => {
+    h.control.testSelect(h.b);
+    pending.stagePendingChange(otherEdit);
+  } });
+  const running = h.control.flashHardwareTestSetting(h.control.getGameProfileOwner(), {
+    currentRaw: 800,
+    targetRaw: 1600,
+    stageTarget: () => h.control.applyDpiValue(1600),
+    stageRestore: () => assert.fail("the owner has changed"),
+    read: (status: { dpi: number } | null) => status?.dpi,
+  });
+  await h.drain();
+  assert.equal(await running, "restoreUnconfirmed");
+  assert.deepEqual(pending.pendingChanges(), [otherEdit]);
 });
 
 test("controller checks identity again after waiting on a refresh", async () => {

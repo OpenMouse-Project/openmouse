@@ -9,9 +9,11 @@ import * as control from "../../../device/controller";
 import type { ControlSnapshot, KeyboardTriggerKey } from "../../../device/types";
 import { t, tp } from "../../../i18n/index";
 import { RateSlider, StepperSlider } from "../../../shared/ui";
+const RedragonKeyboardPanel = lazy(() => import("./RedragonKeyboardPanel").then(({ RedragonKeyboardPanel }) => ({ default: RedragonKeyboardPanel })));
 const KeychronKeyboardPanel = lazy(() => import("./KeychronKeyboardPanel").then(({ KeychronKeyboardPanel }) => ({ default: KeychronKeyboardPanel })));
 const RazerKeyboardPanel = lazy(() => import("./RazerKeyboardPanel").then(({ RazerKeyboardPanel }) => ({ default: RazerKeyboardPanel })));
 const MchoseKeyboardPanel = lazy(() => import("./MchoseKeyboardPanel").then(({ MchoseKeyboardPanel }) => ({ default: MchoseKeyboardPanel })));
+const AulaKeyboardPanel = lazy(() => import("./AulaKeyboardPanel").then(({ AulaKeyboardPanel }) => ({ default: AulaKeyboardPanel })));
 const ViaKeyboardPanel = lazy(() => import("./ViaKeyboardPanel").then(({ ViaKeyboardPanel }) => ({ default: ViaKeyboardPanel })));
 const GloriousKeyboardPanel = lazy(() => import("./GloriousKeyboardPanel").then(({ GloriousKeyboardPanel }) => ({ default: GloriousKeyboardPanel })));
 const SteelSeriesKeyboardPanel = lazy(() => import("./SteelSeriesKeyboardPanel").then(({ SteelSeriesKeyboardPanel }) => ({ default: SteelSeriesKeyboardPanel })));
@@ -32,6 +34,7 @@ function millimetres(value: number): string {
 export function KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): ReactNode {
   const keyboard = snapshot.keyboard;
   if (!keyboard) return null;
+  if (keyboard.family === "redragon") return <Suspense fallback={null}><RedragonKeyboardPanel key={keyboard.name} snapshot={snapshot} /></Suspense>;
   if (keyboard.family === "kochi") return <KochiKeyboardPanel snapshot={snapshot} />;
   if (keyboard.family === "keychron") return <Suspense fallback={null}><KeychronKeyboardPanel snapshot={snapshot} /></Suspense>;
   if (keyboard.family === "wooting") return <WootingKeyboardPanel snapshot={snapshot} />;
@@ -41,6 +44,7 @@ export function KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): Reac
   if (keyboard.family === "arbiter") return <ArbiterKeyboardPanel snapshot={snapshot} />;
   if (keyboard.family === "glorious") return <Suspense fallback={null}><GloriousKeyboardPanel snapshot={snapshot} /></Suspense>;
   if (keyboard.family === "mchose") return <Suspense fallback={null}><MchoseKeyboardPanel snapshot={snapshot} /></Suspense>;
+  if (keyboard.family === "aula") return <Suspense fallback={null}><AulaKeyboardPanel snapshot={snapshot} /></Suspense>;
   if (keyboard.family === "via") return <Suspense fallback={null}><ViaKeyboardPanel snapshot={snapshot} /></Suspense>;
   const locale = snapshot.preferences.locale;
   const { identity, polling, trigger } = keyboard;

@@ -1,3 +1,5 @@
+import type { MouseStatus } from "@openmouse/protocol/drivers/mouse-types";
+
 export const COMMON_DPI_PRESETS = [400, 800, 1600, 3200, 6400, 8000] as const;
 
 /**
@@ -6,12 +8,40 @@ export const COMMON_DPI_PRESETS = [400, 800, 1600, 3200, 6400, 8000] as const;
  */
 const DPI_SNAP_TOLERANCE = 0.1;
 
+type DpiStageEditor = NonNullable<NonNullable<MouseStatus["ui"]>["dpiStageEditor"]>;
+type DpiStageLimits = Pick<DpiStageEditor, "minDpi" | "maxDpi" | "stepDpi">;
+
+// The stage overrides are optional in protocol packages without SC590 Pro support.
+export function dpiStageEditor(status: Pick<MouseStatus, "ui"> | null | undefined):
+  (DpiStageEditor & { stageLimits?: Readonly<Partial<Record<number, DpiStageLimits>>> }) | undefined {
+  return status?.ui?.dpiStageEditor;
+}
+
+// Protocol packages without L7 Ultra support omit the stored tables.
+export function storedDpiStages(status: (MouseStatus & {
+  dpiStoredStages?: readonly number[];
+  dpiStoredStagesY?: readonly number[];
+}) | null | undefined): { x?: readonly number[]; y?: readonly number[] } {
+  return { x: status?.dpiStoredStages, y: status?.dpiStoredStagesY };
+}
+
 export function closestDpiOption(options: readonly number[], target: number): number | null {
   let closest: number | null = null;
   for (const option of options) {
     if (closest === null || Math.abs(option - target) < Math.abs(closest - target)) closest = option;
   }
   return closest;
+}
+
+/** With no stage specified, return the values that can be written to every stage. */
+export function dpiOptionsForStage(options: number[], status: Pick<MouseStatus, "ui" | "dpiStages"> | null | undefined, stage?: number): number[] {
+  const editor = dpiStageEditor(status);
+  if (!editor?.stageLimits) return options;
+  const limits = stage === undefined
+    ? (status?.dpiStages ?? []).map((_, index) => editor.stageLimits?.[index] ?? editor)
+    : [editor.stageLimits[stage] ?? editor];
+  return options.filter((dpi) => limits.every(({ minDpi, maxDpi, stepDpi }) =>
+    dpi >= minDpi && dpi <= maxDpi && (dpi - minDpi) % stepDpi === 0));
 }
 
 /**

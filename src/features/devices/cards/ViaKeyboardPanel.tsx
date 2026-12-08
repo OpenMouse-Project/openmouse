@@ -9,6 +9,7 @@ import { hexToViaColor, viaColorToHex, viaOsLegend, viaValueKey, type ViaLayoutM
 import { displayText, t, tp, type I18nKey } from "../../../i18n/index";
 import { OptionMenu, Segmented, StepperSlider, SwitchRow } from "../../../shared/ui";
 import { ViaBackupCard } from "./ViaBackupCard";
+import { ViaDefinitionCard } from "./ViaDefinitionCard";
 import { ViaMacroEditor } from "./ViaMacroEditor";
 
 const COMMIT_DELAY_MS = 300;
@@ -269,6 +270,7 @@ export function ViaKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): R
           <div><dt>{t(locale, "kb.viaMacroSlots")}</dt><dd>{status?.via?.macroCount ?? notReported}</dd></div>
           {definition ? <>
             <div><dt>{t(locale, "kb.viaDefinition")}</dt><dd>{displayText(locale, definition.name)}</dd></div>
+            <div><dt>{t(locale, "kb.viaDefinitionSource")}</dt><dd>{t(locale, via?.definitionSource === "custom" ? "kb.viaDefinitionCustom" : "kb.viaDefinitionVia")}</dd></div>
             <div><dt>{t(locale, "kb.viaMatrix")}</dt><dd>{`${definition.matrix.rows}×${definition.matrix.cols}`}</dd></div>
             <div><dt>{t(locale, "kb.viaKeyCount")}</dt><dd>{keys.length}</dd></div>
           </> : null}
@@ -363,6 +365,8 @@ export function ViaKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): R
         {definition && via?.keymap ? renderBoard((key) => Math.floor((held[key.row] ?? 0) / 2 ** key.col) % 2 === 1, null)
           : <p className="keyboard-empty">{t(locale, "kb.viaNoKeymap")}</p>}
       </article>
+
+      <ViaDefinitionCard snapshot={snapshot} />
 
       <ViaBackupCard snapshot={snapshot} />
 

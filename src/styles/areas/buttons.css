@@ -3,18 +3,18 @@
   margin-block: 8px; border-radius: var(--r-sm);
 }
 .button-remap-list { display: grid; min-width: 0; }
-.button-remap-row, :is(#button-mapping-settings, #ksnake-scroll-settings) .button-map-row {
+.button-remap-row, :is(#button-mapping-settings, #ksnake-scroll-settings, #asus-button-mapping-settings) .button-map-row {
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(160px, 42%);
   align-items: center; gap: 16px; min-height: 44px; border-top: 1px solid var(--line-1);
 }
-.button-remap-row:first-child, :is(#button-mapping-settings, #ksnake-scroll-settings) .button-map-row:first-child { border-top: 0; }
+.button-remap-row:first-child, :is(#button-mapping-settings, #ksnake-scroll-settings, #asus-button-mapping-settings) .button-map-row:first-child { border-top: 0; }
 .button-remap-row > span { color: var(--text-2); font-weight: 500; }
 .button-remap-row > output { color: var(--text-3); text-align: end; font-size: var(--fs-meta); overflow-wrap: anywhere; }
 .button-remap-row .option-menu { width: 100%; min-width: 0; }
 .button-remap-row.is-staged > span { color: var(--accent); }
 .button-remap-diverted { display: grid; gap: 12px; padding-top: 12px; border-top: 1px solid var(--line-1); color: var(--warn); font-size: var(--fs-meta); }
 .button-remap-diverted button { justify-self: start; }
-:is(#button-mapping-settings, #ksnake-scroll-settings) .button-map-list { display: grid; }
+:is(#button-mapping-settings, #ksnake-scroll-settings, #asus-button-mapping-settings) .button-map-list { display: grid; }
 .button-map-control { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
 .button-map-index { display: inline-grid; place-items: center; width: 24px; height: 24px; flex: none; background: var(--well); color: var(--text-3); border-radius: var(--r-xs); font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
 .button-map-name { color: var(--text-2); font-weight: 500; }
@@ -128,6 +128,8 @@
     grid-row: auto !important;
   }
 }
+.button-map-select-wrap .button-map-record { width: 100%; }
+#asus-button-mapping-settings .button-map-select-wrap { display: grid; gap: 6px; }
 #egg-spdt-settings .field-label { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 44px; margin: 0; border-top: 1px solid var(--line-1); }
 #egg-spdt-settings .option-menu { width: 42%; min-width: 160px; }
 #egg-button-settings .setting-card { padding: 0; background: none; box-shadow: none; }
@@ -314,7 +316,7 @@
   .superstrike-press-meters { grid-template-columns: 1fr; gap: 12px; }
 }
 @media (max-width: 680px) {
-  .button-remap-row, :is(#button-mapping-settings, #ksnake-scroll-settings) .button-map-row { grid-template-columns: minmax(0, 1fr) minmax(120px, 48%); gap: 8px; padding-block: 6px; }
+  .button-remap-row, :is(#button-mapping-settings, #ksnake-scroll-settings, #asus-button-mapping-settings) .button-map-row { grid-template-columns: minmax(0, 1fr) minmax(120px, 48%); gap: 8px; padding-block: 6px; }
   #egg-button-list > div { grid-template-columns: minmax(0, 1fr) 80px; gap: 12px; }
   #egg-button-list .egg-tile-label:last-child { grid-column: 1 / -1; grid-template-columns: 1fr minmax(120px, 60%); align-items: center; }
   .hits-test-body { grid-template-columns: 1fr; }
@@ -385,3 +387,198 @@
 /* Equal-width editor grid + narrower macro-list column. */
 .redragon-macro-card .redragon-macro-grid { grid-template-columns: 1fr 1fr; }
 @media (min-width: 721px) { .redragon-macro-card .redragon-macro-layout { grid-template-columns: minmax(108px, 144px) 1fr; } }
+
+/* ASUS Harpe Ace Mini: Gear Link's top-down map above a function rail and panel. */
+#asus-button-mapping-settings { min-width: 0; }
+/* The container lives inside the card so the fixed-position dialogs stay sized
+   to the viewport; the card itself must not become a container. */
+#asus-button-mapping-settings .asus-card-body {
+  display: flex; flex-direction: column; gap: 12px;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+#asus-button-mapping-settings .asus-map-stage {
+  --map-h: 460px;
+  --aspect: 1;
+  position: relative;
+  height: calc(var(--map-h) + 32px);
+  padding: 16px;
+  border-radius: var(--r-md);
+  background: var(--stage-light), var(--well);
+  box-shadow: var(--inset-shadow);
+}
+#asus-button-mapping-settings .asus-map-canvas { position: relative; width: 100%; height: var(--map-h); }
+#asus-button-mapping-settings .asus-map-art {
+  position: absolute; top: 0; left: 50%;
+  height: var(--map-h); width: calc(var(--map-h) * var(--aspect));
+  max-width: none; transform: translateX(-50%);
+  object-fit: contain; pointer-events: none;
+  filter: drop-shadow(0 14px 18px rgb(var(--shade-rgb) / .5));
+}
+#asus-button-mapping-settings .asus-map-spot {
+  --dotx: calc(50% + (var(--sx) - .5) * var(--map-h) * var(--aspect));
+  --busx: calc(78% - 28px);
+  position: absolute; inset: 0; pointer-events: none;
+}
+#asus-button-mapping-settings .asus-map-line { position: absolute; background: var(--line-3); }
+#asus-button-mapping-settings .asus-map-spot.is-left .asus-map-line.is-label {
+  left: 22%; top: calc(var(--ly) * 100%);
+  width: calc(var(--dotx) - 22%); height: 1px;
+}
+#asus-button-mapping-settings .asus-map-spot.is-right:not(.is-bus) .asus-map-line.is-label {
+  left: var(--dotx); top: calc(var(--ly) * 100%);
+  width: calc(78% - var(--dotx)); height: 1px;
+}
+#asus-button-mapping-settings .asus-map-spot.is-left .asus-map-line.is-elbow,
+#asus-button-mapping-settings .asus-map-spot.is-right:not(.is-bus) .asus-map-line.is-elbow {
+  left: var(--dotx); top: calc(var(--ly) * 100%);
+  width: 1px; height: calc((var(--sy) - var(--ly)) * 100%);
+}
+#asus-button-mapping-settings .asus-map-spot.is-bus .asus-map-line.is-label {
+  left: var(--busx); top: calc(var(--ly) * 100%);
+  width: calc(78% - var(--busx)); height: 1px;
+}
+#asus-button-mapping-settings .asus-map-line.is-drop {
+  left: var(--dotx); top: calc(var(--sy) * 100%);
+  width: 1px; height: calc((var(--bend) - var(--sy)) * 100%);
+}
+#asus-button-mapping-settings .asus-map-line.is-run {
+  left: var(--dotx); top: calc(var(--bend) * 100%);
+  width: calc(var(--busx) - var(--dotx)); height: 1px;
+}
+#asus-button-mapping-settings .asus-map-line.is-bus-up {
+  left: var(--busx); top: calc(var(--bend) * 100%);
+  width: 1px; height: calc((var(--ly) - var(--bend)) * 100%);
+}
+#asus-button-mapping-settings .asus-map-dot {
+  position: absolute; z-index: 1;
+  left: var(--dotx); top: calc(var(--sy) * 100%);
+  width: 24px; height: 24px; transform: translate(-50%, -50%);
+  border-radius: 50%; background: var(--solid-2); border: 1px solid var(--line-3);
+  box-shadow: var(--btn-shadow); color: var(--text-1);
+  font-size: var(--fs-small); font-weight: 650; font-variant-numeric: tabular-nums;
+  pointer-events: auto;
+}
+#asus-button-mapping-settings .asus-map-label {
+  position: absolute; display: grid; gap: 3px; width: 22%;
+  min-height: 46px; padding: 8px 10px;
+  border: 1px solid var(--line-1); border-radius: var(--r-sm);
+  background: var(--surface-1); color: var(--text-1);
+  font-size: var(--fs-meta); line-height: 1.3;
+  text-align: center; pointer-events: auto;
+}
+#asus-button-mapping-settings .asus-map-spot.is-left .asus-map-label {
+  left: 0; top: calc(var(--ly) * 100%); transform: translateY(-50%);
+}
+#asus-button-mapping-settings .asus-map-spot.is-right .asus-map-label {
+  right: 0; top: calc(var(--ly) * 100%); transform: translateY(-50%);
+}
+#asus-button-mapping-settings .asus-map-label strong { font-weight: 550; }
+#asus-button-mapping-settings .asus-map-label span { color: var(--text-3); font-size: var(--fs-small); overflow-wrap: anywhere; }
+#asus-button-mapping-settings .asus-map-label:hover { border-color: var(--line-3); }
+#asus-button-mapping-settings .asus-map-spot.is-modified .asus-map-label::before {
+  content: ""; position: absolute; inset-block: 8px; inset-inline-start: 0; width: 2px;
+  border-radius: var(--r-xs); background: var(--accent);
+}
+#asus-button-mapping-settings .asus-map-spot.is-selected .asus-map-label {
+  border-color: var(--accent); background: var(--accent-soft);
+}
+#asus-button-mapping-settings .asus-map-spot.is-selected .asus-map-label span { color: var(--accent); }
+#asus-button-mapping-settings .asus-map-spot.is-selected .asus-map-dot {
+  background: var(--accent); color: var(--on-accent); border-color: var(--accent);
+}
+#asus-button-mapping-settings .asus-map-spot.is-locked .asus-map-label,
+#asus-button-mapping-settings .asus-map-spot.is-locked .asus-map-dot { opacity: .55; }
+
+#asus-button-mapping-settings .asus-button-editor { display: grid; grid-template-columns: clamp(150px, 26%, 240px) minmax(0, 1fr); gap: 16px; align-items: stretch; }
+#asus-button-mapping-settings .asus-editor-column { display: grid; align-content: start; gap: 8px; min-width: 0; }
+#asus-button-mapping-settings .asus-editor-column > h3 { padding: 8px 6px; color: var(--text-3); font-size: var(--fs-meta); font-weight: 550; }
+#asus-button-mapping-settings .asus-function-rail .button-map-command { min-height: 42px; }
+#asus-button-mapping-settings .asus-settings-panel { display: grid; align-content: start; gap: 12px; min-height: 200px; padding: 16px; border-radius: var(--r-md); background: var(--well); box-shadow: var(--inset-shadow); }
+#asus-button-mapping-settings .asus-panel-empty { margin: 0; align-self: center; text-align: center; color: var(--text-3); }
+#asus-button-mapping-settings .asus-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+#asus-button-mapping-settings .asus-panel-head span { color: var(--text-2); font-size: var(--fs-meta); }
+#asus-button-mapping-settings .asus-panel-head .asus-panel-default { color: var(--text-3); }
+#asus-button-mapping-settings .asus-panel-footer { display: flex; justify-content: flex-end; padding-top: 4px; }
+#asus-button-mapping-settings .asus-restore { min-height: 32px; padding: 6px 12px; border-radius: var(--r-sm); background: var(--btn); box-shadow: var(--btn-shadow); color: var(--text-2); font-size: var(--fs-meta); }
+#asus-button-mapping-settings .asus-restore:hover:not(:disabled) { background: var(--glint); color: var(--text-1); }
+#asus-button-mapping-settings .asus-restore:disabled { opacity: .45; }
+#asus-button-mapping-settings .button-map-record { width: auto; max-width: 100%; justify-self: start; }
+#asus-button-mapping-settings .asus-action-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+#asus-button-mapping-settings .asus-action {
+  display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center;
+  min-width: 108px; min-height: 36px; padding: 6px 12px;
+  border-radius: var(--r-sm); background: var(--btn); box-shadow: var(--btn-shadow);
+  color: var(--text-2); font-size: var(--fs-meta); text-align: center; white-space: nowrap;
+}
+#asus-button-mapping-settings .asus-action:hover:not(:disabled) { background: var(--glint); color: var(--text-1); }
+#asus-button-mapping-settings .asus-action[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+#asus-button-mapping-settings .asus-action:disabled { opacity: .45; }
+#asus-button-mapping-settings .asus-heading-actions { display: flex; align-items: center; gap: 8px; }
+#asus-button-mapping-settings .asus-reset-confirm {
+  display: grid;
+  gap: 8px;
+  justify-items: stretch;
+  margin-bottom: 12px;
+  padding: 12px;
+  border-radius: var(--r-sm);
+  background: var(--well);
+  box-shadow: var(--inset-shadow);
+}
+#asus-button-mapping-settings .asus-reset-confirm .setting-note { margin: 0; }
+#asus-button-mapping-settings .asus-reset-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+#asus-button-mapping-settings .asus-guide-btn { display: inline-flex; align-items: center; gap: 6px; }
+#asus-button-mapping-settings .asus-keyboard-function { display: grid; gap: 10px; }
+#asus-button-mapping-settings .asus-keyboard-desc { margin: 0; color: var(--text-2); font-size: var(--fs-meta); line-height: 1.45; }
+#asus-button-mapping-settings .asus-keyboard-controls { display: flex; align-items: stretch; gap: 8px; }
+#asus-button-mapping-settings .asus-keyboard-layout { min-width: 160px; min-height: 34px; padding: 4px 10px; border: 1px solid var(--line-1); border-radius: var(--r-sm); background: var(--surface-1); color: var(--text-1); font-size: var(--fs-meta); }
+#asus-button-mapping-settings .asus-keybox { flex: 1 1 auto; min-width: 0; min-height: 48px; padding: 10px 14px; border: 1px solid var(--line-1); border-radius: var(--r-sm); background: var(--surface-1); color: var(--text-1); font-size: var(--fs-body, 1rem); font-weight: 550; text-align: start; }
+#asus-button-mapping-settings .asus-keybox:hover:not(:disabled) { background: var(--btn-hover); }
+#asus-button-mapping-settings .asus-keybox.is-empty { color: var(--text-3); font-weight: 400; }
+#asus-button-mapping-settings .asus-keybox.is-recording { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent); }
+#asus-button-mapping-settings .asus-keyboard-open { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; padding: 0 14px; border: 1px solid var(--line-1); border-radius: var(--r-sm); background: var(--surface-1); color: var(--text-2); font-size: var(--fs-meta); font-weight: 550; white-space: nowrap; }
+#asus-button-mapping-settings .asus-keyboard-open:hover:not(:disabled) { background: var(--btn-hover); color: var(--text-1); }
+#asus-button-mapping-settings .asus-keyboard-overlay { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 24px; background: rgb(var(--shade-rgb) / .6); }
+#asus-button-mapping-settings .asus-keyboard-dialog { display: grid; gap: 14px; width: min(94vw, 980px); max-height: 90vh; overflow: auto; padding: 18px; border: 1px solid var(--line-2); border-radius: var(--r-md); background: color-mix(in srgb, var(--solid-2) 90%, transparent); -webkit-backdrop-filter: blur(22px) saturate(1.2); backdrop-filter: blur(22px) saturate(1.2); box-shadow: 0 24px 64px rgb(var(--shade-rgb) / .45); }
+#asus-button-mapping-settings .asus-keyboard-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+#asus-button-mapping-settings .asus-keyboard-head strong { font-weight: 600; }
+#asus-button-mapping-settings .asus-keyboard-head .om-btn { margin-inline-start: auto; }
+#asus-button-mapping-settings .asus-keyboard-board { min-width: 0; padding: 12px; overflow-x: auto; border-radius: var(--r-md); background: var(--well); box-shadow: var(--inset-shadow); }
+#asus-button-mapping-settings .asus-keyboard-note { margin: 0; color: var(--text-3); font-size: var(--fs-small); line-height: 1.45; }
+#asus-button-mapping-settings .asus-shortcut-dialog { width: min(94vw, 820px); }
+#asus-button-mapping-settings .asus-shortcut-body { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 16px; min-height: 0; }
+#asus-button-mapping-settings .asus-shortcut-nav { display: grid; align-content: start; gap: 2px; }
+#asus-button-mapping-settings .asus-shortcut-tab { min-height: 36px; padding: 8px 10px; border-radius: var(--r-sm); color: var(--text-2); font-size: var(--fs-meta); text-align: start; }
+#asus-button-mapping-settings .asus-shortcut-tab:hover { background: var(--btn-hover); color: var(--text-1); }
+#asus-button-mapping-settings .asus-shortcut-tab.is-active { background: var(--accent-soft); color: var(--accent); }
+#asus-button-mapping-settings .asus-shortcut-panel { min-width: 0; max-height: 64vh; overflow-y: auto; padding-inline-end: 6px; }
+#asus-button-mapping-settings .asus-shortcut-section { display: grid; gap: 8px; padding-block: 2px 18px; }
+#asus-button-mapping-settings .asus-shortcut-section h3 { margin: 0; font-size: var(--fs-body, 1rem); font-weight: 600; }
+#asus-button-mapping-settings .asus-shortcut-note { margin: 0; color: var(--text-3); font-size: var(--fs-small); line-height: 1.45; }
+#asus-button-mapping-settings .asus-shortcut-table { width: 100%; border-collapse: collapse; }
+#asus-button-mapping-settings .asus-shortcut-table th { padding: 8px 10px; border-bottom: 1px solid var(--line-1); color: var(--text-2); font-size: var(--fs-meta); font-weight: 550; text-align: start; }
+#asus-button-mapping-settings .asus-shortcut-table td { padding: 10px; border-bottom: 1px solid var(--line-1); color: var(--text-1); font-size: var(--fs-meta); vertical-align: top; }
+#asus-button-mapping-settings .asus-shortcut-table td:first-child { width: 38%; color: var(--text-2); }
+#asus-button-mapping-settings .asus-shortcut-keys { white-space: pre-line; }
+@media (max-width: 640px) {
+  #asus-button-mapping-settings .asus-shortcut-body { grid-template-columns: minmax(0, 1fr); }
+  #asus-button-mapping-settings .asus-shortcut-nav { display: flex; flex-wrap: wrap; }
+}
+@container (max-width: 700px) {
+  #asus-button-mapping-settings .asus-map-stage { --map-h: 360px; }
+  #asus-button-mapping-settings .asus-map-label { min-height: 40px; padding: 6px 8px; }
+  #asus-button-mapping-settings .asus-map-label span { display: none; }
+}
+@container (max-width: 600px) {
+  #asus-button-mapping-settings .asus-button-editor { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-width: 560px) {
+  #asus-button-mapping-settings .asus-map-stage { height: auto; }
+  #asus-button-mapping-settings .asus-map-canvas { display: grid; gap: 8px; height: auto; }
+  #asus-button-mapping-settings .asus-map-art { position: static; width: auto; height: 240px; margin: 0 auto; transform: none; order: -1; }
+  #asus-button-mapping-settings .asus-map-spot { position: static; }
+  #asus-button-mapping-settings .asus-map-label { position: static; width: 100%; transform: none; min-height: 0; }
+  #asus-button-mapping-settings .asus-map-label span { display: block; }
+  #asus-button-mapping-settings .asus-map-line, #asus-button-mapping-settings .asus-map-dot { display: none; }
+}

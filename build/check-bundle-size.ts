@@ -86,11 +86,6 @@ export const BUDGET_BYTES: Record<string, number> = {
   // add 119,659 bytes of JS (4,571,082 -> 4,690,741 measured); CSS unchanged,
   // main grew 38,256 bytes to 1,683,408, below its cap. 4.8 MB leaves room for
   // one more protocol release.
-<<<<<<< HEAD
-  // Redragon M913 macro library adds ~8 kB CSS on top; measured 196,211.
-  ".css": 198_000,
-  ".js": 4_800_000,
-=======
   // G915 X LIGHTSYNC rows and palette measured 189,344 bytes of CSS.
   // LIGHTSYNC zone editing, inactivity controls and their translations bring
   // the integrated build with shared LIGHTSPEED support to 4,609,301 bytes.
@@ -105,11 +100,29 @@ export const BUDGET_BYTES: Record<string, number> = {
   // The G915 C547 wake and endpoint fixes bring the integrated bundle to 4,720,034 bytes.
   // 2026-12-03: LunaFury receiver lighting, bottom-button and button polling
   // cards (#1153) add 105 bytes of CSS (189,953 -> 190,058).
-  ".css": 192_000,
+  // 2026-12-06: the ROG Harpe Ace Mini remap page, surface calibration and
+  // profile panels add 20,603 bytes of CSS (190,870 -> 211,473), measured
+  // against upstream main on the same protocol 0.69.0. The Razer Hypershift
+  // layer in main's #1805 does not touch CSS, so the delta is unchanged. 214 kB
+  // leaves the same kind of margin upstream keeps on its own 192 kB.
+  // 2026-12-08: the K400 Plus editable, centred pointer-speed slider (#1886)
+  // brings CSS to 214,480 bytes.
+  ".css": 216_000,
   // 2026-12-03: shared LIGHTSPEED (#1651) plus the G915 X TKL editor (#1724)
   // measured 4,805,489 bytes of JS together; main 1,726,831 bytes.
-  ".js": 4_900_000,
->>>>>>> 59811274f69126a072922c9a74f7d518f3deb0a7
+  // 2026-12-06: the ROG Harpe Ace Mini brings the .js total to 5,159,614, still
+  // inside 5.2 MB; the device delta over upstream main (5,005,580) is 154,034.
+  // 2026-12-08: @openmouse/protocol 0.71.0 -> 0.72.0 (Bloody W70 Max, HECATE
+  // G3M Pro, ROCCAT Kone XP, Instant A825 writes, INPHIC IN9, Dareu A950 Wing,
+  // Lamzu Atlantis OG, Scimitar Elite Wireless SE, Redragon M913) measured
+  // 5,248,645 bytes of JS. 5.35 MB leaves room for keyboard-protocol 1.14.0.
+  // 2026-12-08: K721WRB support and recovery controls, plus upstream VIA,
+  // firmware and localization changes: 5,397,794 bytes measured at b707a73.
+  // AULA HERO 68 XS (#1912) brings upstream to 5,363,979 bytes.
+  // Combined CI build at effd9c1: 5,497,601 bytes vs upstream 790b62a
+  // at 5,370,898 (+126,703). Main and CSS remain within upstream caps.
+  // 5.55 MB leaves 52,399 bytes of headroom for the combined build.
+  ".js": 5_550_000,
 };
 
 // main-*.js measured 1,511,619 bytes right after the split (posthog ~377 kB
@@ -129,7 +142,13 @@ export const BUDGET_BYTES: Record<string, number> = {
 // slot at startup, so the slot devices and their retry live in main: measured
 // 1,700,309 bytes with protocol 0.64.0 and keyboard-protocol 1.9.0. 1.75 MB
 // also covers the G915 X TKL editor wiring (#1724): 1,710,641 bytes.
-export const MAIN_CHUNK_BUDGET_BYTES = 1_750_000;
+// 2026-12-06: the ROG Harpe Ace Mini cards and their strings load with the
+// main chunk: 1,854,987 bytes, of which 65,931 is the device (upstream main
+// 85c89c4 measures 1,789,056 on the same tree and protocol). 1.87 MB keeps a
+// margin for the next upstream merge instead of riding 13 bytes from the edge.
+// 2026-12-08: protocol 0.72.0 drivers referenced from main measured 1,890,333
+// bytes; 1.93 MB keeps a margin for the next bump.
+export const MAIN_CHUNK_BUDGET_BYTES = 1_930_000;
 
 export const ASSETS = join("dist", "assets");
 

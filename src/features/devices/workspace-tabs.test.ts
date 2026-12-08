@@ -7,6 +7,7 @@ import { availableKeyboardWorkspaceTabs, availableWorkspaceTab, availableWorkspa
 test("HB68 exposes only system mode; Wooting exposes key tuning and global settings", () => {
   assert.deepEqual(availableKeyboardWorkspaceTabs("kochi"), ["overview"]);
   assert.deepEqual(availableKeyboardWorkspaceTabs("arbiter"), ["overview", "performance", "buttons", "lighting"]);
+  assert.deepEqual(availableKeyboardWorkspaceTabs("aula"), ["overview", "performance", "buttons", "lighting"]);
   assert.equal(availableWorkspaceTab("performance", availableKeyboardWorkspaceTabs("kochi")), "overview");
   assert.deepEqual(availableKeyboardWorkspaceTabs("keychron"), ["overview", "performance", "buttons", "profiles", "advanced"]);
   assert.equal(availableWorkspaceTab("lighting", availableKeyboardWorkspaceTabs("keychron")), "overview");
@@ -39,6 +40,26 @@ test("Logitech performance tabs follow the controls read from the keyboard", () 
   }
 });
 
+test("M484 tabs appear only after live settings are available", () => {
+  assert.deepEqual(availableKeyboardWorkspaceTabs("redragon"), ["overview"]);
+  const color = { r: 0, g: 0, b: 0 };
+  const lighting = {
+    enabled: false, effect: 2, brightness: 0, speed: 3, direction: 0, colorMode: 0,
+    foreground: color, background: color, raw: [],
+  };
+  assert.deepEqual(availableKeyboardWorkspaceTabs("redragon", undefined, { lighting, keys: [] }), ["overview", "lighting"]);
+  const keys = [{ index: 46, mode: 0, actuationSteps: 5, secondaryActuationSteps: 5, rapidPressSteps: 1, rapidReleaseSteps: 2 }];
+  assert.deepEqual(availableKeyboardWorkspaceTabs("redragon", undefined, { lighting, keys }), ["overview", "performance", "lighting"]);
+  assert.deepEqual(availableKeyboardWorkspaceTabs("redragon", undefined, { lighting, keys }, true),
+    ["overview", "performance", "buttons", "lighting"]);
+  assert.deepEqual(availableKeyboardWorkspaceTabs("redragon", undefined, { lighting, keys }, true, true),
+    ["overview", "performance", "buttons", "lighting", "advanced"]);
+  assert.deepEqual(availableKeyboardWorkspaceTabs("redragon", undefined, { lighting, keys }, false, true),
+    ["overview", "performance", "lighting", "advanced"]);
+  assert.ok(!availableKeyboardWorkspaceTabs("redragon", undefined, { lighting, keys: [] }, false, true).includes("advanced"));
+  assert.ok(!availableKeyboardWorkspaceTabs("redragon", undefined, undefined, false, true).includes("advanced"));
+});
+
 function availability(enabled: Partial<CardAvailability>): CardAvailability {
   return new Proxy(enabled, { get: (target, property) => Reflect.get(target, property) ?? false }) as CardAvailability;
 }
@@ -49,6 +70,12 @@ test("LunaFury response and wheel guard retain the Buttons tab without global de
       "overview", "performance", "buttons", "advanced",
     ]);
   }
+});
+
+test("ASUS button remap retains the Buttons tab without global debounce", () => {
+  assert.deepEqual(availableWorkspaceTabs(true, availability({ asusButtons: true })), [
+    "overview", "performance", "buttons", "advanced",
+  ]);
 });
 
 test("a connected mouse exposes only tabs backed by available controls", () => {

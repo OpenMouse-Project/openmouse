@@ -63,6 +63,7 @@
 .hardware-test-status .mouse-test-device-row:first-child { border-top: 0; }
 .hardware-test-status .mouse-test-device-key { color: var(--text-2); font-size: var(--fs-meta); flex: none; }
 .hardware-test-status .mouse-test-device-val { min-width: 0; text-align: end; font-size: var(--fs-meta); font-weight: 550; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.mouse-test-firmware-line { display: block; }
 .hardware-test-status .mouse-test-dpi-stages { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
 .hardware-test-status .mouse-test-dpi-chip { padding: 2px 7px; border-radius: var(--r-xs); background: var(--well); color: var(--text-2); }
 .hardware-test-status .mouse-test-dpi-chip.active { background: var(--accent-soft); color: var(--accent); }

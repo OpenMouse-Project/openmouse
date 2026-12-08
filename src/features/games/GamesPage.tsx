@@ -2,7 +2,8 @@ import { displayText, t, type I18nKey } from "../../i18n/index";
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { Download, Gamepad2, Plus } from "lucide-react";
 import { bridgeGames, bridgeLocalApplications, bridgeProfiles, BridgeHttpError, type BridgeGame, type BridgeStatus, type LocalApplication } from "../bridge/bridge";
-import { isBridgeHidActive, subscribeBridgeHidActive, tryInstallBridgeHid } from "../bridge/bridge-hid";
+import { isBridgeHidActive, tryInstallBridgeHid } from "../bridge/bridge-hid";
+import { useBridgeActive } from "../bridge/useBridgeActive";
 import { currentBridgeStatus, subscribeBridgeStatus } from "../bridge/bridge-status-store";
 import type { ControlSnapshot } from "../../device/types";
 import { fetchGamesCatalog, gameArtwork } from "./games-catalog";
@@ -12,12 +13,6 @@ import { AppIcon } from "./AppIcon";
 import { BRIDGE_RELEASES_URL } from "../bridge/BridgeStatus";
 
 const LocalApplicationDialog = lazy(() => import("./LocalApplicationDialog").then((module) => ({ default: module.LocalApplicationDialog })));
-
-export function useBridgeActive(): boolean {
-  const [active, setActive] = useState(isBridgeHidActive());
-  useEffect(() => subscribeBridgeHidActive(setActive), []);
-  return active;
-}
 
 function useCatalog(): { artwork: Map<string, string>; games: BridgeGame[] } {
   const [catalog, setCatalog] = useState<{ artwork: Map<string, string>; games: BridgeGame[] }>({ artwork: new Map(), games: [] });

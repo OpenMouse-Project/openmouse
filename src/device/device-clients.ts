@@ -1,4 +1,6 @@
+import { RedragonKeyboardClient } from "./redragon-keyboard.ts";
 import { ArbiterKeyboardClient } from "./arbiter-keyboard.ts";
+import { AulaKeyboardClient } from "./aula-keyboard.ts";
 import { GloriousKeyboardClient } from "./glorious-keyboard.ts";
 import { KochiKeyboardClient } from "./kochi-keyboard.ts";
 import type { KeyboardClient } from "./keyboard-client.ts";
@@ -133,7 +135,8 @@ export function isKeyboardClient(client: SupportedClient | KeyboardClient): clie
   return client instanceof WuqueKeyboardClient || client instanceof KochiKeyboardClient || client instanceof WootingKeyboardClient
     || client instanceof RazerKeyboardClient || client instanceof LogitechKeyboardClient || client instanceof SteelSeriesKeyboardClient
     || client instanceof KeychronKeyboardClient || client instanceof ArbiterKeyboardClient || client instanceof MchoseKeyboardClient
-    || client instanceof GloriousKeyboardClient || client instanceof ViaKeyboardClient;
+    || client instanceof AulaKeyboardClient
+    || client instanceof RedragonKeyboardClient || client instanceof GloriousKeyboardClient || client instanceof ViaKeyboardClient;
 }
 
 /**
@@ -149,6 +152,7 @@ export function createKeyboardClient(device: HIDDevice): KeyboardClient | null {
       open: () => device.open(), close: () => device.close(),
     }) : null;
   }
+  if (RedragonKeyboardClient.isSupported(device)) return new RedragonKeyboardClient(device);
   if (WootingKeyboardClient.isSupported(device)) return new WootingKeyboardClient(device);
   if (KochiKeyboardClient.isSupported(device)) return new KochiKeyboardClient(device);
   if (WuqueKeyboardClient.isSupported(device)) return new WuqueKeyboardClient(device);
@@ -157,6 +161,7 @@ export function createKeyboardClient(device: HIDDevice): KeyboardClient | null {
   if (SteelSeriesKeyboardClient.isSupported(device)) return new SteelSeriesKeyboardClient(device);
   if (ArbiterKeyboardClient.isSupported(device)) return new ArbiterKeyboardClient(device);
   if (MchoseKeyboardClient.isSupported(device)) return new MchoseKeyboardClient(device);
+  if (AulaKeyboardClient.isSupported(device)) return new AulaKeyboardClient(device);
   if (keychronHallEffectEnabled() && KeychronKeyboardClient.isSupported(device)) return new KeychronKeyboardClient(device);
   // Ahead of VIA: the GMMK Eternal's stock firmware uses QMK's raw HID page.
   if (GloriousKeyboardClient.isSupported(device)) return new GloriousKeyboardClient(device);

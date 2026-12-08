@@ -45,6 +45,43 @@ test("Razer Orochi V2 resolves by name", () => {
   assert.equal(deviceImage(dev(0x1532, 0x0094), "Razer Orochi V2"), CDN + "razer-orochi-v2.png");
 });
 
+test("Scyrox V6, V8 and V8S resolve by the name read from the mouse", () => {
+  // The V6 and V8 share the 8K dongle's ids; only the reported name differs.
+  assert.equal(deviceImage(dev(0x3554, 0xf5f7), "Scyrox V6"), "/devices/scyrox-v6.png");
+  assert.equal(deviceImage(dev(0x3554, 0xf5f7), "Scyrox V8"), "/devices/scyrox-v8.png");
+  assert.equal(deviceImage(dev(0x3554, 0xf515), "Scyrox V8S"), "/devices/scyrox-v8s.png");
+  // Before the handshake names the mouse, the receiver keeps the placeholder.
+  assert.equal(deviceImage(dev(0x3554, 0xf5f7), "SCYROX 8K Dongle"), CDN + "unknown-device.png");
+});
+
+test("VAXEE models resolve their own renders by the name read from the mouse", () => {
+  // VAXEE's receiver ids are shared across the lineup; the driver names the
+  // paired mouse (and NP-01S revision) from its handshake, so art follows the name.
+  const models: ReadonlyArray<readonly [number, string, string]> = [
+    [0x1003, "VAXEE XE Wireless", "vaxee-xe-wireless.png"],
+    [0x1004, "VAXEE NP-01S Wireless", "vaxee-np-01s-wireless.png"],
+    [0x1005, "VAXEE AX Wireless", "vaxee-ax-wireless.png"],
+    [0x1006, "VAXEE NP-01 Wireless", "vaxee-np-01-wireless.png"],
+    [0x1007, "VAXEE XE-S Wireless", "vaxee-xe-s-wireless.png"],
+    [0x1008, "VAXEE XE-S-L Wireless", "vaxee-xe-s-l-wireless.png"],
+    [0x1009, "VAXEE VAXEE x Ninjutso Sora", "vaxee-sora-wireless.png"],
+    [0x1010, "VAXEE E1 Wireless", "vaxee-e1-wireless.png"],
+    [0x1011, "VAXEE NP-01S V2 Wireless", "vaxee-np-01s-v2-wireless.png"],
+    [0x1012, "VAXEE XE V2 Wireless", "vaxee-xe-v2-wireless.png"],
+    [0x1013, "VAXEE NP-01S Ergo Wireless", "vaxee-np-01s-ergo-wireless.png"],
+    [0x1014, "VAXEE NP-01S V3 Wireless", "vaxee-np-01s-v3-wireless.png"],
+    [0x1015, "VAXEE NP-01 Ergo Wireless", "vaxee-np-01-ergo-wireless.png"],
+  ];
+  for (const [productId, name, file] of models) {
+    assert.equal(deviceImage(dev(0x3057, productId), name), CDN + file, name);
+  }
+  // The retail product strings identify the same shells before the handshake.
+  assert.equal(deviceImage(null, "ZYGEN NP-01S Wireless"), CDN + "vaxee-np-01s-wireless.png");
+  assert.equal(deviceImage(null, "OUTSET AX Wireless"), CDN + "vaxee-ax-wireless.png");
+  // A receiver on its own keeps the placeholder until the mouse is named.
+  assert.equal(deviceImage(dev(0x3057, 0x2001), "VAXEE 4K Receiver"), CDN + "unknown-device.png");
+});
+
 test("Corsair NIGHTSWORD RGB falls back to the placeholder until art exists", () => {
   assert.equal(deviceImage(dev(0x1b1c, 0x1b5c), "Corsair NIGHTSWORD RGB"), CDN + "unknown-device.png");
   assert.equal(deviceImage(null, "CORSAIR NIGHTSWORD RGB Gaming Mouse"), CDN + "unknown-device.png");
@@ -114,6 +151,10 @@ test("Dareu A950 PRO Mg resolves by name", () => {
   assert.equal(deviceImage(null, "Dareu A950 PRO Mg"), CDN + "dareu-a950-pro-mg.png");
 });
 
+test("Dareu A950 Wing resolves by name", () => {
+  assert.equal(deviceImage(null, "Dareu A950 Wing"), CDN + "dareu-a950-wing.png");
+});
+
 test("Cooler Master MM711 resolves by name", () => {
   assert.equal(deviceImage(null, "Cooler Master MM711"), CDN + "coolermaster-mm711.png");
   assert.equal(deviceImage(null, "MM711"), CDN + "coolermaster-mm711.png");
@@ -128,6 +169,16 @@ test("Delux M800 Mini and M800 family resolve by name", () => {
   assert.equal(deviceImage(null, "Delux M800 Mini"), "/devices/delux-m800-mini.png");
   assert.equal(deviceImage(null, "Delux M800 Mini (Wireless)"), "/devices/delux-m800-mini.png");
   assert.equal(deviceImage(null, "Delux M800 Pro"), "/devices/delux-m800-mini.png");
+});
+
+test("INPHIC IN9 and AULA HERO 68 XS resolve by verified model name", () => {
+  // 248a:5b2f is shared with Delux M800 Pro; 372e:106c is a shared 8K receiver.
+  assert.equal(deviceImage(dev(0x248a, 0x5b2f), "INPHIC IN9"), CDN + "inphic-in9.png");
+  assert.equal(deviceImage(dev(0x248a, 0x5b2f), "INPHIC IN9 Pro"), CDN + "unknown-device.png");
+  assert.equal(deviceImage(dev(0x248a, 0x5b2f), "INPHIC IN9-Pro"), CDN + "unknown-device.png");
+  assert.equal(deviceImage(dev(0x248a, 0x5b2f), "Delux M800 Pro"), "/devices/delux-m800-mini.png");
+  assert.equal(deviceImage(dev(0x372e, 0x106c), "AULA HERO 68 XS"), CDN + "aula-hero-68-xs.png");
+  assert.equal(deviceImage(dev(0x372e, 0x106c), "8K Wireless Receiver"), CDN + "unknown-device.png");
 });
 
 test("ROG Harpe Ace Aim Lab Edition resolves by name on every connection", () => {
@@ -248,6 +299,8 @@ test("VGN Dragonfly F2 Master+, Lamzu Maya X, ATK F1 V2, Orbital and moddo resol
   assert.equal(deviceImage(null, "Dragonfly F2 Master+"), CDN + "vgn-dragonfly-f2.png");
   assert.equal(deviceImage(null, "Lamzu Maya X"), CDN + "lamzu-maya-x.png");
   assert.equal(deviceImage(null, "Lamzu Maya"), CDN + "lamzu-maya.png");
+  assert.equal(deviceImage(null, "Zaopin Z1 PRO"), CDN + "zaopin-z1-pro.png");
+  assert.equal(deviceImage(null, "Zaopin Z1 PRO MAX"), CDN + "unknown-device.png");
   assert.equal(deviceImage(null, "Lamzu Atlantis"), CDN + "unknown-device.png");
   assert.equal(deviceImage(null, "ATK F1 V2 Ultra Max"), CDN + "atk-f1-v2-ultra-max.png");
   assert.equal(deviceImage(null, "Orbital Ghost"), CDN + "unknown-device.png");
@@ -430,9 +483,50 @@ test("AULA SC380 Pro resolves its own artwork by name", () => {
   assert.equal(isUnknownDevice(null, "AULA SC380"), true);
 });
 
+test("AULA SC590 Pro resolves its hosted artwork by name", () => {
+  assert.equal(deviceImage(null, "AULA SC590 Pro"), "https://img.openmouse.app/aula-sc590-pro.png");
+  assert.equal(deviceImage(null, "AULA-SC590Pro"), "https://img.openmouse.app/aula-sc590-pro.png");
+});
+
+test("ROCCAT Kone XP resolves its hosted artwork by name, the Kone XP Air does not", () => {
+  assert.equal(deviceImage(null, "ROCCAT Kone XP"), "https://img.openmouse.app/roccat-kone-xp.png");
+  assert.notEqual(deviceImage(null, "ROCCAT Kone XP Air"), "https://img.openmouse.app/roccat-kone-xp.png");
+});
+
 test("SteelSeries Aerox 3 Wireless resolves to its artwork", () => {
   assert.equal(deviceImage(null, "SteelSeries Aerox 3 Wireless"), "/devices/steelseries-aerox-3-wireless.png");
   assert.equal(deviceImage(null, "Aerox 3 Wireless (wired mode)"), "/devices/steelseries-aerox-3-wireless.png");
   assert.equal(deviceImage(null, "Aerox 3 Wireless Gen 2"), "/devices/steelseries-aerox-3-wireless.png");
   assert.equal(deviceImage(null, "Aerox 3 Wireless CS2 Dragon Lore Edition (wired mode)"), "/devices/steelseries-aerox-3-wireless.png");
+});
+
+test("Xinmeng M3 resolves by name across USB, 2.4 GHz, and Bluetooth without claiming unrecognized RY6601 siblings", () => {
+  assert.equal(deviceImage(null, "XINMENG M3"), CDN + "xinmeng-m3.png");
+  assert.equal(deviceImage(dev(0x3151, 0x5043), "XINMENG-M3"), CDN + "xinmeng-m3.png");
+  assert.equal(deviceImage(dev(0x3151, 0x5045), "XINMENG M3"), CDN + "xinmeng-m3.png");
+  assert.equal(deviceImage(dev(0x3151, 0x503c), "XINMENG M3"), CDN + "xinmeng-m3.png");
+  assert.equal(isUnknownDevice(null, "XINMENG M3"), false);
+  // Shared ODM PIDs must not borrow Xinmeng M3 art before/without verified identity.
+  assert.equal(deviceImage(dev(0x3151, 0x5045), "GearHub RY6601 mouse"), CDN + "unknown-device.png");
+  assert.equal(deviceImage(dev(0x3151, 0x5045), "2.4G Wireless Mouse"), CDN + "unknown-device.png");
+});
+
+test("Hitscan Hyperlight resolves to its CDN artwork", () => {
+  assert.equal(deviceImage(null, "Hitscan Hyperlight"), CDN + "hitscan-hyperlight.png");
+  assert.equal(deviceImage(null, "Hitscan mouse"), CDN + "hitscan-hyperlight.png");
+});
+
+test("EvoFox Phantom Air resolves by name without claiming generic 0x30fa:0x1440 siblings", () => {
+  assert.equal(deviceImage(null, "EvoFox Phantom Air"), CDN + "evofox-phantom-air.png");
+  assert.equal(deviceImage(null, "EvoFox Phantom Air (Wired)"), CDN + "evofox-phantom-air.png");
+  assert.equal(isUnknownDevice(null, "EvoFox Phantom Air"), false);
+  assert.equal(isUnknownDevice(dev(0x30fa, 0x1440), "USB GAMING MOUSE"), true);
+});
+
+test("K721WRB artwork is keyed to the confirmed retail name instead of the shared USB ID", () => {
+  const schematic = CDN + "redragon-k721wrb.png";
+  assert.equal(deviceImage(dev(0x0416, 0x7372), "Redragon K721WRB", "keyboard"), schematic);
+  assert.equal(deviceImage(null, "Redragon K721WRB (preview data)", "keyboard"), schematic);
+  assert.notEqual(deviceImage(dev(0x0416, 0x7372), "Gaming keyboard", "keyboard"), schematic);
+  assert.notEqual(deviceImage(dev(0x2e3c, 0xc365), "Redragon K721WRB-RGB-M", "keyboard"), schematic);
 });

@@ -1,7 +1,8 @@
 import { useMemo, useState, type ReactNode } from "react";
 import type { KeychronWorkspace } from "../../../device/keychron-keyboard";
 import { legendFor } from "../../../device/keychron-legend";
-import { pickerCatalog, pickerGroups } from "../../../device/keychron-picker";
+import { pickerCatalog } from "../../../device/keychron-picker";
+import { KeyboardAssignmentPicker } from "../../../shared/KeyboardAssignmentPicker";
 import { remapKeyId } from "../../../device/keychron-remap";
 import * as control from "../../../device/controller";
 import { displayText, t, tp, type I18nKey } from "../../../i18n/index";
@@ -26,10 +27,9 @@ const ONLY_LAYER_WARNING = "This is the only layer key on this layer; replacing 
 export function KeychronRemapCard({ kc, locale, busy, hidden, name }: { kc: KeychronWorkspace; locale: InterfaceLocale; busy: boolean; hidden: boolean; name: string }): ReactNode {
   const { remap } = kc;
   const [selected, setSelected] = useState<{ row: number; col: number } | null>(null);
-  const [category, setCategory] = useState("letters");
-  const [query, setQuery] = useState("");
-  const catalog = useMemo(() => (remap.unavailable ? [] : pickerCatalog(remap.context, remap.layerCount)), [remap.context, remap.layerCount, remap.unavailable]);
-  const groups = pickerGroups(catalog, category, query);
+  const catalog = useMemo(() => (remap.unavailable ? [] : pickerCatalog(remap.context, remap.layerCount).map(group => ({
+    ...group, entries: group.entries.map(entry => ({ ...entry, value: entry.code })),
+  }))), [remap.context, remap.layerCount, remap.unavailable]);
   const code = selected ? remap.keymap?.[selected.row]?.[selected.col] : undefined;
   const legend = code === undefined ? null : legendFor(code, remap.context);
   const original = selected ? remap.originals[remapKeyId(remap.layer, selected.row, selected.col)] : undefined;
@@ -84,23 +84,9 @@ export function KeychronRemapCard({ kc, locale, busy, hidden, name }: { kc: Keyc
         </button>
       </div> : null}
 
-      <div className="keychron-picker-head">
-        <input type="search" value={query} placeholder={l(locale, "PickerSearch")} aria-label={l(locale, "PickerSearch")} onChange={event => setQuery(event.currentTarget.value)} />
-      </div>
-      {query.trim() === "" ? <div className="keychron-chips" role="group" aria-label={l(locale, "PickerCategories")}>
-        {catalog.map(entry => <button key={entry.id} type="button" className="om-btn is-sm" aria-pressed={category === entry.id}
-          onClick={() => setCategory(entry.id)}>{displayText(locale, entry.label)}</button>)}
-      </div> : null}
-      {groups.length === 0 ? <p className="setting-note">{l(locale, "PickerNone")}</p> : groups.map(group => <section key={group.id} aria-label={displayText(locale, group.label)}>
-        {query.trim() !== "" ? <small className="setting-note">{displayText(locale, group.label)}</small> : null}
-        <div className="keychron-picker">
-          {group.entries.map(entry => <button key={entry.code} type="button" className="keychron-pick" disabled={busy || !selected} title={displayText(locale, entry.title)}
-            aria-pressed={entry.code === code}
-            onClick={() => selected && send({ kind: "keychronRemap", layer: remap.layer, row: selected.row, col: selected.col, code: entry.code })}>
-            <span>{displayText(locale, entry.label)}</span><small>{displayText(locale, entry.title)}</small>
-          </button>)}
-        </div>
-      </section>)}
+      <KeyboardAssignmentPicker locale={locale} catalog={catalog} value={code} disabled={busy || !selected}
+        translate={text => displayText(locale, text)}
+        onChange={code => { if (selected) void send({ kind: "keychronRemap", layer: remap.layer, row: selected.row, col: selected.col, code }); }} />
     </>}
   </article>;
 }

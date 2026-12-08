@@ -1,3 +1,4 @@
+import type { M484Configuration } from "@openmouse/keyboard-protocol/redragon";
 import type { LogitechKeyboardState } from "@openmouse/keyboard-protocol/logitech";
 import { WORKSPACE_TAB_ORDER, type WorkspaceTab } from "../../device/types.ts";
 import type { CardAvailability } from "./cards/availability.ts";
@@ -9,7 +10,7 @@ export function availableWorkspaceTabs(
 ): readonly WorkspaceTab[] {
   if (!connected) return WORKSPACE_TAB_ORDER.filter(tab => tab !== "receiver");
   const hasButtons = has.eggButtons || has.eggHanded || has.razerButtons || has.mxMasterButtons || has.atkButtons
-    || has.buttonMapping || has.debounce || has.lightforce || has.eggSpdt || has.superstrike || has.magnetic
+    || has.buttonMapping || has.asusButtons || has.debounce || has.lightforce || has.eggSpdt || has.superstrike || has.magnetic
     || has.ksnakeScroll || has.lunafuryButtons || has.lunafuryWheelGuard
     || (!options.gameProfile && has.lunafuryBottomButton) || has.tmrDs;
   const hasProfiles = has.profiles || has.keychronNapeLayers || has.atkProfile
@@ -18,8 +19,8 @@ export function availableWorkspaceTabs(
     if (tab === "receiver") return has.keychronReceiver;
     if (tab === "lighting") return !options.hideLighting && (has.lighting || has.teevolutionDpiLighting);
     if (tab === "buttons") return hasButtons;
-    if (tab === "macro") return has.ksnakeMacros || has.wallhackMacros || has.incottMacros
-      || has.xiaomiMacros || has.leobogMacros || has.atkMacros || has.redragonMacros;
+    if (tab === "macro") return has.ksnakeMacros || has.wallhackMacros || has.incottMacros || has.xiaomiMacros
+      || has.leobogMacros || has.atkMacros || has.x11Macros || has.redragonMacros;
     if (tab === "profiles") return hasProfiles;
     return true;
   });
@@ -44,7 +45,15 @@ export function logitechPerformanceControls(status?: LogitechPerformanceValues |
   };
 }
 
-export function availableKeyboardWorkspaceTabs(family?: string, logitech?: LogitechPerformanceValues & Pick<LogitechKeyboardState, "gameMode" | "onboardMemory"> | null): readonly WorkspaceTab[] {
+export function availableKeyboardWorkspaceTabs(family?: string, logitech?: LogitechPerformanceValues & Pick<LogitechKeyboardState, "gameMode" | "onboardMemory"> | null, m484?: Pick<M484Configuration, "keys" | "lighting">, m484Keymap = false, m484Diagnostics = false): readonly WorkspaceTab[] {
+  if (family === "redragon") {
+    const tabs: WorkspaceTab[] = ["overview"];
+    if (m484?.keys.length) tabs.push("performance");
+    if (m484Keymap) tabs.push("buttons");
+    if (m484?.lighting) tabs.push("lighting");
+    if (m484Diagnostics && m484?.keys.length) tabs.push("advanced");
+    return tabs;
+  }
   if (family === "kochi") return ["overview"];
   if (family === "keychron") return ["overview", "performance", "buttons", "profiles", "advanced"];
   if (family === "wooting") return ["overview", "performance", "lighting", "profiles", "advanced"];
@@ -62,6 +71,7 @@ export function availableKeyboardWorkspaceTabs(family?: string, logitech?: Logit
   if (family === "arbiter") return ["overview", "performance", "buttons", "lighting"];
   if (family === "glorious") return ["overview", "performance", "buttons", "macro"];
   if (family === "mchose") return ["overview", "performance", "buttons", "macro", "lighting", "advanced"];
+  if (family === "aula") return ["overview", "performance", "buttons", "lighting"];
   if (family === "via") return ["overview", "buttons", "macro", "lighting", "advanced"];
   return WORKSPACE_TAB_ORDER;
 }

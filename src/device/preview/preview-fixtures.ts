@@ -1,6 +1,7 @@
 import type { MouseLighting, MouseStatus } from "@openmouse/protocol/drivers/mouse-types";
 import { LUNAFURY_BUTTON_ACTIONS } from "@openmouse/protocol/lamzu";
 import { PREVIEW_KEYS, type FixturePreviewMode } from "./preview-modes.ts";
+import { ANGRY_MIAO_FIXTURES } from "../angry-miao/preview-fixtures.ts";
 
 export { PREVIEW_KEYS };
 
@@ -485,6 +486,26 @@ const ATK_F1: MouseStatus = {
   // Write-only on hardware (mirrors last write); 2 = Battery Gradient, the live baseline.
   atkDongleLight: 2,
   firmware: ["Mouse 3.03"],
+};
+
+const ATK_A9_PLUS_2_0: MouseStatus = {
+  brand: "ATK",
+  name: "ATK A9 Plus 2.0+",
+  ui: { family: "atk", hideUnsupportedPollingRates: true, forceShowBattery: true },
+  batteryPercent: 71,
+  batteryState: "Discharging",
+  dpi: 1600,
+  dpiY: 1600,
+  supportsSeparateDpiAxes: false,
+  dpiStages: [400, 800, 1600, 3200, 6400],
+  activeDpiStage: 2,
+  pollingRateHz: 1000,
+  supportedPollingRates: [125, 250, 500, 1000, 2000, 4000, 8000],
+  activeProfile: null,
+  liftOffDistance: "Medium",
+  connectionType: "Wireless",
+  connectionDetail: "2.4 GHz receiver",
+  firmware: ["1.0.0"],
 };
 
 const ORBITAL: MouseStatus = {
@@ -1194,6 +1215,69 @@ const INCOTT: MouseStatus = {
 };
 
 /**
+ * ROG Harpe Ace Mini. `asusButtons` mirrors `AsusHidClient.readStatus`: the
+ * mapping itself is write-only, so the fixture can only exercise the layout.
+ */
+const ASUS_HARPE_ACE_MINI: MouseStatus = {
+  brand: "ASUS",
+  name: "ROG Harpe Ace Mini",
+  ui: {
+    family: "asus",
+    surfaceCalibration: true,
+    powerSettings: {
+      sleepMinutes: [1, 3, 5, 10, 30],
+      lowBatteryWarnings: [10, 20, 30, 50],
+    },
+    angleTuningRange: { min: -20, max: 20 },
+    angleTuningOnPerformance: true,
+    hideAdvancedAngleTuning: true,
+  },
+  batteryPercent: 78,
+  lighting: {
+    zone: "Scroll wheel",
+    modes: ["Static", "Breathing single", "Cycling", "Reactive", "Battery", "Off"],
+    mode: "Cycling",
+    color: "#000000",
+    color2: null,
+    colorModes: ["Static", "Breathing single"],
+    dualColorModes: [],
+    reactiveModes: ["Cycling"],
+    speeds: Array.from({ length: 21 }, (_, index) => index),
+    speed: 10,
+    brightness: 50,
+    brightnessLevels: [25, 50, 75, 100],
+    sync: false,
+  },
+  batteryState: "Discharging",
+  fullChargeEffect: true,
+  dpi: 1600,
+  pollingRateHz: 1000,
+  supportedPollingRates: [125, 250, 500, 1000],
+  activeProfile: 1,
+  profileCount: 5,
+  liftOffDistance: "Medium",
+  connectionType: "Wireless",
+  connectionDetail: "ROG Omni receiver",
+  motionSync: false,
+  angleTuning: 0,
+  angleSnapping: false,
+  rippleControl: false,
+  debounceMs: 8,
+  sleepTimeout: 10,
+  // Matches the 2026-12-02 Omni capture: 12 00 -> 1.00.15, a1 01 -> 7.00.08.
+  firmware: ["Mouse 1.00.15", "Receiver 7.00.08"],
+  asusButtons: {
+    buttons: ["left", "right", "wheel", "back", "forward", "wheelUp", "wheelDown", "dpiSwitch"],
+    fixedButtons: ["left"],
+    mouseActions: [
+      "left", "right", "wheel", "back", "forward", "dpiSwitch", "sniper", "wheelUp", "wheelDown", "doubleClick",
+    ],
+    multimediaActions: ["volumeUp", "volumeDown", "mute", "playPause", "previous", "next", "stop"],
+  },
+  asusFactoryReset: true,
+};
+
+/**
  * Keyed by the `?preview=` value. `superstrike` and `slots` are handled
  * separately because they drive panels beyond a plain status.
  */
@@ -1216,6 +1300,7 @@ export const PREVIEW_FIXTURES: Record<FixturePreviewMode, PreviewFixture> = {
   m3k: { label: "Zaunkoenig M3K", status: M3K },
   atk: { label: "ATK A9 Ultra", status: ATK },
   "atk-f1": { label: "ATK F1 Ultimate 2.0", status: ATK_F1 },
+  "atk-a9-plus-2-0": { label: "ATK A9 Plus 2.0+", status: ATK_A9_PLUS_2_0 },
   orbital: { label: "Orbital One", status: ORBITAL },
   razer: { label: "Razer Viper V3 Pro", status: RAZER },
   "razer-viper-v2": { label: "Razer Viper V2 Pro", status: RAZER_VIPER_V2 },
@@ -1224,6 +1309,7 @@ export const PREVIEW_FIXTURES: Record<FixturePreviewMode, PreviewFixture> = {
   "razer-cobra": { label: "Razer Cobra", status: RAZER_COBRA },
   "razer-viper-v4": { label: "Razer Viper V4 Pro", status: RAZER_VIPER_V4 },
   "terra-pro": { label: "Teevolution Terra Pro", status: TEEVOLUTION },
+  "asus-mini": { label: "ROG Harpe Ace Mini", status: ASUS_HARPE_ACE_MINI },
   vgn: { label: "VGN F2 Master Plus", status: VGN },
   finalmouse: { label: "Finalmouse UltralightX", status: FINALMOUSE },
   "finalmouse-slx": { label: "Finalmouse Starlight X", status: FINALMOUSE_SLX },
@@ -1261,4 +1347,5 @@ export const PREVIEW_FIXTURES: Record<FixturePreviewMode, PreviewFixture> = {
   "logitech-legacy": { label: "Logitech G402 (legacy DPI)", status: LOGITECH_LEGACY },
   "steelseries-gen2": { label: "SteelSeries Rival 3 Wireless Gen 2", status: STEELSERIES_GEN2 },
   incott: { label: "Incott G23 Pro", status: INCOTT },
+  ...ANGRY_MIAO_FIXTURES,
 };
