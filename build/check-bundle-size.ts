@@ -116,8 +116,9 @@ export const BUDGET_BYTES: Record<string, number> = {
   // 5,248,645 bytes of JS. 5.35 MB leaves room for keyboard-protocol 1.14.0.
   // 2026-12-08: K721WRB support and recovery controls, plus upstream VIA,
   // firmware and localization changes: 5,397,794 bytes measured at b707a73.
-  // Allow 5.42 MB for the measured build and subsequent upstream integration.
-  ".js": 5_420_000,
+  // AULA HERO 68 XS (#1912) brings upstream to 5,363,979 bytes.
+  // Retain upstream's 5.45 MB cap for now; verify the combined build.
+  ".js": 5_450_000,
 };
 
 // main-*.js measured 1,511,619 bytes right after the split (posthog ~377 kB

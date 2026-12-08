@@ -70,6 +70,7 @@ export function availableKeyboardWorkspaceTabs(family?: string, logitech?: Logit
   if (family === "arbiter") return ["overview", "performance", "buttons", "lighting"];
   if (family === "glorious") return ["overview", "performance", "buttons", "macro"];
   if (family === "mchose") return ["overview", "performance", "buttons", "macro", "lighting", "advanced"];
+  if (family === "aula") return ["overview", "performance", "buttons", "lighting"];
   if (family === "via") return ["overview", "buttons", "macro", "lighting", "advanced"];
   return WORKSPACE_TAB_ORDER;
 }

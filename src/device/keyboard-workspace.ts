@@ -1,4 +1,5 @@
 import type { ArbiterCommand, ArbiterWorkspace } from './arbiter-workspace.ts';
+import type { AulaCommand, AulaWorkspace } from './aula-workspace.ts';
 import type { GloriousCommand, GloriousWorkspace } from './glorious-workspace.ts';
 import type { M484Command } from './redragon-keyboard.ts';
 import type { MchoseCommand, MchoseWorkspace } from './mchose-workspace.ts';
@@ -50,6 +51,7 @@ export interface KeyboardWorkspace {
   arbiter?: ArbiterWorkspace | null;
   glorious?: GloriousWorkspace | null;
   mchose?: MchoseWorkspace | null;
+  aula?: AulaWorkspace | null;
 }
 export const emptyKeyboardWorkspace = (): KeyboardWorkspace => ({ global: null, lighting: null, custom: [], shell: null, layer: null, styles: [], defaults: [], macro: null, higher: null, adc: null });
 export type KeyboardCommand =
@@ -81,6 +83,7 @@ export type KeyboardCommand =
   | ArbiterCommand
   | GloriousCommand
   | MchoseCommand
+  | AulaCommand
   | M484Command;
 
 function integer(value: number, max: number): void {
