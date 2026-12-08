@@ -506,6 +506,13 @@ test("Hitscan Hyperlight resolves to its CDN artwork", () => {
   assert.equal(deviceImage(null, "Hitscan mouse"), CDN + "hitscan-hyperlight.png");
 });
 
+test("EvoFox Phantom Air resolves by name without claiming generic 0x30fa:0x1440 siblings", () => {
+  assert.equal(deviceImage(null, "EvoFox Phantom Air"), CDN + "evofox-phantom-air.png");
+  assert.equal(deviceImage(null, "EvoFox Phantom Air (Wired)"), CDN + "evofox-phantom-air.png");
+  assert.equal(isUnknownDevice(null, "EvoFox Phantom Air"), false);
+  assert.equal(isUnknownDevice(dev(0x30fa, 0x1440), "USB GAMING MOUSE"), true);
+});
+
 test("K721WRB artwork is keyed to the confirmed retail name instead of the shared USB ID", () => {
   const schematic = "/devices/redragon-k721wrb-layout.svg";
   assert.equal(deviceImage(dev(0x0416, 0x7372), "Redragon K721WRB", "keyboard"), schematic);

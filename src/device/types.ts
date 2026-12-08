@@ -76,6 +76,9 @@ export interface SidebarDevice {
   kind: "mouse" | "keyboard";
   transport: "bridge" | "webhid";
   canForget?: boolean;
+  /** Stable hardware identity for game-profile matching when display name/brand is overridden. */
+  profileDeviceId?: string;
+  profileDeviceName?: string;
 }
 
 export interface DiagnosticsView {
@@ -245,6 +248,9 @@ export interface KeyboardView {
 export interface ControlSnapshot {
   deviceStatus: MouseStatus | null;
   status: MouseStatus | null;
+  selectedDeviceModel?: string | null;
+  /** Un-overridden hardware device name for stable game-profile matching. */
+  profileDeviceName?: string | null;
   /** Populated only while a keyboard device is active; mouse `status` stays null then. */
   keyboard: KeyboardView | null;
   /**
