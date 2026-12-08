@@ -50,7 +50,11 @@ export class M484DraftSession {
     if (!this.closed) this.update({ ...this.snapshot, operation: null });
   }
 
-  /** Discard only on confirmed departure, or return an orphan for explicit recovery. */
+  discard(): void {
+    if (!this.closed && !this.snapshot.operation) this.update({ draft: null, baseline: null, operation: null });
+  }
+
+  /** Return an orphan for explicit recovery if a dirty session is lost. */
   close(): M484ManagedKeymap | null {
     const recovery = this.dirty ? this.snapshot.draft : null;
     this.closed = true;
