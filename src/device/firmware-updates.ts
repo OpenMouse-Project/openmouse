@@ -347,6 +347,12 @@ export function describeFirmware(device: FirmwareDeviceRef, manifest: FirmwareMa
   return rows.sort((a, b) => Number(a.device !== "mouse") - Number(b.device !== "mouse"));
 }
 
+/** What a finished check found: "current" only when every row is known and none is behind. */
+export function firmwareCheckOutcome(rows: readonly FirmwareRow[]): "available" | "current" | "unknown" {
+  if (rows.some((row) => row.info?.dfuAvailable)) return "available";
+  return rows.length > 0 && rows.every((row) => row.info !== null) ? "current" : "unknown";
+}
+
 function rawParts(firmware: readonly string[]): FirmwareRow["parts"] {
   return firmware.map((element) => ({ element, name: null, version: null }));
 }

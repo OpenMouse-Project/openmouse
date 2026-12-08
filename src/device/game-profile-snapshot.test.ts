@@ -26,6 +26,16 @@ test("the diff keeps only game-profile fields that changed", () => {
   assert.deepEqual(snapshotDiff(before, after), { dpi: 1600, lightforceSwitchMode: "Hybrid" });
 });
 
+test("tracking trajectory is part of a game profile", () => {
+  const before = status({ trackingTrajectory: "Smooth" });
+  const after = status({ trackingTrajectory: "Stable" });
+  assert.deepEqual(snapshotDiff(before, after), { trackingTrajectory: "Stable" });
+  assert.deepEqual(pickSnapshot(before, { trackingTrajectory: "Stable" }), { trackingTrajectory: "Smooth" });
+  assert.deepEqual(sanitizeSnapshot({ trackingTrajectory: "Stable" }), { trackingTrajectory: "Stable" });
+  assert.deepEqual(editableProfileFields(before, after), ["trackingTrajectory"]);
+  assert.deepEqual(draftProfileSnapshot(before, after, ["trackingTrajectory"]), { trackingTrajectory: "Stable" });
+});
+
 test("nested values are compared by content", () => {
   const before = status({ dpiStages: [400, 800] });
   assert.deepEqual(snapshotDiff(before, status({ dpiStages: [400, 800] })), {});

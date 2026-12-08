@@ -2389,6 +2389,7 @@ export function applyGameProfileSnapshot(snapshot: GameProfileSnapshot): void {
   }
   if (s.debounceMs != null) applyPulsarValue("debounce", s.debounceMs);
   if (s.sleepTimeout != null) applyPulsarValue("sleep", s.sleepTimeout);
+  if (s.trackingTrajectory) applyTrackingTrajectory(s.trackingTrajectory);
   if (s.lowBatteryWarning != null) applyLowPowerThreshold(s.lowBatteryWarning);
   const pulsarPro = isA(pulsarClient(), CM()?.PulsarProHidClient);
   if (s.angleTuning != null) {
@@ -7557,6 +7558,23 @@ export function applySensorMode(mode: NonNullable<MouseStatus["sensorMode"]>): v
     },
     apply: async () => {
       await requireClientMethod("setSensorMode", "the sensor mode").setSensorMode(mode);
+    },
+  });
+}
+
+export function applyTrackingTrajectory(value: NonNullable<MouseStatus["trackingTrajectory"]>): void {
+  if (!hasActiveClient() || !clientHasMethod("setTrackingTrajectory")) return;
+  const valueLabel = value === "Smooth" ? st("kb.mchRtSmooth") : st("kb.mchRtStable");
+  stageChange({
+    key: "tracking-trajectory",
+    label: `${st("vaxee.trajectory")}: ${valueLabel}`,
+    command: st("vaxee.trajectorySet", { value: valueLabel }),
+    progress: st("vaxee.trajectorySetting", { value: valueLabel }),
+    preview: (status) => {
+      status.trackingTrajectory = value;
+    },
+    apply: async () => {
+      await requireClientMethod("setTrackingTrajectory", "the trajectory").setTrackingTrajectory(value);
     },
   });
 }

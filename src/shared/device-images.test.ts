@@ -151,6 +151,10 @@ test("Dareu A950 PRO Mg resolves by name", () => {
   assert.equal(deviceImage(null, "Dareu A950 PRO Mg"), CDN + "dareu-a950-pro-mg.png");
 });
 
+test("Dareu A950 Wing resolves by name", () => {
+  assert.equal(deviceImage(null, "Dareu A950 Wing"), CDN + "dareu-a950-wing.png");
+});
+
 test("Cooler Master MM711 resolves by name", () => {
   assert.equal(deviceImage(null, "Cooler Master MM711"), CDN + "coolermaster-mm711.png");
   assert.equal(deviceImage(null, "MM711"), CDN + "coolermaster-mm711.png");
@@ -474,9 +478,30 @@ test("AULA SC590 Pro resolves its hosted artwork by name", () => {
   assert.equal(deviceImage(null, "AULA-SC590Pro"), "https://img.openmouse.app/aula-sc590-pro.png");
 });
 
+test("ROCCAT Kone XP resolves its hosted artwork by name, the Kone XP Air does not", () => {
+  assert.equal(deviceImage(null, "ROCCAT Kone XP"), "https://img.openmouse.app/roccat-kone-xp.png");
+  assert.notEqual(deviceImage(null, "ROCCAT Kone XP Air"), "https://img.openmouse.app/roccat-kone-xp.png");
+});
+
 test("SteelSeries Aerox 3 Wireless resolves to its artwork", () => {
   assert.equal(deviceImage(null, "SteelSeries Aerox 3 Wireless"), "/devices/steelseries-aerox-3-wireless.png");
   assert.equal(deviceImage(null, "Aerox 3 Wireless (wired mode)"), "/devices/steelseries-aerox-3-wireless.png");
   assert.equal(deviceImage(null, "Aerox 3 Wireless Gen 2"), "/devices/steelseries-aerox-3-wireless.png");
   assert.equal(deviceImage(null, "Aerox 3 Wireless CS2 Dragon Lore Edition (wired mode)"), "/devices/steelseries-aerox-3-wireless.png");
+});
+
+test("Xinmeng M3 resolves by name across USB, 2.4 GHz, and Bluetooth without claiming unrecognized RY6601 siblings", () => {
+  assert.equal(deviceImage(null, "XINMENG M3"), CDN + "xinmeng-m3.png");
+  assert.equal(deviceImage(dev(0x3151, 0x5043), "XINMENG-M3"), CDN + "xinmeng-m3.png");
+  assert.equal(deviceImage(dev(0x3151, 0x5045), "XINMENG M3"), CDN + "xinmeng-m3.png");
+  assert.equal(deviceImage(dev(0x3151, 0x503c), "XINMENG M3"), CDN + "xinmeng-m3.png");
+  assert.equal(isUnknownDevice(null, "XINMENG M3"), false);
+  // Shared ODM PIDs must not borrow Xinmeng M3 art before/without verified identity.
+  assert.equal(deviceImage(dev(0x3151, 0x5045), "GearHub RY6601 mouse"), CDN + "unknown-device.png");
+  assert.equal(deviceImage(dev(0x3151, 0x5045), "2.4G Wireless Mouse"), CDN + "unknown-device.png");
+});
+
+test("Hitscan Hyperlight resolves to its CDN artwork", () => {
+  assert.equal(deviceImage(null, "Hitscan Hyperlight"), CDN + "hitscan-hyperlight.png");
+  assert.equal(deviceImage(null, "Hitscan mouse"), CDN + "hitscan-hyperlight.png");
 });
