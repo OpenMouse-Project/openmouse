@@ -174,6 +174,8 @@ function computeDeviceImageFilename(displayName: string): string {
   if (/\ba7\s*v2\b/i.test(displayName)) return "mchose-a7-v2.png";
   if (/\ba950\s*pro\s*mg\b/i.test(displayName)) return "dareu-a950-pro-mg.png";
   if (/\baerox\s*3\s*wireless\b/i.test(displayName)) return "steelseries-aerox-3-wireless.png";
+  // The Hitscan Hyperlight is Hitscan's only mouse.
+  if (/\bhitscan\b|\bhyperlight\b/i.test(displayName)) return "hitscan-hyperlight.png";
   if (/\bmm711\b/i.test(displayName)) return "coolermaster-mm711.png";
   if (/\baula\s+sc380\s*pro\b/i.test(displayName)) return "aula-sc380-pro.png";
   if (/\baula[\s-]+sc590\s*pro\b/i.test(displayName)) return "aula-sc590-pro.png";
@@ -280,6 +282,7 @@ const LOCAL_OVERRIDES: Readonly<Record<string, string>> = {
   "scyrox-v6.png": "/devices/scyrox-v6.png",
   "scyrox-v8.png": "/devices/scyrox-v8.png",
   "scyrox-v8s.png": "/devices/scyrox-v8s.png",
+  "hitscan-hyperlight.png": "/devices/hitscan-hyperlight.png",
 };
 
 export type DeviceImageKind = "mouse" | "keyboard";
