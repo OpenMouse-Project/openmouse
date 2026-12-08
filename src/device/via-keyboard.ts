@@ -19,9 +19,42 @@ export function hexToViaColor(hex: string): { hue: number; saturation: number } 
 
 const BASE_URL = "https://usevia.app/definitions";
 const CACHE_PREFIX = "openmouse.via-definition.";
+const CUSTOM_PREFIX = "openmouse.via-custom-definition.";
 
 export function viaDefinitionUrl(vendorId: number, productId: number, version: "v3" | "v2" = "v3"): string {
   return `${BASE_URL}/${version}/${viaVendorProductId(vendorId, productId)}.json`;
+}
+
+const customKey = (vendorId: number, productId: number): string => CUSTOM_PREFIX + viaVendorProductId(vendorId, productId);
+
+/** Parses a VIA definition file; throws when the JSON or the definition is not valid. */
+export async function parseViaDefinitionFile(text: string): Promise<ViaDefinition> {
+  let raw: unknown;
+  try { raw = JSON.parse(text.replace(/^\uFEFF/, "")); } catch { throw new Error("not json"); }
+  // Raw-file conversion only runs for custom files, so it stays out of the main bundle.
+  const { normalizeRawViaDefinition } = await import("./via-definition-file.ts");
+  return parseViaDefinition(normalizeRawViaDefinition(raw));
+}
+
+function storedCustomText(vendorId: number, productId: number): string | null {
+  try { return localStorage.getItem(customKey(vendorId, productId)); } catch { return null; }
+}
+
+/** The custom definition stored for a board, or null when none is stored. */
+export async function loadCustomViaDefinition(vendorId: number, productId: number): Promise<ViaDefinition | null> {
+  const text = storedCustomText(vendorId, productId);
+  if (text === null) return null;
+  try { return await parseViaDefinitionFile(text); } catch { return null; }
+}
+
+/** Stores a definition file for a board. Throws when the browser refuses the write. The caller parses it first. */
+export function saveCustomViaDefinition(vendorId: number, productId: number, text: string): void {
+  localStorage.setItem(customKey(vendorId, productId), text);
+}
+
+/** Removes a saved definition. Throws when the browser refuses the write. */
+export function clearCustomViaDefinition(vendorId: number, productId: number): void {
+  localStorage.removeItem(customKey(vendorId, productId));
 }
 
 function readCache(id: number): string | null {
@@ -274,6 +307,8 @@ export type ViaKeyboardCommand =
   /** `verify` is false for buttons, which have nothing to read back. */
   /** `exact` is for sliders: if the board stores less than asked (it rounds down), retry once to land on the target. */
   | { kind: "viaSetValue"; ids: readonly number[]; value: readonly number[]; verify: boolean; exact?: boolean }
+  /** Stores a custom definition file for this board, or null to go back to the VIA one, then reloads the layout. */
+  | { kind: "viaUseDefinition"; text: string | null }
   /** Replaces the keymap, layout options and (when given) all macros from a backup file. */
   | { kind: "viaRestore"; layers: readonly (readonly number[])[]; macros: readonly (readonly number[])[] | null; layoutOptions: readonly number[]; encoders?: readonly (readonly (readonly number[])[])[] }
   | { kind: "viaSetEncoder"; layer: number; id: number; clockwise: boolean; keycode: number }
@@ -294,6 +329,8 @@ export interface ViaWorkspace {
   protocolVersion: number;
   layerCount: number;
   definition: ViaDefinition | null;
+  /** Whether the loaded definition came from a saved custom file or from VIA. Null when none loaded. */
+  definitionSource: "via" | "custom" | null;
   /** Why there is no definition: VIA has none for this board, or it could not be downloaded. */
   definitionError: "notFound" | "offline" | null;
   /** The chosen option per layout label, read from the board. */
@@ -323,6 +360,7 @@ export class ViaKeyboardClient implements KeyboardClient {
   private readonly loadDefinition: typeof loadViaDefinition;
   private workspace: ViaWorkspace | null = null;
   private cachedDefinition: ViaDefinition | null = null;
+  private customDefinition = false;
 
   constructor(device: HIDDevice, dependencies: ViaDependencies = {}) {
     this.device = device;
@@ -335,9 +373,18 @@ export class ViaKeyboardClient implements KeyboardClient {
   open(): Promise<void> { return this.client.open(); }
   close(): Promise<void> { return this.client.close(); }
 
-  private async definition(): Promise<ViaDefinition | null> {
+  private async definition(skipCustom = false): Promise<ViaDefinition | null> {
     if (this.cachedDefinition) return this.cachedDefinition;
+    if (!skipCustom) {
+      const custom = await loadCustomViaDefinition(this.device.vendorId, this.device.productId);
+      if (custom) {
+        this.cachedDefinition = custom;
+        this.customDefinition = true;
+        return custom;
+      }
+    }
     this.cachedDefinition = await this.loadDefinition(this.device.vendorId, this.device.productId);
+    this.customDefinition = false;
     return this.cachedDefinition;
   }
 
@@ -354,6 +401,7 @@ export class ViaKeyboardClient implements KeyboardClient {
     if (command.kind === "refresh") return this.load();
     if (command.kind === "viaSetKey") return this.setKey(command.layer, command.row, command.col, command.keycode);
     if (command.kind === "viaSetValue") return this.setValue(command.ids, command.value, command.verify, command.exact);
+    if (command.kind === "viaUseDefinition") return this.useDefinition(command.text);
     if (command.kind === "viaWriteMacros") return this.writeMacros(command.macros);
     if (command.kind === "viaSetLayout") return this.setLayout(command.choices);
     if (command.kind === "viaRestore") return this.restore(command.layers, command.macros, command.layoutOptions, command.encoders);
@@ -361,26 +409,69 @@ export class ViaKeyboardClient implements KeyboardClient {
     throw new Error("This command is only for VIA keyboards.");
   }
 
-  private async load(): Promise<Partial<KeyboardWorkspace>> {
+  private async load(skipCustom = false): Promise<Partial<KeyboardWorkspace>> {
     const status: KeyboardStatus = await this.client.readStatus();
     const via = status.via;
     const layerCount = via?.layerCount ?? 0;
     let definition: ViaDefinition | null = null;
     let definitionError: ViaWorkspace["definitionError"] = null;
     try {
-      definition = await this.definition();
+      definition = await this.definition(skipCustom);
       if (!definition) definitionError = "notFound";
     } catch {
       definitionError = "offline";
     }
+    const definitionSource: ViaWorkspace["definitionSource"] = definition ? (this.customDefinition ? "custom" : "via") : null;
     const layoutChoices = definition && via?.layoutOptions != null ? viaLayoutChoices(definition.labels, via.layoutOptions) : [];
     const keymap = definition && layerCount > 0 ? await this.client.readKeymap(definition.matrix, layerCount) : null;
     const menus = definition ? parseViaMenus(definition.menus) : [];
     const values = await this.readMenuValues(menus, via?.protocolVersion ?? 0);
     const macros = (via?.macroCount ?? 0) > 0 ? await this.client.readMacros().catch(() => null) : null;
     const encoders = definition ? await this.readEncoders(definition, layoutChoices, layerCount) : null;
-    this.workspace = { protocolVersion: via?.protocolVersion ?? 0, layerCount, definition, definitionError, layoutChoices, keymap, menus, values, macros, encoders };
+    this.workspace = { protocolVersion: via?.protocolVersion ?? 0, layerCount, definition, definitionSource, definitionError, layoutChoices, keymap, menus, values, macros, encoders };
     return { vendorStatus: status, via: this.workspace };
+  }
+
+  /** Replaces or clears the saved definition, then reads the board again with the new matrix and menus. */
+  private async useDefinition(text: string | null): Promise<Partial<KeyboardWorkspace>> {
+    if (text === null) {
+      const previousDefinition = this.cachedDefinition;
+      const previousCustom = this.customDefinition;
+      const previousWorkspace = this.workspace;
+      this.cachedDefinition = null;
+      this.customDefinition = false;
+      try {
+        // Read the VIA definition without touching the saved override; delete it only after the read succeeds.
+        const update = await this.load(true);
+        // A failed lookup resolves with an error on the workspace instead of throwing, so treat it as a
+        // failed reset too: clearing the override now would leave the board without any definition.
+        if (update.via?.definitionError) throw new Error("Unable to load the VIA definition.");
+        clearCustomViaDefinition(this.device.vendorId, this.device.productId);
+        return update;
+      } catch (error) {
+        this.cachedDefinition = previousDefinition;
+        this.customDefinition = previousCustom;
+        this.workspace = previousWorkspace;
+        throw error;
+      }
+    }
+
+    const previousDefinition = this.cachedDefinition;
+    const previousCustom = this.customDefinition;
+    const previousWorkspace = this.workspace;
+    try {
+      this.cachedDefinition = await parseViaDefinitionFile(text);
+      this.customDefinition = true;
+      const update = await this.load();
+      // Persist only after the board accepted the new matrix, so a failed read cannot leave a stored override.
+      saveCustomViaDefinition(this.device.vendorId, this.device.productId, text);
+      return update;
+    } catch (error) {
+      this.cachedDefinition = previousDefinition;
+      this.customDefinition = previousCustom;
+      this.workspace = previousWorkspace;
+      throw error;
+    }
   }
 
   /** Encoders are numbered by the definition (ei); a board without them, or one that refuses to answer, simply has none. */
