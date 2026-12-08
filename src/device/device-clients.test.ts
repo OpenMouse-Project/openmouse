@@ -55,6 +55,19 @@ test("HID diagnostics include device IDs and report collections", () => {
   );
 });
 
+test("the M484 command collection is routed to a keyboard candidate without assuming a retail model", async () => {
+  const report = { reportId: 1, items: [{ reportCount: 63, reportSize: 8 }] };
+  const collection = { usagePage: 0xff1b, usage: 0x91, inputReports: [report], outputReports: [report], featureReports: [], children: [] };
+  const device = {
+    vendorId: 0x0416, productId: 0x7372, productName: "Gaming keyboard", opened: false, collections: [collection],
+  } as unknown as HIDDevice;
+  assert.equal(createKeyboardClient(device)?.family, "redragon");
+  assert.equal(createKeyboardClient(device)?.name, "Redragon keyboard");
+  assert.equal(await createSupportedClient(device), null);
+  const ordinaryInterface = { ...device, collections: [{ ...collection, usagePage: 1, usage: 6 }] };
+  assert.equal(createKeyboardClient(ordinaryInterface), null);
+});
+
 test("native Bridge exposes Razer transports without widening WebHID", async () => {
   const products = [
     { productName: "Razer Viper Ultimate", productId: 0x007b },

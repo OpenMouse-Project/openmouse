@@ -488,6 +488,26 @@ const ATK_F1: MouseStatus = {
   firmware: ["Mouse 3.03"],
 };
 
+const ATK_A9_PLUS_2_0: MouseStatus = {
+  brand: "ATK",
+  name: "ATK A9 Plus 2.0+",
+  ui: { family: "atk", hideUnsupportedPollingRates: true, forceShowBattery: true },
+  batteryPercent: 71,
+  batteryState: "Discharging",
+  dpi: 1600,
+  dpiY: 1600,
+  supportsSeparateDpiAxes: false,
+  dpiStages: [400, 800, 1600, 3200, 6400],
+  activeDpiStage: 2,
+  pollingRateHz: 1000,
+  supportedPollingRates: [125, 250, 500, 1000, 2000, 4000, 8000],
+  activeProfile: null,
+  liftOffDistance: "Medium",
+  connectionType: "Wireless",
+  connectionDetail: "2.4 GHz receiver",
+  firmware: ["1.0.0"],
+};
+
 const ORBITAL: MouseStatus = {
   brand: "Orbital",
   name: "Orbital One",
@@ -1280,6 +1300,7 @@ export const PREVIEW_FIXTURES: Record<FixturePreviewMode, PreviewFixture> = {
   m3k: { label: "Zaunkoenig M3K", status: M3K },
   atk: { label: "ATK A9 Ultra", status: ATK },
   "atk-f1": { label: "ATK F1 Ultimate 2.0", status: ATK_F1 },
+  "atk-a9-plus-2-0": { label: "ATK A9 Plus 2.0+", status: ATK_A9_PLUS_2_0 },
   orbital: { label: "Orbital One", status: ORBITAL },
   razer: { label: "Razer Viper V3 Pro", status: RAZER },
   "razer-viper-v2": { label: "Razer Viper V2 Pro", status: RAZER_VIPER_V2 },

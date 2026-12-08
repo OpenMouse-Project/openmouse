@@ -7,10 +7,12 @@ import {
   describeFirmware,
   describeFirmwareEntities,
   extractVersionToken,
+  firmwareCheckOutcome,
   getDfuInfo,
   matchManifestEntry,
   type FirmwareDeviceRef,
   type FirmwareManifest,
+  type FirmwareRow,
 } from "./firmware-updates.ts";
 
 const manifest: FirmwareManifest = {
@@ -336,4 +338,17 @@ test("describeFirmware gives a device without packages its getDfuInfo row", () =
     info: getDfuInfo(ref, manifest),
     parts: ref.firmware.map((element) => ({ element, name: null, version: null })),
   }]);
+});
+
+test("firmwareCheckOutcome: behind wins, current needs every row known", () => {
+  const row = (dfuAvailable: boolean | null): FirmwareRow => ({
+    device: "mouse",
+    info: dfuAvailable === null ? null : { currentVersion: "1.0", latestVersion: "1.1", dfuAvailable, dfuRequired: false },
+    parts: [],
+  });
+  assert.equal(firmwareCheckOutcome([row(false), row(true)]), "available");
+  assert.equal(firmwareCheckOutcome([row(true), row(null)]), "available");
+  assert.equal(firmwareCheckOutcome([row(false), row(false)]), "current");
+  assert.equal(firmwareCheckOutcome([row(false), row(null)]), "unknown");
+  assert.equal(firmwareCheckOutcome([]), "unknown");
 });

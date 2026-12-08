@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test, { describe } from "node:test";
-import { createViaLayoutFile, viaBackupFromLayoutFile, viaLayoutFileName, hexToViaColor, viaColorToHex, loadViaDefinition, viaDefinitionUrl, createViaBackup, parseViaBackup, viaBackupFileName, viaBackupProblem, type ViaWorkspace, ViaKeyboardClient } from "./via-keyboard.ts";
+import { createViaLayoutFile, viaBackupFromLayoutFile, viaLayoutFileName, hexToViaColor, viaColorToHex, loadViaDefinition, viaDefinitionUrl, createViaBackup, parseViaBackup, viaBackupFileName, viaBackupProblem, parseViaDefinitionFile, loadCustomViaDefinition, saveCustomViaDefinition, clearCustomViaDefinition, type ViaWorkspace, ViaKeyboardClient } from "./via-keyboard.ts";
 import { parseViaDefinition } from "@openmouse/keyboard-protocol/via";
 import { type ViaHidClient } from "@openmouse/keyboard-protocol/drivers/via/hid";
 import { createKeyboardClient, createSupportedClient, listLogicalDevices } from "./device-clients.ts";
@@ -43,7 +43,11 @@ describe("via-definition", () => {
     const data = new Map<string, string>();
     Object.defineProperty(globalThis, "localStorage", {
       configurable: true,
-      value: { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => void data.set(key, value) },
+      value: {
+        getItem: (key: string) => data.get(key) ?? null,
+        setItem: (key: string, value: string) => void data.set(key, value),
+        removeItem: (key: string) => void data.delete(key),
+      },
     });
     return data;
   }
@@ -70,6 +74,30 @@ describe("via-definition", () => {
 
   test("definitions are fetched by vendor and product id", () => {
     assert.equal(viaDefinitionUrl(0x7470, 2), "https://usevia.app/definitions/v3/1953497090.json");
+  });
+
+  test("a custom definition file parses and is stored per board", async () => {
+    installStorage();
+    assert.equal(await loadCustomViaDefinition(0x7470, 2), null);
+    saveCustomViaDefinition(0x7470, 2, DEFINITION);
+    assert.equal((await loadCustomViaDefinition(0x7470, 2))?.name, "Test Board");
+    assert.equal(await loadCustomViaDefinition(0x7470, 3), null);
+    clearCustomViaDefinition(0x7470, 2);
+    assert.equal(await loadCustomViaDefinition(0x7470, 2), null);
+    await assert.rejects(parseViaDefinitionFile("<html>"), /not json/);
+  });
+
+  test("a custom definition that cannot be stored is reported", () => {
+    installStorage();
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      value: {
+        getItem: () => null,
+        setItem: () => { throw new Error("quota"); },
+        removeItem: () => undefined,
+      },
+    });
+    assert.throws(() => saveCustomViaDefinition(0x7470, 2, DEFINITION), /quota/);
   });
 
   test("a definition loads, is cached, and survives going offline", async () => {
@@ -103,7 +131,7 @@ describe("via-backup", () => {
     layouts: { labels: ["Split"], width: 2, height: 1, keys: [{ row: 0, col: 0, x: 0, y: 0, ...KEY }, { row: 0, col: 1, x: 1, y: 0, ...KEY }] },
   });
   const WORKSPACE: ViaWorkspace = {
-    protocolVersion: 11, layerCount: 2, definition: DEFINITION, definitionError: null, layoutChoices: [1],
+    protocolVersion: 11, layerCount: 2, definition: DEFINITION, definitionSource: "via", definitionError: null, layoutChoices: [1],
     keymap: [[4, 5], [6, 7]], menus: [], values: {}, macros: { count: 2, bufferSize: 16, macros: [[0x61], []] },
     encoders: [[[0x4e, 0x4b]], [[0x5222, 0x0306]]],
   };
@@ -152,7 +180,7 @@ describe("via-layout-file", () => {
     layouts: { labels: ["Split"], width: 2, height: 1, keys: [{ row: 0, col: 0, x: 0, y: 0, ...KEY }, { row: 0, col: 1, x: 1, y: 0, ...KEY }] },
   });
   const WORKSPACE: ViaWorkspace = {
-    protocolVersion: 11, layerCount: 2, definition: DEFINITION, definitionError: null, layoutChoices: [0],
+    protocolVersion: 11, layerCount: 2, definition: DEFINITION, definitionSource: "via", definitionError: null, layoutChoices: [0],
     keymap: [[0x04, 0x5221], [0x422c, 0x0306]], menus: [], values: {}, macros: { count: 1, bufferSize: 16, macros: [[0x61, 0x62]] },
     encoders: [[[0x4e, 0x4b]], [[0x5222, 0x0306]]],
   };
@@ -190,6 +218,19 @@ describe("via-keyboard", () => {
     } as unknown as HIDDevice;
   }
 
+  function installStorage(): Map<string, string> {
+    const data = new Map<string, string>();
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      value: {
+        getItem: (key: string) => data.get(key) ?? null,
+        setItem: (key: string, value: string) => void data.set(key, value),
+        removeItem: (key: string) => void data.delete(key),
+      },
+    });
+    return data;
+  }
+
   test("a VIA raw HID collection is a keyboard, not a mouse", async () => {
     const raw = device(); const boot = device(1, 6);
     assert.ok(createKeyboardClient(raw) instanceof ViaKeyboardClient);
@@ -202,6 +243,12 @@ describe("via-keyboard", () => {
   const KEY = { r: 0, rx: 0, ry: 0, d: false, h: 1, w: 1 };
   const DEFINITION = parseViaDefinition({
     name: "Test Board", vendorProductId: 0x74700002, firmwareVersion: 0, menus: [], keycodes: [],
+    matrix: { rows: 1, cols: 2 },
+    layouts: { width: 2, height: 1, keys: [{ row: 0, col: 0, x: 0, y: 0, ...KEY }, { row: 0, col: 1, x: 1, y: 0, ...KEY }] },
+  });
+
+  const CUSTOM_DEFINITION = JSON.stringify({
+    name: "Custom Board", vendorProductId: 0x74700002, firmwareVersion: 0, menus: [], keycodes: [],
     matrix: { rows: 1, cols: 2 },
     layouts: { width: 2, height: 1, keys: [{ row: 0, col: 0, x: 0, y: 0, ...KEY }, { row: 0, col: 1, x: 1, y: 0, ...KEY }] },
   });
@@ -244,9 +291,11 @@ describe("via-keyboard", () => {
     }
     async saveCustomChannel(channel: number, _legacy = false): Promise<void> { this.saved.push(channel); }
     writes: number[][] = [];
+    failStatus = false;
     async open(): Promise<void> {}
     async close(): Promise<void> {}
     async readStatus() {
+      if (this.failStatus) throw new Error("read failed");
       return { brand: "VIA", name: "Test VIA Board", firmwareVersion: null, via: { protocolVersion: 9, layerCount: 2, layoutOptions: null, macroCount: this.macroSlots.length } };
     }
     layoutBits = 0;
@@ -255,7 +304,11 @@ describe("via-keyboard", () => {
     async readMacros() { return { count: this.macroSlots.length, bufferSize: 16, macros: this.macroSlots.map((slot) => [...slot]) }; }
     async writeMacros(macros: number[][]): Promise<void> { this.macroSlots = macros.map((slot) => [...slot]); }
     keymapData = [[4, 5], [6, 7]];
-    async readKeymap(): Promise<number[][]> { return this.keymapData.map((layer) => [...layer]); }
+    failKeymap = false;
+    async readKeymap(): Promise<number[][]> {
+      if (this.failKeymap) throw new Error("keymap read failed");
+      return this.keymapData.map((layer) => [...layer]);
+    }
     async writeKeymap(layers: number[][]): Promise<void> { this.keymapData = this.keymapData.map((layer, index) => (layers[index] ? [...layers[index]!] : layer)); }
     async setKeycode(layer: number, row: number, col: number, keycode: number): Promise<number> {
       this.writes.push([layer, row, col, keycode]);
@@ -279,12 +332,133 @@ describe("via-keyboard", () => {
     const client = viaClient(async () => DEFINITION, hid);
     const loaded = await client.command({ kind: "refresh" });
     assert.equal(loaded.via?.definitionError, null);
+    assert.equal(loaded.via?.definitionSource, "via");
     assert.deepEqual(loaded.via?.keymap, [[4, 5], [6, 7]]);
     const updated = await client.command({ kind: "viaSetKey", layer: 1, row: 0, col: 1, keycode: 0x29 });
     assert.deepEqual(updated.via?.keymap, [[4, 5], [6, 0x29]]);
     assert.deepEqual(hid.writes, [[1, 0, 1, 0x29]]);
     await assert.rejects(client.command({ kind: "viaSetKey", layer: 0, row: 1, col: 0, keycode: 4 }), RangeError);
     await assert.rejects(client.command({ kind: "viaSetKey", layer: 2, row: 0, col: 0, keycode: 4 }), RangeError);
+  });
+
+  test("a custom definition is saved, used before VIA, and can be cleared", async () => {
+    installStorage();
+    let fetchCount = 0;
+    const fallback = async (): Promise<typeof DEFINITION> => { fetchCount += 1; return DEFINITION; };
+    const client = viaClient(fallback, new FakeHid());
+    const applied = (await client.command({ kind: "viaUseDefinition", text: CUSTOM_DEFINITION })).via!;
+    assert.equal(applied.definition?.name, "Custom Board");
+    assert.equal(applied.definitionSource, "custom");
+    assert.equal(fetchCount, 0);
+
+    // A new session picks the saved definition before asking VIA.
+    const next = viaClient(fallback, new FakeHid());
+    const loaded = (await next.command({ kind: "refresh" })).via!;
+    assert.equal(loaded.definition?.name, "Custom Board");
+    assert.equal(loaded.definitionSource, "custom");
+    assert.equal(fetchCount, 0);
+
+    const cleared = (await next.command({ kind: "viaUseDefinition", text: null })).via!;
+    assert.equal(cleared.definition?.name, "Test Board");
+    assert.equal(cleared.definitionSource, "via");
+    assert.equal(fetchCount, 1);
+    await assert.rejects(next.command({ kind: "viaUseDefinition", text: "not json" }), /not json/);
+    assert.equal(await loadCustomViaDefinition(0x7470, 2), null);
+  });
+
+  test("a custom definition that cannot be stored leaves the current layout in place", async () => {
+    installStorage();
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      value: {
+        getItem: () => null,
+        setItem: () => { throw new Error("quota"); },
+        removeItem: () => undefined,
+      },
+    });
+    const client = viaClient(async () => DEFINITION, new FakeHid());
+    await client.command({ kind: "refresh" });
+    await assert.rejects(client.command({ kind: "viaUseDefinition", text: CUSTOM_DEFINITION }), /quota/);
+    const kept = (await client.command({ kind: "refresh" })).via!;
+    assert.equal(kept.definition?.name, "Test Board");
+    assert.equal(kept.definitionSource, "via");
+  });
+
+  test("a failed reset leaves storage untouched and keeps the custom definition active", async () => {
+    installStorage();
+    const hid = new FakeHid();
+    const client = viaClient(async () => DEFINITION, hid);
+    await client.command({ kind: "viaUseDefinition", text: CUSTOM_DEFINITION });
+    const stored = globalThis.localStorage;
+    let writes = 0;
+    let removals = 0;
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      value: {
+        getItem: (key: string) => stored.getItem(key),
+        setItem: (key: string, value: string) => { writes += 1; stored.setItem(key, value); },
+        removeItem: (key: string) => { removals += 1; stored.removeItem(key); },
+      },
+    });
+    hid.failStatus = true;
+    await assert.rejects(client.command({ kind: "viaUseDefinition", text: null }), /read failed/);
+    assert.equal(writes, 0);
+    assert.equal(removals, 0);
+    hid.failStatus = false;
+    const kept = (await client.command({ kind: "refresh" })).via!;
+    assert.equal(kept.definition?.name, "Custom Board");
+    assert.equal(kept.definitionSource, "custom");
+    assert.equal((await loadCustomViaDefinition(0x7470, 2))?.name, "Custom Board");
+    clearCustomViaDefinition(0x7470, 2);
+  });
+
+  test("a reset keeps the custom definition when VIA cannot supply one", async () => {
+    installStorage();
+    let failure: "offline" | "notFound" | null = null;
+    const client = viaClient(async () => {
+      if (failure === "offline") throw new TypeError("network down");
+      if (failure === "notFound") return null;
+      return DEFINITION;
+    });
+    await client.command({ kind: "viaUseDefinition", text: CUSTOM_DEFINITION });
+
+    for (const mode of ["offline", "notFound"] as const) {
+      failure = mode;
+      await assert.rejects(client.command({ kind: "viaUseDefinition", text: null }), /VIA definition/);
+      const kept = (await client.command({ kind: "refresh" })).via!;
+      assert.equal(kept.definition?.name, "Custom Board");
+      assert.equal(kept.definitionSource, "custom");
+      assert.equal((await loadCustomViaDefinition(0x7470, 2))?.name, "Custom Board");
+    }
+    clearCustomViaDefinition(0x7470, 2);
+  });
+
+  test("a reset that cannot read the VIA keymap keeps the custom definition", async () => {
+    installStorage();
+    const hid = new FakeHid();
+    const client = viaClient(async () => DEFINITION, hid);
+    await client.command({ kind: "viaUseDefinition", text: CUSTOM_DEFINITION });
+    hid.failKeymap = true;
+    await assert.rejects(client.command({ kind: "viaUseDefinition", text: null }), /keymap read failed/);
+    hid.failKeymap = false;
+    assert.equal((await loadCustomViaDefinition(0x7470, 2))?.name, "Custom Board");
+    const kept = (await client.command({ kind: "refresh" })).via!;
+    assert.equal(kept.definition?.name, "Custom Board");
+    assert.equal(kept.definitionSource, "custom");
+    clearCustomViaDefinition(0x7470, 2);
+  });
+
+  test("a custom definition whose keymap cannot be read is not stored", async () => {
+    installStorage();
+    const hid = new FakeHid();
+    const client = viaClient(async () => DEFINITION, hid);
+    hid.failKeymap = true;
+    await assert.rejects(client.command({ kind: "viaUseDefinition", text: CUSTOM_DEFINITION }), /keymap read failed/);
+    assert.equal(await loadCustomViaDefinition(0x7470, 2), null);
+    hid.failKeymap = false;
+    const kept = (await client.command({ kind: "refresh" })).via!;
+    assert.equal(kept.definition?.name, "Test Board");
+    assert.equal(kept.definitionSource, "via");
   });
 
   test("menu values load, a write is read back and saved to the board, and a button is sent without read-back", async () => {

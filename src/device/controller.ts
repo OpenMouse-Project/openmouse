@@ -1,4 +1,5 @@
 import { emptyKeyboardWorkspace } from "./keyboard-workspace.ts";
+import { detachedM484Drafts, existingM484DraftSession } from "./m484-draft-session.ts";
 import {
   copyAsusProfile,
   factoryResetAsusProfiles as resetAllAsusProfiles,
@@ -89,6 +90,11 @@ import {
   receiverPairingSucceeded,
   VXE_R1_SE_PLUS_RECEIVER,
 } from "./atk";
+import {
+  applySharedModelOverride,
+  loadSelectedDeviceModel,
+  saveSelectedDeviceModel,
+} from "./shared-models";
 import {
   DEFAULT_INTERFACE_PREFERENCES,
   loadInterfacePreferences,
@@ -714,12 +720,29 @@ function buildSnapshot(): ControlSnapshot {
   const suppressedPending = interfacePreferences.instantFlash && !manualFlashBatch;
   const changes = pendingChanges();
   const previewStatus = deviceStatus ? withPendingChanges(deviceStatus) : null;
-  const status = previewStatus?.ui?.family === "steelseries-rival650" && clientHasMethod("updateVerifiedButtonsMapping")
+  const rawStatus = previewStatus?.ui?.family === "steelseries-rival650" && clientHasMethod("updateVerifiedButtonsMapping")
     ? rival650ButtonStatus(previewStatus)
     : previewStatus;
+  const selectedDeviceModel = loadSelectedDeviceModel(rawStatus?.ui?.family, activeDeviceRecordKey());
+  const effectiveDeviceStatus = applySharedModelOverride(deviceStatus, selectedDeviceModel);
+  const status = applySharedModelOverride(rawStatus, selectedDeviceModel);
+  const devices = status
+    ? sidebarDevices.map((entry) => (entry.selected
+      ? {
+          ...entry,
+          name: status.name,
+          detail: entry.kind === "keyboard" ? entry.detail : `${status.brand} · ${connectionText(interfacePreferences.locale, connectionLink(status), "ctl.connected")}`,
+          ...(rawStatus && entry.kind !== "keyboard"
+            ? { profileDeviceId: `${rawStatus.brand}:${rawStatus.name}`, profileDeviceName: rawStatus.name }
+            : {}),
+        }
+      : entry))
+    : sidebarDevices;
   return {
-    deviceStatus,
+    deviceStatus: effectiveDeviceStatus,
     status,
+    selectedDeviceModel,
+    profileDeviceName: deviceStatus?.name ?? null,
     keyboard: buildKeyboardView(),
     // ASUS surfaces come from the real device too: a preview fixture must not
     // claim a remap page or a profile action the driver cannot serve.
@@ -742,7 +765,7 @@ function buildSnapshot(): ControlSnapshot {
     connectDisabled,
     connectLabel,
     toasts,
-    devices: sidebarDevices,
+    devices,
     hasActiveDevice: activeDevice !== null,
     activeDeviceKey: activeDeviceKey(),
     activeDeviceRecordKey: activeDeviceRecordKey(),
@@ -2390,6 +2413,7 @@ export function applyGameProfileSnapshot(snapshot: GameProfileSnapshot): void {
   }
   if (s.debounceMs != null) applyPulsarValue("debounce", s.debounceMs);
   if (s.sleepTimeout != null) applyPulsarValue("sleep", s.sleepTimeout);
+  if (s.trackingTrajectory) applyTrackingTrajectory(s.trackingTrajectory);
   if (s.lowBatteryWarning != null) applyLowPowerThreshold(s.lowBatteryWarning);
   const pulsarPro = isA(pulsarClient(), CM()?.PulsarProHidClient);
   if (s.angleTuning != null) {
@@ -3091,6 +3115,35 @@ function saveInterfacePreferences(): void {
   emit();
 }
 
+export function setDeviceModel(family: string, modelName: string | null): void {
+  const recordKey = activeDeviceRecordKey();
+  const saved = saveSelectedDeviceModel(family, modelName, recordKey);
+  if (!saved && !prefsSaveWarned) {
+    prefsSaveWarned = true;
+    pushToast("warning", "Settings will not be saved", "This browser blocked storage, so the change applies until reload.");
+  }
+  if (latestDeviceStatus) {
+    const effective = applySharedModelOverride(
+      latestDeviceStatus,
+      loadSelectedDeviceModel(latestDeviceStatus.ui?.family, recordKey),
+    ) ?? latestDeviceStatus;
+    const withPending = withPendingChanges(effective);
+    const battery = withPending.batteryPercent;
+    const charging = batteryMode(withPending.batteryState) === "charging" ? "⚡" : "";
+    setPageTitle(battery === null ? withPending.name : `${charging}${battery}% - ${withPending.name}`);
+    if (activeDevice) {
+      recordDeviceStatus(activeDevice, effective);
+      const detail = `${effective.brand} · ${connectionText(interfacePreferences.locale, connectionLink(effective), "ctl.connected")}`;
+      const profileDeviceId = `${latestDeviceStatus.brand}:${latestDeviceStatus.name}`;
+      const profileDeviceName = latestDeviceStatus.name;
+      sidebarDevices = sidebarDevices.map((entry) => (entry.selected && entry.kind !== "keyboard"
+        ? { ...entry, name: effective.name, detail, profileDeviceId, profileDeviceName }
+        : entry));
+    }
+  }
+  emit();
+}
+
 export function setPreference<K extends keyof InterfacePreferences>(
   key: K,
   value: InterfacePreferences[K],
@@ -3142,7 +3195,7 @@ export function closeInterfaceSettings(): void {
 export function setWorkspaceTab(tab: WorkspaceTab): void {
   activeWorkspaceTab = tab;
   // A command confirmation belongs to the tab it was made on; an error stays until the next command.
-  if (keyboardStatusText && [st("kb.updated"), st("kb.sent"), st("kb.writeOnly"), st("common.done")].includes(keyboardStatusText)) keyboardStatusText = null;
+  if (keyboardStatusText && [st("kb.updated"), st("kb.sent"), st("kb.writeOnly"), st("common.done"), st("kb.m484.keymapSubmitted")].includes(keyboardStatusText)) keyboardStatusText = null;
   emit();
 }
 
@@ -3509,14 +3562,18 @@ function applyStatusInner(deviceStatus: MouseStatus, statusKey?: string): void {
   }
   latestDeviceStatus = deviceStatus;
   latestDiagnosticStatus = deviceStatus;
+  const effectiveStatus = applySharedModelOverride(
+    deviceStatus,
+    loadSelectedDeviceModel(deviceStatus.ui?.family, activeDeviceRecordKey()),
+  ) ?? deviceStatus;
   // Battery samples are recorded at device-update cadence; renders read the
   // cache via batteryDetail instead of touching storage on every frame.
-  const sampleMode = batteryMode(deviceStatus.batteryState);
-  if (deviceStatus.batteryPercent !== null && sampleMode) {
-    recordBatterySample(localStorage, deviceStatus.name, deviceStatus.batteryPercent, sampleMode, Date.now());
+  const sampleMode = batteryMode(effectiveStatus.batteryState);
+  if (effectiveStatus.batteryPercent !== null && sampleMode) {
+    recordBatterySample(localStorage, effectiveStatus.name, effectiveStatus.batteryPercent, sampleMode, Date.now());
   }
   lastRenderedStatusKey = statusKey ?? JSON.stringify(deviceStatus);
-  const status = withPendingChanges(deviceStatus);
+  const status = withPendingChanges(effectiveStatus);
 
   const battery = status.batteryPercent;
   const charging = batteryMode(status.batteryState) === "charging" ? "⚡" : "";
@@ -3528,10 +3585,15 @@ function applyStatusInner(deviceStatus: MouseStatus, statusKey?: string): void {
   // status poll, racing the content above which just rendered from this status.
   // Only the open entry's name follows the status, e.g. a receiver whose mouse comes back.
   if (activeDevice) {
-    recordDeviceStatus(activeDevice, deviceStatus);
+    recordDeviceStatus(activeDevice, effectiveStatus);
+    const detail = `${effectiveStatus.brand} · ${connectionText(interfacePreferences.locale, connectionLink(effectiveStatus), "ctl.connected")}`;
+    const profileDeviceId = `${deviceStatus.brand}:${deviceStatus.name}`;
+    const profileDeviceName = deviceStatus.name;
     const listed = sidebarDevices.find((entry) => entry.selected && entry.kind !== "keyboard");
-    if (listed && listed.name !== deviceStatus.name) {
-      sidebarDevices = sidebarDevices.map((entry) => (entry === listed ? { ...entry, name: deviceStatus.name } : entry));
+    if (listed && (listed.name !== effectiveStatus.name || listed.detail !== detail || listed.profileDeviceId !== profileDeviceId)) {
+      sidebarDevices = sidebarDevices.map((entry) => (entry === listed
+        ? { ...entry, name: effectiveStatus.name, detail, profileDeviceId, profileDeviceName }
+        : entry));
     }
   }
   deviceStatusText = st("ctl.connected");
@@ -3620,7 +3682,12 @@ async function sidebarEntries(devices: HIDDevice[]): Promise<SidebarDevice[]> {
       });
       continue;
     }
-    const status = deviceStatuses.get(device);
+    const rawEntryStatus = deviceStatuses.get(device);
+    const entryKey = persistableDeviceKey(device) ?? deviceStorageKey(device);
+    const status = applySharedModelOverride(
+      rawEntryStatus ?? null,
+      loadSelectedDeviceModel(rawEntryStatus?.ui?.family, entryKey),
+    );
     // A mouse not opened since the reload keeps the name it last reported,
     // rather than its receiver's ("SCYROX 8K Dongle", "USB Receiver").
     const name = status?.name
@@ -3644,6 +3711,9 @@ async function sidebarEntries(devices: HIDDevice[]): Promise<SidebarDevice[]> {
       kind: sidebarEntryForm(client),
       transport,
       canForget: slot === null,
+      ...(rawEntryStatus
+        ? { profileDeviceId: `${rawEntryStatus.brand}:${rawEntryStatus.name}`, profileDeviceName: rawEntryStatus.name }
+        : {}),
     });
   }
   return entries;
@@ -3757,6 +3827,21 @@ function groupBySidebarIndex(groups: HIDDevice[][], index: number): HIDDevice[] 
   return groups.find(([device]) => device instanceof SharedLightspeedDevice && device.listIndex === index);
 }
 
+/** Invoke immediately before teardown. Automatic activation must never discard edits. */
+function permitM484Departure(manual: boolean): boolean {
+  return existingM484DraftSession(activeKeyboard)?.permitDeparture(manual,
+    () => window.confirm(st("kb.m484.discardDraftConfirm"))) ?? true;
+}
+
+async function cancelM484Activation(target: SupportedClient | KeyboardClient): Promise<void> {
+  if (target.device !== activeDevice) await target.close().catch(() => undefined);
+  if (activeKeyboard) {
+    deviceStatusText = st("ctl.connected");
+    readStatus = "";
+  }
+  await refreshSidebar();
+}
+
 /** Activate the authorized device group the user picked in the device list. */
 export async function selectAuthorizedDevice(index: number): Promise<void> {
   await ensureDriverModules();
@@ -3784,7 +3869,7 @@ export async function selectAuthorizedDevice(index: number): Promise<void> {
     readStatus = st("kb.reading");
     emit();
     try {
-      await activateClient(keyboard);
+      await activateClient(keyboard, false, undefined, true);
     } catch (error) {
       await keyboard.close().catch(() => undefined);
       deviceStatusText = st("ctl.connFailed");
@@ -3803,7 +3888,7 @@ export async function selectAuthorizedDevice(index: number): Promise<void> {
   // must not stop on hasActiveClient(); activateClient closes the old client.
   for (const { client } of candidates) {
     try {
-      await activateClient(client);
+      await activateClient(client, false, undefined, true);
       return;
     } catch (error) {
       lastError = error;
@@ -3872,6 +3957,7 @@ export async function removeAuthorizedDevice(index: number): Promise<void> {
   const isOpen = group.some((device) => device === activeDevice || C().eggWeOwnsDevice(eggWeClient(), device))
     || (activeKeyboard !== null && group.some((device) => device === activeDevice));
   if (isOpen) {
+    if (!permitM484Departure(true)) return;
     const client = active;
     showDisconnectedState();
     await client?.close().catch(() => undefined);
@@ -3953,6 +4039,11 @@ export function keyboardSession(): unknown {
   return activeKeyboard;
 }
 
+/** Never let a synthetic keyboard touch the physical device's recovery record. */
+export function isM484PreviewSession(session: unknown): boolean {
+  return previewMode === "redragon-k721wrb" && activeKeyboard !== null && activeKeyboard === session;
+}
+
 export async function paintLogitechZones(session: unknown, colors: Extract<KeyboardCommand, { kind: "logitechLiveZones" }>["colors"], wake = true): Promise<void> {
   const client = activeKeyboard;
   if (client?.family !== "logitech" || client !== session) throw new Error("The Logitech keyboard is no longer active.");
@@ -3963,7 +4054,7 @@ export async function paintLogitechZones(session: unknown, colors: Extract<Keybo
 export async function runKeyboardCommand(command: KeyboardCommand, session?: unknown): Promise<boolean> {
   const client = activeKeyboard;
   if (!client || keyboardBusy || (session !== undefined && client !== session)) return false;
-  const telemetry = command.kind === "keychronKeyTravel";
+  const telemetry = command.kind === "keychronKeyTravel" || command.kind === "m484Travel" || command.kind === "m484RawHall" || command.kind === "m484CalibrateAll";
   keyboardBusy = true;
   if (!telemetry) keyboardStatusText = st("kb.applying");
   emit();
@@ -3987,7 +4078,8 @@ export async function runKeyboardCommand(command: KeyboardCommand, session?: unk
       keyboardMatrix = trigger.matrix;
       keyboardKeys = trigger.keys;
     }
-    if (!telemetry) keyboardStatusText = command.kind === "caps" || command.kind === "direct" || command.kind === "steelseriesColor"
+    if (!telemetry) keyboardStatusText = command.kind === "m484ManagedKeymap" ? st("kb.m484.keymapSubmitted")
+      : command.kind === "caps" || command.kind === "direct" || command.kind === "steelseriesColor"
       ? st("kb.sent")
       : command.kind === "razerEffect" || command.kind === "logitechRgbEffect" || command.kind === "logitechSolidColor" || command.kind === "logitechZoneColors"
         || (command.kind.startsWith("glorious") && command.kind !== "gloriousUnlock")
@@ -3997,7 +4089,11 @@ export async function runKeyboardCommand(command: KeyboardCommand, session?: unk
   } catch (error) {
     if (activeKeyboard !== client) return false;
     const recovered = client.recoveredWorkspace?.();
-    if (recovered) keyboardWorkspace = { ...keyboardWorkspace, ...recovered };
+    if (recovered) {
+      const previous = keyboardWorkspace.vendorStatus?.m484 ?? keyboardWorkspace.m484FaultedStatus;
+      keyboardWorkspace = { ...keyboardWorkspace, ...recovered,
+        m484FaultedStatus: client.family === "redragon" && client.faulted && previous?.writable ? previous : undefined };
+    }
     keyboardStatusText = error instanceof Error ? error.message : st("kb.readFailed");
     return false;
   } finally {
@@ -4028,9 +4124,11 @@ export async function reconnectAfterReboot(): Promise<void> {
     const next = candidates[0];
     if (!next) continue;
     try {
-      await previous.close().catch(() => undefined);
       if (activeKeyboard === previous) await activateClient(next, false, previous);
-      else if (!activeKeyboard) await activateClient(next);
+      else if (!activeKeyboard) {
+        await previous.close().catch(() => undefined);
+        if (!activeKeyboard) await activateClient(next);
+      }
       return;
     } catch {
       await next.close().catch(() => undefined);
@@ -4044,14 +4142,18 @@ export async function reconnectKeyboard(): Promise<void> {
   if (!previous || keyboardBusy) return;
   const next = createKeyboardClient(previous.device);
   if (!next) return;
+  const previousStatus = keyboardStatusText;
   keyboardBusy = true;
   keyboardStatusText = st("kb.applying");
   emit();
   try {
-    await previous.close().catch(() => undefined);
-    if (activeKeyboard === previous) await activateClient(next, false, previous);
+    await activateClient(next, false, previous, true);
   } finally {
-    if (activeKeyboard === previous) { keyboardBusy = false; emit(); }
+    if (activeKeyboard === previous) {
+      keyboardBusy = false;
+      keyboardStatusText = previousStatus;
+      emit();
+    }
   }
 }
 
@@ -4159,14 +4261,15 @@ function clearActiveClients(): void {
 }
 
 /** Close and reset the keyboard view so no stale trigger data survives a switch. */
-function clearActiveKeyboard(): void {
+function clearActiveKeyboard(): Promise<void> | undefined {
   stopKeyboardBrightness?.();
   stopKeyboardBrightness = undefined;
   stopKeyboardLink?.();
   stopKeyboardLink = undefined;
   const keyboard = activeKeyboard;
+  const orphan = existingM484DraftSession(keyboard)?.close();
   activeKeyboard = null;
-  if (keyboard) void keyboard.close().catch(() => undefined);
+  const closing = keyboard?.close().catch(() => undefined);
   keyboardIdentity = null;
   keyboardWorkspace = emptyKeyboardWorkspace();
   keyboardPolling = null;
@@ -4176,6 +4279,11 @@ function clearActiveKeyboard(): void {
   keyboardSelectedKeys = [];
   keyboardBusy = false;
   keyboardStatusText = null;
+  if (orphan) {
+    detachedM484Drafts.retain(orphan);
+    pushToast("warning", st("pend.region"), st("kb.m484.detachedDraft"));
+  }
+  return closing;
 }
 
 /**
@@ -4377,13 +4485,17 @@ async function readReceiverRegisterF1(
  */
 async function activateClientNow(
   client: SupportedClient,
-  options: { rememberReceiver?: boolean; silentReceiver?: "keyboard" | "show" | "fail" } = {},
+  options: { rememberReceiver?: boolean; silentReceiver?: "keyboard" | "show" | "fail"; manualDeparture?: boolean } = {},
 ): Promise<void> {
   while (refreshInProgress) {
     await new Promise<void>((resolve) => window.setTimeout(resolve, 25));
   }
   const switchingDevice = activeDevice !== client.device;
   if (active && active !== client) await active.close().catch(() => undefined);
+  if (!permitM484Departure(options.manualDeparture === true)) {
+    await cancelM484Activation(client);
+    return;
+  }
   clearPendingChanges();
   latestDeviceStatus = null;
   clearActiveClients();
@@ -4509,14 +4621,23 @@ async function activateClientNow(
 }
 
 /** Activate a keyboard: identity, polling and trigger only — no mouse status. */
-async function activateKeyboardClientNow(client: KeyboardClient): Promise<void> {
+async function activateKeyboardClientNow(client: KeyboardClient, manualDeparture = false, expectedKeyboard?: KeyboardClient): Promise<void> {
   while (refreshInProgress) {
     await new Promise<void>((resolve) => window.setTimeout(resolve, 25));
   }
+  if (expectedKeyboard && activeKeyboard !== expectedKeyboard) {
+    await cancelM484Activation(client);
+    return;
+  }
   const previous = active;
-  active = null;
   if (previous) await previous.close().catch(() => undefined);
-  showDisconnectedState();
+  if ((expectedKeyboard && activeKeyboard !== expectedKeyboard) || !permitM484Departure(manualDeparture)) {
+    await cancelM484Activation(client);
+    return;
+  }
+  const closing = showDisconnectedState();
+  // Invalidate the old session synchronously, then wait for its HID handle to close.
+  if (closing) await closing;
   activeDevice = client.device;
   activeKeyboard = client;
   recordDiagnosticCommand("Read keyboard status");
@@ -4631,12 +4752,17 @@ async function loadKeyboardTrigger(client: KeyboardClient): Promise<void> {
 }
 
 /** Queue a device activation so only one keyboard/mouse switch runs at a time. */
-function activateClient(target: SupportedClient | KeyboardClient, autoConnect = false, expectedKeyboard?: KeyboardClient): Promise<void> {
+function activateClient(target: SupportedClient | KeyboardClient, autoConnect = false, expectedKeyboard?: KeyboardClient, manualDeparture = false): Promise<void> {
   const run = activationQueue.then(async () => {
     // The queued body reads the lazy driver tables (accessors, preview
     // stand-ins); nothing may set `active` before they exist.
     await ensureDriverModules();
     if (expectedKeyboard && activeKeyboard !== expectedKeyboard) return;
+    // Cheap automatic preflight; the actual teardown boundary checks again.
+    if (!manualDeparture && !permitM484Departure(false)) {
+      await cancelM484Activation(target);
+      return;
+    }
     activationInProgress = true;
     try {
       if (autoConnect && !isKeyboardClient(target)) {
@@ -4663,8 +4789,8 @@ function activateClient(target: SupportedClient | KeyboardClient, autoConnect = 
         readStatus = st("ctl.reading", { name: statusNameForClient(target) });
         emit();
       }
-      if (isKeyboardClient(target)) await activateKeyboardClientNow(target);
-      else await activateClientNow(target);
+      if (isKeyboardClient(target)) await activateKeyboardClientNow(target, manualDeparture, expectedKeyboard);
+      else await activateClientNow(target, { manualDeparture });
     } finally {
       activationInProgress = false;
     }
@@ -4688,13 +4814,13 @@ async function showPulsarExplorer(client: PulsarClient): Promise<void> {
   startAutomaticRefresh();
 }
 
-function showDisconnectedState(): void {
+function showDisconnectedState(): Promise<void> | undefined {
   if (refreshTimer !== null) {
     window.clearInterval(refreshTimer);
     refreshTimer = null;
   }
   clearActiveClients();
-  clearActiveKeyboard();
+  const closing = clearActiveKeyboard();
   activeDevice = null;
   latestReceiverFirmware = null;
   onboardProfiles = null;
@@ -4725,6 +4851,7 @@ function showDisconnectedState(): void {
   deviceStatusText = st("ctl.noDevice");
   readStatus = st("ctl.addSidebar");
   setConnectionButtons(false, "Add device");
+  return closing;
 }
 
 /** Refresh the sidebar when an already-active device reconnects. */
@@ -4735,6 +4862,11 @@ function handleHidConnect(event: HIDConnectionEvent): void {
     return;
   }
   if (activeDevice === event.device) {
+    void refreshSidebar();
+    return;
+  }
+  const draft = existingM484DraftSession(activeKeyboard);
+  if (draft?.dirty || draft?.getSnapshot().operation) {
     void refreshSidebar();
     return;
   }
@@ -4991,8 +5123,8 @@ export async function connect(): Promise<void> {
         : statusNameForClient(client),
     });
     emit();
-    await activateClient(client);
-    track("device_connected", deviceProps(attempted));
+    await activateClient(client, false, undefined, true);
+    if (activeDevice === client.device) track("device_connected", deviceProps(attempted));
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to read the mouse.";
     const wrongDevice = isA(error, CM()?.NotAMouseError);
@@ -7572,6 +7704,23 @@ export function applySensorMode(mode: NonNullable<MouseStatus["sensorMode"]>): v
     },
   });
 }
+
+export function applyTrackingTrajectory(value: NonNullable<MouseStatus["trackingTrajectory"]>): void {
+  if (!hasActiveClient() || !clientHasMethod("setTrackingTrajectory")) return;
+  const valueLabel = value === "Smooth" ? st("kb.mchRtSmooth") : st("kb.mchRtStable");
+  stageChange({
+    key: "tracking-trajectory",
+    label: `${st("vaxee.trajectory")}: ${valueLabel}`,
+    command: st("vaxee.trajectorySet", { value: valueLabel }),
+    progress: st("vaxee.trajectorySetting", { value: valueLabel }),
+    preview: (status) => {
+      status.trackingTrajectory = value;
+    },
+    apply: async () => {
+      await requireClientMethod("setTrackingTrajectory", "the trajectory").setTrackingTrajectory(value);
+    },
+  });
+}
 export function applyTeevolutionPerformanceDuration(duration: number): void {
   if (!teevolutionClient()) return;
   const label = sleepLabel(duration * 10, interfacePreferences.locale);
@@ -9178,6 +9327,10 @@ async function showKeyboardPreview(name: KeyboardPreviewMode): Promise<void> {
     const { MchosePreviewClient, MCHOSE_PREVIEW_LABEL } = await import("./preview/mchose-preview");
     client = new MchosePreviewClient();
     label = MCHOSE_PREVIEW_LABEL;
+  } else if (name === "redragon-k721wrb") {
+    const { M484PreviewClient } = await import("./preview/m484-preview");
+    client = new M484PreviewClient();
+    label = client.name;
   } else if (name === "glorious-gmmk2-65-iso" || name === "glorious-gmmk3-he-75") {
     const { gloriousPreviewClient, gloriousPreviewLabel } = await import("./preview/glorious-preview");
     client = gloriousPreviewClient(name);
@@ -9288,7 +9441,7 @@ export function start(): void {
     deviceListView = "device";
     emit();
   } else if (previewMode === "arbiter-polar-65-pro" || previewMode === "arbiter-polar-65" || previewMode === "mchose-ace68-air"
-    || previewMode === "glorious-gmmk2-65-iso" || previewMode === "glorious-gmmk3-he-75") {
+    || previewMode === "glorious-gmmk2-65-iso" || previewMode === "glorious-gmmk3-he-75" || previewMode === "redragon-k721wrb") {
     void showKeyboardPreview(previewMode);
   } else if (previewMode !== null && previewMode !== "list") {
     void showFixturePreview(previewMode).then(() => {

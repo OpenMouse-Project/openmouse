@@ -76,6 +76,9 @@ export interface SidebarDevice {
   kind: "mouse" | "keyboard";
   transport: "bridge" | "webhid";
   canForget?: boolean;
+  /** Stable hardware identity for game-profile matching when display name/brand is overridden. */
+  profileDeviceId?: string;
+  profileDeviceName?: string;
 }
 
 export interface DiagnosticsView {
@@ -230,7 +233,7 @@ export interface KeyboardTriggerView {
 }
 
 export interface KeyboardView {
-  family?: "wuque" | "kochi" | "wooting" | "razer" | "logitech" | "steelseries" | "keychron" | "arbiter" | "glorious" | "mchose" | "via";
+  family?: "wuque" | "kochi" | "wooting" | "razer" | "logitech" | "steelseries" | "keychron" | "arbiter" | "glorious" | "mchose" | "aula" | "redragon" | "via";
   /** True when the driver marked the session unusable; reconnect before retrying. */
   faulted?: boolean;
   name: string;
@@ -245,6 +248,9 @@ export interface KeyboardView {
 export interface ControlSnapshot {
   deviceStatus: MouseStatus | null;
   status: MouseStatus | null;
+  selectedDeviceModel?: string | null;
+  /** Un-overridden hardware device name for stable game-profile matching. */
+  profileDeviceName?: string | null;
   /** Populated only while a keyboard device is active; mouse `status` stays null then. */
   keyboard: KeyboardView | null;
   /**

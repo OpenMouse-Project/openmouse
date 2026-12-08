@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { appendTimedMacroEvent } from "../../../shared/macro-timing.ts";
 import type { CSSProperties, ReactNode } from "react";
 import { Lightbulb, Play, SkipBack, SkipForward, Square, Sun, SunDim, Volume1, Volume2, VolumeX, type LucideIcon } from "lucide-react";
 import {
@@ -647,13 +648,11 @@ export function MacroCard({ locale, mchose, disabled }: { locale: InterfaceLocal
   const edit = (next: MchoseMacro): void => setDraft((current) => current && current.map((entry, i) => (i === slot ? next : entry)));
   const push = (step: Omit<MchoseMacroStep, "delayMs">, at: number): void => {
     // The wait before this step belongs to the previous one; measure it at the event.
-    const wait = last.current > 0 ? Math.min(65535, Math.round(at - last.current)) : null;
+    const wait = last.current > 0 ? at - last.current : null;
     last.current = at;
     setDraft((current) => {
       if (!current) return current;
-      const steps = [...current[slot]!.steps];
-      if (wait !== null && steps.length > 0) steps[steps.length - 1] = { ...steps[steps.length - 1]!, delayMs: wait };
-      steps.push({ ...step, delayMs: 0 });
+      const steps = appendTimedMacroEvent(current[slot]!.steps, { ...step, delayMs: 0 }, wait);
       return current.map((entry, i) => (i === slot ? { ...entry, steps } : entry));
     });
   };
