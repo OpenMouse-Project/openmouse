@@ -105,6 +105,14 @@ test("Delux M800 Mini still resolves to its supported row on the shared PIDs", (
   assert.equal(x13.matchedBy, "pid");
   assert.equal(x13.status, "supported");
   assert.equal(x13.pageModel, "X13 Pro");
+  const in9 = crosscheckSupportedDevices(
+    device({ brand: "INPHIC", name: "INPHIC IN9", vendorId: 0x248a, productId: 0x5b2f }),
+    "pass",
+  );
+  assert.equal(in9.listed, true);
+  assert.equal(in9.matchedBy, "pid");
+  assert.equal(in9.status, "supported");
+  assert.equal(in9.pageModel, "IN9");
 });
 
 test("M2-NEX resolves by product name since its row pins no PIDs", () => {
