@@ -288,6 +288,11 @@ test("Endgame Gear XM2 8K and XM2w resolve to their own renders", () => {
   assert.equal(deviceImage(null, "Endgame Gear XM2w 4K"), CDN + "endgame-gear-xm2w.png");
 });
 
+test("Endgame Gear EL1 resolves to its own render", () => {
+  assert.equal(deviceImage(null, "EL1"), CDN + "endgame-gear-el1.png");
+  assert.equal(deviceImage(null, "Endgame Gear EL1"), CDN + "endgame-gear-el1.png");
+});
+
 test("WLMouse Beast X / Beast Mini / Beast X Pro have no render and fall back to unknown", () => {
   assert.equal(deviceImage(null, "WLMouse Beast X"), CDN + "unknown-device.png");
   assert.equal(deviceImage(null, "WLMouse Beast Mini"), CDN + "unknown-device.png");

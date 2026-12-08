@@ -135,6 +135,7 @@ function computeDeviceImageFilename(displayName: string): string {
   if (/\bviper\b(?!\s*(ultimate|8khz|mini|v2|v3|v4))/i.test(displayName)) return "razer-viper.webp";
   if (/\bxm2\s*8k\b/i.test(displayName)) return "endgame-gear-xm2-8k.png";
   if (/\bxm2w\b/i.test(displayName)) return "endgame-gear-xm2w.png";
+  if (/\bel1\b/i.test(displayName)) return "endgame-gear-el1.png";
   // WLMouse receivers are shared across models — the 1K dongle enumerates under
   // one product id whatever it is paired with — so the model only arrives in the
   // name the driver reads back from the mouse.
