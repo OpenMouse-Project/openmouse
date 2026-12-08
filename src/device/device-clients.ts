@@ -1,3 +1,4 @@
+import { RedragonKeyboardClient } from "./redragon-keyboard.ts";
 import { ArbiterKeyboardClient } from "./arbiter-keyboard.ts";
 import { AulaKeyboardClient } from "./aula-keyboard.ts";
 import { GloriousKeyboardClient } from "./glorious-keyboard.ts";
@@ -135,7 +136,7 @@ export function isKeyboardClient(client: SupportedClient | KeyboardClient): clie
     || client instanceof RazerKeyboardClient || client instanceof LogitechKeyboardClient || client instanceof SteelSeriesKeyboardClient
     || client instanceof KeychronKeyboardClient || client instanceof ArbiterKeyboardClient || client instanceof MchoseKeyboardClient
     || client instanceof AulaKeyboardClient
-    || client instanceof GloriousKeyboardClient || client instanceof ViaKeyboardClient;
+    || client instanceof RedragonKeyboardClient || client instanceof GloriousKeyboardClient || client instanceof ViaKeyboardClient;
 }
 
 /**
@@ -151,6 +152,7 @@ export function createKeyboardClient(device: HIDDevice): KeyboardClient | null {
       open: () => device.open(), close: () => device.close(),
     }) : null;
   }
+  if (RedragonKeyboardClient.isSupported(device)) return new RedragonKeyboardClient(device);
   if (WootingKeyboardClient.isSupported(device)) return new WootingKeyboardClient(device);
   if (KochiKeyboardClient.isSupported(device)) return new KochiKeyboardClient(device);
   if (WuqueKeyboardClient.isSupported(device)) return new WuqueKeyboardClient(device);

@@ -233,7 +233,7 @@ export interface KeyboardTriggerView {
 }
 
 export interface KeyboardView {
-  family?: "wuque" | "kochi" | "wooting" | "razer" | "logitech" | "steelseries" | "keychron" | "arbiter" | "glorious" | "mchose" | "aula" | "via";
+  family?: "wuque" | "kochi" | "wooting" | "razer" | "logitech" | "steelseries" | "keychron" | "arbiter" | "glorious" | "mchose" | "aula" | "redragon" | "via";
   /** True when the driver marked the session unusable; reconnect before retrying. */
   faulted?: boolean;
   name: string;

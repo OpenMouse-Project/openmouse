@@ -512,3 +512,11 @@ test("EvoFox Phantom Air resolves by name without claiming generic 0x30fa:0x1440
   assert.equal(isUnknownDevice(null, "EvoFox Phantom Air"), false);
   assert.equal(isUnknownDevice(dev(0x30fa, 0x1440), "USB GAMING MOUSE"), true);
 });
+
+test("K721WRB artwork is keyed to the confirmed retail name instead of the shared USB ID", () => {
+  const schematic = CDN + "redragon-k721wrb.png";
+  assert.equal(deviceImage(dev(0x0416, 0x7372), "Redragon K721WRB", "keyboard"), schematic);
+  assert.equal(deviceImage(null, "Redragon K721WRB (preview data)", "keyboard"), schematic);
+  assert.notEqual(deviceImage(dev(0x0416, 0x7372), "Gaming keyboard", "keyboard"), schematic);
+  assert.notEqual(deviceImage(dev(0x2e3c, 0xc365), "Redragon K721WRB-RGB-M", "keyboard"), schematic);
+});

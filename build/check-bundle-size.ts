@@ -114,9 +114,13 @@ export const BUDGET_BYTES: Record<string, number> = {
   // G3M Pro, ROCCAT Kone XP, Instant A825 writes, INPHIC IN9, Dareu A950 Wing,
   // Lamzu Atlantis OG, Scimitar Elite Wireless SE, Redragon M913) measured
   // 5,248,645 bytes of JS. 5.35 MB leaves room for keyboard-protocol 1.14.0.
-  // 2026-12-08: the AULA HERO 68 XS panel (#1912), lazy-loaded, brings the .js
-  // total to 5,363,979 bytes; main stays at 1,848,689.
-  ".js": 5_450_000,
+  // 2026-12-08: K721WRB support and recovery controls, plus upstream VIA,
+  // firmware and localization changes: 5,397,794 bytes measured at b707a73.
+  // AULA HERO 68 XS (#1912) brings upstream to 5,363,979 bytes.
+  // Combined CI build at effd9c1: 5,497,601 bytes vs upstream 790b62a
+  // at 5,370,898 (+126,703). Main and CSS remain within upstream caps.
+  // 5.55 MB leaves 52,399 bytes of headroom for the combined build.
+  ".js": 5_550_000,
 };
 
 // main-*.js measured 1,511,619 bytes right after the split (posthog ~377 kB

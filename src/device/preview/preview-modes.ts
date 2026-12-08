@@ -56,12 +56,13 @@ export const PREVIEW_KEYS = [
   "glorious-gmmk2-65-iso",
   "glorious-gmmk3-he-75",
   "mchose-ace68-air",
+  "redragon-k721wrb",
   "asus-mini",
 ] as const;
 
 export type PreviewMode = typeof PREVIEW_KEYS[number];
 /** Keyboard previews have no mouse status; they run a stand-in keyboard client instead. */
-export type KeyboardPreviewMode = "arbiter-polar-65-pro" | "arbiter-polar-65" | "glorious-gmmk2-65-iso" | "glorious-gmmk3-he-75" | "mchose-ace68-air";
+export type KeyboardPreviewMode = "arbiter-polar-65-pro" | "arbiter-polar-65" | "glorious-gmmk2-65-iso" | "glorious-gmmk3-he-75" | "mchose-ace68-air" | "redragon-k721wrb";
 export type FixturePreviewMode = Exclude<PreviewMode, "list" | "slots" | "superstrike" | KeyboardPreviewMode>;
 
 export function previewsEnabled(buildChannel: string, viteDev: boolean): boolean {
@@ -128,6 +129,7 @@ export function parsePreviewMode(value: string | null): PreviewMode | null {
     case "glorious-gmmk2-65-iso": return "glorious-gmmk2-65-iso";
     case "glorious-gmmk3-he-75": return "glorious-gmmk3-he-75";
     case "mchose-ace68-air": return "mchose-ace68-air";
+    case "redragon-k721wrb": return "redragon-k721wrb";
     case "asus-mini": return "asus-mini";
     default: return null;
   }
