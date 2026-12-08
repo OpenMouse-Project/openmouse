@@ -380,6 +380,23 @@ package:
   placeholder until then. Vendor product art: confirm redistribution terms
   before publishing it in R2.
 
+- `inphic-in9.png` is the top-down render of the white INPHIC IN9 from INPHIC's
+  [official product page](https://www.inphic.com/zh-hans/products/inphic-in9-gaming-mouse-hybrid-wired-wireless-rechargeable-rgb-10000-dpi-programmable-buttons-bluetooth-5-0-2-4ghz)
+  (shared receiver `0x248a:0x5b2f`, matched by verified model name `INPHIC IN9`).
+  **Needs a maintainer upload** to the `openmouse-devices` R2 bucket (tracked in
+  Discussion #1933); the mapping in `src/shared/device-images.ts` falls back
+  cleanly to the placeholder until uploaded. Vendor product art: confirm
+  redistribution terms before publishing it in R2.
+
+- `aula-hero-68-xs.png` is the top-down render of the AULA HERO 68 XS from
+  AULA's [official AULA HUB web driver](https://hub.aulacn.com/checkDevice)
+  (shared 8K wireless receiver `0x372e:0x106c`, matched by verified model name
+  `AULA HERO 68 XS`). **Needs a maintainer upload** to the `openmouse-devices`
+  R2 bucket (tracked in Discussion #1933); the mapping in
+  `src/shared/device-images.ts` falls back cleanly to the placeholder until
+  uploaded. Vendor product art: confirm redistribution terms before publishing
+  it in R2.
+
 
 `unknown-keyboard.png` is the keyboard placeholder, the keyboard twin of
 `unknown-device.png`: a flat black silhouette with a white Arial Bold question
