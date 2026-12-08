@@ -56,6 +56,7 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask }: 
   const [storageFailed, setStorageFailed] = useState(false);
   const [uploadFailed, setUploadFailed] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [importing, setImporting] = useState(false);
   const inFlight = useRef(false);
   const applyAuthorization = useRef<M484ApplyAuthorization | null>(null);
   const preview = control.isM484PreviewSession(session);
@@ -82,7 +83,7 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask }: 
     if (!preview) window.addEventListener("storage", refresh);
     return () => window.removeEventListener("storage", refresh);
   }, [session]);
-  const locked = disabled || uploading;
+  const locked = disabled || uploading || importing;
   const factory = m484FactoryKeymap(identity);
   if (!factory) return null;
   const actions: { action: M484OrdinaryAction; label: string }[] = [
@@ -214,7 +215,10 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask }: 
   const openDraft = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.currentTarget.files?.[0];
     event.currentTarget.value = "";
-    if (!file) return;
+    if (!file || locked || inFlight.current || control.keyboardSession() !== session) return;
+    inFlight.current = true;
+    setImporting(true);
+    setImportFailed(false);
     try {
       if (file.size > 64_000) throw new RangeError();
       const saved = JSON.parse(await file.text()) as { format?: string; source?: string; identity?: Partial<M484Identity>; base?: unknown };
@@ -233,7 +237,10 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask }: 
       setSpecialMode(false);
       setImportFailed(false);
     } catch {
-      setImportFailed(true);
+      if (control.keyboardSession() === session) setImportFailed(true);
+    } finally {
+      inFlight.current = false;
+      setImporting(false);
     }
   };
   return (
