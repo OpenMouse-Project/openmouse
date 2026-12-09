@@ -440,3 +440,14 @@ Instant A825; matched by name because `0x30fa:0x1440` reports the generic
 Source image: `https://www.amkette.com/cdn/shop/files/phantom-Air-RD.png?v=1749807947`
 from Amkette's official product page. **Needs a maintainer upload** to the
 `openmouse-devices` R2 bucket.
+
+`razer-naga-v2-hyperspeed.png` — **needs a maintainer upload.** The name rule
+in `src/shared/device-images.ts` matches the reported name "Razer Naga V2
+HyperSpeed" (receiver `0x1532:0x00b4`); other Nagas keep the placeholder.
+Suggested source: the near-top-down render from Razer's own US store gallery
+(`RZ01-03600100-R3U1`, slide 4 of 6,
+`https://medias-p1.phoenix.razer.com/sys-master-phoenix-images-container/h8d/h1e/9451886673950/221110-naga-v2-hyperspeed-1500x1000-4.jpg`).
+It sits on a near-black studio backdrop; a version with the backdrop removed
+and the mouse centred at 644 px tall on a transparent 700×700 canvas is
+attached to discussion #991. Vendor product art: confirm redistribution terms
+before publishing it in R2.

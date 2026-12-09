@@ -45,6 +45,14 @@ test("Razer Orochi V2 resolves by name", () => {
   assert.equal(deviceImage(dev(0x1532, 0x0094), "Razer Orochi V2"), CDN + "razer-orochi-v2.png");
 });
 
+test("Razer Naga V2 HyperSpeed resolves by name, and the V2 Pro does not take its art", () => {
+  assert.equal(deviceImage(dev(0x1532, 0x00b4), "Razer Naga V2 HyperSpeed"), CDN + "razer-naga-v2-hyperspeed.png");
+  // Other Nagas are different shells, so they keep the placeholder.
+  assert.equal(deviceImage(dev(0x1532, 0x00a8), "Razer Naga V2 Pro"), CDN + "unknown-device.png");
+  assert.equal(deviceImage(dev(0x1532, 0x0096), "Razer Naga X"), CDN + "unknown-device.png");
+  assert.equal(deviceImage(dev(0x1532, 0x0090), "Razer Naga Pro"), CDN + "unknown-device.png");
+});
+
 test("Scyrox V6, V8 and V8S resolve by the name read from the mouse", () => {
   // The V6 and V8 share the 8K dongle's ids; only the reported name differs.
   assert.equal(deviceImage(dev(0x3554, 0xf5f7), "Scyrox V6"), "/devices/scyrox-v6.png");
