@@ -63,6 +63,7 @@ function computeDeviceImageFilename(displayName: string): string {
   if (/\bviper\s*v3\s*pro\b(?!\s*se)/i.test(displayName)) return "razer-viper-v3-pro.png";
   if (/\bviper\s*mini\b/i.test(displayName)) return "razer-viper-mini.webp";
   if (/\borochi\s*v2\b/i.test(displayName)) return "razer-orochi-v2.png";
+  if (/\bnaga\s*v2\s*hyperspeed\b/i.test(displayName)) return "razer-naga-v2-hyperspeed.png";
   if (/\bcobra\b/i.test(displayName)) return "razer-cobra.webp";
   if (/\bnape\s*pro\b/i.test(displayName)) return "unknown-device.png";
   if (/\bko-one\b/i.test(displayName)) return "crdrako-ko-one.png";
