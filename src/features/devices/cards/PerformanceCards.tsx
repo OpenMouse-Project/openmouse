@@ -207,6 +207,20 @@ function AsymmetricLiftOff({ snapshot }: { snapshot: ControlSnapshot }): ReactNo
   );
 }
 
+export function LiftOffCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNode {
+  if (!hasLiftOff(snapshot)) return null;
+  const staged = snapshot.pending.keys.some((key) => key === "lift-off-distance");
+  return (
+    <article
+      id="lift-off-card"
+      className={`setting-card${staged ? " is-staged" : ""}`}
+      data-pending-key="lift-off-distance"
+    >
+      <LiftOffDistance snapshot={snapshot} />
+    </article>
+  );
+}
+
 export function SensorCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNode {
   const status = snapshot.status;
   if (!status || !status.gamingSurfaceMode) return null;

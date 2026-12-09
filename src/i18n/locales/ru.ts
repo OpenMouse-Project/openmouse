@@ -1,4 +1,4 @@
-import type { I18nKey } from "../index.ts";
+﻿import type { I18nKey } from "../index.ts";
 import { WOOTING_UI_STRINGS } from "./wooting-ui.ts";
 import { VENDOR_KEYBOARD_UI_STRINGS } from "./vendor-keyboard-ui.ts";
 
@@ -495,6 +495,7 @@ export const ru: Record<I18nKey, string> = {
   "dpi.stageDpiY": "Ступень {n}: DPI по Y",
   "dpi.axisX": "X",
   "dpi.axisY": "Y",
+  "dpi.axisMode": "X / Y",
   "dpi.color": "Цвет",
   "dpi.stageColor": "Цвет ступени {n}",
   "dpi.stageNoteCount": "Пресеты и «Своё» меняют подсвеченную ступень. {min}–{max} DPI. Кнопка DPI на мыши переключает эти ступени по кругу.",
@@ -633,6 +634,10 @@ export const ru: Record<I18nKey, string> = {
   "adv.straightLine": "Коррекция прямых линий",
   "adv.hyperMode": "Режим Hyper",
   "adv.turboMode": "Режим Turbo",
+  "adv.sensorSamplingCorded": "Проводной",
+  "adv.scanRate20k": "Частота сканирования 20K FPS",
+  "adv.huntingShark": "Соревновательный режим Hunting Shark",
+  "adv.longDistanceMode": "Режим дальней дистанции",
   "adv.buttonCombos": "Комбинации кнопок",
   "adv.ultraRange": "Сверхдальний радиус",
   "adv.angleTune": "Подстройка угла",

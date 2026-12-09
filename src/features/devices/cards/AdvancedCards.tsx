@@ -463,9 +463,11 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
     && (status.pollingRateHz ?? 0) >= 8000;
   const angleLabel = t(locale, status.brand === "LunaFury" ? "luna.sensorAngle" : "adv.angleTune");
 
-  const performanceLabel = lunafurySettingLabel(status, locale, "performanceMode") ?? (status.brand === "VAXEE"
-    ? t(locale, "adv.competitive")
-    : status.brand === "CRDRAKO" ? t(locale, "adv.competitive") : status.brand === "Teevolution" ? t(locale, "adv.highestPerf") : t(locale, "adv.perfMode"));
+  const performanceLabel = lunafurySettingLabel(status, locale, "performanceMode") ?? (status.brand === "Attack Shark"
+    ? t(locale, "adv.huntingShark")
+    : status.brand === "VAXEE"
+      ? t(locale, "adv.competitive")
+      : status.brand === "CRDRAKO" ? t(locale, "adv.competitive") : status.brand === "Teevolution" ? t(locale, "adv.highestPerf") : t(locale, "adv.perfMode"));
   const vaxeeWired = status.brand === "VAXEE" && status.connectionType === "Wired";
   const confirmedVaxeePerformance = snapshot.deviceStatus?.brand === "VAXEE"
     ? snapshot.deviceStatus.performanceMode
@@ -518,7 +520,11 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
           <OptionMenu
             id="sensor-mode"
             ariaLabel={t(locale, "adv.sensorSampling")}
-            options={(["Eco", "High", "Ultra"] as const).map((mode) => ({ value: mode, label: mode }))}
+            options={status.brand === "Attack Shark"
+              ? (status.sensorMode === "Ultra"
+                  ? [{ value: "Eco", label: "LP" }, { value: "High", label: "HP" }, { value: "Ultra", label: t(locale, "adv.sensorSamplingCorded") }]
+                  : [{ value: "Eco", label: "LP" }, { value: "High", label: "HP" }])
+              : (["Eco", "High", "Ultra"] as const).map((mode) => ({ value: mode, label: mode }))}
             value={status.sensorMode}
             disabled={status.sensorModeEditable === false || locked}
             onChange={(next) => control.applySensorMode(
@@ -590,7 +596,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
       {status.brand !== "LunaFury" ? hyperModeControl : null}
       <SwitchRow
         id="turbo-mode-toggle"
-        label={t(locale, "adv.turboMode")}
+        label={t(locale, status.brand === "Attack Shark" ? "adv.scanRate20k" : "adv.turboMode")}
         value={status.turboMode}
         hidden={status.turboMode == null}
         disabled={status.hyperMode === false || locked}
@@ -606,7 +612,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
       />
       <SwitchRow
         id="long-range-mode-toggle"
-        label={t(locale, "adv.ultraRange")}
+        label={t(locale, status.brand === "Attack Shark" ? "adv.longDistanceMode" : "adv.ultraRange")}
         value={status.longRangeMode}
         hidden={status.longRangeMode == null}
         disabled={locked}
