@@ -1,4 +1,4 @@
-import type { LogitechButtonAction } from "@openmouse/protocol/drivers/logitech/onboard-profiles";
+import { LOGITECH_BUTTON_ACTIONS, type LogitechButtonAction } from "@openmouse/protocol/drivers/logitech/onboard-profiles";
 
 export type CommandTarget =
   | { kind: "action"; action: LogitechButtonAction }
@@ -64,13 +64,18 @@ const bareKey = (label: string, usage: number): CommandEntry => ({
   target: { kind: "keyboard", key: usage, modifiers: 0 },
 });
 
+const optionalActions = (...names: string[]): CommandEntry[] =>
+  names
+    .filter((name): name is LogitechButtonAction => (LOGITECH_BUTTON_ACTIONS as readonly string[]).includes(name))
+    .map((name) => action(name));
+
 export const COMMAND_SECTIONS: readonly CommandSection[] = [
   {
     id: "mouse",
     title: "Mouse",
     entries: [
       action("Left click"), action("Right click"), action("Middle click"), action("Back"), action("Forward"),
-      action("Tilt left"), action("Tilt right"), action("Disabled"),
+      action("Tilt left"), action("Tilt right"), ...optionalActions("Scroll up", "Scroll down"), action("Disabled"),
     ],
   },
   {
@@ -82,7 +87,8 @@ export const COMMAND_SECTIONS: readonly CommandSection[] = [
     id: "profiles",
     title: "Profiles",
     entries: [
-      action("Next profile"), action("Previous profile"), action("Cycle profiles"), action("G-Shift"), action("Battery indicator"),
+      action("Next profile"), action("Previous profile"), action("Cycle profiles"), action("G-Shift"),
+      ...optionalActions("Toggle performance mode", "Host button"), action("Battery indicator"),
     ],
   },
   {

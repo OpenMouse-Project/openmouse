@@ -1,4 +1,4 @@
-import { ArrowDownUp, ArrowLeftRight, BatteryLow, Cog, ScrollText, Vibrate } from "lucide-react";
+import { ArrowDownUp, ArrowLeftRight, BatteryLow, Cog, Compass, ScrollText, Vibrate } from "lucide-react";
 import { displayText } from "../../../i18n/index";
 import { useEffect, useState, type ReactNode } from "react";
 import {
@@ -10,6 +10,11 @@ import * as control from "../../../device/controller";
 import type { ControlSnapshot } from "../../../device/types";
 import { t, tp } from "../../../i18n/index";
 import { OptionMenu, Segmented, SwitchRow } from "../../../shared/ui";
+import {
+  LOGITECH_PERSISTENT_OPTIONS,
+  encodeLogitechPersistentAction,
+  optionsWithCustom,
+} from "../../buttons/logitech-razer-presets";
 
 function HapticsCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNode {
   const status = snapshot.status!;
@@ -149,7 +154,10 @@ export function MxMasterButtonsCard({ snapshot }: { snapshot: ControlSnapshot })
   const locale = snapshot.preferences.locale;
   const all = snapshot.buttons;
   if (!all || all.length === 0) return null;
-  const controls = all.filter((button) => !button.virtual);
+  const persistentCids = new Set(
+    (snapshot.logitechPersistentButtons ?? []).map((entry) => entry.controlId),
+  );
+  const controls = all.filter((button) => !button.virtual && !persistentCids.has(button.controlId));
   if (controls.length === 0) return null;
   const diverted = controls.filter((button) => button.diverted);
   const firmwareLocked = controls.filter((button) => !button.reprogrammable);
@@ -213,6 +221,138 @@ export function MxMasterButtonsCard({ snapshot }: { snapshot: ControlSnapshot })
           </button>
         </div>
       ) : null}
+    </article>
+  );
+}
+
+export function LogitechPointerSpeedCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNode {
+  const status = snapshot.status;
+  if (!status) return null;
+  const locale = snapshot.preferences.locale;
+  const hasPointerSpeed = typeof status.logitechPointerSpeed === "number";
+  const hasAngleSnapping = snapshot.traits.logitech && typeof status.angleSnapping === "boolean";
+  if (!hasPointerSpeed && !hasAngleSnapping) return null;
+  const speed = status.logitechPointerSpeed ?? 256;
+  const percent = Math.round((speed / 256) * 100);
+  const staged = snapshot.pending.keys.includes("logitech-pointer-speed")
+    || snapshot.pending.keys.includes("logitech-angle-snapping");
+  return (
+    <article className={`setting-card mx-control-card${staged ? " is-staged" : ""}`}>
+      <div className="setting-heading compact">
+        <div><h2>{t(locale, hasPointerSpeed ? "mx.pointerSpeed" : "adv.angleSnapping")}</h2></div>
+        {hasPointerSpeed ? <output>{`${percent}%`}</output> : null}
+      </div>
+      {hasPointerSpeed ? (
+        <label className="field-label spaced">
+          <span>{t(locale, "mx.pointerSpeed")}</span>
+          <span className="glass-slider-rail">
+            <input
+              type="range"
+              min={46}
+              max={511}
+              value={speed}
+              disabled={snapshot.settingInProgress}
+              style={{ "--fill": `${((speed - 46) / (511 - 46)) * 100}%` }}
+              onChange={(event) => control.applyLogitechPointerSpeed(Number(event.currentTarget.value))}
+            />
+          </span>
+          <output>{`${percent}%`}</output>
+        </label>
+      ) : null}
+      {hasAngleSnapping ? (
+        <SwitchRow
+          icon={Compass}
+          label={t(locale, "adv.angleSnapping")}
+          value={status.angleSnapping}
+          disabled={snapshot.settingInProgress}
+          onChange={control.applyLogitechAngleSnapping}
+        />
+      ) : null}
+    </article>
+  );
+}
+
+export function MxForceSensingCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNode {
+  const status = snapshot.status;
+  const locale = snapshot.preferences.locale;
+  const buttons = (status?.logitechForceButtons ?? []).filter((entry) => entry.changeable !== false);
+  if (buttons.length === 0) return null;
+  const staged = snapshot.pending.keys.some((key) => key.startsWith("logitech-force-"));
+  return (
+    <article className={`setting-card mx-control-card${staged ? " is-staged" : ""}`}>
+      <div className="setting-heading compact">
+        <div><h2>{t(locale, "mx.forceSensing")}</h2></div>
+        <output>{buttons[0]!.currentForce}</output>
+      </div>
+      {buttons.map((button) => {
+        const span = Math.max(1, button.maxForce - button.minForce);
+        const fill = ((button.currentForce - button.minForce) / span) * 100;
+        const label = buttons.length > 1
+          ? `${t(locale, "mx.forceThreshold")} ${button.index + 1}`
+          : t(locale, "mx.forceThreshold");
+        return (
+          <label key={button.index} className="field-label spaced">
+            <span>{label}</span>
+            <span className="glass-slider-rail">
+              <input
+                type="range"
+                min={button.minForce}
+                max={button.maxForce}
+                value={button.currentForce}
+                disabled={snapshot.settingInProgress}
+                style={{ "--fill": `${Math.max(0, Math.min(100, fill))}%` }}
+                onChange={(event) => control.applyLogitechForceButton(button.index, Number(event.currentTarget.value))}
+              />
+            </span>
+            <output>{button.currentForce}</output>
+          </label>
+        );
+      })}
+    </article>
+  );
+}
+
+export function MxPersistentButtonsCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNode {
+  const locale = snapshot.preferences.locale;
+  const entries = snapshot.logitechPersistentButtons;
+  if (!entries || entries.length === 0) return null;
+  const busy = snapshot.settingInProgress;
+  const anyStaged = snapshot.pending.keys.some((key) => key.startsWith("logi-persist-"));
+  return (
+    <article className={`setting-card${anyStaged ? " is-staged" : ""}`}>
+      <div className="setting-heading compact">
+        <div><h2>{t(locale, "mx.persistentRemapping")}</h2></div>
+        <output>{entries.length}</output>
+      </div>
+      <div className="button-remap-list">
+        {entries.map((entry) => {
+          const current = snapshot.stagedLogitechPersistentButtons[entry.controlId]
+            ?? encodeLogitechPersistentAction(entry);
+          const options = optionsWithCustom(LOGITECH_PERSISTENT_OPTIONS, current, entry.label);
+          const staged = snapshot.pending.keys.includes(`logi-persist-${entry.controlId}`);
+          return (
+            <div
+              key={entry.controlId}
+              className={`button-remap-row${staged ? " is-staged" : ""}`}
+              data-pending-key={`logi-persist-${entry.controlId}`}
+            >
+              <span>{displayText(locale, entry.name)}</span>
+              <OptionMenu
+                id={`mx-persist-${entry.controlId}-select`}
+                ariaLabel={displayText(locale, `${entry.name} ${t(locale, "mx.persistentRemapping")}`)}
+                options={options.map((option) => ({ value: option.value, label: displayText(locale, option.label) }))}
+                value={current}
+                disabled={busy}
+                onChange={(next) => {
+                  const chosen = options.find((option) => option.value === next)?.label ?? next;
+                  control.applyLogitechPersistentButton(entry.controlId, next, chosen);
+                }}
+              />
+            </div>
+          );
+        })}
+      </div>
+      <small className="setting-note">{t(locale, "mx.onboardNote")}</small>
     </article>
   );
 }

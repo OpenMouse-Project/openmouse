@@ -22,6 +22,8 @@ function snapshot(overrides: {
   showExperimental?: boolean;
   gameProfileDraft?: boolean;
   buttons?: ControlSnapshot["buttons"];
+  logitechPersistentButtons?: ControlSnapshot["logitechPersistentButtons"];
+  razerLayoutButtons?: ControlSnapshot["razerLayoutButtons"];
   devices?: ControlSnapshot["devices"];
 }): ControlSnapshot {
   const status = overrides.status === null ? null : { ...STATUS, ...overrides.status };
@@ -32,6 +34,8 @@ function snapshot(overrides: {
     settingsPending: overrides.settingsPending ?? false,
     gameProfileDraft: overrides.gameProfileDraft ?? false,
     buttons: overrides.buttons ?? null,
+    logitechPersistentButtons: overrides.logitechPersistentButtons ?? null,
+    razerLayoutButtons: overrides.razerLayoutButtons ?? null,
     devices: overrides.devices ?? [],
     preferences: { showExperimental: overrides.showExperimental ?? true },
   } as unknown as ControlSnapshot;
@@ -947,4 +951,52 @@ test("the ASUS remap card waits for the mouse instead of showing on the receiver
 
   const receiverOnly: Partial<MouseStatus> = { ...status, ui: { family: "asus", receiverOnly: true } };
   assert.equal(cardAvailability(snapshot({ status: receiverOnly })).asusButtons, false);
+});
+
+test("Logitech Options+ and Razer structured button / HyperScroll cards follow reported fields", () => {
+  const logi = cardAvailability(snapshot({
+    status: {
+      brand: "Logitech",
+      ui: { family: "logitech-hidpp" },
+      logitechPointerSpeed: 256,
+      angleSnapping: true,
+      logitechForceButtons: [{ index: 0, changeable: true, defaultForce: 150, minForce: 50, maxForce: 300, currentForce: 180 }],
+    },
+    logitechPersistentButtons: [{
+      controlId: 0x0052, name: "Middle Button", actionId: 2, value: 4, modifiers: 0, status: 0,
+      remapped: false, action: { kind: "mouse", buttonMask: 4 }, label: "Middle Click",
+    }],
+  }));
+  assert.equal(logi.mxPersistentButtons, true);
+  assert.equal(logi.logitechForceButtons, true);
+  assert.equal(logi.logitechPointerSpeed, true);
+
+  const razer = cardAvailability(snapshot({
+    status: {
+      brand: "Razer",
+      name: "Razer Basilisk V3 Pro",
+      razerScrollMode: "freespin",
+      razerScrollAcceleration: true,
+      razerScrollSmartReel: false,
+    },
+    razerLayoutButtons: [{
+      control: { id: 0x0f, key: "sniperClutch", label: "Sniper / Clutch Button" },
+      action: { kind: "dpiClutch", x: 400, y: 400 },
+      label: "DPI Clutch",
+    }],
+  }));
+  assert.equal(razer.razerLayoutButtons, true);
+  assert.equal(razer.razerHyperScroll, true);
+
+  // Legacy Razer mice using `razerButtonMappings` stay on RazerButtonCard instead of duplicating.
+  const legacyRazer = cardAvailability(snapshot({
+    status: { brand: "Razer", razerButtonMappings: { leftClick: "Left Click" } as MouseStatus["razerButtonMappings"] },
+    razerLayoutButtons: [{
+      control: { id: 0x01, key: "leftClick", label: "Left Click" },
+      action: { kind: "mouse", button: 1 },
+      label: "Left Click",
+    }],
+  }));
+  assert.equal(legacyRazer.razerButtons, true);
+  assert.equal(legacyRazer.razerLayoutButtons, false);
 });

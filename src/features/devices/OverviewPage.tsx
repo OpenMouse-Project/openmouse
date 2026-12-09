@@ -33,7 +33,14 @@ import { FirmwareCard } from "./cards/FirmwareCard";
 import { AngleTuningCard, DynamicSensitivityCard, LiftOffCard, LightforceCard, PollingCard, SensorCard, SensorScanningCard, hasLiftOff } from "./cards/PerformanceCards";
 import { LightingCard } from "./cards/LightingCard";
 import { LunaFuryBottomButtonCard, LunaFuryButtonsCard, LunaFuryReceiverLightCard, LunaFuryWheelCard } from "./cards/LunaFuryCards";
-import { MxMasterButtonsCard, MxMasterCards } from "./cards/MxMasterCards";
+import {
+  LogitechPointerSpeedCard,
+  MxForceSensingCard,
+  MxMasterButtonsCard,
+  MxMasterCards,
+  MxPersistentButtonsCard,
+} from "./cards/MxMasterCards";
+import { RazerHyperScrollCard, RazerLayoutButtonsCard } from "./cards/RazerExtraCards";
 import { AtkButtonCard, AtkDongleCard, AtkMacroCard, AtkProfileCard, AtkReceiverCard, AtkSensorCard } from "./cards/AtkCards";
 import {
   DebounceCard,
@@ -440,6 +447,8 @@ export function Workspace({
         pageReset={hasAsusPageDefaults(snapshot) ? () => resetAsusPerformancePage(snapshot) : undefined}
       /> : null,
     show(has.polling, ["performance"]) ? <PollingCard key="polling" snapshot={snapshot} /> : null,
+    show(has.logitechPointerSpeed, ["performance"])
+      ? <LogitechPointerSpeedCard key="logitech-pointer-speed" snapshot={snapshot} /> : null,
     show(status.angleTuning != null && status.ui?.angleTuningOnPerformance === true, ["performance"])
       ? <AngleTuningCard key="angle-tuning" snapshot={snapshot} />
       : null,
@@ -467,8 +476,16 @@ export function Workspace({
     show(has.eggHanded, ["buttons"]) ? <EggHandedCard key="egghanded" snapshot={snapshot} /> : null,
     show(has.eggButtons, ["buttons"]) ? <EggButtonCard key="eggbuttons" snapshot={snapshot} /> : null,
     show(has.razerButtons, ["buttons"]) ? <RazerButtonCard key="razerbuttons" snapshot={snapshot} /> : null,
+    show(has.razerLayoutButtons, ["buttons"])
+      ? <RazerLayoutButtonsCard key="razer-layout-buttons" snapshot={snapshot} /> : null,
+    show(has.razerHyperScroll, ["buttons"])
+      ? <RazerHyperScrollCard key="razer-hyperscroll" snapshot={snapshot} /> : null,
+    show(has.mxPersistentButtons, ["buttons"])
+      ? <MxPersistentButtonsCard key="mx-persistent-buttons" snapshot={snapshot} /> : null,
     show(has.mxMasterButtons, ["buttons"])
       ? <MxMasterButtonsCard key="mxmaster-buttons" snapshot={snapshot} /> : null,
+    show(has.logitechForceButtons, ["buttons"])
+      ? <MxForceSensingCard key="mx-force-sensing" snapshot={snapshot} /> : null,
     show(has.atkButtons, ["buttons"]) ? <AtkButtonCard key="atk-buttons" snapshot={snapshot} /> : null,
     show(has.buttonMapping && !snapshot.traits.teevolution, ["buttons"])
       ? <ButtonMappingCard key="button-mapping" snapshot={snapshot} /> : null,
