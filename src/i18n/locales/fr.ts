@@ -2206,6 +2206,7 @@ export const fr: Record<I18nKey, string> = {
   "kb.aulaPerKeyTitle": "RGB personnalisé par touche",
   "kb.aulaPerKeyNote": "Sélectionnez une ou plusieurs touches et choisissez une couleur. L'application passe l'éclairage en mode Personnalisé.",
   "kb.aulaPerKeyApply": "Appliquer la couleur",
+  "kb.asMacroInvalidHex": "Octet hexadécimal invalide : {token}",
   "kb.htNote": "Configuration Cosmic Byte Artemis via USB HID.",
   "kb.htProfileTitle": "Profil intégré",
   "kb.htProfileNote": "Emplacement de profil matériel actif enregistré sur le clavier.",

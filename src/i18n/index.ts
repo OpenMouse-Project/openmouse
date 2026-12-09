@@ -2548,6 +2548,7 @@ const en = {
   "kb.aulaPerKeyTitle": "Per-key custom RGB",
   "kb.aulaPerKeyNote": "Select one or more keys and pick a color. Applying switches keyboard lighting to Custom mode.",
   "kb.aulaPerKeyApply": "Apply key color",
+  "kb.asMacroInvalidHex": "Invalid hex byte: {token}",
   "reset.pageConfirm": "Restore this page's settings to factory defaults?",
   "reset.calibrationConfirm": "Clear the calibration record saved in this browser? The calibration stored in the mouse is not changed.",
   "reset.clearRecord": "Clear record",

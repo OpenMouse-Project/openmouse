@@ -92,6 +92,7 @@ function computeDeviceImageFilename(displayName: string): string {
   // generic /pulsar/i rule below) never borrows this render, and so X11/X1
   // don't match.
   if (/\battack\s*shark\s*x3\b/i.test(displayName)) return "attackshark-x3.png";
+  if (/\battack\s*shark\s*k85\b/i.test(displayName)) return "attackshark-k85.png";
   if (/\bm[23]k\b/i.test(displayName)) return "zaunkoenig-m3k.png";
   // Name, not PID: over the ROG Omni receiver the device is 0x1ACE.
   if (/\bgladius\s*iii\b.*\baimpoint\b/i.test(displayName)) return "asus-rog-gladius-iii-wireless-aimpoint.png";

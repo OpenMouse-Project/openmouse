@@ -9,6 +9,7 @@ import * as control from "../../../device/controller";
 import type { ControlSnapshot, KeyboardTriggerKey } from "../../../device/types";
 import { t, tp } from "../../../i18n/index";
 import { RateSlider, StepperSlider } from "../../../shared/ui";
+const AttackSharkExtraCards = lazy(() => import("./AttackSharkExtraCards").then(({ AttackSharkExtraCards }) => ({ default: AttackSharkExtraCards })));
 const RedragonKeyboardPanel = lazy(() => import("./RedragonKeyboardPanel").then(({ RedragonKeyboardPanel }) => ({ default: RedragonKeyboardPanel })));
 const KeychronKeyboardPanel = lazy(() => import("./KeychronKeyboardPanel").then(({ KeychronKeyboardPanel }) => ({ default: KeychronKeyboardPanel })));
 const RazerKeyboardPanel = lazy(() => import("./RazerKeyboardPanel").then(({ RazerKeyboardPanel }) => ({ default: RazerKeyboardPanel })));
@@ -250,6 +251,20 @@ export function KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): Reac
             />
             </section>
             <section className="keyboard-tuning-group"><h4>{t(locale, "kb.deadGroup")}</h4><p>{t(locale, "kb.deadHint")}</p>
+            {keyboard.family === "attackshark" ? (
+              <StepperSlider
+                id="keyboard-dead-shared"
+                label={t(locale, "kb.deadZone")}
+                value={selectedKey.deadBandPressMm}
+                min={DEAD_ZONE.min}
+                max={DEAD_ZONE.max}
+                step={precision}
+                scale={DEAD_ZONE.scale}
+                formatValue={(value) => value.toFixed(3)}
+                disabled={disabled}
+                onCommit={(value) => control.applyKeyboardTrigger({ deadBandPressMm: value })}
+              />
+            ) : <>
             <StepperSlider
               id="keyboard-dead-press"
               label={t(locale, "kb.deadBandPress")}
@@ -274,6 +289,7 @@ export function KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): Reac
               disabled={disabled}
               onCommit={(value) => control.applyKeyboardTrigger({ deadBandReleaseMm: value })}
             />
+            </>}
             </section>
           </div>
           </div>
@@ -283,7 +299,8 @@ export function KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): Reac
           </p>
         )}
       </article>
-      <KeyboardWorkspaceCards snapshot={snapshot} />
+      {keyboard.family === "attackshark" ? <Suspense fallback={null}><AttackSharkExtraCards snapshot={snapshot} /></Suspense> : null}
+      {keyboard.family === undefined || keyboard.family === "wuque" ? <KeyboardWorkspaceCards snapshot={snapshot} /> : null}
     </section>
   );
 }

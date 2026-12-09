@@ -2211,6 +2211,7 @@ export const vi: Record<I18nKey, string> = {
   "kb.aulaPerKeyTitle": "RGB tùy chỉnh từng phím",
   "kb.aulaPerKeyNote": "Chọn một hoặc nhiều phím và chọn màu. Áp dụng sẽ chuyển đèn bàn phím sang chế độ Tùy chỉnh.",
   "kb.aulaPerKeyApply": "Áp dụng màu phím",
+  "kb.asMacroInvalidHex": "Byte hex không hợp lệ: {token}",
   "kb.htNote": "Cấu hình Cosmic Byte Artemis qua USB HID.",
   "kb.htProfileTitle": "Cấu hình tích hợp",
   "kb.htProfileNote": "Khe cấu hình phần cứng đang hoạt động trên bàn phím.",

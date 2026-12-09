@@ -2204,6 +2204,7 @@ export const tr: Record<I18nKey, string> = {
   "kb.aulaPerKeyTitle": "Tuş başına özel RGB",
   "kb.aulaPerKeyNote": "Bir veya daha fazla tuş seçip renk belirleyin. Uygulamak aydınlatmayı Özel moduna geçirir.",
   "kb.aulaPerKeyApply": "Tuş rengini uygula",
+  "kb.asMacroInvalidHex": "Geçersiz onaltılık bayt: {token}",
   "kb.htNote": "USB HID üzerinden Cosmic Byte Artemis yapılandırması.",
   "kb.htProfileTitle": "Yerleşik profil",
   "kb.htProfileNote": "Klavyede saklanan etkin donanım profili yuvası.",

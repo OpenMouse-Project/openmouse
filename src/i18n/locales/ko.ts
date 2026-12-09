@@ -2206,6 +2206,7 @@ export const ko: Record<I18nKey, string> = {
   "kb.aulaPerKeyTitle": "키별 사용자 지정 RGB",
   "kb.aulaPerKeyNote": "하나 이상의 키를 선택하고 색상을 고르세요. 적용하면 키보드 조명이 사용자 지정 모드로 전환됩니다.",
   "kb.aulaPerKeyApply": "키 색상 적용",
+  "kb.asMacroInvalidHex": "잘못된 16진수 바이트: {token}",
   "kb.htNote": "USB HID를 통한 Cosmic Byte Artemis 설정.",
   "kb.htProfileTitle": "온보드 프로필",
   "kb.htProfileNote": "키보드에 저장된 활성 하드웨어 프로필 슬롯입니다.",

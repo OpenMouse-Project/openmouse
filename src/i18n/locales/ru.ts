@@ -2206,6 +2206,7 @@ export const ru: Record<I18nKey, string> = {
   "kb.aulaPerKeyTitle": "Поклавишная RGB-подсветка",
   "kb.aulaPerKeyNote": "Выберите одну или несколько клавиш и задайте цвет. Применение переключит подсветку в Пользовательский режим.",
   "kb.aulaPerKeyApply": "Применить цвет клавиш",
+  "kb.asMacroInvalidHex": "Недопустимый шестнадцатеричный байт: {token}",
   "kb.htNote": "Настройка Cosmic Byte Artemis по USB HID.",
   "kb.htProfileTitle": "Встроенный профиль",
   "kb.htProfileNote": "Активный слот профиля в памяти клавиатуры.",

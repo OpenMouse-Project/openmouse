@@ -215,6 +215,10 @@ test("Attack Shark R2 resolves by name (PID 0x402D is shared with the M5 Pro)", 
   );
 });
 
+test("Attack Shark K85 resolves to its keyboard render", () => {
+  assert.equal(deviceImage(null, "Attack Shark K85", "keyboard"), CDN + "attackshark-k85.png");
+});
+
 test("LEOBOG GM3 resolves by name on the wired and receiver connections", () => {
   // The mapping is ready, but the vendor render remains unpublished until its
   // redistribution terms are cleared.

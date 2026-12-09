@@ -2206,6 +2206,7 @@ export const zh: Record<I18nKey, string> = {
   "kb.aulaPerKeyTitle": "逐键自定义 RGB",
   "kb.aulaPerKeyNote": "选择一个或多个按键并设定颜色，应用后主灯效将切换为自定义模式。",
   "kb.aulaPerKeyApply": "应用按键颜色",
+  "kb.asMacroInvalidHex": "无效的十六进制字节：{token}",
   "kb.htNote": "通过 USB HID 配置 Cosmic Byte Artemis。",
   "kb.htProfileTitle": "板载配置",
   "kb.htProfileNote": "键盘上保存的当前硬件配置槽位。",
