@@ -700,6 +700,7 @@ const en = {
   "adv.straightLine": "Straight-line correction",
   "adv.hyperMode": "Hyper mode",
   "adv.turboMode": "Turbo mode",
+  "adv.sensorSamplingCorded": "Corded",
   "adv.scanRate20k": "20K FPS Scan Rate",
   "adv.huntingShark": "Hunting Shark Competitive Mode",
   "adv.longDistanceMode": "Long Distance Mode",

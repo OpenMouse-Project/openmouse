@@ -522,7 +522,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
             ariaLabel={t(locale, "adv.sensorSampling")}
             options={status.brand === "Attack Shark"
               ? (status.sensorMode === "Ultra"
-                  ? [{ value: "Eco", label: "LP" }, { value: "High", label: "HP" }, { value: "Ultra", label: "Corded" }]
+                  ? [{ value: "Eco", label: "LP" }, { value: "High", label: "HP" }, { value: "Ultra", label: t(locale, "adv.sensorSamplingCorded") }]
                   : [{ value: "Eco", label: "LP" }, { value: "High", label: "HP" }])
               : (["Eco", "High", "Ultra"] as const).map((mode) => ({ value: mode, label: mode }))}
             value={status.sensorMode}
