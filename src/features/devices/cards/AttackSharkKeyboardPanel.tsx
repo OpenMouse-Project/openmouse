@@ -17,11 +17,11 @@ function keyLabel(kind: number, usage: number, text: (key: string) => string, ke
       0x28: "Enter", 0x29: "Esc", 0x2a: "Backspace", 0x2b: "Tab", 0x2c: "Space",
       0x2d: "-", 0x2e: "=", 0x2f: "[", 0x30: "]", 0x31: "\\", 0x32: "#",
       0x33: ";", 0x34: "'", 0x35: "`", 0x36: ",", 0x37: ".", 0x38: "/",
-      0x39: "Caps Lock", 0x4f: "Right", 0x50: "Left", 0x51: "Down", 0x52: "Up",
     };
     const translated: Partial<Record<number, string>> = {
       0x28: "enter", 0x29: "escape", 0x2a: "backspace", 0x2b: "tab", 0x2c: "space",
       0x49: "insert", 0x4a: "home", 0x4b: "pageUp", 0x4c: "delete", 0x4d: "end", 0x4e: "pageDown",
+      0x39: "capslock", 0x4f: "arrowright", 0x50: "arrowleft", 0x51: "arrowdown", 0x52: "arrowup",
     };
     if (usage >= 0x3a && usage <= 0x45) return `F${usage - 0x39}`;
     if (translated[usage]) return keyText(translated[usage]!);
@@ -107,59 +107,64 @@ export function AttackSharkKeyboardPanel({ snapshot }: { snapshot: ControlSnapsh
         <p className="keyboard-status" role="status">
           {current ? `${text("r82ActuationCurrent")}: ${current}` : complete ? text("r82ActuationMixed") : text("r82ActuationUnavailable")}
         </p>
-        {complete ? (
-          <details className="keyboard-actuation-slots">
-            <summary>{text("r82ActuationShowSlots")}</summary>
-            {!keymap ? (
-              <div className="keyboard-keymap-read">
-                <p className="setting-note">{text("r82KeyMapNotRead")}</p>
-                <button type="button" className="om-btn" disabled={busy} onClick={() => void control.applyKeyboardCommand({ kind: "attackSharkReadKeymap" })}>{text("r82KeyMapRead")}</button>
-              </div>
-            ) : (
-              <>
-                <ol>
-                  {values.map((value, index) => {
-                    const entry = keymap[index];
-                    const label = entry ? keyLabel(entry.kind, entry.usage, text, keyText) : text("r82KeyMapUnavailable");
-                    return <li key={index}><span>{label} · {index + 1}</span><strong>{releaseValues ? `${formatMm(value)} / ${formatMm(releaseValues[index] ?? 0)}` : formatMm(value)}</strong></li>;
-                  })}
-                </ol>
-                <small className="setting-note">{text("r82KeyMapNotice")}</small>
-                {keyboard.workspace.attackSharkReleaseReadFailed ? <p className="keyboard-status" role="status">{text("r82ReleaseReadFailed")}</p> : null}
-                {!releaseValues ? <button type="button" className="om-btn" disabled={busy} onClick={() => void control.applyKeyboardCommand({ kind: "attackSharkReadRelease" })}>{text("r82ReleaseRead")}</button> : <small className="setting-note">{text("r82ActuationReleaseLegend")}</small>}
-                <form className="keyboard-fields" onSubmit={submitKey}>
-                  <div className="keyboard-field-grid">
-                    <label className="keyboard-field">
-                      <span>{text("r82KeySelect")}</span>
-                      <select required value={selectedSlot} onChange={(event) => setSelectedSlot(event.currentTarget.value)} disabled={busy}>
-                        <option value="">{text("r82KeyChoose")}</option>
-                        {keymap.map((entry, index) => entry.kind === 0 && entry.usage > 0
-                          ? <option key={index} value={index}>{keyLabel(entry.kind, entry.usage, text, keyText)} · {index + 1}</option>
-                          : null)}
-                      </select>
-                    </label>
-                    <label className="keyboard-field">
-                      <span>{text("r82KeyActuationInput")}</span>
-                      <input type="number" min="0.1" max="3.3" step="0.005" required value={keyDraft} onChange={(event) => setKeyDraft(event.currentTarget.value)} disabled={busy || selectedSlot === ""} />
-                    </label>
-                  </div>
-                  <button type="submit" className="om-btn is-primary" disabled={busy || selectedSlot === "" || keyDraft === ""}>{text("r82ApplyThisKey")}</button>
-                  <small className="setting-note setting-note-warning">{text("r82KeyWriteNotice")}</small>
-                </form>
-                {releaseValues ? (
-                  <form className="keyboard-fields" onSubmit={submitRelease}>
-                    <label className="keyboard-field">
-                      <span>{text("r82KeyReleaseInput")}</span>
-                      <input type="number" min="0.1" max="3.3" step="0.005" required value={releaseDraft} onChange={(event) => setReleaseDraft(event.currentTarget.value)} disabled={busy || selectedSlot === ""} />
-                    </label>
-                    <button type="submit" className="om-btn is-primary" disabled={busy || selectedSlot === "" || releaseDraft === ""}>{text("r82ApplyThisKey")}</button>
-                    <small className="setting-note setting-note-warning">{text("r82KeyWriteNotice")}</small>
-                  </form>
-                ) : null}
-              </>
-            )}
-          </details>
-        ) : null}
+        <details className="keyboard-actuation-slots">
+          <summary>{text("r82ActuationShowSlots")}</summary>
+          {!keymap ? (
+            <div className="keyboard-keymap-read">
+              <p className="setting-note">{text("r82KeyMapNotRead")}</p>
+              <button type="button" className="om-btn" disabled={busy} onClick={() => void control.applyKeyboardCommand({ kind: "attackSharkReadKeymap" })}>{text("r82KeyMapRead")}</button>
+            </div>
+          ) : null}
+          {complete || releaseValues?.length === 128 ? (
+            <ol>
+              {Array.from({ length: 128 }, (_, index) => {
+                const entry = keymap?.[index];
+                const label = entry ? keyLabel(entry.kind, entry.usage, text, keyText) : text("r82KeyMapUnavailable");
+                const actuationValue = complete ? values?.[index] : undefined;
+                const releaseValue = releaseValues?.length === 128 ? releaseValues[index] : undefined;
+                const displayValue = actuationValue !== undefined && releaseValue !== undefined
+                  ? `${formatMm(actuationValue)} / ${formatMm(releaseValue)}`
+                  : actuationValue !== undefined ? formatMm(actuationValue)
+                    : releaseValue !== undefined ? formatMm(releaseValue) : "";
+                return <li key={index}><span>{label} · {index + 1}</span><strong>{displayValue}</strong></li>;
+              })}
+            </ol>
+          ) : <p className="setting-note">{text("r82ActuationUnavailable")}</p>}
+          {keymap ? <small className="setting-note">{text("r82KeyMapNotice")}</small> : null}
+          {keyboard.workspace.attackSharkReleaseReadFailed ? <p className="keyboard-status" role="status">{text("r82ReleaseReadFailed")}</p> : null}
+          {releaseValues?.length !== 128 ? <button type="button" className="om-btn" disabled={busy} onClick={() => void control.applyKeyboardCommand({ kind: "attackSharkReadRelease" })}>{text("r82ReleaseRead")}</button> : <small className="setting-note">{text("r82ActuationReleaseLegend")}</small>}
+          <form className="keyboard-fields" onSubmit={submitKey}>
+            <div className="keyboard-field-grid">
+              <label className="keyboard-field">
+                <span>{text("r82KeySelect")}</span>
+                <select required value={selectedSlot} onChange={(event) => setSelectedSlot(event.currentTarget.value)} disabled={busy}>
+                  <option value="">{text("r82KeyChoose")}</option>
+                  {keymap
+                    ? keymap.map((entry, index) => entry.kind === 0 && entry.usage > 0
+                      ? <option key={index} value={index}>{keyLabel(entry.kind, entry.usage, text, keyText)} · {index + 1}</option>
+                      : null)
+                    : Array.from({ length: 128 }, (_, index) => <option key={index} value={index}>{index + 1}</option>)}
+                </select>
+              </label>
+              <label className="keyboard-field">
+                <span>{text("r82KeyActuationInput")}</span>
+                <input type="number" min="0.1" max="3.3" step="0.005" required value={keyDraft} onChange={(event) => setKeyDraft(event.currentTarget.value)} disabled={busy || !complete || selectedSlot === ""} />
+              </label>
+            </div>
+            <button type="submit" className="om-btn is-primary" disabled={busy || !complete || selectedSlot === "" || keyDraft === ""}>{text("r82ApplyThisKey")}</button>
+            <small className="setting-note setting-note-warning">{text("r82KeyWriteNotice")}</small>
+          </form>
+          {releaseValues?.length === 128 ? (
+            <form className="keyboard-fields" onSubmit={submitRelease}>
+              <label className="keyboard-field">
+                <span>{text("r82KeyReleaseInput")}</span>
+                <input type="number" min="0.1" max="3.3" step="0.005" required value={releaseDraft} onChange={(event) => setReleaseDraft(event.currentTarget.value)} disabled={busy || selectedSlot === ""} />
+              </label>
+              <button type="submit" className="om-btn is-primary" disabled={busy || selectedSlot === "" || releaseDraft === ""}>{text("r82ApplyThisKey")}</button>
+              <small className="setting-note setting-note-warning">{text("r82KeyWriteNotice")}</small>
+            </form>
+          ) : null}
+        </details>
         <form className="keyboard-inline-form" onSubmit={submit}>
           <label className="keyboard-field">
             <span>{text("r82ActuationInput")}</span>
