@@ -126,7 +126,10 @@ export const BUDGET_BYTES: Record<string, number> = {
   // 5.55 MB leaves 52,399 bytes of headroom for the combined build.
   // 2026-12-08: Redragon M913 support (#1709) brings the .js total to
   // 5,561,233 bytes; main stays at 1,905,178.
-  ".js": 5_600_000,
+  // 2026-12-09: Attack Shark R82 HE keymap and actuation/release controls,
+  // plus keyboard-protocol 1.18 integration, measure 5,602,793 bytes of JS.
+  // The support is lazy-loaded; main stays at 1,925,037 bytes under its cap.
+  ".js": 5_615_000,
 };
 
 // main-*.js measured 1,511,619 bytes right after the split (posthog ~377 kB
