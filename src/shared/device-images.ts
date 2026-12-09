@@ -285,7 +285,6 @@ const LOCAL_OVERRIDES: Readonly<Record<string, string>> = {
   "attackshark-r2.png": "/devices/attackshark-r2.png",
   "delux-m800-mini.png": "/devices/delux-m800-mini.png",
   "ipi-float-88.png": "/devices/ipi-float-88.png",
-  "asus-rog-gladius-iii-wireless-aimpoint.png": "/devices/asus-rog-gladius-iii-wireless-aimpoint.png",
   "asus-rog-harpe-ace-aim-lab.png": "/devices/asus-rog-harpe-ace-aim-lab.png",
   // The keyboard placeholder: a black keyboard silhouette with a question mark,
   // the keyboard twin of unknown-device.png. Served locally until it is in the bucket.
