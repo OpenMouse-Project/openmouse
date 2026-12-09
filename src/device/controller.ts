@@ -1,3 +1,4 @@
+Warning: s was declared with const; use let for reassignable variables.
 import { emptyKeyboardWorkspace } from "./keyboard-workspace.ts";
 import { detachedM484Drafts, existingM484DraftSession } from "./m484-draft-session.ts";
 import {
@@ -9065,3 +9066,592 @@ async function loadPreviewEntries(): Promise<void> {
 }
 
 function magneticPreviewClient(initial: MouseStatus): SupportedClient {
+  const status = structuredClone(initial);
+  const buttons = (): MagneticButtonStatus[] => status.magneticButtons!.buttons;
+  let depthListener: ((left: number, right: number) => void) | null = null;
+  const client = {
+    device: {} as HIDDevice,
+    pollIntervalMs: 0,
+    open: async () => undefined,
+    close: async () => undefined,
+    readStatus: async () => structuredClone(status),
+    setScrollDirection: async (direction: "Forward" | "Reverse") => { status.scrollDirection = direction; },
+    setKeychronReceiverButton: async ({ button, action }: { button: string; action: string }) => { if (status.keychronReceiver) status.keychronReceiver.buttonMappings[button] = action; },
+    setKeychronReceiverLighting: async (value: MouseLighting) => { if (status.keychronReceiver) status.keychronReceiver.lighting = structuredClone(value); },
+    setKeychronPairingShortcut: async (value: { mask: number; holdTime: number }) => { if (status.keychronMouse) status.keychronMouse.pairing = { ...value }; },
+    setKeychronDynamicDpi: async (value: NonNullable<NonNullable<MouseStatus["keychronMouse"]>["dynamicDpi"]>) => { if (status.keychronMouse) status.keychronMouse.dynamicDpi = structuredClone(value); },
+    resetKeychronMouse: async () => undefined,
+    setButtonMapping: async (button: string, action: string) => { if (status.buttonMappings) status.buttonMappings[button] = action; },
+    setMagneticTriggerPoint: async (button: 0 | 1, point: number) => { buttons()[button]!.triggerPoint = point; return point; },
+    setMagneticReleasePoint: async (button: 0 | 1, point: number | null) => { buttons()[button]!.releasePoint = point; return point; },
+    setMagneticRapidTrigger: async (button: 0 | 1, enabled: boolean, level: number) => {
+      Object.assign(buttons()[button]!, { rapidTriggerEnabled: enabled, rapidTrigger: level });
+      return { enabled, level };
+    },
+    setMagneticSwitchTypes: async (types: readonly ["magnetic" | "optical", "magnetic" | "optical"]) => {
+      buttons().forEach((entry, index) => { entry.switchType = types[index]!; });
+    },
+    calibrateMagneticButtons: async (onProgress: (progress: { left: number; right: number; message: string; step: number; steps: number }) => void) => {
+      const frames = [[0, 0, "Press and hold both buttons fully"], [60, 40, "Press and hold both buttons fully"], [100, 100, "Release both buttons"], [0, 0, "Calibration Successful"]] as const;
+      for (const [index, [left, right, message]] of frames.entries()) {
+        onProgress({ left, right, message, step: index + 1, steps: frames.length });
+        await new Promise((resolve) => window.setTimeout(resolve, 700));
+      }
+      status.magneticButtons!.calibration = "calibrated";
+    },
+    onButtonDepth: (listener: (left: number, right: number) => void) => {
+      depthListener = listener;
+      let tick = 0;
+      const timer = window.setInterval(() => {
+        tick += 1;
+        const wave = Math.abs(Math.sin(tick / 8)) * 100;
+        depthListener?.(Math.round(wave), Math.round(Math.abs(Math.cos(tick / 11)) * 100));
+      }, 120);
+      return () => { window.clearInterval(timer); depthListener = null; };
+    },
+  };
+  return client as unknown as SupportedClient;
+}
+
+/**
+ * In-memory Finalmouse stand-in for driver previews. It speaks the same
+ * method surface as FinalmouseHidClient (so `instanceof` gates and every
+ * `applyFinalmouse*` staging path work) but keeps all state in a cloned
+ * status — nothing reaches hardware, matching the preview banner.
+ */
+function finalmousePreviewClient(initial: MouseStatus): FinalmouseHidClient {
+  const status = structuredClone(initial) as SlxStatus & MouseStatus;
+  const slx = (status as SlxStatus).finalmouseIsSlx === true;
+  const count = (): number => (status as SlxStatus).finalmouseProfileCount ?? 5;
+  const client = Object.assign(Object.create(C().FinalmouseHidClient.prototype) as FinalmouseHidClient, {
+    device: {} as HIDDevice,
+    open: async () => undefined,
+    close: async () => undefined,
+    displayName: () => status.name,
+    readStatus: async () => structuredClone(status),
+    setDpi: async (dpi: number) => { status.dpi = dpi; return dpi; },
+    setPollingRate: async (rate: number) => { status.pollingRateHz = rate; return rate; },
+    setMotionSync: async (enabled: boolean) => { status.motionSync = enabled; return enabled; },
+    setLiftOffDistance: async (value: NonNullable<MouseStatus["liftOffDistance"]>) => {
+      status.liftOffDistance = value;
+      return value;
+    },
+    setLiftOffScale: async (code: number) => {
+      const mm = code / 10;
+      (status as SlxStatus).finalmousePawLodMm = mm;
+      (status as SlxStatus).finalmousePawLodCustom = true;
+      if (status.liftOffScale) status.liftOffScale = { ...status.liftOffScale, value: code, millimetres: mm };
+      return code;
+    },
+    setDongleLedMode: async (mode: number) => {
+      (status as unknown as Record<string, unknown>).finalmouseDongleLedMode = mode;
+      return mode;
+    },
+    setTournamentScrollMode: async (mode: number) => {
+      (status as unknown as Record<string, unknown>).finalmouseTournamentScrollMode = mode;
+      return mode;
+    },
+    setTournamentScrollTimeout: async (milliseconds: number) => {
+      (status as unknown as Record<string, unknown>).finalmouseTournamentScrollTimeoutMs = milliseconds;
+      return milliseconds;
+    },
+    setClickMode: async (modeL: number, modeR: number, relL?: number, relR?: number) => {
+      const slxStatus = status as unknown as Record<string, unknown>;
+      slxStatus.finalmouseClickModeL = modeL;
+      slxStatus.finalmouseClickModeR = modeR;
+      if (relL !== undefined && relR !== undefined) {
+        slxStatus.finalmouseClickReleaseL = relL;
+        slxStatus.finalmouseClickReleaseR = relR;
+      }
+    },
+    setTmrActuation: async (mmL: number, mmR: number, umL?: number, umR?: number) => {
+      const slxStatus = status as unknown as Record<string, unknown>;
+      slxStatus.finalmouseTmrThrL = Math.round(mmL * 100);
+      slxStatus.finalmouseTmrThrR = Math.round(mmR * 100);
+      if (umL !== undefined && umR !== undefined) {
+        slxStatus.finalmouseTmrHystL = umL;
+        slxStatus.finalmouseTmrHystR = umR;
+      }
+    },
+    setPawLodMm: async (mm: number) => {
+      const slxStatus = status as unknown as Record<string, unknown>;
+      slxStatus.finalmousePawLodMm = mm;
+      slxStatus.finalmousePawLodCustom = mm !== 1 && mm !== 2;
+      return mm;
+    },
+    setActiveProfile: async (index: number) => {
+      (status as unknown as Record<string, unknown>).finalmouseProfileActive = index;
+      return index;
+    },
+    setProfileName: async (index: number, name: string) => {
+      const slxStatus = status as unknown as SlxStatus;
+      slxStatus.finalmouseProfileNames = { ...slxStatus.finalmouseProfileNames, [index]: name };
+      return name;
+    },
+    setProfileEnabled: async (index: number, enabled: boolean) => {
+      const slxStatus = status as unknown as SlxStatus;
+      const base = slxStatus.finalmouseProfileEnabledMask ?? (1 << count()) - 1;
+      slxStatus.finalmouseProfileEnabledMask = enabled ? base | (1 << index) : base & ~(1 << index);
+      return enabled;
+    },
+  });
+  // pollIntervalMs/isSlx are getter-only on the driver prototype, so they
+  // need own properties instead of assigned ones.
+  Object.defineProperties(client, {
+    pollIntervalMs: { value: 0 },
+    isSlx: { value: slx },
+  });
+  return client;
+}
+
+function previewClient(): LogitechHidppClient {
+  const refuse = async (): Promise<never> => {
+    throw new Error(st("ctl.previewNoMouse"));
+  };
+  // Real prototype: the driver accessors test with instanceof.
+  return Object.assign(Object.create(C().LogitechHidppClient.prototype) as LogitechHidppClient, {
+    writeActiveProfile: async () => undefined,
+    setBunnyHoppingMs: refuse,
+    setProfileDpiStages: refuse,
+    setModeStatus: refuse,
+    readOnboardProfiles: async () => onboardProfiles ?? [],
+  });
+}
+
+function steelseriesStagePreviewClient(initial: MouseStatus): SupportedClient {
+  const status = structuredClone(initial);
+  const stages = (): number[] => status.dpiStages ?? [];
+  const stagesY = (): number[] => status.dpiStagesY ?? [];
+  const write = (stage: number, x: number | null, y: number | null): void => {
+    if (x !== null) stages()[stage] = x;
+    if (y !== null) stagesY()[stage] = y;
+    if ((status.activeDpiStage ?? 0) === stage) {
+      status.dpi = stages()[stage] ?? status.dpi;
+      status.dpiY = stagesY()[stage] ?? status.dpiY;
+    }
+  };
+  const client = {
+    device: {} as HIDDevice,
+    pollIntervalMs: 0,
+    open: async () => undefined,
+    close: async () => undefined,
+    readStatus: async () => structuredClone(status),
+    setDpi: async (dpi: number) => {
+      write(status.activeDpiStage ?? 0, dpi, dpi);
+      return dpi;
+    },
+    setDpiStageValue: async (stage: number, dpi: number) => {
+      write(stage, dpi, dpi);
+      return dpi;
+    },
+    setDpiStageAxes: async (stage: number, x: number, y: number) => {
+      write(stage, x, y);
+      return { x, y };
+    },
+    setActiveDpiStage: async (stage: number) => {
+      status.activeDpiStage = stage;
+      status.dpi = stages()[stage] ?? status.dpi;
+      status.dpiY = stagesY()[stage] ?? status.dpiY;
+      return stage;
+    },
+    setPollingRate: async (hz: number) => {
+      status.pollingRateHz = hz;
+      return hz;
+    },
+  };
+  return client as unknown as SupportedClient;
+}
+
+/**
+ * Angry Miao Infinity .100 preview: the real AM30 prototype supplies the driver's own option lists
+ * (DPI steps, debounce stops, sleep presets); writes land on an in-memory status instead of the mouse.
+ */
+function angryMiaoPreviewClient(initial: MouseStatus): SupportedClient {
+  const status = structuredClone(initial);
+  // The mouse keeps all eight stages; the count only picks how many the DPI button cycles.
+  const table = [...(status.dpiStages ?? [])];
+  const colors = [...(status.dpiStageColors ?? [])];
+  let count = table.length;
+  const sync = (): void => {
+    status.dpiStages = table.slice(0, count);
+    status.dpiStageColors = colors.slice(0, count);
+    const activeStage = Math.min(status.activeDpiStage ?? 0, count - 1);
+    status.activeDpiStage = activeStage;
+    status.dpi = table[activeStage] ?? status.dpi;
+    status.dpiY = status.dpi;
+  };
+  const writeStage = (stage: number, dpi: number): number => {
+    table[stage] = dpi;
+    sync();
+    return dpi;
+  };
+  const set = <K extends keyof MouseStatus>(key: K) => async (value: MouseStatus[K]): Promise<MouseStatus[K]> => {
+    status[key] = value;
+    return value;
+  };
+  const setLighting = async (lighting: MouseLighting): Promise<void> => {
+    status.lightingZones = status.lightingZones?.map((zone) => (zone.zone === lighting.zone ? { ...lighting } : zone));
+    if (status.lighting?.zone === lighting.zone) status.lighting = { ...lighting };
+  };
+  return Object.assign(Object.create(C().AngryMiaoAm30HidClient.prototype) as object, {
+    device: {} as HIDDevice,
+    open: async () => undefined,
+    close: async () => undefined,
+    readStatus: async () => structuredClone(status),
+    setPollingRate: set("pollingRateHz"),
+    setReportRate: set("pollingRateHz"),
+    setLiftOffDistance: set("liftOffDistance"),
+    setAngleSnapping: set("angleSnapping"),
+    setRippleControl: set("rippleControl"),
+    setMotionSync: set("motionSync"),
+    setTurboMode: set("turboMode"),
+    setDebounceTime: set("debounceMs"),
+    setSleepTimeout: set("sleepTimeout"),
+    setDpi: async (dpi: number) => writeStage(status.activeDpiStage ?? 0, dpi),
+    setDpiStageValue: async (stage: number, dpi: number) => writeStage(stage, dpi),
+    setDpiForStage: async (x: number, _y: number, stage: number) => writeStage(stage, x),
+    setActiveDpiStage: async (stage: number) => {
+      status.activeDpiStage = stage;
+      sync();
+      return stage;
+    },
+    setDpiStageCount: async (next: number) => {
+      count = next;
+      sync();
+      return next;
+    },
+    setDpiStageColor: async (stage: number, color: string) => {
+      colors[stage] = color.toLowerCase();
+      sync();
+      return colors[stage];
+    },
+    setLighting,
+    setReceiverLight: setLighting,
+  }) as unknown as SupportedClient;
+}
+
+/** .97 / .100R2 preview on the real read-only AM35 prototype: its option lists, and no write reaches anything. */
+function angryMiaoReadOnlyPreviewClient(
+  cls: DriverModules["AngryMiaoAm35HidClient"],
+  initial: MouseStatus,
+): SupportedClient {
+  const status = structuredClone(initial);
+  return Object.assign(Object.create(cls.prototype) as object, {
+    device: {} as HIDDevice,
+    queue: Promise.resolve(),
+    settingsQueue: Promise.resolve(),
+    open: async () => undefined,
+    close: async () => undefined,
+    readStatus: async () => structuredClone(status),
+    send: async (): Promise<never> => {
+      throw new Error(st("ctl.previewNoMouse"));
+    },
+  }) as unknown as SupportedClient;
+}
+
+function showSlotsPreview(): void {
+  dpiOptions = [100, 200, 400, 800, 1600, 3200, 6400, 8000, 16000, 32000];
+  const stages = [
+    { x: 800, y: 800, lod: 1 },
+    { x: 1200, y: 1200, lod: 2 },
+    { x: 1600, y: 1600, lod: 2 },
+    { x: 2400, y: 2400, lod: 2 },
+    { x: 3200, y: 3200, lod: 3 },
+  ];
+  const normalActions = ["Left click", "Right click", "Middle click", "Back", "Forward", "DPI Shift", "Next DPI", "Cycle profiles"] as const;
+  const shiftedActions = ["Previous profile", "Next profile", "Battery indicator", "Tilt left", "Tilt right", "Default DPI", "Previous DPI", "Disabled"] as const;
+  onboardProfiles = [1, 2, 3].map((index) => ({
+    sector: index,
+    enabled: index !== 3,
+    isCurrent: index === 1,
+    name: `Profile ${index}`,
+    dpiStages: stages.slice(0, index === 1 ? 5 : 2),
+    defaultDpiIndex: 0,
+    reportRateWireless: 8000,
+    reportRateWired: 1000,
+    angleSnapping: false,
+    powerSaveTimeoutSeconds: 60,
+    powerOffTimeoutSeconds: 300,
+    bunnyHoppingMs: 100,
+    buttonAssignments: normalActions.map((action, button) => ({ button, action, raw: [0x90, 0, 0, 0] })),
+    gShiftAssignments: shiftedActions.map((action, button) => ({ button, action, raw: [0x90, 0, 0, 0] })),
+    crcValid: true,
+    raw: new Uint8Array(255),
+  } as OnboardProfile));
+  active = previewClient();
+  applyStatus({
+    brand: "Logitech",
+    name: "G502 X PLUS",
+    ui: { family: "logitech-hidpp", lodRequiresSurface: true },
+    batteryPercent: 72,
+    batteryState: "Discharging",
+    dpi: 800,
+    dpiY: 800,
+    supportsSeparateDpiAxes: true,
+    pollingRateHz: 8000,
+    supportedPollingRates: [125, 250, 500, 1000, 2000, 4000, 8000],
+    liftOffDistance: "Low",
+    supportedLiftOffDistances: ["Low", "Medium", "High"],
+    onboardProfileFormat: { id: 7, name: "unnamed (v6 + bunny hopping)", base: "v6", supported: true, verified: true, writable: true },
+    gamingSurfaceMode: "Auto",
+    lightforceSwitchMode: "Hybrid",
+    lighting: {
+      zone: "Combined", modes: ["Off", "Static", "Cycling", "Wave", "Breathing single"], mode: "Static",
+      color: "#7c5cff", color2: null, colorModes: ["Static", "Breathing single"], dualColorModes: [],
+      reactiveModes: ["Cycling", "Wave", "Breathing single"], speeds: [1000, 2000, 3000, 5000, 10000], speed: 5000,
+      writeOnly: true,
+    },
+    lightingZones: [
+      {
+        zone: "Combined", modes: ["Off", "Static", "Cycling", "Wave", "Breathing single"], mode: "Static",
+        color: "#7c5cff", color2: null, colorModes: ["Static", "Breathing single"], dualColorModes: [],
+        reactiveModes: ["Cycling", "Wave", "Breathing single"], speeds: [1000, 2000, 3000, 5000, 10000], speed: 5000,
+        writeOnly: true,
+      },
+      ...["#7c5cff", "#5f78ff", "#39a7ff", "#2bc8d4", "#35d59a", "#a0dc55", "#f0c247", "#ff744f"].map((color, index) => ({
+        zone: `LED ${index + 1}`,
+        group: "Lightstrip",
+        hardwareZoneId: index + 1,
+        modes: ["Off", "Static"] as const,
+        mode: "Static" as const,
+        color,
+        color2: null,
+        colorModes: ["Static"] as const,
+        dualColorModes: [] as const,
+        reactiveModes: [] as const,
+        speeds: [] as const,
+        speed: null,
+        writeOnly: true,
+      })),
+    ],
+    activeProfile: 1,
+    deviceMode: "Onboard",
+    connectionType: "Wireless",
+    firmware: ["MPM 39.00.B0004"],
+  });
+  setConnectionButtons(true, "Preview mode");
+  setReadStatus(st("ctl.previewG502"));
+}
+
+function showSuperstrikePreview(): void {
+  dpiOptions = [100, 200, 400, 800, 1600, 3200, 6400, 8000, 16000, 32000];
+  applyStatus({
+    brand: "Logitech",
+    name: "PRO X 2 Superstrike",
+    batteryPercent: 87,
+    batteryVoltageMv: 3989,
+    batteryState: "Discharging",
+    dpi: 800,
+    dpiY: 800,
+    supportsSeparateDpiAxes: true,
+    analogButtonTuning: {
+      maxActuation: 10,
+      maxRapidTrigger: 5,
+      maxHaptics: 5,
+      buttons: [
+        { actuation: 3, rapidTrigger: 2, haptics: 3, rapidTriggerEnabled: true },
+        { actuation: 3, rapidTrigger: 2, haptics: 3, rapidTriggerEnabled: true },
+      ],
+    },
+    pollingRateHz: 4000,
+    supportedPollingRates: [125, 250, 500, 1000, 2000, 4000, 8000],
+    liftOffDistance: "High",
+    supportedLiftOffDistances: ["Low", "High"],
+    activeProfile: 1,
+    deviceMode: "Onboard",
+    modelId: "40BDC0A80000",
+    transportIds: { USB: "C0A8", Wireless: "40BD" },
+    connectionType: "Wireless",
+    connectionDetail: "Lightspeed receiver",
+    firmware: ["MPM 42.00.B0011", "BL2 73.00.B0011"],
+  });
+  setConnectionButtons(true, "Preview mode");
+  setReadStatus(st("ctl.currentLine", { dpi: "800", hz: "4,000" }));
+}
+
+function showG703PreviewProfiles(): void {
+  const actions = ["Left click", "Right click", "Middle click", "Back", "Forward", "DPI Shift", "Next DPI"] as const;
+  const currentStages = [450, 800, 1600, 12000].map((dpi) => ({ x: dpi, y: dpi, lod: 0 }));
+  onboardProfiles = [1, 2, 3].map((index) => ({
+    sector: index,
+    enabled: true,
+    isCurrent: index === 3,
+    name: `Profile ${index}`,
+    dpiStages: index === 3 ? currentStages : currentStages.slice(0, 2),
+    defaultDpiIndex: 0,
+    reportRateWireless: 1000,
+    reportRateWired: 1000,
+    angleSnapping: false,
+    powerSaveTimeoutSeconds: 60,
+    powerOffTimeoutSeconds: 300,
+    bunnyHoppingMs: null,
+    buttonAssignments: actions.map((action, button) => ({ button, action, raw: [0x80, 0, 0, 0] })),
+    gShiftAssignments: actions.map((action, button) => ({ button, action, raw: [0x80, 0, 0, 0] })),
+    crcValid: true,
+    raw: new Uint8Array(255),
+  } as OnboardProfile));
+  dpiOptions = [50, 100, 200, 400, 450, 800, 1600, 3200, 6400, 12000];
+  active = previewClient();
+}
+
+const PREVIEW_SHELF: readonly FixturePreviewMode[] = [
+  "razer", "pulsar-pro", "g703", "egg-op1", "nape-pro",
+  "angry-miao-infinity-100", "angry-miao-infinity-97", "angry-miao-infinity-100r2",
+];
+let previewShelfKeys: readonly FixturePreviewMode[] = [];
+
+function previewShelfEntry(index: number, name: string, selected: boolean): SidebarDevice {
+  return { index, name, detail: "", selected, vendorId: 0, productId: 0, kind: "mouse", transport: "webhid" };
+}
+
+/** Show a keyboard from invented data; nothing is read from or written to a device. */
+async function showKeyboardPreview(name: KeyboardPreviewMode): Promise<void> {
+  let client: KeyboardClient;
+  let label: string;
+  if (name === "mchose-ace68-air") {
+    const { MchosePreviewClient, MCHOSE_PREVIEW_LABEL } = await import("./preview/mchose-preview");
+    client = new MchosePreviewClient();
+    label = MCHOSE_PREVIEW_LABEL;
+  } else if (name === "redragon-k721wrb") {
+    const { M484PreviewClient } = await import("./preview/m484-preview");
+    client = new M484PreviewClient();
+    label = client.name;
+  } else if (name === "glorious-gmmk2-65-iso" || name === "glorious-gmmk3-he-75") {
+    const { gloriousPreviewClient, gloriousPreviewLabel } = await import("./preview/glorious-preview");
+    client = gloriousPreviewClient(name);
+    label = gloriousPreviewLabel(name);
+  } else {
+    const { ArbiterPreviewClient, arbiterPreviewLabel } = await import("./preview/arbiter-preview");
+    client = new ArbiterPreviewClient(name);
+    label = arbiterPreviewLabel(name);
+  }
+  activeDevice = client.device;
+  activeKeyboard = client;
+  keyboardIdentity = await client.readIdentity();
+  keyboardWorkspace = { ...keyboardWorkspace, ...await client.command({ kind: "refresh" }) };
+  sidebarDevices = [{ index: 0, name: client.name, detail: "", selected: true, vendorId: client.device.vendorId, productId: client.device.productId, kind: "keyboard", transport: "webhid" }];
+  setConnectionButtons(true, "Preview mode");
+  setReadStatus(st("ctl.previewLabel", { label: displayText(interfacePreferences.locale, label) }));
+  deviceListView = "device";
+  emit();
+}
+
+async function showFixturePreview(name: Exclude<PreviewMode, KeyboardPreviewMode>): Promise<void> {
+  // Fixture previews build stand-in clients from the real driver prototypes;
+  // the module has to be here before the fixture activates.
+  await ensureDriverModules();
+  const { PREVIEW_FIXTURES } = await import("./preview/preview-fixtures");
+  await loadPreviewEntries();
+  const fixture = name === "list" || name === "slots" || name === "superstrike"
+    ? undefined
+    : PREVIEW_FIXTURES[name];
+  if (!fixture) {
+    previewListMessage = name === "list" ? "Pick a driver preview." : `Unknown preview "${name}".`;
+    if (name === "list") {
+      previewShelfKeys = PREVIEW_SHELF.filter((key) => PREVIEW_FIXTURES[key]);
+      sidebarDevices = previewShelfKeys.map((key, index) => previewShelfEntry(index, PREVIEW_FIXTURES[key]!.status.name, false));
+      emit();
+    }
+    setReadStatus(previewListMessage);
+    return;
+  }
+  sidebarDevices = [previewShelfEntry(0, fixture.status.name, true)];
+  dpiOptions = [100, 200, 400, 800, 1600, 3200, 6400, 12800, 25600, 32000];
+  if (name === "g703") showG703PreviewProfiles();
+  if (name === "steelseries-gen2") active = steelseriesStagePreviewClient(fixture.status);
+  if (name === "angry-miao-infinity-100") {
+    active = angryMiaoPreviewClient(fixture.status);
+    dpiOptions = await active.getDpiOptions();
+  }
+  if (name === "angry-miao-infinity-97" || name === "angry-miao-infinity-100r2") {
+    const cls = name === "angry-miao-infinity-97" ? C().AngryMiaoAm35HidClient : C().AngryMiaoAm30R2HidClient;
+    active = angryMiaoReadOnlyPreviewClient(cls, fixture.status);
+    dpiOptions = await active.getDpiOptions();
+  }
+  // Populate brand capabilities so preview cards that gate on capabilities still render.
+  capabilities = readCapabilities();
+  if (name === "finalmouse" || name === "finalmouse-slx") active = finalmousePreviewClient(fixture.status);
+  else if (name === "asus-mini") active = asusButtonPreviewClient(fixture.status);
+  else if (fixture.status.magneticButtons) active = magneticPreviewClient(fixture.status);
+  applyStatus(fixture.status);
+  if (name === "nape-pro") {
+    const layer = fixture.status.napeLayer ?? 1;
+    editedNapeLayer = layer;
+    installPreviewNapeKeymap(layer, true);
+  }
+  setConnectionButtons(true, "Preview mode");
+  setReadStatus(st("ctl.previewLabel", { label: displayText(interfacePreferences.locale, fixture.label) }));
+}
+
+export function start(): void {
+  startHidCapture();
+  onPendingChanges(() => {
+    if (!hasPendingChanges()) manualFlashBatch = false;
+    if (!isPendingChange(BUNNY_HOP_KEY)) stagedBunnyHopMs = null;
+    if (!isPendingChange(PROFILE_RATE_KEY)) stagedProfileRates = { wireless: null, wired: null };
+    if (!isPendingChange(PROFILE_NAME_KEY)) stagedProfileName = null;
+    // Applying or reverting the power entry must forget the merged fields, or a
+    // later edit would re-send a value the user already took back.
+    if (!isPendingChange(POWER_CONFIG_KEY)) stagedPowerConfig = {};
+    // A remap dropped from the pending bar (reverted, or the group flashed)
+    // must leave the side map, or its select stays on the staged value and a
+    // later flash would write a mapping the user took back.
+    for (const controlId of stagedButtonMappings.keys()) {
+      if (!isPendingChange(`button-${controlId}`)) stagedButtonMappings.delete(controlId);
+    }
+    dropStaleNapeAssignments();
+    if (!isPendingChange(DPI_SLOTS_KEY)) {
+      syncDpiSlotPlan();
+    }
+    if (!isPendingChange("gaming-surface")) stagedGamingSurface = null;
+    if (!isPendingChange("lightforce-switch-mode")) stagedLightforce = null;
+    if (!isPendingChange(KSNAKE_MACROS_KEY)) stagedKsnakeMacros = null;
+    if (!isPendingChange("haptic-strength")) stagedHapticIntensity = null;
+    if (!isPendingChange("haptic-enabled")) stagedHapticEnabled = null;
+    if (!isPendingChange("haptic-battery-saving")) stagedHapticBatterySaving = null;
+    if (!isPendingChange("wheel-mode")) stagedWheelMode = null;
+    if (!isPendingChange("magnetic-switch")) stagedMagneticTypes = null;
+    if (!isPendingChange("smart-shift")) stagedSmartShift = undefined;
+    if (!isPendingChange("hi-res-scroll")) stagedHiRes = null;
+    if (!isPendingChange("invert-scroll")) stagedInvertScroll = null;
+    emit();
+  });
+
+  if (previewMode === "superstrike") {
+    showSuperstrikePreview();
+    deviceListView = "device";
+    emit();
+  } else if (previewMode === "slots") {
+    showSlotsPreview();
+    deviceListView = "device";
+    emit();
+  } else if (previewMode === "arbiter-polar-65-pro" || previewMode === "arbiter-polar-65" || previewMode === "mchose-ace68-air"
+    || previewMode === "glorious-gmmk2-65-iso" || previewMode === "glorious-gmmk3-he-75" || previewMode === "redragon-k721wrb") {
+    void showKeyboardPreview(previewMode);
+  } else if (previewMode !== null && previewMode !== "list") {
+    void showFixturePreview(previewMode).then(() => {
+      if (latestDeviceStatus !== null) deviceListView = "device";
+      emit();
+    });
+  } else if (previewMode === "list") {
+    void showFixturePreview("list");
+  }
+
+  if (!isAnyPreview) {
+    onSharedLightspeedChange(handleSharedLightspeedChange);
+    navigator.hid?.addEventListener("connect", handleHidConnect);
+    navigator.hid?.addEventListener("disconnect", handleHidDisconnect);
+    void reconnectAuthorizedDevice();
+  }
+
+  window.addEventListener("beforeunload", (event) => {
+    if (hasPendingChanges()) event.preventDefault();
+    if (refreshTimer !== null) window.clearInterval(refreshTimer);
+    navigator.hid?.removeEventListener("connect", handleHidConnect);
+    navigator.hid?.removeEventListener("disconnect", handleHidDisconnect);
+    void active?.close();
+  });
+  window.addEventListener("pagehide", (event) => {
+    if (!event.persisted) void closeSharedLightspeedReceivers();
+  });
+}

@@ -1,3 +1,4 @@
+Warning: s was declared with const; use let for reassignable variables.
 import type { I18nKey } from "../index.ts";
 import { WOOTING_UI_STRINGS } from "./wooting-ui.ts";
 import { VENDOR_KEYBOARD_UI_STRINGS } from "./vendor-keyboard-ui.ts";
@@ -2239,3 +2240,6 @@ export const es: Record<I18nKey, string> = {
   "kb.aulaRemapApply": "Aplicar asignación",
   "kb.aulaRemapReset": "Restaurar predeterminado",
   "kb.aulaPerKeyTitle": "RGB personalizado por tecla",
+  "kb.aulaPerKeyNote": "Selecciona una o más teclas y elige un color. Al aplicar, la iluminación cambia a Personalizado.",
+  "kb.aulaPerKeyApply": "Aplicar color de tecla",
+}
