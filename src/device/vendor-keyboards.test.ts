@@ -3,7 +3,7 @@ import test from "node:test";
 import { createKeyboardClient, createSupportedClient, listLogicalDevices } from "./device-clients.ts";
 import { HID_FILTERS } from "./hid-filters.ts";
 import { availableKeyboardWorkspaceTabs } from "../features/devices/workspace-tabs.ts";
-import { AttackSharkKeyboardClient } from "./attackshark-keyboard.ts";
+import { AttackSharkR82KeyboardClient } from "./attackshark-r82-keyboard.ts";
 
 function device(vendorId: number, productId: number, usagePage: number, usage: number): HIDDevice {
   return { vendorId, productId, productName: "Keyboard", opened: false,
@@ -15,7 +15,7 @@ for (const [brand, vendorId, productId, usagePage, usage] of [
   ["razer", 0x1532, 0x02a6, 0x0001, 0x0002],
   ["logitech", 0x046d, 0xc352, 0xff00, 0x0002],
   ["steelseries", 0x1038, 0x1628, 0xffc0, 0x0001],
-  ["attackshark", 0x3151, 0x502d, 0xffff, 0x0002],
+  ["attackshark-r82", 0x3151, 0x502d, 0xffff, 0x0002],
 ] as const) {
   test(`${brand} command collection routes to a keyboard rather than a mouse`, async () => {
     const config = device(vendorId, productId, usagePage, usage);
@@ -73,7 +73,7 @@ test("R82 HE refresh reads actuation and apply writes all slots with read-back",
       return new DataView(reply.buffer);
     },
   } as unknown as HIDDevice;
-  const client = new AttackSharkKeyboardClient(hid);
+  const client = new AttackSharkR82KeyboardClient(hid);
   const initial = await client.command({ kind: "refresh" });
   assert.ok(initial.attackSharkActuation?.every((value) => value === 300));
 

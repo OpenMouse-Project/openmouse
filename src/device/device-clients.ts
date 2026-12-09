@@ -15,7 +15,7 @@ import { ViaKeyboardClient } from "./via-keyboard.ts";
 import { mouseReceiverRole, receiverKey } from "./mouse-receivers.ts";
 import { expandSharedLightspeed, SharedLightspeedDevice } from "./shared-lightspeed.ts";
 import { MchoseKeyboardClient } from "./mchose-keyboard.ts";
-import { AttackSharkKeyboardClient } from "./attackshark-keyboard.ts";
+import { AttackSharkR82KeyboardClient } from "./attackshark-r82-keyboard.ts";
 import type { PulsarClient, SupportedClient } from "@openmouse/protocol/drivers/registry";
 export { describeHidDevice } from "./hid-diagnostics.ts";
 export { type PulsarClient, type SupportedClient };
@@ -154,7 +154,7 @@ export function isKeyboardClient(client: SupportedClient | KeyboardClient): clie
     || client instanceof KeychronKeyboardClient || client instanceof ArbiterKeyboardClient || client instanceof MchoseKeyboardClient
     || client instanceof AulaKeyboardClient
     || client instanceof RedragonKeyboardClient || client instanceof GloriousKeyboardClient || client instanceof ViaKeyboardClient
-    || client instanceof AttackSharkKeyboardClient;
+    || client instanceof AttackSharkR82KeyboardClient;
 }
 
 /**
@@ -180,7 +180,7 @@ export function createKeyboardClient(device: HIDDevice): KeyboardClient | null {
   if (ArbiterKeyboardClient.isSupported(device)) return new ArbiterKeyboardClient(device);
   if (MchoseKeyboardClient.isSupported(device)) return new MchoseKeyboardClient(device);
   if (AulaKeyboardClient.isSupported(device)) return new AulaKeyboardClient(device);
-  if (AttackSharkKeyboardClient.isSupported(device)) return new AttackSharkKeyboardClient(device);
+  if (AttackSharkR82KeyboardClient.isSupported(device)) return new AttackSharkR82KeyboardClient(device);
   if (keychronHallEffectEnabled() && KeychronKeyboardClient.isSupported(device)) return new KeychronKeyboardClient(device);
   // Ahead of VIA: the GMMK Eternal's stock firmware uses QMK's raw HID page.
   if (GloriousKeyboardClient.isSupported(device)) return new GloriousKeyboardClient(device);

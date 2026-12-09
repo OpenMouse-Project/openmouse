@@ -9,8 +9,8 @@ import type { KeyboardCommand, KeyboardWorkspace } from "./keyboard-workspace.ts
 import type { KeyboardIdentityView } from "./types.ts";
 
 /** The HID implementation stays lazy and exposes identity plus actuation controls. */
-export class AttackSharkKeyboardClient implements KeyboardClient {
-  readonly family = "attackshark" as const;
+export class AttackSharkR82KeyboardClient implements KeyboardClient {
+  readonly family = "attackshark-r82" as const;
   readonly brand = "Attack Shark";
   readonly device: HIDDevice;
   private identityConfirmed = false;
