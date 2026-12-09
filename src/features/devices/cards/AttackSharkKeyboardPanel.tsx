@@ -51,11 +51,17 @@ export function AttackSharkKeyboardPanel({ snapshot }: { snapshot: ControlSnapsh
   const [selectedSlot, setSelectedSlot] = useState("");
   const [keyDraft, setKeyDraft] = useState("");
   const [releaseDraft, setReleaseDraft] = useState("");
+  const isSelectableSlot = (slot: number): boolean => !keymap || (keymap[slot]?.kind === 0 && keymap[slot]?.usage > 0);
 
   useEffect(() => {
     setDraft(uniform && first !== undefined ? (first * 0.005).toFixed(3) : "");
   }, [values, first, uniform]);
 
+  useEffect(() => {
+    if (selectedSlot !== "" && keymap && !isSelectableSlot(Number(selectedSlot))) setSelectedSlot("");
+  }, [keymap, selectedSlot]);
+
+  const selectedSlotIsSelectable = selectedSlot !== "" && isSelectableSlot(Number(selectedSlot));
   const selectedValue = selectedSlot !== "" ? values?.[Number(selectedSlot)] : undefined;
   useEffect(() => {
     setKeyDraft(selectedValue !== undefined ? (selectedValue * 0.005).toFixed(3) : "");
@@ -79,7 +85,7 @@ export function AttackSharkKeyboardPanel({ snapshot }: { snapshot: ControlSnapsh
     event.preventDefault();
     const slot = Number(selectedSlot);
     const mm = Number(keyDraft);
-    if (!Number.isInteger(slot) || slot < 0 || slot >= 128 || !Number.isFinite(mm) || mm < 0.1 || mm > 3.3) return;
+    if (selectedSlot === "" || !Number.isInteger(slot) || slot < 0 || slot >= 128 || !isSelectableSlot(slot) || !Number.isFinite(mm) || mm < 0.1 || mm > 3.3) return;
     const count = Math.round(mm / 0.005);
     if (Math.abs(count * 0.005 - mm) > 0.000001) return;
     void control.applyKeyboardCommand({ kind: "attackSharkSetKeyActuation", slot, count });
@@ -89,7 +95,7 @@ export function AttackSharkKeyboardPanel({ snapshot }: { snapshot: ControlSnapsh
     event.preventDefault();
     const slot = Number(selectedSlot);
     const mm = Number(releaseDraft);
-    if (!Number.isInteger(slot) || slot < 0 || slot >= 128 || !Number.isFinite(mm) || mm < 0.1 || mm > 3.3) return;
+    if (selectedSlot === "" || !Number.isInteger(slot) || slot < 0 || slot >= 128 || !isSelectableSlot(slot) || !Number.isFinite(mm) || mm < 0.1 || mm > 3.3) return;
     const count = Math.round(mm / 0.005);
     if (Math.abs(count * 0.005 - mm) > 0.000001) return;
     void control.applyKeyboardCommand({ kind: "attackSharkSetKeyRelease", slot, count });
@@ -132,7 +138,9 @@ export function AttackSharkKeyboardPanel({ snapshot }: { snapshot: ControlSnapsh
           ) : <p className="setting-note">{text("r82ActuationUnavailable")}</p>}
           {keymap ? <small className="setting-note">{text("r82KeyMapNotice")}</small> : null}
           {keyboard.workspace.attackSharkReleaseReadFailed ? <p className="keyboard-status" role="status">{text("r82ReleaseReadFailed")}</p> : null}
-          {releaseValues?.length !== 128 ? <button type="button" className="om-btn" disabled={busy} onClick={() => void control.applyKeyboardCommand({ kind: "attackSharkReadRelease" })}>{text("r82ReleaseRead")}</button> : <small className="setting-note">{text("r82ActuationReleaseLegend")}</small>}
+          {releaseValues?.length !== 128
+            ? <button type="button" className="om-btn" disabled={busy} onClick={() => void control.applyKeyboardCommand({ kind: "attackSharkReadRelease" })}>{text("r82ReleaseRead")}</button>
+            : <small className="setting-note">{text(complete ? "r82ActuationReleaseLegend" : "r82ReleaseOnlyLegend")}</small>}
           <form className="keyboard-fields" onSubmit={submitKey}>
             <div className="keyboard-field-grid">
               <label className="keyboard-field">
@@ -148,19 +156,19 @@ export function AttackSharkKeyboardPanel({ snapshot }: { snapshot: ControlSnapsh
               </label>
               <label className="keyboard-field">
                 <span>{text("r82KeyActuationInput")}</span>
-                <input type="number" min="0.1" max="3.3" step="0.005" required value={keyDraft} onChange={(event) => setKeyDraft(event.currentTarget.value)} disabled={busy || !complete || selectedSlot === ""} />
+                <input type="number" min="0.1" max="3.3" step="0.005" required value={keyDraft} onChange={(event) => setKeyDraft(event.currentTarget.value)} disabled={busy || !complete || !selectedSlotIsSelectable} />
               </label>
             </div>
-            <button type="submit" className="om-btn is-primary" disabled={busy || !complete || selectedSlot === "" || keyDraft === ""}>{text("r82ApplyThisKey")}</button>
+            <button type="submit" className="om-btn is-primary" disabled={busy || !complete || !selectedSlotIsSelectable || keyDraft === ""}>{text("r82ApplyThisKey")}</button>
             <small className="setting-note setting-note-warning">{text("r82KeyWriteNotice")}</small>
           </form>
           {releaseValues?.length === 128 ? (
             <form className="keyboard-fields" onSubmit={submitRelease}>
               <label className="keyboard-field">
                 <span>{text("r82KeyReleaseInput")}</span>
-                <input type="number" min="0.1" max="3.3" step="0.005" required value={releaseDraft} onChange={(event) => setReleaseDraft(event.currentTarget.value)} disabled={busy || selectedSlot === ""} />
+                <input type="number" min="0.1" max="3.3" step="0.005" required value={releaseDraft} onChange={(event) => setReleaseDraft(event.currentTarget.value)} disabled={busy || !selectedSlotIsSelectable} />
               </label>
-              <button type="submit" className="om-btn is-primary" disabled={busy || selectedSlot === "" || releaseDraft === ""}>{text("r82ApplyThisKey")}</button>
+              <button type="submit" className="om-btn is-primary" disabled={busy || !selectedSlotIsSelectable || releaseDraft === ""}>{text("r82ApplyThisKey")}</button>
               <small className="setting-note setting-note-warning">{text("r82KeyWriteNotice")}</small>
             </form>
           ) : null}
