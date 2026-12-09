@@ -1669,9 +1669,10 @@ export function EggCpiCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNo
  * Disabled. `RAZER_TOGGLE_CONTROLS` only switch between their own captured
  * factory action and Disabled — cross-assigning those has never been tested on
  * hardware, so the driver does not offer it and neither does this. The two
- * families deliberately share no control names and no option labels, which is
- * what keeps one group's rows from reading the other's state out of the single
- * `razerButtonMappings` dict.
+ * families deliberately share no control names, which is what keeps one
+ * group's rows from reading the other's state out of the single
+ * `razerButtonMappings` dict. (A Naga's options include "Scroll Up"/"Scroll
+ * Down" as plain actions; it has no toggle controls, so nothing collides.)
  *
  * Laid out with `button-remap-list`/`button-remap-row` to match
  * `MxMasterButtonsCard`, the other remap card in this same tab.
@@ -1683,9 +1684,10 @@ const RAZER_KEY_OPTION = "__razer_key__";
 export function RazerButtonCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNode {
   const locale = snapshot.preferences.locale;
   const standard = snapshot.status?.razerButtonMappings;
-  // Written values only: this firmware answers a class `0x02` read with
-  // whichever layer was written last, so a "read" of Hypershift is the Standard
-  // value and must not be shown as if it were the layer's contents.
+  // On the Viper Mini, written values only: its firmware answers a class `0x02`
+  // read with whichever layer was written last, so a "read" of Hypershift is
+  // the Standard value and must not be shown as if it were the layer's
+  // contents. The Naga honours the layer, so its driver reports a real read.
   const hypershift = snapshot.status?.razerHypershiftMappings;
   const layerWritable = snapshot.status?.razerHypershiftWritable === true;
   // Only the models whose firmware was checked for the key encoding offer it —
@@ -1698,6 +1700,11 @@ export function RazerButtonCard({ snapshot }: { snapshot: ControlSnapshot }): Re
     setCapturing(null);
     setLayer(0);
   }, [snapshot.activeDeviceKey]);
+  // A capture belongs to the layer it was started on; switching layers drops it
+  // rather than writing the key to a layer the user is no longer looking at.
+  useEffect(() => {
+    setCapturing(null);
+  }, [layer]);
   useEffect(() => {
     if (!capturing) return undefined;
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -1725,20 +1732,34 @@ export function RazerButtonCard({ snapshot }: { snapshot: ControlSnapshot }): Re
   if (!standard) return null;
   const mappings = layer === 1 ? (hypershift ?? {}) : standard;
   const busy = snapshot.settingInProgress;
-  const rows: Array<{ key: string; name: string; current: string; options: readonly string[]; locked: boolean }> = [];
+  const rows: Array<{
+    key: string;
+    pendingKey: string;
+    name: string;
+    current: string;
+    options: readonly string[];
+    locked: boolean;
+  }> = [];
   // The wheel press and the bottom button are model-specific: only a model
-  // whose firmware answers for them contributes a row.
-  const order: RazerButtonControl[] = ["leftClick", "scrollClick", "rightClick", "mouse4", "mouse5", "dpiButton"];
+  // whose firmware answers for them contributes a row. A model with its own
+  // layout (the Naga's side grid) sends the order with its status.
+  const order = (snapshot.status?.razerButtonControls
+    ?? ["leftClick", "scrollClick", "rightClick", "mouse4", "mouse5", "dpiButton"]) as readonly RazerButtonControl[];
   const options = (snapshot.status?.razerButtonOptions ?? RAZER_BUTTON_MAPPINGS) as readonly string[];
+  // A model that lists its own controls has every one of them, so a control
+  // with no value is unread rather than absent and keeps its row.
+  const listsControls = snapshot.status?.razerButtonControls !== undefined;
   for (const con of order) {
     const current = mappings[con];
     // On Hypershift a control nobody has written to yet is unknown, not absent:
     // keep the row so it can be set, and show it as unread.
-    if (!current && layer === 0) continue;
+    if (!current && layer === 0 && !listsControls) continue;
     if (layer === 1 && con === RAZER_LOCKED_BUTTON_CONTROL) continue;
     rows.push({
       key: `razer-button-${con}`,
-      name: RAZER_BUTTON_CONTROL_LABEL[con],
+      // Matches the controller's pending key, which marks Hypershift edits.
+      pendingKey: `razer-button-${con}${layer === 1 ? "-hypershift" : ""}`,
+      name: RAZER_BUTTON_CONTROL_LABEL[con] ?? con,
       current: current ?? "",
       options,
       // Left Click is fixed on the Standard layer — Synapse enforces the same
@@ -1752,6 +1773,7 @@ export function RazerButtonCard({ snapshot }: { snapshot: ControlSnapshot }): Re
     const info = RAZER_TOGGLE_CONTROL_INFO[con];
     rows.push({
       key: `razer-toggle-${con}`,
+      pendingKey: `razer-toggle-${con}`,
       name: info.label,
       current,
       options: [info.enabledLabel, "Disabled"],
@@ -1766,8 +1788,8 @@ export function RazerButtonCard({ snapshot }: { snapshot: ControlSnapshot }): Re
       {/*
         No count badge here, unlike MxMasterButtonsCard. Its control count is
         worth showing because it varies per device once virtual and
-        firmware-locked controls are filtered out; this set is fixed at seven,
-        so a badge would only ever read "7".
+        firmware-locked controls are filtered out; this set is fixed per model,
+        so a badge would only ever repeat the same number.
       */}
       <div className="setting-heading compact">
         <div><h2>{t(locale, "adv.mapping")}</h2></div>
@@ -1786,7 +1808,7 @@ export function RazerButtonCard({ snapshot }: { snapshot: ControlSnapshot }): Re
       ) : null}
       <div className="button-remap-list">
         {rows.map((row) => {
-          const staged = snapshot.pending.keys.includes(row.key);
+          const staged = snapshot.pending.keys.includes(row.pendingKey);
           const known = row.current !== "" && row.options.includes(row.current);
           const rowControl = row.key.startsWith("razer-button-")
             ? row.key.slice("razer-button-".length) as RazerButtonControl
@@ -1813,10 +1835,10 @@ export function RazerButtonCard({ snapshot }: { snapshot: ControlSnapshot }): Re
             <div
               key={row.key}
               className={`button-remap-row${staged ? " is-staged" : ""}`}
-              data-pending-key={row.key}
+              data-pending-key={row.pendingKey}
             >
               <span>{displayText(locale, row.name)}</span>
-              {row.locked ? <output>{displayText(locale, row.current)}</output> : capturing !== null && capturing?.control === rowControl ? (
+              {row.locked ? <output>{row.current ? displayText(locale, row.current) : t(locale, "adv.razerLayerUnknown")}</output> : capturing?.control === rowControl && capturing?.layer === layer ? (
                 <span className="button-remap-capture">
                   <small className="setting-note">{t(locale, "adv.pressKey")}</small>
                   <button type="button" className="ghost" onClick={() => setCapturing(null)}>
@@ -1836,7 +1858,9 @@ export function RazerButtonCard({ snapshot }: { snapshot: ControlSnapshot }): Re
                       ? [{ value: RAZER_KEY_OPTION, label: t(locale, "adv.keyboardShortcut") }]
                       : []),
                   ]}
-                  value={row.current || null}
+                  // "" selects the unread option above, so the closed menu
+                  // reads "Not read" rather than a bare dash.
+                  value={row.current}
                   disabled={busy}
                   onChange={applyRazerRow}
                 />
