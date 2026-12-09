@@ -187,6 +187,29 @@ test("automatic selection leaves specialized Razer and WebHID clients on their e
   }
 });
 
+test("automatic selection keeps the Naga's own client over Bridge", async (t) => {
+  // The shared probe rebuilds a plain RazerHidClient, which has no Naga buttons.
+  Object.defineProperty(globalThis, "window", { configurable: true, value: { setTimeout } });
+  t.after(() => Reflect.deleteProperty(globalThis, "window"));
+  const firmwareReply = new Uint8Array(90);
+  firmwareReply.set([0x02, 0x1f, 0x00, 0x00, 0x00, 0x02, 0x00, 0x81, 0x01, 0x01]);
+  firmwareReply[88] = firmwareReply.slice(2, 88).reduce((sum, byte) => sum ^ byte, 0);
+  const device = {
+    ...bridgeDevice("naga", "Razer Naga V2 HyperSpeed"),
+    productId: 0x00b4,
+    collections: [{ usagePage: 0x01, usage: 0x02, inputReports: [], outputReports: [], featureReports: [], children: [] }],
+    opened: true,
+    open: async () => {},
+    close: async () => {},
+    sendFeatureReport: async () => {},
+    receiveFeatureReport: async () => new DataView(firmwareReply.buffer.slice(0)),
+  } as unknown as HIDDevice;
+  const client = await createSupportedClient(device);
+  const { RazerNagaHidClient } = await import("@openmouse/protocol/drivers/razer/naga-hid");
+  assert.ok(client instanceof RazerNagaHidClient);
+  assert.equal(await prepareAutoConnectClient(client), client);
+});
+
 test("a shared Logitech receiver routes keyboard-first with the mouse registry intact", async () => {
   const receiver = {
     productName: "LIGHTSPEED receiver",
