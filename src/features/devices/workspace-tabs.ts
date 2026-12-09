@@ -70,6 +70,7 @@ export function availableKeyboardWorkspaceTabs(family?: string, logitech?: Logit
   if (family === "steelseries") return ["overview", "performance", "lighting", "profiles"];
   if (family === "arbiter") return ["overview", "performance", "buttons", "lighting"];
   if (family === "glorious") return ["overview", "performance", "buttons", "macro"];
+  if (family === "holtek") return ["overview", "lighting", "profiles", "advanced"];
   if (family === "mchose") return ["overview", "performance", "buttons", "macro", "lighting", "advanced"];
   if (family === "aula") return ["overview", "performance", "buttons", "lighting"];
   if (family === "attackshark") return ["overview", "performance", "lighting", "macro"];

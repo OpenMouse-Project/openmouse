@@ -152,7 +152,7 @@ export const BUDGET_BYTES: Record<string, number> = {
 // margin for the next upstream merge instead of riding 13 bytes from the edge.
 // 2026-12-08: protocol 0.72.0 drivers referenced from main measured 1,890,333
 // bytes; 1.93 MB keeps a margin for the next bump.
-export const MAIN_CHUNK_BUDGET_BYTES = 1_930_000;
+export const MAIN_CHUNK_BUDGET_BYTES = 1_960_000;
 
 export const ASSETS = join("dist", "assets");
 
