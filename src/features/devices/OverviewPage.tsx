@@ -79,6 +79,7 @@ import {
   SurfaceCalibrationCard,
 } from "./cards/AsusCards";
 import { IncottMacroCard } from "./cards/IncottMacroCard";
+import { RedragonMacroCard } from "./cards/RedragonMacroCard";
 import { AsusButtonMappingCard } from "./cards/asus/ButtonMappingCard";
 import { X11ShortcutCard } from "./cards/X11ShortcutCard";
 import { cardAvailability } from "./cards/availability";
@@ -480,6 +481,7 @@ export function Workspace({
 
   const macro = [
     show(has.ksnakeMacros, ["macro"]) ? <KsnakeMacroCard key="ksnake-macros" snapshot={snapshot} /> : null,
+    show(has.redragonMacros, ["macro"]) ? <RedragonMacroCard key="redragon-macros" snapshot={snapshot} /> : null,
     show(has.wallhackMacros, ["macro"]) ? <WallhackMacroCard key="wallhack-macros" snapshot={snapshot} /> : null,
     show(has.incottMacros, ["macro"]) ? <IncottMacroCard key="incott-macros" snapshot={snapshot} /> : null,
     show(has.x11Macros, ["macro"]) ? (
@@ -524,7 +526,10 @@ export function Workspace({
     show(has.pulsarPro, ["profiles"]) ? <PulsarProCard key="pulsarpro" snapshot={snapshot} /> : null,
   ].filter((node) => node !== null);
 
-  const lightingZones = status.lightingZones?.length ? status.lightingZones : status.lighting ? [status.lighting] : [];
+  const allLightingZones = status.lightingZones?.length ? status.lightingZones : status.lighting ? [status.lighting] : [];
+  const lightingZones = status.name === "Redragon Impact Elite"
+    ? allLightingZones.filter(zone => zone.zone !== "DPI indicator")
+    : allLightingZones;
   const lightingExtras = asusLightingExtras(snapshot);
   const lightingCards = !show(has.lighting, ["lighting"]) ? []
     : status.ui?.separateLightingZones

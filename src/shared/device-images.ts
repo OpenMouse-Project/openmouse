@@ -32,6 +32,9 @@ function resolveDeviceImageFilename(_device: HIDDevice | null | undefined, displ
 
 function computeDeviceImageFilename(displayName: string): string {
   if (/^redragon k721wrb(?: \(preview data\))?$/i.test(displayName)) return "redragon-k721wrb.png";
+  if (/\bredragon\b.*\bm913\b|\bm913\b.*\bredragon\b|\bimpact\s*elite\b/i.test(displayName)) {
+    return "redragon-m913.png";
+  }
   if (/\bg915\s*x\b.*\btkl\b/i.test(displayName)) return "logitech-g915-x-tkl.png";
   if (/\bk400\s*plus\b/i.test(displayName)) return "logitech-k400-plus.png";
   // Lightspeed receivers are shared product IDs, so paired G502 X variants
@@ -186,6 +189,11 @@ function computeDeviceImageFilename(displayName: string): string {
   if (/\bmm711\b/i.test(displayName)) return "coolermaster-mm711.png";
   if (/\baula\s+sc380\s*pro\b/i.test(displayName)) return "aula-sc380-pro.png";
   if (/\baula[\s-]+sc590\s*pro\b/i.test(displayName)) return "aula-sc590-pro.png";
+  // AULA HERO 68 XS shares its 8K wireless receiver PID (372e:106c); match by verified name.
+  if (/\baula[\s-]+hero[\s-]*68[\s-]*xs\b/i.test(displayName)) return "aula-hero-68-xs.png";
+  // INPHIC IN9 shares receiver PID 248a:5b2f with Delux M800 Pro; match by
+  // reported model name (excluding IN9 Pro, which is a separate model).
+  if (/\binphic[\s-]+in9\b(?![\s-]*pro\b)/i.test(displayName)) return "inphic-in9.png";
   if (/\bsora\s*v3\b/i.test(displayName)) return "ninjutso-sora-v3.png";
   if (/\bsora\s*v2\b/i.test(displayName)) return "ninjutso-sora-v2.png";
   if (/\bninjutso\b.*\bten\b/i.test(displayName)) return "ninjutso-ten.png";
@@ -305,6 +313,81 @@ function withPlaceholder(filename: string, displayName: string, kind: DeviceImag
 
 function imageUrl(filename: string): string {
   return LOCAL_OVERRIDES[filename] ?? DEVICE_IMAGE_BASE_URL + filename;
+}
+
+/**
+ * Kebab-case filename guesses derived from a device's display name for
+ * `img.openmouse.app/<slug>.png` (e.g. "Endgame Gear EL1" ->
+ * ["endgame-gear-el1.png"], "Keychron G6 HE 8K" ->
+ * ["keychron-g6-he-8k.png", "keychron-g6-he.png"]).
+ * Mirrors the desktop app's automatic title-based artwork lookup so newly
+ * uploaded renders work without hardcoding a rule per model.
+ */
+function slugImageCandidates(displayName: string): string[] {
+  const base = displayName
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  if (!base) return [];
+  const out: string[] = [];
+  const push = (slug: string) => {
+    if (!slug) return;
+    const file = `${slug}.png`;
+    if (!out.includes(file)) out.push(file);
+  };
+  push(base);
+  const suffixes = [
+    "-gaming-mouse",
+    "-wireless-mouse",
+    "-mouse",
+    "-wireless",
+    "-wired",
+    "-receiver",
+    "-dongle",
+    "-8k",
+    "-4k",
+    "-2k",
+    "-1k",
+  ];
+  let cur = base;
+  for (let pass = 0; pass < 3; pass += 1) {
+    let stripped = false;
+    for (const suffix of suffixes) {
+      if (cur.endsWith(suffix) && cur.length > suffix.length) {
+        cur = cur.slice(0, -suffix.length);
+        push(cur);
+        stripped = true;
+        break;
+      }
+    }
+    if (!stripped) break;
+  }
+  return out;
+}
+
+/**
+ * Ordered artwork URL candidates for a device: explicit name rule first when
+ * known, then kebab-case slug guesses derived from the display name, and the
+ * mouse/keyboard placeholder last.
+ */
+export function deviceImageCandidates(
+  device: HIDDevice | null | undefined,
+  displayName = "",
+  kind: DeviceImageKind = "mouse",
+): string[] {
+  const urls: string[] = [];
+  const push = (url: string) => {
+    if (url && !urls.includes(url)) urls.push(url);
+  };
+  const resolved = resolveDeviceImageFilename(device, displayName);
+  if (resolved !== UNKNOWN_DEVICE_FILENAME && resolved !== UNKNOWN_KEYBOARD_FILENAME) {
+    push(imageUrl(resolved));
+  }
+  for (const slug of slugImageCandidates(displayName)) {
+    push(imageUrl(slug));
+  }
+  push(imageUrl(withPlaceholder(UNKNOWN_DEVICE_FILENAME, displayName, kind)));
+  return urls;
 }
 
 export function deviceImage(

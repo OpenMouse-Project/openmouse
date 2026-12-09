@@ -29,6 +29,10 @@ export const WOOTING_UI_STRINGS = {
   "kb.wootingAkcSocd": "SOCD",
   "kb.wootingAkcDks": "DKS",
   "kb.wootingAkcKeybind": "Keybind",
+  "kb.wootingDksPoint0": "Start of press",
+  "kb.wootingDksPoint1": "Fully pressed",
+  "kb.wootingDksPoint2": "Released from fully pressed",
+  "kb.wootingDksPoint3": "Fully released",
   "kb.wootingAkcTapKey": "Tap keybind",
   "kb.wootingAkcHoldKey": "Hold keybind",
   "kb.wootingAkcDuration": "Hold duration (raw)",
@@ -55,5 +59,5 @@ export const WOOTING_UI_STRINGS = {
   "rgb.effect.snake": "Snake",
   "rgb.effect.heatmap": "Heatmap",
   "rgb.effect.noise": "Noise",
-  "rgb.effect.spiral": "Spiral",
+  "rgb.effect.spiral": "Spiral"
 } as const;

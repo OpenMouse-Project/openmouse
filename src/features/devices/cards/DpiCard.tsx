@@ -71,7 +71,8 @@ function DpiStageEditor({
   const axesLinkable = stageAxesLinkable || slotAxesEditable || hostAxesEditable;
   const showAxes = stageAxesEditable || slotAxesEditable || hostAxesEditable;
   const genericRows = hostAxesEditable ? MAX_HOST_ROWS : MAX_EDITOR_ROWS;
-  const stageColors = mode === "stage"
+  const isRedragonImpactElite = status?.name === "Redragon Impact Elite";
+  const stageColors = mode === "stage" && !isRedragonImpactElite
     ? status?.dpiStageColors ?? (isNoirKsnakeStatus(status) ? NOIR_DPI_STAGE_COLORS : null)
     : null;
   const showStageColors = mode === "stage"

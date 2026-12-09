@@ -805,6 +805,15 @@ const en = {
   "adv.eggAngleTuningNote": "Raw sensor-angle offset from −127 to +127; 0 leaves the sensor unrotated.",
   "adv.eggForceMaxFps": "Force max sensor FPS",
   "adv.eggLedLiftOff": "Disable LED on lift-off",
+  "adv.eggCpiDownshift": "CPI downshift tuning",
+  "adv.eggSmoothingTuning": "Smoothing tuning",
+  "adv.eggDownshiftDefault": "Default",
+  "adv.eggDownshiftMediumTimer": "Medium timer only",
+  "adv.eggDownshiftLightTimer": "Light timer only",
+  "adv.eggDownshiftForceOff": "Force off",
+  "adv.eggSmoothingForceOff": "Force off",
+  "adv.eggSmoothingRippleOff": "Ripple control off",
+  "adv.eggSmoothingRippleOn": "Ripple control on",
   "adv.eggHanded": "Left-handed mode",
   "adv.eggHandedTitle": "Button layout",
   "adv.eggHandedNote": "Swaps the left and right buttons for left-hand use.",
@@ -819,6 +828,13 @@ const en = {
   "prof.activeProfile": "Active profile",
   "prof.profileStores": "Each profile stores its own DPI stages and polling rate, so those values change with the profile.",
   "map.remap": "Remap",
+  "map.actionCategory": "Button action type",
+  "map.actionDefault": "Default",
+  "map.actionDisabled": "Disable",
+  "map.actionStandard": "Standard commands",
+  "map.actionCombo": "Keyboard combination",
+  "map.actionMacro": "Macros",
+  "map.actionCapture": "Press a key or combination",
   "map.rival650Note": "Assignments are read from the mouse when available. Applying a draft based on factory defaults replaces all seven assignments. On 2.4 GHz, the buttons may return to factory actions after reconnecting or restarting while the reported assignments stay the same.",
   "map.rival650Defaults": "Load factory defaults",
   "map.rival650KeepLeftClick": "Keep at least one left click assignment.",
@@ -1360,6 +1376,7 @@ const en = {
   "macro.build": "Build a macro",
   "macro.lead": "Choose a slot, add actions, then Save. Press Apply to send it to the mouse; assign it in Buttons.",
   "macro.loading": "Preparing the 32 macro slots…",
+  "macro.m913Loading": "Reading the 16 button macros…",
   "macro.slotLabel": "Macro slot",
   "macro.option": "Macro",
   "macro.steps": "{n} steps",
@@ -1558,6 +1575,10 @@ const en = {
   "kb.wootingAkcSocd": "SOCD",
   "kb.wootingAkcDks": "DKS",
   "kb.wootingAkcKeybind": "Keybind",
+  "kb.wootingDksPoint0": "Start of press",
+  "kb.wootingDksPoint1": "Fully pressed",
+  "kb.wootingDksPoint2": "Released from fully pressed",
+  "kb.wootingDksPoint3": "Fully released",
   "kb.wootingAkcTapKey": "Tap keybind",
   "kb.wootingAkcHoldKey": "Hold keybind",
   "kb.wootingAkcDuration": "Hold duration (raw)",
@@ -2117,22 +2138,22 @@ const en = {
   "kb.logitechBatterygood": "Good",
   "kb.logitechBatteryfull": "Full",
   "kb.logitechKeyPriority": "Key priority",
-  "kb.logitechFnInversion": "F1–F12 without Fn",
-  "kb.logitechFnInversionNote": "When off, the top row sends media keys and Fn gives F1–F12. Some keyboards, such as the K400 Plus, forget this when they turn off; set it again after the keyboard restarts.",
-  "kb.logitechDisableKeys": "Disable keys",
-  "kb.logitechDisableKeysVolatile": "Some keyboards, such as the K400 Plus, forget disabled keys when they turn off; set them again after the keyboard restarts.",
-  "kb.logitechDisableCapsLock": "Disable Caps Lock",
-  "kb.logitechDisableNumLock": "Disable Num Lock",
-  "kb.logitechDisableScrollLock": "Disable Scroll Lock",
-  "kb.logitechDisableInsert": "Disable Insert",
-  "kb.logitechDisableWindows": "Disable the Windows key",
+  "kb.logitechFnInversion": "Use F1-F12 as standard function keys",
+  "kb.logitechFnInversionNote": "Some keyboards, like the K400 Plus, have no onboard memory and reset this when turned off; OpenMouse sets it again when the keyboard reconnects while this page is open.",
+  "kb.logitechDisableKeys": "Enable/Disable Keys",
+  "kb.logitechDisableKeysVolatile": "Some keyboards, like the K400 Plus, have no onboard memory and reset these when turned off; OpenMouse sets them again when the keyboard reconnects while this page is open.",
+  "kb.logitechDisableCapsLock": "Caps Lock",
+  "kb.logitechDisableNumLock": "Num Lock",
+  "kb.logitechDisableScrollLock": "Scroll Lock",
+  "kb.logitechDisableInsert": "Insert",
+  "kb.logitechDisableWindows": "Windows",
   "kb.logitechTouchpad": "Touchpad",
   "kb.logitechPointerSpeed": "Pointer speed",
-  "kb.logitechGestureFnClick": "Turn off tap-to-click (same as Fn + left click)",
+  "kb.logitechGestureFnClick": "Tap-to-click",
   "kb.logitechGestureHorizontalScroll": "Two-finger horizontal scroll",
   "kb.logitechGestureVerticalScroll": "Two-finger vertical scroll",
   "kb.logitechGestureNaturalScroll": "Natural scrolling",
-  "kb.logitechTouchpadVolatile": "The keyboard keeps the tap-to-click switch when it turns off, but forgets pointer speed and the scrolling switches. Logi Options+ applies those again in the background; here, set them again after the keyboard restarts.",
+  "kb.logitechTouchpadVolatile": "No onboard memory: everything here but tap-to-click resets when the keyboard turns off. OpenMouse sets it again when the keyboard reconnects while this page is open.",
   "kb.logitechRgbEffect": "RGB effect",
   "kb.logitechStaticBlack": "Static (black)",
   "kb.logitechRgbNoReadback": "The keyboard does not report the active RGB effect.",
@@ -2414,6 +2435,22 @@ const en = {
   "kb.glEdit": "Edit",
   "kb.glDelete": "Delete",
   "kb.glSteps": "{n} steps",
+  "macro.create": "Create",
+  "macro.rename": "Rename",
+  "macro.more": "More",
+  "macro.addButton": "Add button",
+  "macro.addDelay": "Add delay",
+  "macro.movePointer": "Move pointer to coordinates",
+  "macro.moveUnsupported": "Pointer-move steps are kept here but are not written to the mouse.",
+  "macro.m913Lead": "Create a named macro, edit its commands, then assign it to a button in Buttons. Assigning writes it into that button on the mouse.",
+  "macro.add": "Add",
+  "macro.x": "X",
+  "macro.y": "Y",
+  "macro.recordDelay": "Record delay",
+  "macro.addPress": "Add press",
+  "macro.pressAKey": "Press a key or button",
+  "macro.m913Help": "Commands, one per line: key <name> down|up, modifier <Ctrl|Shift|Alt|Win> down|up, mouse <left|right|middle|back|forward> down|up, delay <ms>.",
+  "macro.tooLong": "Macro has more than 70 events; reduce it before saving. Not written to the mouse.",
   "kb.aulaNote": "Connected through the 8K wireless receiver. Writes are confirmed by independent read-back.",
   "kb.aulaBattery": "Battery",
   "kb.aulaBatteryCharging": "{percent}% (charging)",
@@ -2595,7 +2632,7 @@ export const LOCALE_NAME_KEYS: ReadonlyArray<[InterfaceLocale, I18nKey]> = [
   ["ru", "set.russian"],
   ["vi", "set.vietnamese"],
   ["ar", "set.arabic"],
-  ["tr", "set.turkish"],
+  ["tr", "set.turkish"]
 ];
 
 /** Non-English tables load on demand so the initial bundle ships English
@@ -2680,7 +2717,7 @@ const LOCALE_LOADERS: Record<Exclude<InterfaceLocale, "en">, () => Promise<Local
     displayPatterns = buildDisplayPatterns();
     displayMemo.clear();
     return main.tr;
-  }),
+  })
 };
 
 export function ensureLocale(locale: InterfaceLocale): Promise<void> {
@@ -2796,7 +2833,7 @@ const BATTERY_STATES: Readonly<Record<string, I18nKey>> = {
   "Almost full": "bat.almostFull",
   Full: "bat.fullState",
   Discharging: "bat.discharging",
-  Unknown: "bat.unknown",
+  Unknown: "bat.unknown"
 };
 
 export function batteryStateText(locale: InterfaceLocale, state: string): string {
@@ -2808,7 +2845,7 @@ export function batteryStateText(locale: InterfaceLocale, state: string): string
 const CONNECT_LABELS: Readonly<Record<string, I18nKey>> = {
   "Add device": "conn.add",
   "Connecting…": "conn.connecting",
-  "Preview mode": "conn.preview",
+  "Preview mode": "conn.preview"
 };
 
 export function connectLabelText(locale: InterfaceLocale, label: string): string {

@@ -107,6 +107,8 @@ import { displayText, displayTemplate, batteryStateText, connectionLink, connect
 import type {
   EggButtonIndex,
   EggButtonMapping,
+  EggCpiDownshift,
+  EggSmoothingTuning,
   EggSpdtMode,
   EggOp1HidClient,
 } from "@openmouse/protocol/drivers/endgame/egg-op1-hid";
@@ -139,6 +141,7 @@ import type {
   MouseStatus,
 } from "@openmouse/protocol/drivers/mouse-types";
 import type { KsnakeMacroProfile } from "@openmouse/protocol/ksnake";
+import type { RedragonM913Macro } from "@openmouse/protocol/redragon";
 import type { WallhackCurvePoint, WallhackMacroStep } from "@openmouse/protocol/wallhack";
 import type { XiaomiBinding, XiaomiMacroEvent } from "@openmouse/protocol/xiaomi";
 import { XIAOMI_BUTTON_NAMES, XIAOMI_KEY_COMBOS, XIAOMI_MACRO_EVENT_SIZE } from "@openmouse/protocol/xiaomi";
@@ -260,6 +263,7 @@ let active: SupportedClient | null = null;
 /** The active keyboard, when the selected device is one. Mutually exclusive with `active`. */
 let activeKeyboard: KeyboardClient | null = null;
 let stopKeyboardBrightness: (() => void) | undefined;
+let stopKeyboardLink: (() => void) | undefined;
 let keyboardIdentity: KeyboardIdentityView | null = null;
 let keyboardPolling: KeyboardPollingView | null = null;
 let keyboardMatrix: readonly (readonly number[])[] = [];
@@ -378,6 +382,10 @@ let ksnakeMacrosError: string | null = null;
 let wallhackMacros: (WallhackMacroStep[] | null)[] | null = null;
 let wallhackMacrosLoading = false;
 let wallhackMacrosError: string | null = null;
+/** Redragon Impact Elite per-button macros, in the driver's physical order. */
+let redragonMacros: (RedragonM913Macro | null)[] | null = null;
+let redragonMacrosLoading = false;
+let redragonMacrosError: string | null = null;
 let xiaomiMacros: (XiaomiMacroEvent[] | null)[] | null = null;
 let xiaomiBindings: (XiaomiBinding | null)[] | null = null;
 let xiaomiMacrosLoading = false;
@@ -799,6 +807,11 @@ function buildSnapshot(): ControlSnapshot {
     wallhackMacros: cachedSnapshotClone(wallhackMacrosCache, wallhackMacros, cloneWallhackMacrosSnapshot),
     wallhackMacrosLoading,
     wallhackMacrosError,
+    redragonMacros: redragonMacros?.map((macro) => macro
+      ? { ...macro, events: macro.events.map((event) => ({ ...event })) }
+      : null) ?? null,
+    redragonMacrosLoading,
+    redragonMacrosError,
     xiaomiMacros: cachedSnapshotClone(xiaomiMacrosCache, xiaomiMacros, cloneXiaomiMacrosSnapshot),
     xiaomiBindings: cachedSnapshotClone(xiaomiBindingsCache, xiaomiBindings, cloneXiaomiBindingsSnapshot),
     xiaomiMacrosLoading,
@@ -1613,6 +1626,129 @@ export function clearWallhackMacroSlot(slot: number): void {
         );
         emit();
       }
+    },
+  });
+}
+
+type RedragonMacroClient = {
+  getM913Macros(): Promise<(RedragonM913Macro | null)[]>;
+  setM913Macro(button: string, macro: RedragonM913Macro): Promise<void>;
+  clearM913Macro(button: string): Promise<void>;
+};
+
+function redragonMacroClient(): RedragonMacroClient | null {
+  return clientHasMethod("getM913Macros") && clientHasMethod("setM913Macro") && clientHasMethod("clearM913Macro")
+    ? active as unknown as RedragonMacroClient
+    : null;
+}
+
+/** Index of a button label in the snapshot's button order, or -1. */
+function redragonMacroIndex(button: string): number {
+  const labels = Object.keys(latestDeviceStatus?.buttonMappings ?? {});
+  return labels.indexOf(button);
+}
+
+/** Read the Redragon Impact Elite per-button macro regions. */
+export function loadRedragonMacros(): void {
+  if (redragonMacrosLoading || redragonMacros !== null) return;
+  const client = redragonMacroClient();
+  if (!client) {
+    redragonMacrosError = st("macro.notReady");
+    emit();
+    return;
+  }
+  redragonMacrosLoading = true;
+  redragonMacrosError = null;
+  emit();
+  void (async () => {
+    try {
+      const macros = await client.getM913Macros();
+      if (redragonMacroClient() !== client) return;
+      redragonMacros = macros.map((macro) => macro
+        ? { ...macro, events: macro.events.map((event) => ({ ...event })) }
+        : null);
+      redragonMacrosError = null;
+    } catch (error) {
+      redragonMacrosError = error instanceof Error ? error.message : String(error);
+    } finally {
+      redragonMacrosLoading = false;
+      emit();
+    }
+  })();
+}
+
+/** Stage one Redragon Impact Elite macro write; saving also binds its button. */
+export function applyRedragonMacro(button: string, macro: RedragonM913Macro, onApplied?: () => void): void {
+  const client = redragonMacroClient();
+  if (!client) {
+    setReadStatus(st("macro.notReady"));
+    emit();
+    return;
+  }
+  const snapshot: RedragonM913Macro = {
+    ...macro,
+    events: macro.events.map((event) => ({ ...event })),
+  };
+  stageChange({
+    key: `redragon-macro-${button}`,
+    label: `${button} macro`,
+    command: `Save ${button} macro`,
+    progress: `Saving ${button.toLowerCase()} macro…`,
+    apply: async () => {
+      const live = redragonMacroClient();
+      if (!live) throw new Error(st("ctl.gone"));
+      await live.setM913Macro(button, snapshot);
+      if (redragonMacroClient() === live) {
+        const index = redragonMacroIndex(button);
+        if (index >= 0) {
+          redragonMacros = (redragonMacros ?? Array.from({ length: 16 }, () => null)).map((entry, at) =>
+            at === index ? { ...snapshot, events: snapshot.events.map((event) => ({ ...event })) } : entry,
+          );
+        }
+        emit();
+      }
+      onApplied?.();
+    },
+  });
+}
+
+/**
+ * Assign an app-library Redragon Impact Elite macro to a button: write its
+ * steps into that button's region and bind the button to it. The M913 has no
+ * separate macro pool, so assignment uploads a copy. Pointer-move steps have
+ * no hardware encoding and are dropped (see `toHardwareMacro`).
+ */
+export function assignRedragonMacro(button: string, macro: RedragonM913Macro, onApplied?: () => void): void {
+  applyRedragonMacro(button, macro, onApplied);
+}
+
+/** Stage clearing one Redragon Impact Elite macro region. */
+export function clearRedragonMacro(button: string, onApplied?: () => void): void {
+  const client = redragonMacroClient();
+  if (!client) {
+    setReadStatus(st("macro.notReady"));
+    emit();
+    return;
+  }
+  stageChange({
+    key: `redragon-macro-${button}`,
+    label: `Clear ${button} macro`,
+    command: `Clear ${button} macro`,
+    progress: `Clearing ${button.toLowerCase()} macro…`,
+    apply: async () => {
+      const live = redragonMacroClient();
+      if (!live) throw new Error(st("ctl.gone"));
+      await live.clearM913Macro(button);
+      if (redragonMacroClient() === live) {
+        const index = redragonMacroIndex(button);
+        if (index >= 0) {
+          redragonMacros = (redragonMacros ?? Array.from({ length: 16 }, () => null)).map((entry, at) =>
+            at === index ? null : entry,
+          );
+        }
+        emit();
+      }
+      onApplied?.();
     },
   });
 }
@@ -2465,6 +2601,8 @@ export function applyGameProfileSnapshot(snapshot: GameProfileSnapshot): void {
   if (s.eggAngleTuning != null) applyEggAngleTuning(s.eggAngleTuning);
   if (typeof s.eggForceMaxFps === "boolean") applyEggForceMaxFps(s.eggForceMaxFps);
   if (typeof s.eggLedLiftOffDisabled === "boolean") applyEggLedLiftOff(s.eggLedLiftOffDisabled);
+  if (s.eggCpiDownshift) applyEggCpiDownshift(s.eggCpiDownshift);
+  if (s.eggSmoothingTuning) applyEggSmoothingTuning(s.eggSmoothingTuning);
 
   for (const [button, action] of Object.entries(s.buttonMappings ?? {})) applyDeviceButtonMapping(button, action);
   for (const [control, mapping] of Object.entries(s.razerButtonMappings ?? {})) {
@@ -4263,6 +4401,8 @@ function clearActiveClients(): void {
 function clearActiveKeyboard(): Promise<void> | undefined {
   stopKeyboardBrightness?.();
   stopKeyboardBrightness = undefined;
+  stopKeyboardLink?.();
+  stopKeyboardLink = undefined;
   const keyboard = activeKeyboard;
   const orphan = existingM484DraftSession(keyboard)?.close();
   activeKeyboard = null;
@@ -4507,6 +4647,9 @@ async function activateClientNow(
     wallhackMacros = null;
     wallhackMacrosLoading = false;
     wallhackMacrosError = null;
+    redragonMacros = null;
+    redragonMacrosLoading = false;
+    redragonMacrosError = null;
     wallhackCurves = null;
     wallhackCurvesLoading = false;
     wallhackCurvesError = null;
@@ -4701,6 +4844,15 @@ async function activateKeyboardClientNow(client: KeyboardClient, manualDeparture
       emit();
     });
   }
+  // As handleSharedLightspeedChange does for keyboards on a LIGHTSPEED receiver.
+  stopKeyboardLink = client.watchLink?.((online) => {
+    if (activeKeyboard !== client) return;
+    if (online) void runKeyboardCommand({ kind: "refresh" }, client);
+    else {
+      keyboardStatusText = st("ctl.notConnected");
+      emit();
+    }
+  });
   readStatus = keyboardIdentity.name;
   await refreshSidebar();
   rememberActiveDevice(client.device);
@@ -4820,6 +4972,9 @@ function showDisconnectedState(): Promise<void> | undefined {
   wallhackMacros = null;
   wallhackMacrosLoading = false;
   wallhackMacrosError = null;
+  redragonMacros = null;
+  redragonMacrosLoading = false;
+  redragonMacrosError = null;
   wallhackCurves = null;
   wallhackCurvesLoading = false;
   wallhackCurvesError = null;
@@ -7998,6 +8153,32 @@ export function applyEggLedLiftOff(enabled: boolean): void {
   });
 }
 
+/** EL1: 4-way CPI downshift timer preset packed in report[27] bits 2..3. */
+export function applyEggCpiDownshift(mode: EggCpiDownshift): void {
+  stageEggChange({
+    key: "egg-cpi-downshift",
+    label: `CPI downshift ${mode}`,
+    what: "CPI downshift tuning",
+    preview: (status) => {
+      status.eggCpiDownshift = mode;
+    },
+    change: async (client) => client.setCpiDownshift(mode),
+  });
+}
+
+/** EL1: 3-way smoothing / ripple preset packed in report[27] bits 0..1. */
+export function applyEggSmoothingTuning(mode: EggSmoothingTuning): void {
+  stageEggChange({
+    key: "egg-smoothing-tuning",
+    label: `Smoothing ${mode}`,
+    what: "smoothing tuning",
+    preview: (status) => {
+      status.eggSmoothingTuning = mode;
+    },
+    change: async (client) => client.setSmoothingTuning(mode),
+  });
+}
+
 export function applyEggLeftHanded(enabled: boolean): void {
   stageEggChange({
     key: "egg-handed",
@@ -8078,6 +8259,7 @@ export function applyDeviceButtonMapping(button: string, action: string): void {
   // remap to anything else supersedes it, and must do so even when stageChange
   // drops the remap as "already matches", or Apply would still bind Macro.
   if (action !== "Macro") dropPendingChange(`incott-macro-${button}`);
+  if (action !== "Macro") dropPendingChange(`redragon-macro-${button}`);
   // A staged Xiaomi combo/macro write is superseded by any preset remap. The
   // combo/macro keys use the wire button index, not the display name.
   const xiaomiButtonIndex = XIAOMI_BUTTON_NAMES.indexOf(button as (typeof XIAOMI_BUTTON_NAMES)[number]);
@@ -8633,6 +8815,11 @@ export function applyIncottMacro(button: string, macro: IncottMacro, onApplied?:
  * Incott mouse's assignments are never read as another's. Null with no device.
  */
 export function incottMacroDeviceKey(): string | null {
+  return activeDevice ? receiverKey(activeDevice) : null;
+}
+
+/** Redragon M913 macro-assignment scoping key (one M913 per receiver/cable). */
+export function redragonMacroDeviceKey(): string | null {
   return activeDevice ? receiverKey(activeDevice) : null;
 }
 

@@ -105,7 +105,11 @@ export const BUDGET_BYTES: Record<string, number> = {
   // against upstream main on the same protocol 0.69.0. The Razer Hypershift
   // layer in main's #1805 does not touch CSS, so the delta is unchanged. 214 kB
   // leaves the same kind of margin upstream keeps on its own 192 kB.
-  ".css": 214_000,
+  // 2026-12-08: the K400 Plus editable, centred pointer-speed slider (#1886)
+  // brings CSS to 214,480 bytes.
+  // 2026-12-08: Redragon M913 button editor and macro library (#1709) bring
+  // CSS to 223,066 bytes.
+  ".css": 225_000,
   // 2026-12-03: shared LIGHTSPEED (#1651) plus the G915 X TKL editor (#1724)
   // measured 4,805,489 bytes of JS together; main 1,726,831 bytes.
   // 2026-12-06: the ROG Harpe Ace Mini brings the .js total to 5,159,614, still
@@ -120,7 +124,9 @@ export const BUDGET_BYTES: Record<string, number> = {
   // Combined CI build at effd9c1: 5,497,601 bytes vs upstream 790b62a
   // at 5,370,898 (+126,703). Main and CSS remain within upstream caps.
   // 5.55 MB leaves 52,399 bytes of headroom for the combined build.
-  ".js": 5_550_000,
+  // 2026-12-08: Redragon M913 support (#1709) brings the .js total to
+  // 5,561,233 bytes; main stays at 1,905,178.
+  ".js": 5_700_000,
 };
 
 // main-*.js measured 1,511,619 bytes right after the split (posthog ~377 kB

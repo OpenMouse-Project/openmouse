@@ -1,6 +1,6 @@
 import { displayText } from "../i18n/index";
 import { useUiLocale } from "./ui-locale";
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   Activity, ArrowUpFromLine, AudioWaveform, Check, ChevronDown, Combine, Crosshair, Gauge, Gem, Hand,
   LightbulbOff, Minus, MousePointerClick, Plus, Radar, Rocket, Ruler, ShieldCheck, Timer, Vibrate, Waves, Zap,
@@ -334,6 +334,9 @@ export function StepperSlider({
   disabled,
   pendingKey,
   onCommit,
+  parseReadout,
+  track,
+  scaleAt,
 }: {
   id: string;
   label: string;
@@ -353,14 +356,37 @@ export function StepperSlider({
   disabled?: boolean;
   pendingKey?: string;
   onCommit: (next: number) => void | Promise<void>;
+  /**
+   * Makes the readout an in-place field: it still follows the slider live,
+   * and clicking it lets the user type a value. Returns the value to commit
+   * for the typed text, or null to keep the current one.
+   */
+  parseReadout?: (text: string) => number | null;
+  /**
+   * Maps a value onto the track (0 at the left end, 1 at the right) and a
+   * dragged track position back to a value, e.g. to put a default in the
+   * middle of an uneven range or snap to it. The buttons still step values.
+   */
+  track?: { toPosition: (value: number) => number; fromPosition: (position: number) => number };
+  /** Values the three scale labels stand for; each label is then centred under the thumb at that value. */
+  scaleAt?: readonly [number, number, number];
 }): ReactNode {
   const __uiLocale = useUiLocale();
   const [dragging, setDragging] = useState<number | null>(null);
+  const [typed, setTyped] = useState<string | null>(null);
+  const cancelTyped = useRef(false);
   const input = useRef<HTMLInputElement | null>(null);
   const pending = useRef(false);
   const revision = useRef(0);
   const shown = dragging ?? value;
   const clamp = (next: number): number => Math.max(min, Math.min(max, next));
+  const span = Math.max(Number.EPSILON, max - min);
+  /** Track steps for a mapped track: fine enough that every value can be reached by dragging. */
+  const TRACK_STEPS = 1000;
+  const toPosition = (next: number): number => track ? track.toPosition(next) : (next - min) / span;
+  const fromInput = (raw: number): number => track ? track.fromPosition(raw / TRACK_STEPS) : raw;
+  const latestFromInput = useRef(fromInput);
+  latestFromInput.current = fromInput;
   const commit = (next: number): void => {
     if (disabled || pending.current) return;
     const committed = clamp(next);
@@ -388,19 +414,19 @@ export function StepperSlider({
     if (!element) return;
     // React/Preact compat maps JSX onChange to input events. The native
     // change event commits a range only at release (or a keyboard edit).
-    const change = (): void => latestCommit.current(Number(element.value));
+    const change = (): void => latestCommit.current(latestFromInput.current(Number(element.value)));
     element.addEventListener("change", change);
     return () => {
       element.removeEventListener("change", change);
       revision.current++;
     };
   }, []);
-  const span = Math.max(Number.EPSILON, max - min);
   // The readout formats twice per render (visible text and the accessible
   // value); compute once and reuse, and keep the fill style referentially
   // stable so unchanged values skip style recalculation.
   const shownText = useMemo(() => formatValue(shown), [formatValue, shown]);
-  const fillStyle = useMemo(() => ({ "--fill": `${((shown - min) / span) * 100}%` }), [shown, min, span]);
+  const position = toPosition(shown);
+  const fillStyle = useMemo(() => ({ "--fill": `${position * 100}%` }), [position]);
   return (
     <div className="stepper-slider" data-pending-key={pendingKey}>
       {toggle ? <div className="stepper-slider-toggle">{toggle}</div> : null}
@@ -409,7 +435,32 @@ export function StepperSlider({
           <span>{displayText(__uiLocale, label)}</span>
           {badge ? <em className="stepper-slider-badge">{displayText(__uiLocale, badge)}</em> : null}
         </span>
-        <output id={`${id}-value`} htmlFor={id}>{displayText(__uiLocale, shownText)}</output>
+        {parseReadout ? (
+          <input
+            id={`${id}-value`}
+            className="stepper-slider-readout"
+            type="text"
+            inputMode="decimal"
+            aria-label={displayText(__uiLocale, label)}
+            disabled={disabled}
+            value={typed ?? displayText(__uiLocale, shownText)}
+            onFocus={(event) => { setTyped(event.currentTarget.value); event.currentTarget.select(); }}
+            onChange={(event) => setTyped(event.currentTarget.value)}
+            onBlur={() => {
+              const next = typed === null || cancelTyped.current ? null : parseReadout(typed);
+              cancelTyped.current = false;
+              setTyped(null);
+              if (next !== null && next !== value) commit(next);
+            }}
+            onKeyDown={(event) => {
+              if (event.isComposing || event.keyCode === 229) return;
+              if (event.key !== "Enter" && event.key !== "Escape") return;
+              event.preventDefault();
+              cancelTyped.current = event.key === "Escape";
+              event.currentTarget.blur();
+            }}
+          />
+        ) : <output id={`${id}-value`} htmlFor={id}>{displayText(__uiLocale, shownText)}</output>}
       </div>
       <div className="stepper-slider-inputs">
         <button
@@ -424,15 +475,24 @@ export function StepperSlider({
           id={id}
           ref={input}
           type="range"
-          min={min}
-          max={max}
-          step={step}
-          value={shown}
+          min={track ? 0 : min}
+          max={track ? TRACK_STEPS : max}
+          step={track ? 1 : step}
+          value={track ? Math.round(position * TRACK_STEPS) : shown}
           disabled={disabled}
           aria-label={displayText(__uiLocale, label)}
           aria-valuetext={shownText}
           style={fillStyle}
-          onInput={(event) => setDragging(Number(event.currentTarget.value))}
+          onInput={(event) => setDragging(fromInput(Number(event.currentTarget.value)))}
+          onKeyDown={track ? (event) => {
+            const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
+            const delta = { ArrowUp: step, ArrowDown: -step, ArrowRight: rtl ? -step : step, ArrowLeft: rtl ? step : -step,
+              PageUp: step * 10, PageDown: -step * 10 }[event.key];
+            const next = event.key === "Home" ? min : event.key === "End" ? max : delta === undefined ? null : value + delta;
+            if (next === null) return;
+            event.preventDefault();
+            commit(next);
+          } : undefined}
           onPointerCancel={() => { if (!pending.current) setDragging(null); }}
           onBlur={() => { if (!pending.current) setDragging(null); }}
         />
@@ -445,9 +505,17 @@ export function StepperSlider({
           <Plus size={14} strokeWidth={2.2} aria-hidden="true" />
         </button>
       </div>
-      <div className="stepper-slider-scale" aria-hidden="true">
-        <span>{displayText(__uiLocale, scale[0])}</span><i>{displayText(__uiLocale, scale[1])}</i><span>{displayText(__uiLocale, scale[2])}</span>
-      </div>
+      {scaleAt ? (
+        <div className="stepper-slider-scale is-placed" aria-hidden="true">
+          {scale.map((text, index) => (
+            <span key={index} style={{ "--at": toPosition(scaleAt[index]!) } as CSSProperties}>{displayText(__uiLocale, text)}</span>
+          ))}
+        </div>
+      ) : (
+        <div className="stepper-slider-scale" aria-hidden="true">
+          <span>{displayText(__uiLocale, scale[0])}</span><i>{displayText(__uiLocale, scale[1])}</i><span>{displayText(__uiLocale, scale[2])}</span>
+        </div>
+      )}
     </div>
   );
 }
