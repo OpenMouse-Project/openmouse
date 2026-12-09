@@ -1,4 +1,3 @@
-Warning: s was declared with const; use let for reassignable variables.
 import { emptyKeyboardWorkspace } from "./keyboard-workspace.ts";
 import { detachedM484Drafts, existingM484DraftSession } from "./m484-draft-session.ts";
 import {

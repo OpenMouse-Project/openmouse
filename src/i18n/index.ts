@@ -1,4 +1,3 @@
-Warning: s was declared with const; use let for reassignable variables.
 import { M484_UI_STRINGS } from "./locales/m484-ui.ts";
 import type { InterfaceLocale } from "../features/settings/interface-preferences";
 
