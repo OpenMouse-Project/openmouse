@@ -30,7 +30,7 @@ import { ButtonMap, buttonMapAvailable } from "../buttons/ButtonMap";
 import { DpiCard } from "./cards/DpiCard";
 import { KeyboardPanel } from "./cards/KeyboardPanel";
 import { FirmwareCard } from "./cards/FirmwareCard";
-import { AngleTuningCard, DynamicSensitivityCard, LightforceCard, PollingCard, SensorCard, SensorScanningCard } from "./cards/PerformanceCards";
+import { AngleTuningCard, DynamicSensitivityCard, LiftOffCard, LightforceCard, PollingCard, SensorCard, SensorScanningCard, hasLiftOff } from "./cards/PerformanceCards";
 import { LightingCard } from "./cards/LightingCard";
 import { LunaFuryBottomButtonCard, LunaFuryButtonsCard, LunaFuryReceiverLightCard, LunaFuryWheelCard } from "./cards/LunaFuryCards";
 import { MxMasterButtonsCard, MxMasterCards } from "./cards/MxMasterCards";
@@ -454,6 +454,9 @@ export function Workspace({
     show(has.ninjutsoClick, ["performance"])
       ? <NinjutsoClickCard key="ninjutso-click" snapshot={snapshot} /> : null,
     show(has.processing, ["performance"]) ? <ProcessingCard key="processing" snapshot={snapshot} /> : null,
+    show(has.sensor && status.brand === "Attack Shark" && hasLiftOff(snapshot), ["performance"])
+      ? <LiftOffCard key="lift-off" snapshot={snapshot} />
+      : null,
     show(has.eggFilter, ["performance"]) ? <EggFilterCard key="eggfilter" snapshot={snapshot} /> : null,
     show(has.eggV2Sensor, ["performance"]) ? <EggV2SensorCard key="eggsensor" snapshot={snapshot} /> : null,
     show(has.eggPolling, ["performance"]) ? <EggPollingCard key="eggpolling" snapshot={snapshot} /> : null,

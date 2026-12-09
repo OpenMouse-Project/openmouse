@@ -218,6 +218,9 @@ aside.testing-note { padding-inline: 2px; color: var(--text-3); font-size: var(-
 aside.testing-note strong { display: none; }
 
 .keyboard-panel { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 16px; min-width: 0; align-items: start; }
+/* Attack Shark cards keep a single narrow column even when they are the only card. */
+.keyboard-panel:has(.attackshark-card) { grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); }
+.attackshark-card { min-width: 0; }
 .keyboard-panel [hidden] { display: none !important; }
 .keyboard-status { grid-column: 1 / -1; padding: 12px 16px; border-radius: var(--r-sm); background: var(--surface-2); color: var(--text-2); overflow-wrap: anywhere; }
 .keyboard-actuation-slots ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 6px; max-height: 280px; overflow: auto; padding: 8px 0; list-style: none; }

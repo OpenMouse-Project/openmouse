@@ -39,6 +39,10 @@ test("PRO X3 SUPERSTRIKE gets its own render, not the X2's", () => {
   assert.equal(deviceImage(null, "PRO X 2 Superstrike"), CDN + "logitech-pro-x2-superstrike.png");
   assert.equal(deviceImage(null, "Attack Shark X3"), CDN + "attackshark-x3.png");
   assert.equal(deviceImage(null, "Attack Shark RS3 Ultra"), CDN + "attackshark-rs3-ultra.png");
+  assert.equal(deviceImage(dev(0x3554, 0xf515), "Attack Shark V2 Air"), CDN + "attackshark-v2-air.png");
+  assert.equal(deviceImage(dev(0x3554, 0xf517), "Attack Shark V2 Air"), CDN + "attackshark-v2-air.png");
+  assert.equal(deviceImage(dev(0x3554, 0xf515), "V2 Air"), CDN + "attackshark-v2-air.png");
+  assert.equal(deviceImage(null, "Other Brand V2 Air"), CDN + "unknown-device.png");
 });
 
 test("Razer Orochi V2 resolves by name", () => {
@@ -194,6 +198,11 @@ test("ROG Harpe Ace Aim Lab Edition resolves by name on every connection", () =>
   assert.equal(deviceImage(null, "ROG Omni receiver"), CDN + "unknown-device.png");
 });
 
+test("ROG Gladius III Wireless AimPoint resolves by name, other Gladius III models do not", () => {
+  assert.equal(deviceImage(null, "ROG Gladius III Wireless AimPoint"), CDN + "asus-rog-gladius-iii-wireless-aimpoint.png");
+  assert.equal(deviceImage(null, "ROG Gladius III Wireless"), CDN + "unknown-device.png");
+});
+
 test("Attack Shark R2 resolves by name (PID 0x402D is shared with the M5 Pro)", () => {
   // TEMPORARY: served from the repo override (see LOCAL_OVERRIDES in
   // device-images.ts / public/devices/README.md) until a maintainer uploads
@@ -204,6 +213,10 @@ test("Attack Shark R2 resolves by name (PID 0x402D is shared with the M5 Pro)", 
     deviceImage(dev(0x3151, 0x402d), "Lingbao M5 Pro"),
     CDN + "unknown-device.png",
   );
+});
+
+test("Attack Shark K85 resolves to its keyboard render", () => {
+  assert.equal(deviceImage(null, "Attack Shark K85", "keyboard"), CDN + "attackshark-k85.png");
 });
 
 test("LEOBOG GM3 resolves by name on the wired and receiver connections", () => {

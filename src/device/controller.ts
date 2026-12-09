@@ -7127,6 +7127,15 @@ export function applyPollingRate(rate: number, options?: { force?: boolean }): v
     progress: `Setting ${rate.toLocaleString()} Hz…`,
     preview: (status) => {
       status.pollingRateHz = rate;
+      if (status.brand === "Attack Shark" && status.sensorMode != null) {
+        if (rate >= 2000 || status.connectionType === "Wired") {
+          status.sensorMode = "Ultra";
+          status.sensorModeEditable = false;
+        } else {
+          status.sensorModeEditable = true;
+          if (status.sensorMode === "Ultra") status.sensorMode = "High";
+        }
+      }
     },
     apply: async () => {
       if (nativeX11) {
