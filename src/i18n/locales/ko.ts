@@ -2220,4 +2220,11 @@ export const ko: Record<I18nKey, string> = {
   "kb.htResetButton": "공장 초기화",
   "kb.htResetConfirm": "초기화 확인",
   "kb.htResetCancel": "취소",
+  "kb.htColorRed": "빨강",
+  "kb.htColorGreen": "초록",
+  "kb.htColorYellow": "노랑",
+  "kb.htColorBlue": "파랑",
+  "kb.htColorCyan": "청록",
+  "kb.htColorMagenta": "자홍",
+  "kb.htColorWhite": "하양",
 }

@@ -2220,4 +2220,11 @@ export const fr: Record<I18nKey, string> = {
   "kb.htResetButton": "Réinitialisation d’usine",
   "kb.htResetConfirm": "Confirmer la réinitialisation",
   "kb.htResetCancel": "Annuler",
+  "kb.htColorRed": "Rouge",
+  "kb.htColorGreen": "Vert",
+  "kb.htColorYellow": "Jaune",
+  "kb.htColorBlue": "Bleu",
+  "kb.htColorCyan": "Cyan",
+  "kb.htColorMagenta": "Magenta",
+  "kb.htColorWhite": "Blanc",
 }

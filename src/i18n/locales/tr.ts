@@ -2218,4 +2218,11 @@ export const tr: Record<I18nKey, string> = {
   "kb.htResetButton": "Fabrika ayarlarına sıfırla",
   "kb.htResetConfirm": "Sıfırlamayı onayla",
   "kb.htResetCancel": "İptal",
+  "kb.htColorRed": "Kırmızı",
+  "kb.htColorGreen": "Yeşil",
+  "kb.htColorYellow": "Sarı",
+  "kb.htColorBlue": "Mavi",
+  "kb.htColorCyan": "Camgöbeği",
+  "kb.htColorMagenta": "Eflatun",
+  "kb.htColorWhite": "Beyaz",
 };

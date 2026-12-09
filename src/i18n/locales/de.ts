@@ -2248,4 +2248,11 @@ export const de: Record<I18nKey, string> = {
   "kb.htResetButton": "Werkseinstellungen",
   "kb.htResetConfirm": "Zurücksetzen bestätigen",
   "kb.htResetCancel": "Abbrechen",
+  "kb.htColorRed": "Rot",
+  "kb.htColorGreen": "Grün",
+  "kb.htColorYellow": "Gelb",
+  "kb.htColorBlue": "Blau",
+  "kb.htColorCyan": "Cyan",
+  "kb.htColorMagenta": "Magenta",
+  "kb.htColorWhite": "Weiß",
 }

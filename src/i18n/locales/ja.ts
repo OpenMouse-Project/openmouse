@@ -2220,4 +2220,11 @@ export const ja: Record<I18nKey, string> = {
   "kb.htResetButton": "工場出荷時リセット",
   "kb.htResetConfirm": "リセットを確定",
   "kb.htResetCancel": "キャンセル",
+  "kb.htColorRed": "赤",
+  "kb.htColorGreen": "緑",
+  "kb.htColorYellow": "黄",
+  "kb.htColorBlue": "青",
+  "kb.htColorCyan": "シアン",
+  "kb.htColorMagenta": "マゼンタ",
+  "kb.htColorWhite": "白",
 }

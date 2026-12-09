@@ -2220,4 +2220,11 @@ export const ru: Record<I18nKey, string> = {
   "kb.htResetButton": "Сброс к заводским настройкам",
   "kb.htResetConfirm": "Подтвердить сброс",
   "kb.htResetCancel": "Отмена",
+  "kb.htColorRed": "Красный",
+  "kb.htColorGreen": "Зелёный",
+  "kb.htColorYellow": "Жёлтый",
+  "kb.htColorBlue": "Синий",
+  "kb.htColorCyan": "Голубой",
+  "kb.htColorMagenta": "Пурпурный",
+  "kb.htColorWhite": "Белый",
 }

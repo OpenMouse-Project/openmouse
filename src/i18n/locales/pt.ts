@@ -2220,4 +2220,11 @@ export const pt: Record<I18nKey, string> = {
   "kb.htResetButton": "Redefinição de fábrica",
   "kb.htResetConfirm": "Confirmar redefinição",
   "kb.htResetCancel": "Cancelar",
+  "kb.htColorRed": "Vermelho",
+  "kb.htColorGreen": "Verde",
+  "kb.htColorYellow": "Amarelo",
+  "kb.htColorBlue": "Azul",
+  "kb.htColorCyan": "Ciano",
+  "kb.htColorMagenta": "Magenta",
+  "kb.htColorWhite": "Branco",
 }

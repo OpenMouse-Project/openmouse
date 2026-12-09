@@ -2218,4 +2218,11 @@ export const ar: Record<I18nKey, string> = {
   "kb.htResetButton": "إعادة ضبط المصنع",
   "kb.htResetConfirm": "تأكيد إعادة الضبط",
   "kb.htResetCancel": "إلغاء",
+  "kb.htColorRed": "أحمر",
+  "kb.htColorGreen": "أخضر",
+  "kb.htColorYellow": "أصفر",
+  "kb.htColorBlue": "أزرق",
+  "kb.htColorCyan": "سماوي",
+  "kb.htColorMagenta": "أرجواني",
+  "kb.htColorWhite": "أبيض",
 };

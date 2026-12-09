@@ -2225,4 +2225,11 @@ export const vi: Record<I18nKey, string> = {
   "kb.htResetButton": "Khôi phục cài đặt gốc",
   "kb.htResetConfirm": "Xác nhận khôi phục",
   "kb.htResetCancel": "Hủy",
+  "kb.htColorRed": "Đỏ",
+  "kb.htColorGreen": "Xanh lá",
+  "kb.htColorYellow": "Vàng",
+  "kb.htColorBlue": "Xanh dương",
+  "kb.htColorCyan": "Xanh lơ",
+  "kb.htColorMagenta": "Hồng sẫm",
+  "kb.htColorWhite": "Trắng",
 }

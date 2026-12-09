@@ -16,14 +16,14 @@ import { OptionMenu, Segmented, StepperSlider } from "../../../shared/ui";
 
 const PROFILE_SLOTS = [0, 1, 2, 3] as const;
 
-const HOLTEK_COLOR_NAMES = [
-  "Red",
-  "Green",
-  "Yellow",
-  "Blue",
-  "Cyan",
-  "Magenta",
-  "White",
+const HOLTEK_COLOR_KEYS = [
+  "kb.htColorRed",
+  "kb.htColorGreen",
+  "kb.htColorYellow",
+  "kb.htColorBlue",
+  "kb.htColorCyan",
+  "kb.htColorMagenta",
+  "kb.htColorWhite",
 ] as const;
 
 export function HoltekKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): ReactNode {
@@ -188,9 +188,12 @@ export function HoltekKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot })
                     value={String(led.color)}
                     options={Array.from({ length: HOLTEK_COLOR_MAX - HOLTEK_COLOR_MIN + 1 }, (_, idx) => {
                       const preset = HOLTEK_COLOR_MIN + idx;
+                      const colorKey = HOLTEK_COLOR_KEYS[idx];
                       const label = preset === HOLTEK_COLOR_MAX
                         ? t(locale, "kb.htRainbow")
-                        : displayText(locale, HOLTEK_COLOR_NAMES[idx] ?? tp(locale, "kb.htPresetN", { n: idx + 1 }));
+                        : colorKey
+                          ? t(locale, colorKey)
+                          : tp(locale, "kb.htPresetN", { n: idx + 1 });
                       return { value: String(preset), label };
                     })}
                     onChange={(next) => void updateLed({ color: Number(next) })}

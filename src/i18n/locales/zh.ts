@@ -2220,4 +2220,11 @@ export const zh: Record<I18nKey, string> = {
   "kb.htResetButton": "恢复出厂设置",
   "kb.htResetConfirm": "确认重置",
   "kb.htResetCancel": "取消",
+  "kb.htColorRed": "红色",
+  "kb.htColorGreen": "绿色",
+  "kb.htColorYellow": "黄色",
+  "kb.htColorBlue": "蓝色",
+  "kb.htColorCyan": "青色",
+  "kb.htColorMagenta": "品红",
+  "kb.htColorWhite": "白色",
 }
