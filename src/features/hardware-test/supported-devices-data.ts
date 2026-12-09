@@ -247,6 +247,7 @@ export const SUPPORTED_DEVICES: readonly SupportedDeviceEntry[] = [
   { brand: "Glorious", model: "Model D- 2 Wired", status: "likely", pids: [0x832a] },
   { brand: "Glorious", model: "Model I 2", status: "likely", pids: [0x821a, 0x821b, 0x821d, 0x831a] },
   { brand: "Glorious", model: "Model O3 Wireless", status: "likely", pids: [0xa312, 0xa300] },
+  { brand: "Endgame Gear", model: "EL1", status: "supported", pids: [0x1988] },
   { brand: "Endgame Gear", model: "OP1", status: "supported", pids: [0x1906] },
   { brand: "Endgame Gear", model: "OP1 RGB", status: "supported", pids: [0x1905] },
   { brand: "Endgame Gear", model: "XM1r", status: "supported", pids: [0x1903] },

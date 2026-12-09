@@ -107,6 +107,8 @@ import { displayText, displayTemplate, batteryStateText, connectionLink, connect
 import type {
   EggButtonIndex,
   EggButtonMapping,
+  EggCpiDownshift,
+  EggSmoothingTuning,
   EggSpdtMode,
   EggOp1HidClient,
 } from "@openmouse/protocol/drivers/endgame/egg-op1-hid";
@@ -2599,6 +2601,8 @@ export function applyGameProfileSnapshot(snapshot: GameProfileSnapshot): void {
   if (s.eggAngleTuning != null) applyEggAngleTuning(s.eggAngleTuning);
   if (typeof s.eggForceMaxFps === "boolean") applyEggForceMaxFps(s.eggForceMaxFps);
   if (typeof s.eggLedLiftOffDisabled === "boolean") applyEggLedLiftOff(s.eggLedLiftOffDisabled);
+  if (s.eggCpiDownshift) applyEggCpiDownshift(s.eggCpiDownshift);
+  if (s.eggSmoothingTuning) applyEggSmoothingTuning(s.eggSmoothingTuning);
 
   for (const [button, action] of Object.entries(s.buttonMappings ?? {})) applyDeviceButtonMapping(button, action);
   // The connected mouse's own controls and options: the Naga has its own
@@ -8156,6 +8160,32 @@ export function applyEggLedLiftOff(enabled: boolean): void {
       status.eggLedLiftOffDisabled = enabled;
     },
     change: async (client) => client.setLedLiftOffDisabled(enabled),
+  });
+}
+
+/** EL1: 4-way CPI downshift timer preset packed in report[27] bits 2..3. */
+export function applyEggCpiDownshift(mode: EggCpiDownshift): void {
+  stageEggChange({
+    key: "egg-cpi-downshift",
+    label: `CPI downshift ${mode}`,
+    what: "CPI downshift tuning",
+    preview: (status) => {
+      status.eggCpiDownshift = mode;
+    },
+    change: async (client) => client.setCpiDownshift(mode),
+  });
+}
+
+/** EL1: 3-way smoothing / ripple preset packed in report[27] bits 0..1. */
+export function applyEggSmoothingTuning(mode: EggSmoothingTuning): void {
+  stageEggChange({
+    key: "egg-smoothing-tuning",
+    label: `Smoothing ${mode}`,
+    what: "smoothing tuning",
+    preview: (status) => {
+      status.eggSmoothingTuning = mode;
+    },
+    change: async (client) => client.setSmoothingTuning(mode),
   });
 }
 
