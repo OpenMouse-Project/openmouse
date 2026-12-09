@@ -1,4 +1,4 @@
-import type { I18nKey } from "../index";
+﻿import type { I18nKey } from "../index";
 import { WOOTING_UI_STRINGS } from "./wooting-ui.ts";
 import { VENDOR_KEYBOARD_UI_STRINGS } from "./vendor-keyboard-ui.ts";
 
@@ -438,6 +438,7 @@ export const vi: Record<I18nKey, string> = {
   "dpi.stageDpiY": "DPI Y stage {n}",
   "dpi.axisX": "Trục X",
   "dpi.axisY": "Trục Y",
+  "dpi.axisMode": "X / Y",
   "dpi.color": "Màu",
   "dpi.stageColor": "Màu stage {n}",
   "dpi.stageNoteCount": "Presets và Tùy chỉnh sẽ chỉnh stage đang được tô sáng. {min}–{max} DPI. Nút DPI trên chuột sẽ chuyển lần lượt qua các stage này.",
@@ -576,6 +577,9 @@ export const vi: Record<I18nKey, string> = {
   "adv.straightLine": "Hiệu chỉnh đường thẳng",
   "adv.hyperMode": "Chế độ Hyper",
   "adv.turboMode": "Chế độ Turbo",
+  "adv.scanRate20k": "20K FPS Scan Rate",
+  "adv.huntingShark": "Hunting Shark Competitive Mode",
+  "adv.longDistanceMode": "Long Distance Mode",
   "adv.buttonCombos": "Tổ hợp nút",
   "adv.ultraRange": "Phạm vi siêu xa",
   "adv.angleTune": "Tinh chỉnh góc",

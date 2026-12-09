@@ -75,6 +75,7 @@ function computeDeviceImageFilename(displayName: string): string {
   }
   if (/\br5\s*ultra\b/i.test(displayName)) return "attackshark-r5-ultra.png";
   if (/\battack\s*shark\s*rs3\s*ultra\b/i.test(displayName)) return "attackshark-rs3-ultra.png";
+  if (/\b(?:attack\s*shark\s*)?v2\s*air\b/i.test(displayName)) return "attackshark-v2-air.png";
   if (/\bfloat\s*88\b/i.test(displayName)) return "ipi-float-88.png";
   if (/\batk\s*zero\b/i.test(displayName)) return "atk-zero.png";
   // R2 shares PID 0x402D with the Lingbao M5 Pro, so it can only be told apart
@@ -281,6 +282,7 @@ const DEVICE_IMAGE_BASE_URL = "https://img.openmouse.app/";
  */
 const LOCAL_OVERRIDES: Readonly<Record<string, string>> = {
   "attackshark-r2.png": "/devices/attackshark-r2.png",
+  "attackshark-v2-air.png": "/devices/attackshark-v2-air.png",
   "delux-m800-mini.png": "/devices/delux-m800-mini.png",
   "ipi-float-88.png": "/devices/ipi-float-88.png",
   "asus-rog-harpe-ace-aim-lab.png": "/devices/asus-rog-harpe-ace-aim-lab.png",

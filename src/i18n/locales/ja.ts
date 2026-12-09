@@ -1,4 +1,4 @@
-import type { I18nKey } from "../index.ts";
+﻿import type { I18nKey } from "../index.ts";
 import { WOOTING_UI_STRINGS } from "./wooting-ui.ts";
 import { VENDOR_KEYBOARD_UI_STRINGS } from "./vendor-keyboard-ui.ts";
 
@@ -496,6 +496,7 @@ export const ja: Record<I18nKey, string> = {
   "dpi.stageDpiY": "ステージ{n}のY軸DPI",
   "dpi.axisX": "X軸",
   "dpi.axisY": "Y軸",
+  "dpi.axisMode": "X / Y",
   "dpi.color": "カラー",
   "dpi.stageColor": "ステージ{n}のカラー",
   "dpi.stageNoteCount": "プリセットとカスタムはハイライトされたステージを編集します。{min}〜{max} DPI。マウスのDPIボタンでこれらのステージを切り替えます。",
@@ -634,6 +635,9 @@ export const ja: Record<I18nKey, string> = {
   "adv.straightLine": "直線補正",
   "adv.hyperMode": "ハイパーモード",
   "adv.turboMode": "ターボモード",
+  "adv.scanRate20k": "20K FPS Scan Rate",
+  "adv.huntingShark": "Hunting Shark Competitive Mode",
+  "adv.longDistanceMode": "Long Distance Mode",
   "adv.buttonCombos": "ボタンの組み合わせ",
   "adv.ultraRange": "超長距離モード",
   "adv.angleTune": "角度調整",

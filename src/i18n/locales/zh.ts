@@ -1,4 +1,4 @@
-import type { I18nKey } from "../index.ts";
+﻿import type { I18nKey } from "../index.ts";
 import { WOOTING_UI_STRINGS } from "./wooting-ui.ts";
 import { VENDOR_KEYBOARD_UI_STRINGS } from "./vendor-keyboard-ui.ts";
 
@@ -496,6 +496,7 @@ export const zh: Record<I18nKey, string> = {
   "dpi.stageDpiY": "阶段 {n} 的 Y 轴 DPI",
   "dpi.axisX": "X 轴",
   "dpi.axisY": "Y 轴",
+  "dpi.axisMode": "X / Y",
   "dpi.color": "颜色",
   "dpi.stageColor": "阶段 {n} 的颜色",
   "dpi.stageNoteCount": "预设和自定义会编辑高亮的阶段。{min}–{max} DPI。鼠标上的 DPI 按键会循环切换这些阶段。",
@@ -634,6 +635,9 @@ export const zh: Record<I18nKey, string> = {
   "adv.straightLine": "直线修正",
   "adv.hyperMode": "超能模式",
   "adv.turboMode": "超频模式",
+  "adv.scanRate20k": "20K FPS Scan Rate",
+  "adv.huntingShark": "Hunting Shark Competitive Mode",
+  "adv.longDistanceMode": "Long Distance Mode",
   "adv.buttonCombos": "按键组合",
   "adv.ultraRange": "超远距离模式",
   "adv.angleTune": "角度微调",

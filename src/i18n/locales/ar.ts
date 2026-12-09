@@ -1,4 +1,4 @@
-import type { I18nKey } from "../index.ts";
+﻿import type { I18nKey } from "../index.ts";
 import { WOOTING_UI_STRINGS } from "./wooting-ui.ts";
 import { VENDOR_KEYBOARD_UI_STRINGS } from "./vendor-keyboard-ui.ts";
 
@@ -495,6 +495,7 @@ export const ar: Record<I18nKey, string> = {
   "dpi.stageDpiY": "DPI Y للمرحلة {n}",
   "dpi.axisX": "X",
   "dpi.axisY": "Y",
+  "dpi.axisMode": "X / Y",
   "dpi.color": "اللون",
   "dpi.stageColor": "لون المرحلة {n}",
   "dpi.stageNoteCount": "تعدّل الإعدادات المسبقة و«مخصّص» المرحلة المميّزة. {min}–{max} DPI. يتنقل زر DPI في الماوس عبر هذه المراحل.",
@@ -634,6 +635,9 @@ export const ar: Record<I18nKey, string> = {
   "adv.straightLine": "تصحيح الخط المستقيم",
   "adv.hyperMode": "الوضع الفائق",
   "adv.turboMode": "وضع التوربو",
+  "adv.scanRate20k": "20K FPS Scan Rate",
+  "adv.huntingShark": "Hunting Shark Competitive Mode",
+  "adv.longDistanceMode": "Long Distance Mode",
   "adv.buttonCombos": "تركيبات الأزرار",
   "adv.ultraRange": "مدى فائق الطول",
   "adv.angleTune": "ضبط الزاوية",
