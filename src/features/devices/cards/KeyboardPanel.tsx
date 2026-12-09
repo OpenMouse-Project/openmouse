@@ -16,6 +16,7 @@ const MchoseKeyboardPanel = lazy(() => import("./MchoseKeyboardPanel").then(({ M
 const AulaKeyboardPanel = lazy(() => import("./AulaKeyboardPanel").then(({ AulaKeyboardPanel }) => ({ default: AulaKeyboardPanel })));
 const ViaKeyboardPanel = lazy(() => import("./ViaKeyboardPanel").then(({ ViaKeyboardPanel }) => ({ default: ViaKeyboardPanel })));
 const GloriousKeyboardPanel = lazy(() => import("./GloriousKeyboardPanel").then(({ GloriousKeyboardPanel }) => ({ default: GloriousKeyboardPanel })));
+const HoltekKeyboardPanel = lazy(() => import("./HoltekKeyboardPanel").then(({ HoltekKeyboardPanel }) => ({ default: HoltekKeyboardPanel })));
 const SteelSeriesKeyboardPanel = lazy(() => import("./SteelSeriesKeyboardPanel").then(({ SteelSeriesKeyboardPanel }) => ({ default: SteelSeriesKeyboardPanel })));
 
 const TRAVEL = { min: 0.1, max: 4, step: 0.1, scale: ["0.1", "", "4.0"] as const };
@@ -43,6 +44,7 @@ export function KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): Reac
   if (keyboard.family === "steelseries") return <Suspense fallback={null}><SteelSeriesKeyboardPanel snapshot={snapshot} /></Suspense>;
   if (keyboard.family === "arbiter") return <ArbiterKeyboardPanel snapshot={snapshot} />;
   if (keyboard.family === "glorious") return <Suspense fallback={null}><GloriousKeyboardPanel snapshot={snapshot} /></Suspense>;
+  if (keyboard.family === "holtek") return <Suspense fallback={null}><HoltekKeyboardPanel snapshot={snapshot} /></Suspense>;
   if (keyboard.family === "mchose") return <Suspense fallback={null}><MchoseKeyboardPanel snapshot={snapshot} /></Suspense>;
   if (keyboard.family === "aula") return <Suspense fallback={null}><AulaKeyboardPanel snapshot={snapshot} /></Suspense>;
   if (keyboard.family === "via") return <Suspense fallback={null}><ViaKeyboardPanel snapshot={snapshot} /></Suspense>;
