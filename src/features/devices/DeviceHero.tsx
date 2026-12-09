@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from
 import * as control from "../../device/controller";
 import { cachedBatterySamples, type BatterySample } from "./battery-history";
 import type { ControlSnapshot, WorkspaceTab } from "../../device/types";
-import { deviceImage, isUnknownDevice, placeholderImage } from "../../shared/device-images";
+import { deviceImageCandidates } from "../../shared/device-images";
 import { ConnectionIcon } from "./DeviceStats";
 import { BatteryIcon } from "../../shared/ui";
 
@@ -27,17 +27,25 @@ export function DeviceHero({
   const locale = snapshot.preferences.locale;
   const status = snapshot.status;
   const keyboard = snapshot.keyboard;
-  const [imageFailed, setImageFailed] = useState(false);
   const active = control.getActiveDevice();
   const activeEntry = snapshot.devices.find((device) => device.selected) ?? null;
   const name = status?.name ?? keyboard?.name ?? activeEntry?.name ?? "";
-  // A keyboard with no render of its own gets the keyboard placeholder, never the mouse one.
-  const image = snapshot.deviceArtwork
-    ?? (keyboard ? deviceImage({ vendorId: keyboard.vendorId, productId: keyboard.productId } as HIDDevice, keyboard.name, "keyboard") : null);
-  const needsArtwork = Boolean(status && active && (imageFailed || isUnknownDevice(
-    { vendorId: active.vendorId, productId: active.productId } as HIDDevice,
-    status.name,
-  )));
+  const imageKind = keyboard && !snapshot.deviceArtwork ? "keyboard" : "mouse";
+  const imageDevice = snapshot.deviceArtwork
+    ? active
+    : keyboard
+      ? ({ vendorId: keyboard.vendorId, productId: keyboard.productId } as HIDDevice)
+      : null;
+  const candidates = (snapshot.deviceArtwork || keyboard)
+    ? deviceImageCandidates(imageDevice, name, imageKind)
+    : [];
+  const [candidateIndex, setCandidateIndex] = useState(0);
+  useEffect(() => {
+    setCandidateIndex(0);
+  }, [name, imageKind]);
+  const image = candidates.length > 0 ? candidates[Math.min(candidateIndex, candidates.length - 1)]! : null;
+  const atPlaceholder = candidates.length > 0 && candidateIndex >= candidates.length - 1;
+  const needsArtwork = Boolean(status && active && atPlaceholder);
   const artworkHref = `${ARTWORK_DISCUSSION_URL}${name ? `&title=${encodeURIComponent(`Artwork request: ${name}`)}` : ""}`;
   const receiverOnly = status?.ui?.receiverOnly === true;
   const readOnly = !receiverOnly && snapshot.settingsPending && status?.ui?.valuesVerified === true;
@@ -95,10 +103,8 @@ export function DeviceHero({
               src={image}
               alt={name}
               draggable={false}
-              onError={(event) => {
-                event.currentTarget.onerror = null;
-                event.currentTarget.src = placeholderImage(keyboard && !snapshot.deviceArtwork ? "keyboard" : "mouse");
-                setImageFailed(true);
+              onError={() => {
+                setCandidateIndex((i) => (i + 1 < candidates.length ? i + 1 : i));
               }}
             />
           </div>

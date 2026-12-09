@@ -805,6 +805,15 @@ const en = {
   "adv.eggAngleTuningNote": "Raw sensor-angle offset from −127 to +127; 0 leaves the sensor unrotated.",
   "adv.eggForceMaxFps": "Force max sensor FPS",
   "adv.eggLedLiftOff": "Disable LED on lift-off",
+  "adv.eggCpiDownshift": "CPI downshift tuning",
+  "adv.eggSmoothingTuning": "Smoothing tuning",
+  "adv.eggDownshiftDefault": "Default",
+  "adv.eggDownshiftMediumTimer": "Medium timer only",
+  "adv.eggDownshiftLightTimer": "Light timer only",
+  "adv.eggDownshiftForceOff": "Force off",
+  "adv.eggSmoothingForceOff": "Force off",
+  "adv.eggSmoothingRippleOff": "Ripple control off",
+  "adv.eggSmoothingRippleOn": "Ripple control on",
   "adv.eggHanded": "Left-handed mode",
   "adv.eggHandedTitle": "Button layout",
   "adv.eggHandedNote": "Swaps the left and right buttons for left-hand use.",
@@ -1598,6 +1607,10 @@ const en = {
   "kb.wootingAkcSocd": "SOCD",
   "kb.wootingAkcDks": "DKS",
   "kb.wootingAkcKeybind": "Keybind",
+  "kb.wootingDksPoint0": "Start of press",
+  "kb.wootingDksPoint1": "Fully pressed",
+  "kb.wootingDksPoint2": "Released from fully pressed",
+  "kb.wootingDksPoint3": "Fully released",
   "kb.wootingAkcTapKey": "Tap keybind",
   "kb.wootingAkcHoldKey": "Hold keybind",
   "kb.wootingAkcDuration": "Hold duration (raw)",
@@ -2868,32 +2881,3 @@ const CONNECT_LABELS: Readonly<Record<string, I18nKey>> = {
 
 export function connectLabelText(locale: InterfaceLocale, label: string): string {
   return mapDisplayText(locale, CONNECT_LABELS, label);
-}
-
-/** Display name for a device connection type; unknown values pass through. */
-const CONNECTIONS: Readonly<Record<string, I18nKey>> = {
-  Wired: "conn.wired",
-  Wireless: "conn.wireless",
-  Bluetooth: "conn.bluetooth",
-};
-
-/** Drivers report Bluetooth as "Wireless" and name the link in connectionDetail. */
-export function connectionLink(status: { connectionType?: string | null; connectionDetail?: string | null }): string | null | undefined {
-  return status.connectionDetail === "Bluetooth" ? "Bluetooth" : status.connectionType;
-}
-
-export function connectionText(
-  locale: InterfaceLocale,
-  connection: string | null | undefined,
-  fallback: I18nKey = "conn.wireless",
-): string {
-  if (!connection) return t(locale, fallback);
-  return mapDisplayText(locale, CONNECTIONS, connection);
-}
-
-/** Localize a "Layer N" label produced by the protocol library without
-    reimplementing its display-index mapping. */
-export function layerLabel(locale: InterfaceLocale, libLabel: string): string {
-  const match = /^Layer (.*)$/.exec(libLabel);
-  return match ? tp(locale, "key.layerName", { n: match[1] }) : libLabel;
-}
