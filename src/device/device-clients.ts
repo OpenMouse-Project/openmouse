@@ -40,6 +40,7 @@ type RazerBridgeModules = typeof import("@openmouse/protocol/drivers/razer/hid")
   & typeof import("@openmouse/protocol/drivers/razer/cobra-hid")
   & typeof import("@openmouse/protocol/drivers/razer/viper-hid")
   & typeof import("@openmouse/protocol/drivers/razer/viper-mini-hid")
+  & typeof import("@openmouse/protocol/drivers/razer/naga-hid")
   & typeof import("@openmouse/protocol/drivers/razer/viper-v4-pro-hid")
   & typeof import("@openmouse/protocol/razer-devices");
 
@@ -51,10 +52,11 @@ function loadRazerBridge(): Promise<RazerBridgeModules> {
     import("@openmouse/protocol/drivers/razer/cobra-hid"),
     import("@openmouse/protocol/drivers/razer/viper-hid"),
     import("@openmouse/protocol/drivers/razer/viper-mini-hid"),
+    import("@openmouse/protocol/drivers/razer/naga-hid"),
     import("@openmouse/protocol/drivers/razer/viper-v4-pro-hid"),
     import("@openmouse/protocol/razer-devices"),
-  ]).then(([hid, cobra, viper, viperMini, viperV4Pro, products]) => ({
-    ...hid, ...cobra, ...viper, ...viperMini, ...viperV4Pro, ...products,
+  ]).then(([hid, cobra, viper, viperMini, naga, viperV4Pro, products]) => ({
+    ...hid, ...cobra, ...viper, ...viperMini, ...naga, ...viperV4Pro, ...products,
   }));
   return razerBridgePromise;
 }
@@ -69,6 +71,7 @@ function bridgeRazerClientFrom(device: HIDDevice, mods: RazerBridgeModules): Sup
     COBRA_PRODUCT_ID, RazerCobraHidClient,
     RazerHidClient, RazerViperHidClient, VIPER_PRODUCT_ID,
     RazerViperMiniHidClient, VIPER_MINI_PRODUCT_ID,
+    RazerNagaHidClient, NAGA_V2_HYPERSPEED_PRODUCT_ID,
     RazerViperV4ProHidClient, VIPER_V4_PRO_PRODUCTS,
     RAZER_PRODUCTS,
   } = mods;
@@ -76,6 +79,7 @@ function bridgeRazerClientFrom(device: HIDDevice, mods: RazerBridgeModules): Sup
   if (device.productId === COBRA_PRODUCT_ID) return new RazerCobraHidClient(device);
   if (device.productId === VIPER_PRODUCT_ID) return new RazerViperHidClient(device);
   if (device.productId === VIPER_MINI_PRODUCT_ID) return new RazerViperMiniHidClient(device);
+  if (device.productId === NAGA_V2_HYPERSPEED_PRODUCT_ID) return new RazerNagaHidClient(device);
   if (RAZER_PRODUCTS.has(device.productId)) return new RazerHidClient(device);
   return null;
 }
@@ -123,8 +127,20 @@ export async function prepareAutoConnectClient(client: SupportedClient): Promise
   // Check the transport before loading the Razer modules: every non-bridge
   // client takes this path on connect, and none of them is a Razer client.
   if ((client.device as NativeBridgeDevice).openMouseTransport !== "bridge") return client;
-  const { RazerHidClient, razerProbeControlInterface } = await loadRazerBridge();
+  const { RazerHidClient, RazerNagaHidClient, razerProbeControlInterface } = await loadRazerBridge();
   if (!(client instanceof RazerHidClient)) return client;
+  // The Naga's own client carries its buttons, and the probe below always builds
+  // the shared one, so it is probed in place the same way instead.
+  if (client instanceof RazerNagaHidClient) {
+    try {
+      await client.open();
+      if (await client.probeReachable()) return client;
+    } catch {
+      // Falls through to the close below, as the shared probe does.
+    }
+    await client.close().catch(() => undefined);
+    return null;
+  }
   // Bridge can expose a sibling with the same VID/PID that cannot answer commands.
   return razerProbeControlInterface([client.device]);
 }
