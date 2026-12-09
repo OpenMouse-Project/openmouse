@@ -93,6 +93,7 @@ function computeDeviceImageFilename(displayName: string): string {
   if (/\battack\s*shark\s*x3\b/i.test(displayName)) return "attackshark-x3.png";
   if (/\bm[23]k\b/i.test(displayName)) return "zaunkoenig-m3k.png";
   // Name, not PID: over the ROG Omni receiver the device is 0x1ACE.
+  if (/\bgladius\s*iii\b.*\baimpoint\b/i.test(displayName)) return "asus-rog-gladius-iii-wireless-aimpoint.png";
   if (/\bharpe\s*ace\s*aim\s*lab\b/i.test(displayName)) return "asus-rog-harpe-ace-aim-lab.png";
   if (/\bredragon\s*m991\b/i.test(displayName)) return "redragon-m991.png";
   if (/\bmx\s*master\s*3s\b/i.test(displayName)) return "logitech-mx-master-3s.png";

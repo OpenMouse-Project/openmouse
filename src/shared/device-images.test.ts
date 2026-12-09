@@ -194,6 +194,11 @@ test("ROG Harpe Ace Aim Lab Edition resolves by name on every connection", () =>
   assert.equal(deviceImage(null, "ROG Omni receiver"), CDN + "unknown-device.png");
 });
 
+test("ROG Gladius III Wireless AimPoint resolves by name, other Gladius III models do not", () => {
+  assert.equal(deviceImage(null, "ROG Gladius III Wireless AimPoint"), CDN + "asus-rog-gladius-iii-wireless-aimpoint.png");
+  assert.equal(deviceImage(null, "ROG Gladius III Wireless"), CDN + "unknown-device.png");
+});
+
 test("Attack Shark R2 resolves by name (PID 0x402D is shared with the M5 Pro)", () => {
   // TEMPORARY: served from the repo override (see LOCAL_OVERRIDES in
   // device-images.ts / public/devices/README.md) until a maintainer uploads
