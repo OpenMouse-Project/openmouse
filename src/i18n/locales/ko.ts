@@ -1,4 +1,4 @@
-import type { I18nKey } from "../index.ts";
+﻿import type { I18nKey } from "../index.ts";
 import { WOOTING_UI_STRINGS } from "./wooting-ui.ts";
 import { VENDOR_KEYBOARD_UI_STRINGS } from "./vendor-keyboard-ui.ts";
 
@@ -496,6 +496,7 @@ export const ko: Record<I18nKey, string> = {
   "dpi.stageDpiY": "단계 {n}의 Y축 DPI",
   "dpi.axisX": "X축",
   "dpi.axisY": "Y축",
+  "dpi.axisMode": "X / Y",
   "dpi.color": "색상",
   "dpi.stageColor": "단계 {n}의 색상",
   "dpi.stageNoteCount": "프리셋과 사용자 지정은 강조 표시된 단계를 편집합니다. {min}–{max} DPI. 마우스의 DPI 버튼으로 이 단계들을 순환합니다.",
@@ -634,6 +635,10 @@ export const ko: Record<I18nKey, string> = {
   "adv.straightLine": "직선 보정",
   "adv.hyperMode": "하이퍼 모드",
   "adv.turboMode": "터보 모드",
+  "adv.sensorSamplingCorded": "유선",
+  "adv.scanRate20k": "20K FPS 스캔율",
+  "adv.huntingShark": "Hunting Shark 경쟁 모드",
+  "adv.longDistanceMode": "장거리 모드",
   "adv.buttonCombos": "버튼 조합",
   "adv.ultraRange": "초장거리 모드",
   "adv.angleTune": "각도 조정",

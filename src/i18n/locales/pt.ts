@@ -1,4 +1,4 @@
-import type { I18nKey } from "../index.ts";
+﻿import type { I18nKey } from "../index.ts";
 import { WOOTING_UI_STRINGS } from "./wooting-ui.ts";
 import { VENDOR_KEYBOARD_UI_STRINGS } from "./vendor-keyboard-ui.ts";
 
@@ -496,6 +496,7 @@ export const pt: Record<I18nKey, string> = {
   "dpi.stageDpiY": "DPI Y do estágio {n}",
   "dpi.axisX": "X",
   "dpi.axisY": "Y",
+  "dpi.axisMode": "X / Y",
   "dpi.color": "Cor",
   "dpi.stageColor": "Cor do estágio {n}",
   "dpi.stageNoteCount": "Predefinições e Personalizado editam o estágio destacado. {min}–{max} DPI. O botão de DPI do mouse alterna entre estes estágios.",
@@ -634,6 +635,10 @@ export const pt: Record<I18nKey, string> = {
   "adv.straightLine": "Correção de linha reta",
   "adv.hyperMode": "Modo hiper",
   "adv.turboMode": "Modo turbo",
+  "adv.sensorSamplingCorded": "Com fio",
+  "adv.scanRate20k": "Taxa de varredura de 20K FPS",
+  "adv.huntingShark": "Modo competitivo Hunting Shark",
+  "adv.longDistanceMode": "Modo de longa distância",
   "adv.buttonCombos": "Combinações de botões",
   "adv.ultraRange": "Alcance ultralongo",
   "adv.angleTune": "Ajuste de ângulo",

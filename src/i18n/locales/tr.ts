@@ -1,4 +1,4 @@
-import type { I18nKey } from "../index.ts";
+﻿import type { I18nKey } from "../index.ts";
 import { WOOTING_UI_STRINGS } from "./wooting-ui.ts";
 import { VENDOR_KEYBOARD_UI_STRINGS } from "./vendor-keyboard-ui.ts";
 
@@ -484,6 +484,7 @@ export const tr: Record<I18nKey, string> = {
   "dpi.stageDpiY": "Kademe {n} Y DPI",
   "dpi.axisX": "X ekseni",
   "dpi.axisY": "Y ekseni",
+  "dpi.axisMode": "X / Y",
   "dpi.color": "Renk",
   "dpi.stageColor": "Kademe {n} rengi",
   "dpi.stageNoteCount": "Hazır değerler ve Özel seçeneği vurgulanan kademeyi düzenler. {min}–{max} DPI. Farenin DPI düğmesi bu kademeler arasında geçiş yapar.",
@@ -622,6 +623,10 @@ export const tr: Record<I18nKey, string> = {
   "adv.straightLine": "Düz çizgi düzeltme",
   "adv.hyperMode": "Hyper modu",
   "adv.turboMode": "Turbo modu",
+  "adv.sensorSamplingCorded": "Kablolu",
+  "adv.scanRate20k": "20K FPS Tarama Hızı",
+  "adv.huntingShark": "Hunting Shark Rekabetçi Modu",
+  "adv.longDistanceMode": "Uzun Mesafe Modu",
   "adv.buttonCombos": "Düğme kombinasyonları",
   "adv.ultraRange": "Çok uzun menzil",
   "adv.angleTune": "Açı ayarı",
