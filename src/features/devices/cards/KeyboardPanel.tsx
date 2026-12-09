@@ -4,12 +4,12 @@ import { LogitechKeyboardPanel } from "./LogitechKeyboardPanel";
 import { KochiKeyboardPanel } from "./KochiKeyboardPanel";
 import { WootingKeyboardPanel } from "./WootingKeyboardPanel";
 import { KeyboardWorkspaceCards } from "./KeyboardWorkspaceCards";
-import { AttackSharkExtraCards } from "./AttackSharkExtraCards";
 import { lazy, Suspense, type ReactNode } from "react";
 import * as control from "../../../device/controller";
 import type { ControlSnapshot, KeyboardTriggerKey } from "../../../device/types";
 import { t, tp } from "../../../i18n/index";
 import { RateSlider, StepperSlider } from "../../../shared/ui";
+const AttackSharkExtraCards = lazy(() => import("./AttackSharkExtraCards").then(({ AttackSharkExtraCards }) => ({ default: AttackSharkExtraCards })));
 const RedragonKeyboardPanel = lazy(() => import("./RedragonKeyboardPanel").then(({ RedragonKeyboardPanel }) => ({ default: RedragonKeyboardPanel })));
 const KeychronKeyboardPanel = lazy(() => import("./KeychronKeyboardPanel").then(({ KeychronKeyboardPanel }) => ({ default: KeychronKeyboardPanel })));
 const RazerKeyboardPanel = lazy(() => import("./RazerKeyboardPanel").then(({ RazerKeyboardPanel }) => ({ default: RazerKeyboardPanel })));
@@ -299,7 +299,7 @@ export function KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): Reac
           </p>
         )}
       </article>
-      {keyboard.family === "attackshark" ? <AttackSharkExtraCards snapshot={snapshot} /> : null}
+      {keyboard.family === "attackshark" ? <Suspense fallback={null}><AttackSharkExtraCards snapshot={snapshot} /></Suspense> : null}
       {keyboard.family === undefined || keyboard.family === "wuque" ? <KeyboardWorkspaceCards snapshot={snapshot} /> : null}
     </section>
   );

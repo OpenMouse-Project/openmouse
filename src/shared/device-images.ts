@@ -81,7 +81,6 @@ function computeDeviceImageFilename(displayName: string): string {
   // R2 shares PID 0x402D with the Lingbao M5 Pro, so it can only be told apart
   // by the name the gearhub driver reads back from the device id.
   if (/\battack\s*shark\s*r2\b/i.test(displayName)) return "attackshark-r2.png";
-  if (/\battack\s*shark\s*k85\b/i.test(displayName)) return "attackshark-k85.png";
   // Xinmeng M3 shares RY6601 PIDs (0x5043/0x5045/0x503C) with other brands,
   // so it resolves from the verified model name reported by the driver.
   if (/\bxinmeng\s*[-_]?\s*m3\b/i.test(displayName)) return "xinmeng-m3.png";
@@ -92,6 +91,7 @@ function computeDeviceImageFilename(displayName: string): string {
   // generic /pulsar/i rule below) never borrows this render, and so X11/X1
   // don't match.
   if (/\battack\s*shark\s*x3\b/i.test(displayName)) return "attackshark-x3.png";
+  if (/\battack\s*shark\s*k85\b/i.test(displayName)) return "attackshark-k85.png";
   if (/\bm[23]k\b/i.test(displayName)) return "zaunkoenig-m3k.png";
   // Name, not PID: over the ROG Omni receiver the device is 0x1ACE.
   if (/\bharpe\s*ace\s*aim\s*lab\b/i.test(displayName)) return "asus-rog-harpe-ace-aim-lab.png";
@@ -274,14 +274,15 @@ function computeDeviceImageFilename(displayName: string): string {
 const DEVICE_IMAGE_BASE_URL = "https://img.openmouse.app/";
 
 /**
- * TEMPORARY local overrides for artwork that is not in the R2 bucket yet (see
- * `public/devices/README.md`). Each file is checked into `public/devices/` and
- * served from `/devices/...`. Once a file is uploaded to the bucket, remove
- * its entry here and the local copy.
+ * TEMPORARY local override — see `public/devices/README.md` →
+ * `attackshark-r2.png`. The real Attack Shark R2 render is checked into the
+ * repo (`public/devices/attackshark-r2.png`, served at `/devices/...`) so the
+ * panel shows correct art while the R2 upload awaits. Once the file is up in
+ * the bucket, delete this map, the file under `public/devices/`, and the
+ * README note.
  */
 const LOCAL_OVERRIDES: Readonly<Record<string, string>> = {
   "attackshark-r2.png": "/devices/attackshark-r2.png",
-  "attackshark-k85.png": "/devices/attackshark-k85.png",
   "delux-m800-mini.png": "/devices/delux-m800-mini.png",
   "ipi-float-88.png": "/devices/ipi-float-88.png",
   "asus-rog-harpe-ace-aim-lab.png": "/devices/asus-rog-harpe-ace-aim-lab.png",
