@@ -282,8 +282,9 @@ function computeCardAvailability(snapshot: ControlSnapshot): CardAvailability {
     // and this card lives in the buttons tab regardless.
     // Razer has no BY_FAMILY entry in traits.ts — it reaches the advanced
     // section through the ui.showAdvancedSection escape hatch — so this reads
-    // the driver's own field directly. Only the base RazerHidClient populates
-    // it, and only for a product whose profile sets buttonMapping.
+    // the driver's own field directly. The base RazerHidClient populates it
+    // only for a product whose profile sets buttonMapping; the Viper Mini and
+    // Naga V2 HyperSpeed clients populate it from their own control sets.
     razerButtons: status.razerButtonMappings != null,
     atkButtons: (status.atkButtonMappings?.length ?? 0) > 0,
     atkMacros: atkSupportsMacroBindings(status),
