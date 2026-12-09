@@ -223,6 +223,8 @@ aside.testing-note strong { display: none; }
 .attackshark-card { min-width: 0; }
 .keyboard-panel [hidden] { display: none !important; }
 .keyboard-status { grid-column: 1 / -1; padding: 12px 16px; border-radius: var(--r-sm); background: var(--surface-2); color: var(--text-2); overflow-wrap: anywhere; }
+.keyboard-actuation-slots ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 6px; max-height: 280px; overflow: auto; padding: 8px 0; list-style: none; }
+.keyboard-actuation-slots li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: var(--r-sm); background: var(--surface-2); font-size: 0.85em; }
 .keyboard-identity { display: grid; min-width: 0; }
 .keyboard-identity > div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; min-width: 0; min-height: 40px; padding-block: 10px; border-top: 1px solid var(--line-1); }
 .keyboard-identity dt { color: var(--text-3); font-size: var(--fs-meta); }

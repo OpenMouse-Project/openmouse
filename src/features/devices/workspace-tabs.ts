@@ -46,6 +46,7 @@ export function logitechPerformanceControls(status?: LogitechPerformanceValues |
 }
 
 export function availableKeyboardWorkspaceTabs(family?: string, logitech?: LogitechPerformanceValues & Pick<LogitechKeyboardState, "gameMode" | "onboardMemory"> | null, m484?: Pick<M484Configuration, "keys" | "lighting">, m484Keymap = false, m484Diagnostics = false): readonly WorkspaceTab[] {
+  if (family === "attackshark-r82") return ["overview", "performance"];
   if (family === "redragon") {
     const tabs: WorkspaceTab[] = ["overview"];
     if (m484?.keys.length) tabs.push("performance");
