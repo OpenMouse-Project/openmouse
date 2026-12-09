@@ -26,6 +26,7 @@ export class HoltekKeyboardClient implements KeyboardClient {
   private readonly client: HoltekSender;
   private latestState: HoltekKeyboardState | null = null;
   private identityStatePending = false;
+  private pendingRecovery: Partial<KeyboardWorkspace> | null = null;
 
   constructor(device: HIDDevice, client: HoltekSender = new HoltekKeyboardHidClient(device)) {
     this.device = device;
@@ -64,6 +65,24 @@ export class HoltekKeyboardClient implements KeyboardClient {
     };
   }
 
+  recoveredWorkspace(): Partial<KeyboardWorkspace> | null {
+    const recovered = this.pendingRecovery;
+    this.pendingRecovery = null;
+    return recovered;
+  }
+
+  private async readAfterWrite(): Promise<Partial<KeyboardWorkspace>> {
+    try {
+      const state = await this.client.readState();
+      this.latestState = state;
+      return { holtek: state };
+    } catch (error) {
+      this.latestState = null;
+      this.pendingRecovery = { holtek: undefined };
+      throw error;
+    }
+  }
+
   async command(command: KeyboardCommand): Promise<Partial<KeyboardWorkspace>> {
     switch (command.kind) {
       case "refresh": {
@@ -77,21 +96,15 @@ export class HoltekKeyboardClient implements KeyboardClient {
       }
       case "holtekProfile": {
         await this.client.setProfile(command.profile);
-        const state = await this.client.readState();
-        this.latestState = state;
-        return { holtek: state };
+        return await this.readAfterWrite();
       }
       case "holtekLed": {
         await this.client.setLed(command.led);
-        const state = await this.client.readState();
-        this.latestState = state;
-        return { holtek: state };
+        return await this.readAfterWrite();
       }
       case "holtekFactoryReset": {
         await this.client.factoryReset();
-        const state = await this.client.readState();
-        this.latestState = state;
-        return { holtek: state };
+        return await this.readAfterWrite();
       }
       default:
         return this.latestState ? { holtek: this.latestState } : {};

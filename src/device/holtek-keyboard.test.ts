@@ -61,3 +61,14 @@ test("HoltekKeyboardClient reads identity and updates profile, LED, and reset st
   assert.equal(afterReset.holtek?.profile, 0);
   assert.ok(sender.calls.includes("reset"));
 });
+
+test("a failed read-back after a write drops the stale Holtek state", async () => {
+  const sender = fakeSender();
+  const client = new HoltekKeyboardClient({} as HIDDevice, sender);
+  await client.readIdentity();
+  await client.command({ kind: "refresh" });
+  sender.readState = async () => { throw new Error("read-back failed"); };
+  await assert.rejects(() => client.command({ kind: "holtekProfile", profile: 2 }), /read-back failed/);
+  assert.deepEqual(client.recoveredWorkspace(), { holtek: undefined });
+  assert.equal(client.recoveredWorkspace(), null);
+});
