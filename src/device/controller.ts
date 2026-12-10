@@ -1634,12 +1634,49 @@ type RedragonMacroClient = {
   getM913Macros(): Promise<(RedragonM913Macro | null)[]>;
   setM913Macro(button: string, macro: RedragonM913Macro): Promise<void>;
   clearM913Macro(button: string): Promise<void>;
+  setButtonMapping?(button: string, action: string): Promise<void>;
 };
 
+const ARESON_DEFAULT_BUTTON_ACTIONS: Readonly<Record<string, string>> = {
+  Left: "Left Click",
+  Right: "Right Click",
+  Middle: "Middle Click",
+  Back: "Backward",
+  Forward: "Forward",
+  DPI: "DPI Loop",
+};
+
+const aresonMacroAdapters = new WeakMap<object, RedragonMacroClient>();
+
 function redragonMacroClient(): RedragonMacroClient | null {
-  return clientHasMethod("getM913Macros") && clientHasMethod("setM913Macro") && clientHasMethod("clearM913Macro")
-    ? active as unknown as RedragonMacroClient
-    : null;
+  if (clientHasMethod("getM913Macros") && clientHasMethod("setM913Macro") && clientHasMethod("clearM913Macro")) {
+    return active as unknown as RedragonMacroClient;
+  }
+  if (
+    active
+    && latestDeviceStatus?.ui?.aresonMacros === true
+    && clientHasMethod("getMacros")
+    && clientHasMethod("setMacro")
+    && clientHasMethod("clearMacro")
+  ) {
+    const cached = aresonMacroAdapters.get(active);
+    if (cached) return cached;
+    const raw = active as unknown as {
+      getMacros(): Promise<(RedragonM913Macro | null)[]>;
+      setMacro(button: string, macro: RedragonM913Macro): Promise<void>;
+      clearMacro(button: string): Promise<void>;
+      setButtonMapping?(button: string, action: string): Promise<void>;
+    };
+    const adapter: RedragonMacroClient = {
+      getM913Macros: () => raw.getMacros(),
+      setM913Macro: (button, macro) => raw.setMacro(button, macro),
+      clearM913Macro: (button) => raw.clearMacro(button),
+      setButtonMapping: raw.setButtonMapping ? (button, action) => raw.setButtonMapping!(button, action) : undefined,
+    };
+    aresonMacroAdapters.set(active, adapter);
+    return adapter;
+  }
+  return null;
 }
 
 /** Index of a button label in the snapshot's button order, or -1. */
@@ -1689,11 +1726,19 @@ export function applyRedragonMacro(button: string, macro: RedragonM913Macro, onA
     ...macro,
     events: macro.events.map((event) => ({ ...event })),
   };
+  const isAreson = latestDeviceStatus?.ui?.aresonMacros === true;
   stageChange({
     key: `redragon-macro-${button}`,
     label: `${button} macro`,
     command: `Save ${button} macro`,
     progress: `Saving ${button.toLowerCase()} macro…`,
+    ...(isAreson ? {
+      preview: (status: MouseStatus) => {
+        if (status.ui?.aresonMacros === true && status.buttonMappings) {
+          status.buttonMappings = { ...status.buttonMappings, [button]: "Macro" };
+        }
+      },
+    } : {}),
     apply: async () => {
       const live = redragonMacroClient();
       if (!live) throw new Error(st("ctl.gone"));
@@ -1709,7 +1754,7 @@ export function applyRedragonMacro(button: string, macro: RedragonM913Macro, onA
       }
       onApplied?.();
     },
-  });
+  }, isAreson ? { force: true } : undefined);
 }
 
 /**
@@ -1730,15 +1775,33 @@ export function clearRedragonMacro(button: string, onApplied?: () => void): void
     emit();
     return;
   }
+  const isAreson = latestDeviceStatus?.ui?.aresonMacros === true;
   stageChange({
     key: `redragon-macro-${button}`,
     label: `Clear ${button} macro`,
     command: `Clear ${button} macro`,
     progress: `Clearing ${button.toLowerCase()} macro…`,
+    ...(isAreson ? {
+      preview: (status: MouseStatus) => {
+        const fallback = ARESON_DEFAULT_BUTTON_ACTIONS[button];
+        if (status.ui?.aresonMacros === true && fallback && status.buttonMappings?.[button] === "Macro") {
+          status.buttonMappings = { ...status.buttonMappings, [button]: fallback };
+        }
+      },
+    } : {}),
     apply: async () => {
       const live = redragonMacroClient();
       if (!live) throw new Error(st("ctl.gone"));
       await live.clearM913Macro(button);
+      const fallback = ARESON_DEFAULT_BUTTON_ACTIONS[button];
+      if (
+        latestDeviceStatus?.ui?.aresonMacros === true
+        && fallback
+        && latestDeviceStatus.buttonMappings?.[button] === "Macro"
+        && live.setButtonMapping
+      ) {
+        await live.setButtonMapping(button, fallback);
+      }
       if (redragonMacroClient() === live) {
         const index = redragonMacroIndex(button);
         if (index >= 0) {
@@ -1750,7 +1813,7 @@ export function clearRedragonMacro(button: string, onApplied?: () => void): void
       }
       onApplied?.();
     },
-  });
+  }, isAreson ? { force: true } : undefined);
 }
 
 /** Read the eight Xiaomi Mi Gaming Mouse button bindings and macro bodies. */
