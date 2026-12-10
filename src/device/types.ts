@@ -13,6 +13,7 @@ import type { InterfacePreferences } from "../features/settings/interface-prefer
 import type { PreviewMode } from "./preview/preview-modes";
 import type { DriverTraits } from "./traits";
 import type { M2NexProfile } from "./m2nex-profiles";
+import type { LogitechPersistentButtonEntry, RazerLayoutButtonEntry } from "./logitech-razer-fields";
 
 export type WorkspaceTab = "overview" | "performance" | "buttons" | "macro" | "lighting" | "gameMode" | "receiver" | "profiles" | "advanced";
 
@@ -321,6 +322,10 @@ export interface ControlSnapshot {
    * and after a write rather than alongside the status.
    */
   buttons: LogitechReprogrammableControl[] | null;
+  /** Logitech 0x1C00 onboard persistent button assignments, read on connect and after writes. */
+  logitechPersistentButtons: LogitechPersistentButtonEntry[] | null;
+  /** Razer structured class 0x02 button layout assignments, read on connect and after writes. */
+  razerLayoutButtons: RazerLayoutButtonEntry[] | null;
   editedProfile: number | "host" | null;
   profilesExpanded: boolean;
   deviceMode: MouseStatus["deviceMode"];
@@ -332,6 +337,8 @@ export interface ControlSnapshot {
   stagedProfileRates: { wireless: number | null; wired: number | null };
   stagedProfileName: string | null;
   stagedButtonMappings: Record<number, number>;
+  stagedLogitechPersistentButtons: Record<number, string>;
+  stagedRazerLayoutButtons: Record<number, string>;
   /** M2-NEX/K-snake onboard macro slots, prepared locally for a full-table write. */
   ksnakeMacros: KsnakeMacroProfile[] | null;
   ksnakeMacrosLoading: boolean;

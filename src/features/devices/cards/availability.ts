@@ -43,6 +43,8 @@ export interface CardAvailability {
   eggV2Sensor: boolean;
   eggHanded: boolean;
   razerButtons: boolean;
+  razerLayoutButtons: boolean;
+  razerHyperScroll: boolean;
   atkButtons: boolean;
   atkMacros: boolean;
   atkProfile: boolean;
@@ -50,6 +52,9 @@ export interface CardAvailability {
   atkF1Sensor: boolean;
   atkF1Dongle: boolean;
   mxMasterButtons: boolean;
+  mxPersistentButtons: boolean;
+  logitechForceButtons: boolean;
+  logitechPointerSpeed: boolean;
   pulsarPro: boolean;
   onboardProfiles: boolean;
   buttonMapping: boolean;
@@ -107,6 +112,8 @@ const NOTHING: CardAvailability = {
   eggV2Sensor: false,
   eggHanded: false,
   razerButtons: false,
+  razerLayoutButtons: false,
+  razerHyperScroll: false,
   atkButtons: false,
   atkMacros: false,
   atkProfile: false,
@@ -114,6 +121,9 @@ const NOTHING: CardAvailability = {
   atkF1Sensor: false,
   atkF1Dongle: false,
   mxMasterButtons: false,
+  mxPersistentButtons: false,
+  logitechForceButtons: false,
+  logitechPointerSpeed: false,
   pulsarPro: false,
   onboardProfiles: false,
   buttonMapping: false,
@@ -286,6 +296,13 @@ function computeCardAvailability(snapshot: ControlSnapshot): CardAvailability {
     // only for a product whose profile sets buttonMapping; the Viper Mini and
     // Naga V2 HyperSpeed clients populate it from their own control sets.
     razerButtons: status.razerButtonMappings != null,
+    razerLayoutButtons: !mouseDisconnected && status.razerButtonMappings == null
+      && (snapshot.razerLayoutButtons?.length ?? 0) > 0,
+    razerHyperScroll: !mouseDisconnected && (
+      typeof status.razerScrollMode === "string"
+      || typeof status.razerScrollAcceleration === "boolean"
+      || typeof status.razerScrollSmartReel === "boolean"
+    ),
     atkButtons: (status.atkButtonMappings?.length ?? 0) > 0,
     atkMacros: atkSupportsMacroBindings(status),
     atkProfile: status.atkProfileCount !== undefined && status.activeProfile !== null,
@@ -295,6 +312,11 @@ function computeCardAvailability(snapshot: ControlSnapshot): CardAvailability {
     // selector to Battery (vendor default) until the first write lands.
     atkF1Dongle: status.atkSensorMode != null,
     mxMasterButtons: traits.logitech && (snapshot.buttons?.length ?? 0) > 0,
+    mxPersistentButtons: traits.logitech && (snapshot.logitechPersistentButtons?.length ?? 0) > 0,
+    logitechForceButtons: traits.logitech
+      && (status.logitechForceButtons?.some((entry) => entry.changeable !== false) ?? false),
+    logitechPointerSpeed: traits.logitech
+      && (typeof status.logitechPointerSpeed === "number" || typeof status.angleSnapping === "boolean"),
     pulsarPro: host && isPulsarProProtocol(status),
   };
 }

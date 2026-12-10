@@ -9,7 +9,8 @@ export function availableWorkspaceTabs(
   options: { hideLighting?: boolean; gameProfile?: boolean } = {},
 ): readonly WorkspaceTab[] {
   if (!connected) return WORKSPACE_TAB_ORDER.filter(tab => tab !== "receiver");
-  const hasButtons = has.eggButtons || has.eggHanded || has.razerButtons || has.mxMasterButtons || has.atkButtons
+  const hasButtons = has.eggButtons || has.eggHanded || has.razerButtons || has.razerLayoutButtons || has.razerHyperScroll
+    || has.mxMasterButtons || has.mxPersistentButtons || has.logitechForceButtons || has.atkButtons
     || has.buttonMapping || has.asusButtons || has.debounce || has.lightforce || has.eggSpdt || has.superstrike || has.magnetic
     || has.ksnakeScroll || has.lunafuryButtons || has.lunafuryWheelGuard
     || (!options.gameProfile && has.lunafuryBottomButton) || has.tmrDs;
