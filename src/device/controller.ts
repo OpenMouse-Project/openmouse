@@ -9046,11 +9046,13 @@ async function refreshStatus(): Promise<MouseStatus | null> {
     if (client !== currentClient || client.device !== activeDevice) return null;
     const key = JSON.stringify(status);
     if (key !== lastRenderedStatusKey) {
-      if (isA(client, CM()?.MchoseHidClient)
-        && (status.name !== latestDeviceStatus?.name
-          || status.supportsSeparateDpiAxes !== latestDeviceStatus?.supportsSeparateDpiAxes)) {
+      if ((isA(client, CM()?.MchoseHidClient)
+          && (status.name !== latestDeviceStatus?.name
+            || status.supportsSeparateDpiAxes !== latestDeviceStatus?.supportsSeparateDpiAxes))
+        || status.ui?.family !== latestDeviceStatus?.ui?.family
+        || status.ui?.settingsReady !== latestDeviceStatus?.ui?.settingsReady) {
         capabilities = readCapabilities(status);
-        dpiOptions = client.getDpiOptions();
+        dpiOptions = await client.getDpiOptions();
       }
       applyStatus(status, key);
     }
