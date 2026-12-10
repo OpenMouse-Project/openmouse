@@ -582,3 +582,12 @@
   #asus-button-mapping-settings .asus-map-label span { display: block; }
   #asus-button-mapping-settings .asus-map-line, #asus-button-mapping-settings .asus-map-dot { display: none; }
 }
+.button-map-macro { display: flex; align-items: center; gap: 2px; }
+.button-map-macro .button-map-command { flex: 1; min-width: 0; }
+.button-map-macros > .button-map-record { width: 100%; margin-top: 4px; }
+.macro-editor-part { display: grid; gap: 6px; }
+.macro-editor-part-head { display: flex; align-items: center; gap: 6px; }
+.macro-editor-part-head h3 { flex: 1; color: var(--text-2); font-size: var(--fs-meta); font-weight: 550; }
+.macro-editor-steps { display: flex; flex-wrap: wrap; gap: 4px; max-height: 160px; margin: 0; padding: 0; overflow: auto; list-style: none; }
+.macro-editor-steps li { display: inline-flex; align-items: baseline; gap: 4px; padding: 2px 6px; border-radius: var(--r-sm); background: var(--glint); color: var(--text-1); font-size: var(--fs-meta); }
+.macro-editor-steps small { color: var(--text-3); font-size: var(--fs-small); }

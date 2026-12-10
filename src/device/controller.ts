@@ -125,7 +125,9 @@ import type {
   LogitechButtonAction,
   LogitechButtonBinding,
   LogitechMacroStep,
+  LogitechMacroShape,
 } from "@openmouse/protocol/drivers/logitech/onboard-profiles";
+import type { HostMacro } from "../features/buttons/logitech-macros";
 import type { MagneticButtonClient } from "@openmouse/protocol/drivers/magnetic";
 import { setCaptureContext } from "../features/capture/capture-context";
 import {
@@ -5960,7 +5962,7 @@ let stagedProfileName: string | null = null;
 let stagedProfileRates: { wireless: number | null; wired: number | null } = { wireless: null, wired: null };
 type StagedProfileButtonEdit =
   | { kind: "assignment"; layer: "primary" | "g-shift"; button: number; binding: LogitechButtonAction | LogitechButtonBinding }
-  | { kind: "macro"; layer: "primary" | "g-shift"; button: number; steps: LogitechMacroStep[] };
+  | { kind: "macro"; layer: "primary" | "g-shift"; button: number; steps: LogitechMacroStep[]; shape: LogitechMacroShape };
 const stagedProfileButtonEdits = new Map<string, StagedProfileButtonEdit>();
 /**
  * DPI slots live in the active profile's stage table. The plan is edited as a
@@ -5993,7 +5995,7 @@ async function writeStagedProfileSector(): Promise<void> {
       .map(({ layer, button, binding }) => ({ layer, button, binding })),
     buttonMacros: buttonEdits
       .filter((edit): edit is Extract<StagedProfileButtonEdit, { kind: "macro" }> => edit.kind === "macro")
-      .map(({ layer, button, steps }) => ({ layer, button, steps })),
+      .map(({ layer, button, steps, shape }) => ({ layer, button, steps, ...shape })),
   });
   if (!await reloadOnboardProfiles()) onboardProfiles = null;
 }
@@ -6755,12 +6757,13 @@ export async function applyLogitechKeyboardSequence(
   layer: "primary" | "g-shift",
   button: number,
   steps: LogitechMacroStep[],
+  shape: LogitechMacroShape = {},
 ): Promise<void> {
   if (blockedByGameProfileDraft()) return;
   const entry = editedProfileEntry();
-  if (!logitechClient() || !entry || settingInProgress || !steps.length) return;
+  if (!logitechClient() || !entry || settingInProgress || !(steps.length || shape.release?.length)) return;
   const key = `${PROFILE_BUTTON_KEY_PREFIX}-${layer}-${button}`;
-  stagedProfileButtonEdits.set(key, { kind: "macro", layer, button, steps });
+  stagedProfileButtonEdits.set(key, { kind: "macro", layer, button, steps, shape });
   stageChange({
     key,
     group: PROFILE_SECTOR_GROUP,
@@ -6990,10 +6993,10 @@ function stageHostButtons(buttons: NonNullable<MouseStatus["hostButtons"]>): voi
 }
 
 /** Assigns a side button (bit 8 back, 16 front) a key or media key, or null for its normal click. */
-export function applyHostButton(bit: number, action: NonNullable<MouseStatus["hostButtons"]>[number] | null): void {
+export function applyHostButton(bit: number, action: NonNullable<MouseStatus["hostButtons"]>[number] | HostMacro | null): void {
   if (!latestDeviceStatus || !hostBunnyHopSupported(latestDeviceStatus)) return;
   const next = { ...(withPendingChanges(latestDeviceStatus).hostButtons ?? {}) };
-  if (action) next[bit] = action;
+  if (action) next[bit] = action as NonNullable<MouseStatus["hostButtons"]>[number];
   else delete next[bit];
   stageHostButtons(next);
 }

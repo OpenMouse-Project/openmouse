@@ -1,4 +1,4 @@
-import { displayText } from "../../i18n/index";
+import { displayText, t, tp, type I18nKey } from "../../i18n/index";
 import { matchesCommandQuery } from "./command-search";
 import { useUiLocale } from "../../shared/ui-locale";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -6,11 +6,12 @@ import { bridgeDefaultProfile, saveBridgeDefaultProfile, type BridgeProfile } fr
 import { isBridgeHidActive, subscribeBridgeHidActive } from "../bridge/bridge-hid";
 import * as control from "../../device/controller";
 import type { LogitechButtonAction } from "@openmouse/protocol/drivers/logitech/onboard-profiles";
-import type { MouseStatus } from "@openmouse/protocol/drivers/mouse-types";
 import type { ControlSnapshot } from "../../device/types";
 import { buttonMapLayoutFor, type ButtonSpot } from "./logitech-button-map";
 import { COMMAND_SECTIONS, bindingFromKeyEvent, conflictHints, describeAssignment, isAssigned, shortcutText, type CommandEntry } from "./logitech-commands";
 import { SetupCodeDialog } from "./SetupCodeDialog";
+import { MacroEditor, MODE_KEYS } from "./MacroEditor";
+import { hostMacro, loadMacros, onboardMacro, saveMacros, triggerKeyFor, type HostButtonAction, type Macro } from "./logitech-macros";
 
 type Layer = "primary" | "g-shift";
 
@@ -20,7 +21,7 @@ const DEFAULT_ACTION: Record<number, CommandEntry["label"]> = { 2: "Middle click
 
 const HOST_BUTTONS = [3, 4];
 const hostBit = (button: number): number => 1 << button;
-type HostAction = NonNullable<MouseStatus["hostButtons"]>[number];
+type HostAction = HostButtonAction;
 
 function hostCapable(snapshot: ControlSnapshot): boolean {
   const status = snapshot.status;
@@ -60,6 +61,7 @@ function hostActionFor(command: CommandEntry): HostAction | null {
 function hostText(action: HostAction | undefined, button: number): string {
   if (!action) return DEFAULT_ACTION[button] ?? "-";
   if ("key" in action) return shortcutText(action.key, action.modifiers);
+  if ("macro" in action) return action.macro.name || "Macro";
   const media = COMMAND_SECTIONS.flatMap((section) => section.entries)
     .find((entry) => entry.target.kind === "consumer" && entry.target.usage === action.consumer);
   return media?.label ?? `Media 0x${action.consumer.toString(16)}`;
@@ -135,7 +137,7 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
   const onHostPage = onHostPageWithBridge(live, bridgeActive);
   const host = inHostMode(live) || onHostPage;
   const snapshot = host ? live : stableSnapshot(live) ?? live;
-  const [saved, setSaved] = useState<NonNullable<MouseStatus["hostButtons"]>>({});
+  const [saved, setSaved] = useState<Record<number, HostAction>>({});
   const savedProfile = useRef<BridgeProfile | null>(null);
   // Until Bridge has answered, an edit would save a profile without the settings it already holds.
   const [loaded, setLoaded] = useState(false);
@@ -161,7 +163,7 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
     };
   }, [onHostPage, live.status?.name]);
   const hostReady = !onHostPage || loaded;
-  const hostButtons = live.gameProfileDraft ? live.status?.hostButtons ?? {} : saved;
+  const hostButtons: Record<number, HostAction> = live.gameProfileDraft ? live.status?.hostButtons ?? {} : saved;
   // Several buttons change in one update: each would otherwise start from the same saved copy.
   const updateHostButtons = (changes: Array<[number, HostAction | null]>): void => {
     if (live.gameProfileDraft) {
@@ -203,6 +205,8 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
   const [pending, setPending] = useState<Record<string, string>>({});
   const [recording, setRecording] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [macros, setMacros] = useState<Macro[]>(() => loadMacros());
+  const [editing, setEditing] = useState<Macro | null>(null);
 
   const setHostButtonRef = useRef(setHostButton);
   setHostButtonRef.current = setHostButton;
@@ -263,6 +267,72 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
     setPending((previous) => ({ ...previous, [`${layer}-${selected}`]: command.label }));
   };
 
+  const macroError = (error: unknown): string => {
+    const message = error instanceof Error ? error.message : String(error);
+    return message.startsWith("lgm.") ? t(__uiLocale, message as I18nKey) : displayText(__uiLocale, message);
+  };
+
+  const storeToggle = async (macro: Macro, button: number): Promise<number> => {
+    if (!bridgeActive) throw new Error("lgm.toggleNeedsBridge");
+    if (!macro.steps.length) throw new Error("lgm.errEmpty");
+    const base = await bridgeDefaultProfile().catch(() => { throw new Error("lgm.saveFailed"); });
+    const triggers = { ...(base?.settings.snapshot?.triggerMacros ?? {}) };
+    const owner = `${status.name}:${layer}:${button}`;
+    const key = triggerKeyFor(triggers, owner);
+    if (key === null) throw new Error("lgm.noTriggerKey");
+    triggers[key] = { ...hostMacro(macro).macro, owner };
+    await saveBridgeDefaultProfile({
+      application: base?.application ?? { name: "Default", executable: "", path: "" },
+      device: base?.device ?? { id: `Logitech:${status.name}`, name: status.name },
+      enabled: base?.enabled ?? true,
+      settings: {
+        dpi: base?.settings.dpi ?? null,
+        pollingRateHz: base?.settings.pollingRateHz ?? null,
+        snapshot: { ...(base?.settings.snapshot ?? {}), triggerMacros: triggers },
+      },
+    }).catch(() => { throw new Error("lgm.saveFailed"); });
+    return key;
+  };
+
+  const assignMacro = async (macro: Macro): Promise<void> => {
+    if (!canAssign || selected === null) return;
+    const button = selected;
+    if (host) {
+      setHostButton(hostBit(button), hostMacro(macro));
+      return;
+    }
+    try {
+      if (macro.mode === "toggle") {
+        const key = await storeToggle(macro, button);
+        await control.applyLogitechKeyboardSequence(layer, button, [{ key, modifiers: 0, delayMs: 0 }], { kind: "once" });
+      } else {
+        const { kind, steps, release } = onboardMacro(macro);
+        await control.applyLogitechKeyboardSequence(layer, button, steps, { kind, release });
+      }
+      setPending((previous) => ({ ...previous, [`${layer}-${button}`]: macro.name }));
+    } catch (error) {
+      control.pushToast("error", macroError(error));
+    }
+  };
+
+  const keepMacros = (next: Macro[]): void => {
+    setMacros(next);
+    saveMacros(next);
+  };
+  const saveMacro = (macro: Macro): void => {
+    keepMacros(macros.some((item) => item.id === macro.id) ? macros.map((item) => (item.id === macro.id ? macro : item)) : [...macros, macro]);
+    setEditing(null);
+  };
+  const newMacro = (): void => setEditing({
+    id: crypto.randomUUID(),
+    name: tp(__uiLocale, "lgm.defaultName", { n: macros.length + 1 }),
+    mode: "once",
+    steps: [],
+    hold: [],
+    release: [],
+  });
+  const shownMacros = macros.filter((macro) => matchesCommandQuery(__uiLocale, query, macro.name));
+
   const defaultFor = (button: number): LogitechButtonAction => (layer === "primary" ? DEFAULT_ACTION[button] : "Disabled") as LogitechButtonAction;
   const reset = async (buttons: number[]): Promise<void> => {
     if (host) {
@@ -302,6 +372,7 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
           {host ? null : <button type="button" className="om-btn button-map-share" onClick={() => setSharing(true)}>{displayText(__uiLocale, "Share setup")}</button>}
         </div>
         {host ? null : <SetupCodeDialog open={sharing} snapshot={snapshot} onClose={() => setSharing(false)} />}
+        <MacroEditor macro={editing} onSave={saveMacro} onClose={() => setEditing(null)} />
         <div className="button-map-body">
           <aside className="button-map-commands" aria-label={displayText(__uiLocale, "Commands")}>
             <input
@@ -332,6 +403,27 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
               </small>
             ) : null}
             <div className="button-map-list">
+            <section className="button-map-section button-map-macros">
+              <h3>{t(__uiLocale, "lgm.title")}</h3>
+              {shownMacros.map((macro) => (
+                <div key={macro.id} className="button-map-macro">
+                  <button
+                    type="button"
+                    className="button-map-command"
+                    aria-pressed={hostCurrent !== undefined && "macro" in hostCurrent && hostCurrent.macro.name === macro.name}
+                    disabled={!canAssign}
+                    onClick={() => void assignMacro(macro)}
+                  >
+                    <span>{macro.name}</span>
+                    <small>{t(__uiLocale, MODE_KEYS[macro.mode][0])}</small>
+                  </button>
+                  <button type="button" className="om-icon-btn" aria-label={t(__uiLocale, "lgm.edit")} onClick={() => setEditing(macro)}>✎</button>
+                  <button type="button" className="om-icon-btn" aria-label={t(__uiLocale, "lgm.delete")} onClick={() => keepMacros(macros.filter((item) => item.id !== macro.id))}>×</button>
+                </div>
+              ))}
+              {macros.length ? null : <small className="button-map-help">{t(__uiLocale, "lgm.none")}</small>}
+              <button type="button" className="button-map-record" onClick={newMacro}>{t(__uiLocale, "lgm.new")}</button>
+            </section>
             {sections.map((section) => (
               <section key={section.id} className="button-map-section">
                 <h3>{displayText(__uiLocale, section.title)}</h3>
