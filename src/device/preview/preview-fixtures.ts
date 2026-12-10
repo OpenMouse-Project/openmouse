@@ -518,6 +518,8 @@ const ATK_A9_PLUS_2_0: MouseStatus = {
   motionSync: false,
   rippleControl: false,
   angleSnapping: false,
+  sensorMode: "Eco",
+  sensorModeEditable: true,
   liftOffDistance: "Medium",
   connectionType: "Wireless",
   connectionDetail: "NearLink receiver",

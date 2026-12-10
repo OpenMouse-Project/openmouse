@@ -451,6 +451,14 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
   const angleSnappingLabel = lunafurySettingLabel(status, locale, "angleSnapping")
     ?? (status.ui?.family === "atk" ? t(locale, "adv.straightLine") : t(locale, "adv.angleSnapping"));
 
+  // BITMOUSE ATK mice name the sampling tiers Basic Mode and ATK Shard
+  // Competitive Firmware in ATK Hub; the driver reports them under the
+  // shared Eco/High names, so only the labels change here.
+  const sensorModeLabel = (mode: NonNullable<typeof status.sensorMode>): string =>
+    status.ui?.family === "atk-bitmouse" && mode === "Eco" ? displayText(locale, "Basic Mode")
+    : status.ui?.family === "atk-bitmouse" && mode === "High" ? displayText(locale, "ATK Shard Competitive Firmware")
+    : mode;
+
   // WLMouse calls the same sensor setting High-speed mode in its own tool.
   const hyperLabel = lunafurySettingLabel(status, locale, "hyperMode")
     ?? (status.brand === "WLMouse" ? t(locale, "adv.highSpeed") : t(locale, "adv.hyperMode"));
@@ -528,7 +536,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
                   .filter((mode) => mode !== "Ultra" || status.sensorMode === "Ultra"
                     || snapshot.deviceStatus?.sensorMode === "Ultra"
                     || !status.atkCatalogFeatures?.noAthleticsMax)
-                  .map((mode) => ({ value: mode, label: mode }))}
+                  .map((mode) => ({ value: mode, label: sensorModeLabel(mode) }))}
             value={status.sensorMode}
             disabled={status.sensorModeEditable === false || locked}
             onChange={(next) => control.applySensorMode(

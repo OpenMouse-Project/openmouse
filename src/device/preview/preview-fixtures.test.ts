@@ -25,6 +25,13 @@ test("A9 Plus 2.0+ preview uses the PAW3395 Ultra DPI range and the 1K receiver"
   assert.ok(dpiOptions.includes(850));
   assert.deepEqual(status.supportedPollingRates, [125, 250, 500, 1000]);
   assert.equal(status.atkCatalogFeatures?.noAthleticsMax, true);
+  assert.equal(status.sensorMode, "Eco");
+  assert.equal(status.sensorModeEditable, true);
+  const has = cardAvailability({
+    ...snapshotFor("atk-a9-plus-2-0"),
+    settingsPending: false,
+  } as ControlSnapshot);
+  assert.equal(has.processing, true);
 });
 
 test("atk-f1 fixture matches the F1 Ultimate 2.0 driver shape", () => {
