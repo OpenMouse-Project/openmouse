@@ -2144,6 +2144,7 @@ export const tr: Record<I18nKey, string> = {
   "calib.start": "Kalibrasyonu başlat",
   "calib.copy": "Kalibrasyon verilerini kopyala",
   "kb.aulaNote": "8K kablosuz alıcı ile bağlı. Tüm yazma işlemleri bağımsız geri okuma ile doğrulanır.",
+  "kb.aulaF99ProNote": "2,4 GHz alıcısında yalnızca aydınlatma denetimleri kullanılabilir.",
   "kb.aulaBattery": "Pil",
   "kb.aulaBatteryCharging": "%{percent} (şarj oluyor)",
   "kb.aulaBatteryFull": "%{percent} (dolu)",

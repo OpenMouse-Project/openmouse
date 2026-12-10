@@ -2146,6 +2146,7 @@ export const ru: Record<I18nKey, string> = {
   "calib.start": "Начать калибровку",
   "calib.copy": "Копировать данные калибровки",
   "kb.aulaNote": "Подключено через беспроводной приёмник 8K. Каждая запись подтверждается независимым чтением.",
+  "kb.aulaF99ProNote": "Через приёмник 2,4 ГГц доступны только настройки подсветки.",
   "kb.aulaBattery": "Батарея",
   "kb.aulaBatteryCharging": "{percent}% (зарядка)",
   "kb.aulaBatteryFull": "{percent}% (заряжена)",

@@ -2146,6 +2146,7 @@ export const pt: Record<I18nKey, string> = {
   "calib.start": "Iniciar calibração",
   "calib.copy": "Copiar dados de calibração",
   "kb.aulaNote": "Conectado pelo receptor sem fio 8K. Cada gravação é confirmada por leitura independente.",
+  "kb.aulaF99ProNote": "Pelo receptor de 2,4 GHz, só estão disponíveis os controles de iluminação.",
   "kb.aulaBattery": "Bateria",
   "kb.aulaBatteryCharging": "{percent}% (carregando)",
   "kb.aulaBatteryFull": "{percent}% (cheia)",

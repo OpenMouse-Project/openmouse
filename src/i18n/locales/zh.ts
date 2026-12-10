@@ -2146,6 +2146,7 @@ export const zh: Record<I18nKey, string> = {
   "calib.start": "开始校准",
   "calib.copy": "复制校准数据",
   "kb.aulaNote": "通过 8K 无线接收器连接，每次写入后均会从键盘重新读取设置。",
+  "kb.aulaF99ProNote": "通过 2.4 GHz 接收器只能控制灯光。",
   "kb.aulaBattery": "电量",
   "kb.aulaBatteryCharging": "{percent}%（充电中）",
   "kb.aulaBatteryFull": "{percent}%（已充满）",

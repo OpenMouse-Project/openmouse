@@ -2151,6 +2151,7 @@ export const vi: Record<I18nKey, string> = {
   "calib.start": "Bắt đầu hiệu chỉnh",
   "calib.copy": "Sao chép dữ liệu hiệu chỉnh",
   "kb.aulaNote": "Kết nối qua bộ thu không dây 8K. Mọi lệnh ghi đều được xác nhận bằng lần đọc lại độc lập.",
+  "kb.aulaF99ProNote": "Bộ thu 2,4 GHz chỉ hỗ trợ điều khiển đèn.",
   "kb.aulaBattery": "Pin",
   "kb.aulaBatteryCharging": "{percent}% (đang sạc)",
   "kb.aulaBatteryFull": "{percent}% (đầy)",

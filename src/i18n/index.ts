@@ -2521,6 +2521,7 @@ const en = {
   "macro.m913Help": "Commands, one per line: key <name> down|up, modifier <Ctrl|Shift|Alt|Win> down|up, mouse <left|right|middle|back|forward> down|up, delay <ms>.",
   "macro.tooLong": "Macro has more than 70 events; reduce it before saving. Not written to the mouse.",
   "kb.aulaNote": "Connected through the 8K wireless receiver. Writes are confirmed by independent read-back.",
+  "kb.aulaF99ProNote": "Only lighting controls are available through the 2.4 GHz receiver.",
   "kb.aulaBattery": "Battery",
   "kb.aulaBatteryCharging": "{percent}% (charging)",
   "kb.aulaBatteryFull": "{percent}% (full)",

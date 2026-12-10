@@ -360,6 +360,7 @@ export const VENDOR_KEYBOARD_UI_STRINGS = {
   "kb.glDelete": "Delete",
   "kb.glSteps": "{n} steps",
   "kb.aulaNote": "Connected through the 8K wireless receiver. Writes are confirmed by independent read-back.",
+  "kb.aulaF99ProNote": "Only lighting controls are available through the 2.4 GHz receiver.",
   "kb.aulaBattery": "Battery",
   "kb.aulaBatteryCharging": "{percent}% (charging)",
   "kb.aulaBatteryFull": "{percent}% (full)",

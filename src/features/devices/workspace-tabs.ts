@@ -74,6 +74,7 @@ export function availableKeyboardWorkspaceTabs(family?: string, logitech?: Logit
   if (family === "holtek") return ["overview", "lighting", "profiles", "advanced"];
   if (family === "mchose") return ["overview", "performance", "buttons", "macro", "lighting", "advanced"];
   if (family === "aula") return ["overview", "performance", "buttons", "lighting"];
+  if (family === "aula-f99pro") return ["overview", "lighting"];
   if (family === "attackshark") return ["overview", "performance", "lighting", "macro"];
   if (family === "via") return ["overview", "buttons", "macro", "lighting", "advanced"];
   return WORKSPACE_TAB_ORDER;
