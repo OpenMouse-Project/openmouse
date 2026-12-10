@@ -14,6 +14,19 @@ function snapshotFor(key: FixturePreviewMode): ControlSnapshot {
   } as ControlSnapshot;
 }
 
+test("A9 Plus 2.0+ preview uses the PAW3395 Ultra DPI range and the 1K receiver", () => {
+  const { status, dpiOptions } = PREVIEW_FIXTURES["atk-a9-plus-2-0"];
+  assert.equal(status.ui?.family, "atk-bitmouse");
+  assert.deepEqual(status.dpiStages, [800]);
+  assert.equal(status.activeDpiStage, 0);
+  assert.ok(dpiOptions);
+  assert.equal(dpiOptions[0], 100);
+  assert.equal(dpiOptions.at(-1), 30_000);
+  assert.ok(dpiOptions.includes(850));
+  assert.deepEqual(status.supportedPollingRates, [125, 250, 500, 1000]);
+  assert.equal(status.atkCatalogFeatures?.noAthleticsMax, true);
+});
+
 test("atk-f1 fixture matches the F1 Ultimate 2.0 driver shape", () => {
   const { status } = PREVIEW_FIXTURES["atk-f1"];
   assert.equal(status.brand, "ATK");
