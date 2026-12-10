@@ -1744,6 +1744,12 @@ export function applyRedragonMacro(button: string, macro: RedragonM913Macro, onA
       if (!live) throw new Error(st("ctl.gone"));
       await live.setM913Macro(button, snapshot);
       if (redragonMacroClient() === live) {
+        if (latestDeviceStatus?.ui?.aresonMacros === true && latestDeviceStatus.buttonMappings) {
+          latestDeviceStatus = {
+            ...latestDeviceStatus,
+            buttonMappings: { ...latestDeviceStatus.buttonMappings, [button]: "Macro" },
+          };
+        }
         const index = redragonMacroIndex(button);
         if (index >= 0) {
           redragonMacros = (redragonMacros ?? Array.from({ length: 16 }, () => null)).map((entry, at) =>
@@ -1801,6 +1807,12 @@ export function clearRedragonMacro(button: string, onApplied?: () => void): void
         && live.setButtonMapping
       ) {
         await live.setButtonMapping(button, fallback);
+        if (redragonMacroClient() === live && latestDeviceStatus?.buttonMappings) {
+          latestDeviceStatus = {
+            ...latestDeviceStatus,
+            buttonMappings: { ...latestDeviceStatus.buttonMappings, [button]: fallback },
+          };
+        }
       }
       if (redragonMacroClient() === live) {
         const index = redragonMacroIndex(button);
@@ -8386,11 +8398,19 @@ export function applyDeviceButtonMapping(button: string, action: string, onAppli
         invalidateXiaomiCache();
         emit();
       }
-      if (latestDeviceStatus?.ui?.aresonMacros === true && action !== "Macro" && redragonMacros) {
-        const index = redragonMacroIndex(button);
-        if (index >= 0) {
-          redragonMacros = redragonMacros.map((entry, at) => (at === index ? null : entry));
-          emit();
+      if (latestDeviceStatus?.ui?.aresonMacros === true) {
+        if (latestDeviceStatus.buttonMappings) {
+          latestDeviceStatus = {
+            ...latestDeviceStatus,
+            buttonMappings: { ...latestDeviceStatus.buttonMappings, [button]: action },
+          };
+        }
+        if (action !== "Macro" && redragonMacros) {
+          const index = redragonMacroIndex(button);
+          if (index >= 0) {
+            redragonMacros = redragonMacros.map((entry, at) => (at === index ? null : entry));
+            emit();
+          }
         }
       }
       // S1's firmware acknowledges SET_KEYS but returns an all-0xff map on
