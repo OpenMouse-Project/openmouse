@@ -525,7 +525,8 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
                   ? [{ value: "Eco", label: "LP" }, { value: "High", label: "HP" }, { value: "Ultra", label: t(locale, "adv.sensorSamplingCorded") }]
                   : [{ value: "Eco", label: "LP" }, { value: "High", label: "HP" }])
               : (["Eco", "High", "Ultra"] as const)
-                  .filter((mode) => mode !== "Ultra" || !status.atkCatalogFeatures?.noAthleticsMax)
+                  .filter((mode) => mode !== "Ultra" || status.sensorMode === "Ultra"
+                    || !status.atkCatalogFeatures?.noAthleticsMax)
                   .map((mode) => ({ value: mode, label: mode }))}
             value={status.sensorMode}
             disabled={status.sensorModeEditable === false || locked}
