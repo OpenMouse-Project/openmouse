@@ -2098,6 +2098,9 @@ export function revertPendingChanges(): void {
 // Returns the fields the change sets, or null when it cannot be part of one.
 function gameProfileFieldsOf(change: PendingChange): string[] | null {
   if (!change.preview || !latestDeviceStatus) return null;
+  // Onboard macro bodies live outside MouseStatus and cannot be saved/restored
+  // by game profiles even when a preview updates buttonMappings.
+  if (change.key.startsWith("redragon-macro-")) return null;
   const base = withPendingChanges(latestDeviceStatus);
   const preview = structuredClone(base);
   change.preview(preview);
@@ -8345,7 +8348,7 @@ function stageRival650ButtonDraft(draft: Rival650ButtonDraft): void {
  * Named for the device-level map to keep it distinct from `applyButtonMapping`
  * above, which reassigns a Logitech control by id.
  */
-export function applyDeviceButtonMapping(button: string, action: string): void {
+export function applyDeviceButtonMapping(button: string, action: string, onApplied?: () => void): void {
   // A staged Incott macro upload ends by binding the button to Macro. A later
   // remap to anything else supersedes it, and must do so even when stageChange
   // drops the remap as "already matches", or Apply would still bind Macro.
@@ -8383,11 +8386,19 @@ export function applyDeviceButtonMapping(button: string, action: string): void {
         invalidateXiaomiCache();
         emit();
       }
+      if (latestDeviceStatus?.ui?.aresonMacros === true && action !== "Macro" && redragonMacros) {
+        const index = redragonMacroIndex(button);
+        if (index >= 0) {
+          redragonMacros = redragonMacros.map((entry, at) => (at === index ? null : entry));
+          emit();
+        }
+      }
       // S1's firmware acknowledges SET_KEYS but returns an all-0xff map on
       // the next GET_KEYS. Keep the selected local profile in sync with the
       // confirmed write so the profile overlay does not put the old value
       // back into the editor after the status refresh.
       syncActiveM2NexProfileButton(button, action);
+      onApplied?.();
     },
   });
 }

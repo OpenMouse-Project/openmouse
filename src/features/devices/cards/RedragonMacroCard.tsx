@@ -116,6 +116,9 @@ export function RedragonMacroCard({ snapshot }: { snapshot: ControlSnapshot }): 
   }, [isAreson, snapshot.redragonMacros, snapshot.redragonMacrosLoading, snapshot.redragonMacrosError]);
 
   const hwMacrosSig = isAreson ? JSON.stringify(snapshot.redragonMacros) : "";
+  const pendingMacroSig = isAreson
+    ? snapshot.pending.keys.filter((key) => key.startsWith("redragon-macro-") || key.startsWith("button-")).join(" ")
+    : "";
   useEffect(() => {
     if (!isAreson || !snapshot.redragonMacros || !status?.buttonMappings) return;
     const synced = syncRedragonStoreWithHardware(
@@ -132,7 +135,7 @@ export function RedragonMacroCard({ snapshot }: { snapshot: ControlSnapshot }): 
       setSelectedId(first.id);
       setText(normalizeText(redragonEventsToText(first.events)));
     }
-  }, [isAreson, hwMacrosSig]);
+  }, [isAreson, hwMacrosSig, pendingMacroSig]);
 
   const persist = (next: RedragonMacroStore): void => {
     storeRef.current = next;

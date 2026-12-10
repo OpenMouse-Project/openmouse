@@ -3907,6 +3907,7 @@ export function ButtonMappingCard({ snapshot }: { snapshot: ControlSnapshot }): 
     }
   }, [isAresonMacros, snapshot.redragonMacros, snapshot.redragonMacrosLoading, snapshot.redragonMacrosError]);
   const aresonHwSig = isAresonMacros ? JSON.stringify(snapshot.redragonMacros) : "";
+  const aresonPendingSig = isAresonMacros ? m913Pending : "";
   useEffect(() => {
     if (!isAresonMacros || !snapshot.redragonMacros || !status.buttonMappings) return;
     const synced = syncRedragonStoreWithHardware(
@@ -3918,7 +3919,7 @@ export function ButtonMappingCard({ snapshot }: { snapshot: ControlSnapshot }): 
       snapshot.pending.keys,
     );
     if (synced.changed) saveRedragonMacroStore(synced.store);
-  }, [isAresonMacros, aresonHwSig]);
+  }, [isAresonMacros, aresonHwSig, aresonPendingSig]);
   const aresonStore = isAresonMacros ? loadRedragonMacroStore() : null;
   return (
     <article id="button-mapping-settings" className="setting-card">
@@ -4123,7 +4124,8 @@ export function ButtonMappingCard({ snapshot }: { snapshot: ControlSnapshot }): 
                     ? redragonAssignedMacroId(aresonStore, control.redragonMacroDeviceKey(), button)
                     : undefined;
                   const activeMacroId = pendingMacroId ?? savedMacroId;
-                  const hasActiveMacro = Boolean(activeMacroId && aresonStore?.macros.some((macro) => macro.id === activeMacroId));
+                  const hasActiveMacro = !snapshot.gameProfileDraft
+                    && Boolean(activeMacroId && aresonStore?.macros.some((macro) => macro.id === activeMacroId));
                   const selectValue = hasActiveMacro
                     ? `redragon-macro:${activeMacroId}`
                     : (options.includes(assigned) ? assigned : "");
@@ -4142,7 +4144,7 @@ export function ButtonMappingCard({ snapshot }: { snapshot: ControlSnapshot }): 
                           control.updateM2NexProfileButton(button, nextValue);
                           return;
                         }
-                        if (isAresonMacros && nextValue.startsWith("redragon-macro:")) {
+                        if (isAresonMacros && !snapshot.gameProfileDraft && nextValue.startsWith("redragon-macro:")) {
                           const macroId = nextValue.slice("redragon-macro:".length);
                           const current = loadRedragonMacroStore();
                           const macro = current.macros.find((entry) => entry.id === macroId);
@@ -4170,15 +4172,18 @@ export function ButtonMappingCard({ snapshot }: { snapshot: ControlSnapshot }): 
                           });
                           return;
                         }
-                        if (isAresonMacros) {
+                        if (isAresonMacros && !snapshot.gameProfileDraft) {
                           pendingRedragonAssignments.delete(button);
-                          const current = loadRedragonMacroStore();
-                          const device = control.redragonMacroDeviceKey();
-                          if (redragonAssignedMacroId(current, device, button) !== undefined) {
-                            const assignments = { ...current.assignments };
-                            delete assignments[redragonAssignmentKey(device, button)];
-                            saveRedragonMacroStore({ ...current, assignments });
-                          }
+                          control.applyDeviceButtonMapping(button, nextValue, () => {
+                            const current = loadRedragonMacroStore();
+                            const device = control.redragonMacroDeviceKey();
+                            if (redragonAssignedMacroId(current, device, button) !== undefined) {
+                              const assignments = { ...current.assignments };
+                              delete assignments[redragonAssignmentKey(device, button)];
+                              saveRedragonMacroStore({ ...current, assignments });
+                            }
+                          });
+                          return;
                         }
                         control.applyDeviceButtonMapping(button, nextValue);
                       }}
@@ -4205,7 +4210,7 @@ export function ButtonMappingCard({ snapshot }: { snapshot: ControlSnapshot }): 
                         </>
                         : <>
                           {options.map(option => <option key={option} value={option}>{displayText(locale, option)}</option>)}
-                          {isAresonMacros && aresonStore && aresonStore.macros.length > 0 ? (
+                          {isAresonMacros && !snapshot.gameProfileDraft && aresonStore && aresonStore.macros.length > 0 ? (
                             <optgroup label={t(locale, "map.actionMacro")}>
                               {aresonStore.macros.map((macro) => (
                                 <option key={macro.id} value={`redragon-macro:${macro.id}`}>{macro.name}</option>
