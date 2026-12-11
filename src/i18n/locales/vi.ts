@@ -409,6 +409,7 @@ export const vi: Record<I18nKey, string> = {
   "common.active": "Đang hoạt động",
   "common.close": "Đóng",
   "lgm.title": "Macro",
+  "lgm.button": "Nút {n}",
   "lgm.new": "Macro mới",
   "lgm.edit": "Sửa",
   "lgm.delete": "Xóa",

@@ -466,6 +466,7 @@ export const de: Record<I18nKey, string> = {
   "common.active": "Aktiv",
   "common.close": "Schließen",
   "lgm.title": "Makros",
+  "lgm.button": "Taste {n}",
   "lgm.new": "Neues Makro",
   "lgm.edit": "Bearbeiten",
   "lgm.delete": "Löschen",

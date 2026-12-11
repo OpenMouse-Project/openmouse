@@ -531,6 +531,7 @@ const en = {
   "common.active": "Active",
   "common.close": "Close",
   "lgm.title": "Macros",
+  "lgm.button": "Button {n}",
   "lgm.new": "New macro",
   "lgm.edit": "Edit",
   "lgm.delete": "Delete",

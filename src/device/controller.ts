@@ -366,6 +366,7 @@ const pulsarClient = (): PulsarClient | null =>
 void ensureDriverModules();
 
 let onboardProfiles: OnboardProfile[] | null = null;
+let onboardMacros = false;
 let buttons: LogitechReprogrammableControl[] | null = null;
 const KSNAKE_MACROS_KEY = "ksnake-macros";
 const KSNAKE_DEFAULT_BUTTON_MAPPINGS: Readonly<Record<string, string>> = {
@@ -797,6 +798,7 @@ function buildSnapshot(): ControlSnapshot {
     profilesExpanded,
     deviceMode: lastDeviceMode,
     profileFormat: lastProfileFormat,
+    onboardMacros,
     dpiSlotPlan,
     dpiAxisLocks,
     stagedBunnyHopMs,
@@ -6334,6 +6336,8 @@ export async function reloadOnboardProfiles(): Promise<boolean> {
   setOnboardStatus(st("ctl.readingProfiles"));
   try {
     onboardProfiles = await client.readOnboardProfiles();
+    onboardMacros = clientHasMethod("readOnboardMacroSupport")
+      && await client.readOnboardMacroSupport().catch(() => null) !== null;
     syncProfileDerivedState();
     return true;
   } catch (error) {

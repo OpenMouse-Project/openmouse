@@ -465,6 +465,7 @@ export const ar: Record<I18nKey, string> = {
   "common.active": "نشط",
   "common.close": "إغلاق",
   "lgm.title": "وحدات الماكرو",
+  "lgm.button": "الزر {n}",
   "lgm.new": "ماكرو جديد",
   "lgm.edit": "تعديل",
   "lgm.delete": "حذف",

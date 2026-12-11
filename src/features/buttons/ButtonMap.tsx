@@ -7,7 +7,7 @@ import { isBridgeHidActive, subscribeBridgeHidActive } from "../bridge/bridge-hi
 import * as control from "../../device/controller";
 import type { LogitechButtonAction } from "@openmouse/protocol/drivers/logitech/onboard-profiles";
 import type { ControlSnapshot } from "../../device/types";
-import { buttonMapLayoutFor, type ButtonSpot } from "./logitech-button-map";
+import { buttonMapLayoutFor, listSpots, type ButtonSpot } from "./logitech-button-map";
 import { COMMAND_SECTIONS, bindingFromKeyEvent, conflictHints, describeAssignment, isAssigned, shortcutText, type CommandEntry } from "./logitech-commands";
 import { SetupCodeDialog } from "./SetupCodeDialog";
 import { MacroEditor, MODE_KEYS } from "./MacroEditor";
@@ -79,7 +79,7 @@ function hasButtonMap(snapshot: ControlSnapshot): boolean {
   const status = snapshot.status;
   return snapshot.traits.logitech
     && status !== null
-    && buttonMapLayoutFor(status.name) !== null
+    && (!snapshot.gameProfileDraft || buttonMapLayoutFor(status.name) !== null)
     && snapshot.profile.entry !== null
     && snapshot.profileFormat?.writable === true;
 }
@@ -104,7 +104,7 @@ function onHostProfile(snapshot: ControlSnapshot): boolean {
   const status = snapshot.status;
   return snapshot.traits.logitech
     && status !== null
-    && buttonMapLayoutFor(status.name) !== null
+    && (buttonMapLayoutFor(status.name) !== null || (!snapshot.gameProfileDraft && snapshot.profileFormat?.writable === true))
     && snapshot.editedProfile === "host"
     && (snapshot.onboardProfiles?.length ?? 0) > 0;
 }
@@ -199,7 +199,9 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
     });
   };
   const setHostButton = (bit: number, action: HostAction | null): void => updateHostButtons([[bit, action]]);
-  const [layer, setLayer] = useState<Layer>("primary");
+  const [pickedLayer, setLayer] = useState<Layer>("primary");
+  const hasShift = (snapshot.profile.entry?.gShiftAssignments.length ?? 0) > 0;
+  const layer: Layer = hasShift ? pickedLayer : "primary";
   const [selected, setSelected] = useState<number | null>(null);
   const [query, setQuery] = useState("");
   const [pending, setPending] = useState<Record<string, string>>({});
@@ -237,9 +239,13 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
   const status = snapshot.status;
   const entry = snapshot.profile.entry;
   const layout = status ? buttonMapLayoutFor(status.name) : null;
-  if (!status || !(entry || host) || !layout) return onHostProfile(live) ? <HostProfileNotice snapshot={live} /> : null;
+  if (!status || !(entry || (host && layout))) return onHostProfile(live) ? <HostProfileNotice snapshot={live} /> : null;
 
   const assignments = entry ? (layer === "primary" ? entry.buttonAssignments : entry.gShiftAssignments) : [];
+  const spots = layout?.spots ?? listSpots(
+    assignments.map((assignment) => assignment.button),
+    (button) => (button === 0 ? "Primary click" : button === 1 ? "Secondary click" : tp(__uiLocale, "lgm.button", { n: button + 1 })),
+  );
   const assignmentFor = (button: number) => assignments.find((assignment) => assignment.button === button);
   const isLocked = (spot: ButtonSpot): boolean => (host ? !HOST_BUTTONS.includes(spot.button) : spot.locked && layer === "primary");
   const textFor = (spot: ButtonSpot): string => {
@@ -250,7 +256,7 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
     return assignment ? describeAssignment(assignment.action, assignment.raw) : "-";
   };
 
-  const selectedSpot = layout.spots.find((spot) => spot.button === selected) ?? null;
+  const selectedSpot = spots.find((spot) => spot.button === selected) ?? null;
   const canAssign = selectedSpot !== null && !isLocked(selectedSpot) && !live.settingInProgress && hostReady;
   const current = selected !== null ? assignmentFor(selected) : undefined;
   const hostCurrent = host && selected !== null ? hostButtons[hostBit(selected)] : undefined;
@@ -344,9 +350,9 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
       setPending((previous) => ({ ...previous, [`${layer}-${button}`]: defaultFor(button) }));
     }
   };
-  const unlocked = layout.spots.filter((spot) => !isLocked(spot)).map((spot) => spot.button);
+  const unlocked = spots.filter((spot) => !isLocked(spot)).map((spot) => spot.button);
 
-  const hints = layer === "primary" ? conflictHints(layout.spots.map((spot) => ({ label: spot.label, text: textFor(spot) }))) : [];
+  const hints = layer === "primary" ? conflictHints(spots.map((spot) => ({ label: spot.label, text: textFor(spot) }))) : [];
 
   const sections = COMMAND_SECTIONS
     .map((section) => ({
@@ -369,9 +375,9 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
       <article className="setting-card superstrike-tuning-card button-map-card">
         <div className="setting-heading superstrike-tuning-heading button-map-heading">
           <div><h2>{displayText(__uiLocale, "Button assignments")}</h2></div>
-          {host ? null : <button type="button" className="om-btn button-map-share" onClick={() => setSharing(true)}>{displayText(__uiLocale, "Share setup")}</button>}
+          {host || !layout ? null : <button type="button" className="om-btn button-map-share" onClick={() => setSharing(true)}>{displayText(__uiLocale, "Share setup")}</button>}
         </div>
-        {host ? null : <SetupCodeDialog open={sharing} snapshot={snapshot} onClose={() => setSharing(false)} />}
+        {host || !layout ? null : <SetupCodeDialog open={sharing} snapshot={snapshot} onClose={() => setSharing(false)} />}
         <MacroEditor macro={editing} onSave={saveMacro} onClose={() => setEditing(null)} />
         <div className="button-map-body">
           <aside className="button-map-commands" aria-label={displayText(__uiLocale, "Commands")}>
@@ -392,10 +398,10 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
             >
               {displayText(__uiLocale, recording ? "Press a key or shortcut... (Esc cancels)" : "Record a key or shortcut")}
             </button>
-            <div className="button-map-reset">
+            {layout ? <div className="button-map-reset">
               <button type="button" disabled={!canAssign} onClick={() => void reset([selected as number])}>{displayText(__uiLocale, "Reset button")}</button>
               <button type="button" disabled={live.settingInProgress} onClick={() => void reset(unlocked)}>{displayText(__uiLocale, "Reset all")}</button>
-            </div>
+            </div> : null}
             <small className="button-map-help" role="status">{displayText(__uiLocale, help)}</small>
             {onHostPage ? (
               <small className="button-map-help">
@@ -403,7 +409,7 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
               </small>
             ) : null}
             <div className="button-map-list">
-            <section className="button-map-section button-map-macros">
+            {host || live.onboardMacros ? <section className="button-map-section button-map-macros">
               <h3>{t(__uiLocale, "lgm.title")}</h3>
               {shownMacros.map((macro) => (
                 <div key={macro.id} className="button-map-macro">
@@ -423,7 +429,7 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
               ))}
               {macros.length ? null : <small className="button-map-help">{t(__uiLocale, "lgm.none")}</small>}
               <button type="button" className="button-map-record" onClick={newMacro}>{t(__uiLocale, "lgm.new")}</button>
-            </section>
+            </section> : null}
             {sections.map((section) => (
               <section key={section.id} className="button-map-section">
                 <h3>{displayText(__uiLocale, section.title)}</h3>
@@ -446,7 +452,7 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
             </div>
           </aside>
           <div className="button-map-stage">
-            <div className="button-map-canvas" style={{ "--aspect": layout.aspect } as CSSProperties}>
+            {layout ? <div className="button-map-canvas" style={{ "--aspect": layout.aspect } as CSSProperties}>
               {snapshot.deviceArtwork ? <img className="button-map-art" src={snapshot.deviceArtwork} alt={status.name} /> : null}
               {layout.spots.map((spot) => (
                 <div
@@ -467,9 +473,18 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
                   </button>
                 </div>
               ))}
-            </div>
+            </div> : (
+              <div className="button-map-grid">
+                {spots.map((spot) => (
+                  <button key={spot.button} type="button" className="button-map-label" aria-pressed={selected === spot.button} data-button-number={spot.button + 1} onClick={() => setSelected(spot.button)}>
+                    <strong>{displayText(__uiLocale, spot.label)}</strong>
+                    <span>{displayText(__uiLocale, textFor(spot))}</span>
+                  </button>
+                ))}
+              </div>
+            )}
             {hints.length ? <ul className="button-map-hints" role="status">{hints.map((hint) => <li key={hint}>{displayText(__uiLocale, hint)}</li>)}</ul> : null}
-            {host ? null : (
+            {host || !hasShift ? null : (
               <div className="button-map-layers" role="tablist" aria-label={displayText(__uiLocale, "Button layer")}>
                 <button type="button" role="tab" aria-selected={layer === "primary"} onClick={() => setLayer("primary")}>{displayText(__uiLocale, "Standard")}</button>
                 <button type="button" role="tab" aria-selected={layer === "g-shift"} onClick={() => setLayer("g-shift")}>{"G-Shift"}</button>

@@ -465,6 +465,7 @@ export const ru: Record<I18nKey, string> = {
   "common.active": "Активен",
   "common.close": "Закрыть",
   "lgm.title": "Макросы",
+  "lgm.button": "Кнопка {n}",
   "lgm.new": "Новый макрос",
   "lgm.edit": "Изменить",
   "lgm.delete": "Удалить",

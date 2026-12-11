@@ -466,6 +466,7 @@ export const ko: Record<I18nKey, string> = {
   "common.active": "활성",
   "common.close": "닫기",
   "lgm.title": "매크로",
+  "lgm.button": "버튼 {n}",
   "lgm.new": "새 매크로",
   "lgm.edit": "편집",
   "lgm.delete": "삭제",

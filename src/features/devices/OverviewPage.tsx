@@ -562,7 +562,7 @@ export function Workspace({
   const showButtonMarkers = on(tab, ["buttons"]) && isNoirKsnakeStatus(status) && status.buttonMappings != null;
 
   const anyPanel = performance.length > 0 || macro.length > 0 || advanced.length > 0 || lighting.length > 0
-    || showProfiles || showTeevolutionProfiles || showNapeLayers || showSuperstrike || showAsusButtons || showMagnetic
+    || showProfiles || showTeevolutionProfiles || showNapeLayers || showSuperstrike || showButtonMap || showAsusButtons || showMagnetic
     || showLogitechDetails || showMxMaster || showDiagnostics || showOverview;
 
   const slotsAvailable = snapshot.profile.slotsAvailable;

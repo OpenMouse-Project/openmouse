@@ -466,6 +466,7 @@ export const zh: Record<I18nKey, string> = {
   "common.active": "当前",
   "common.close": "关闭",
   "lgm.title": "宏",
+  "lgm.button": "按键 {n}",
   "lgm.new": "新建宏",
   "lgm.edit": "编辑",
   "lgm.delete": "删除",

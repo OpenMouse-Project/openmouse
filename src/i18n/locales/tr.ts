@@ -454,6 +454,7 @@ export const tr: Record<I18nKey, string> = {
   "common.active": "Etkin",
   "common.close": "Kapat",
   "lgm.title": "Makrolar",
+  "lgm.button": "Düğme {n}",
   "lgm.new": "Yeni makro",
   "lgm.edit": "Düzenle",
   "lgm.delete": "Sil",

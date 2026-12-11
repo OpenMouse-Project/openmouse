@@ -45,6 +45,10 @@ const LAYOUTS: Record<string, ButtonMapLayout> = {
   PROX2SUPERSTRIKE: PRO_X2,
 };
 
+export function listSpots(buttons: readonly number[], name: (button: number) => string): ButtonSpot[] {
+  return [...buttons].sort((a, b) => a - b).map((button) => ({ button, label: name(button), x: 0, y: 0, side: "left", locked: button <= 1 }));
+}
+
 export function buttonMapLayoutFor(deviceName: string): ButtonMapLayout | null {
   return LAYOUTS[deviceName.replace(/\s+/g, "").toUpperCase()] ?? null;
 }

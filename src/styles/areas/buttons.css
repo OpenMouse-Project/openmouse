@@ -242,6 +242,9 @@
 .button-map-spot.is-right .button-map-line { left: var(--dotx); top: calc(var(--sy) * 100%); height: 1px; width: max(0px, calc(100% - var(--dotx) - var(--label-w))); }
 .button-map-spot.is-top .button-map-label { left: var(--dotx); top: 0; transform: translateX(-50%); text-align: center; }
 .button-map-spot.is-top .button-map-line { left: var(--dotx); top: 48px; width: 1px; height: max(0px, calc(var(--sy) * 100% - 48px)); }
+.button-map-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.button-map-grid .button-map-label { position: static; width: auto; background: var(--btn); text-align: start; }
+.button-map-grid .button-map-label[aria-pressed="true"] { background: var(--accent-soft); }
 .button-map-hints { display: grid; gap: 4px; list-style: none; padding: 0; color: var(--warn); font-size: var(--fs-meta); }
 .button-map-host .connect-button { align-self: flex-start; }
 

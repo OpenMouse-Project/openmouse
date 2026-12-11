@@ -466,6 +466,7 @@ export const ja: Record<I18nKey, string> = {
   "common.active": "有効",
   "common.close": "閉じる",
   "lgm.title": "マクロ",
+  "lgm.button": "ボタン {n}",
   "lgm.new": "新しいマクロ",
   "lgm.edit": "編集",
   "lgm.delete": "削除",
