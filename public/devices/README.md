@@ -451,3 +451,15 @@ It sits on a near-black studio backdrop; a version with the backdrop removed
 and the mouse centred at 644 px tall on a transparent 700×700 canvas is
 attached to discussion #991. Vendor product art: confirm redistribution terms
 before publishing it in R2.
+
+`vortexseries-ignix-f3-pro.png` — **needs a maintainer upload.** The name rule
+in `src/shared/device-images.ts` matches the verified reported names
+`"VortexSeries IGNIX F3 Pro (Wired)"` (`0x1d57:0x211b`) and
+`"VortexSeries IGNIX F3 Pro (Wireless)"` (`0x1d57:0xfa60`, model `0xbc`),
+without claiming other `0x1d57:0xfa60` mice or the unverified non-Pro IGNIX F3.
+Suggested source: VortexSeries's official IGNIX support page
+(`https://vortexseries.net/ignix`,
+`https://vortexseries.net/storage/support/images/01M13KSBB771CR1RD47MDA3FTV.webp`,
+natively transparent 1600×2729 top-down WebP of the white IGNIX F3 Pro, trimmed
+and centered at 644 px tall on a transparent 700×700 canvas). Vendor product
+art: confirm redistribution terms before publishing it in R2.

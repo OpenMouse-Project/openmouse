@@ -948,3 +948,33 @@ test("the ASUS remap card waits for the mouse instead of showing on the receiver
   const receiverOnly: Partial<MouseStatus> = { ...status, ui: { family: "asus", receiverOnly: true } };
   assert.equal(cardAvailability(snapshot({ status: receiverOnly })).asusButtons, false);
 });
+
+test("VortexSeries IGNIX F3 Pro exposes Performance, Advanced, and Buttons cards over wired and wireless", () => {
+  for (const connectionType of ["Wired", "Wireless"] as const) {
+    const has = cardAvailability(snapshot({
+      status: {
+        brand: "VortexSeries" as MouseStatus["brand"],
+        name: `VortexSeries IGNIX F3 Pro (${connectionType})`,
+        connectionType,
+        ui: { family: "vortexseries", settingsReady: true, showAdvancedSection: true, hideProcessingCard: false },
+        dpi: 1600,
+        dpiStages: [1600, 2400, 3200, 5600, 8000, 40000],
+        pollingRateHz: 1000,
+        supportedPollingRates: [125, 250, 500, 1000],
+        liftOffDistance: "Low",
+        supportedLiftOffDistances: ["Low", "High"],
+        motionSync: false,
+        angleSnapping: false,
+        rippleControl: false,
+        sleepTimeout: 30,
+        deepSleepMinutes: 10,
+        debounceMs: 8,
+        buttonMappings: { Left: "Left Click", Forward: "Forward" },
+        buttonOptions: ["Left Click", "Forward", "Play/Pause"],
+      },
+    }));
+    for (const card of ["dpi", "polling", "sensor", "processing", "sleep", "debounce", "buttonMapping"] as const) {
+      assert.equal(has[card], true, `${connectionType} ${card}`);
+    }
+  }
+});
