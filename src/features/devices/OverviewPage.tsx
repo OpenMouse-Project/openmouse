@@ -79,7 +79,6 @@ import {
   SurfaceCalibrationCard,
 } from "./cards/AsusCards";
 import { IncottMacroCard } from "./cards/IncottMacroCard";
-import { RedragonMacroCard } from "./cards/RedragonMacroCard";
 import { AsusButtonMappingCard } from "./cards/asus/ButtonMappingCard";
 import { X11ShortcutCard } from "./cards/X11ShortcutCard";
 import { cardAvailability } from "./cards/availability";
@@ -91,6 +90,7 @@ import { BatteryHistoryPanel, CurrentSetupPanel, DeviceHero } from "./DeviceHero
 import { DevicesHome } from "./DevicesHome";
 import { availableKeyboardWorkspaceTabs, availableWorkspaceTab, availableWorkspaceTabs } from "./workspace-tabs";
 
+const RedragonMacroCard = lazy(() => import("./cards/RedragonMacroCard").then(({ RedragonMacroCard }) => ({ default: RedragonMacroCard })));
 const X11MacroCard = lazy(() => import("./cards/X11MacroCard").then(({ X11MacroCard }) => ({ default: X11MacroCard })));
 
 function on(tab: WorkspaceTab, tabs: readonly WorkspaceTab[]): boolean {
@@ -484,7 +484,11 @@ export function Workspace({
 
   const macro = [
     show(has.ksnakeMacros, ["macro"]) ? <KsnakeMacroCard key="ksnake-macros" snapshot={snapshot} /> : null,
-    show(has.redragonMacros, ["macro"]) ? <RedragonMacroCard key="redragon-macros" snapshot={snapshot} /> : null,
+    show(has.redragonMacros, ["macro"]) ? (
+      <Suspense key="redragon-macros" fallback={<p className="field-note">{t(locale, "macro.loading")}</p>}>
+        <RedragonMacroCard snapshot={snapshot} />
+      </Suspense>
+    ) : null,
     show(has.wallhackMacros, ["macro"]) ? <WallhackMacroCard key="wallhack-macros" snapshot={snapshot} /> : null,
     show(has.incottMacros, ["macro"]) ? <IncottMacroCard key="incott-macros" snapshot={snapshot} /> : null,
     show(has.x11Macros, ["macro"]) ? (
