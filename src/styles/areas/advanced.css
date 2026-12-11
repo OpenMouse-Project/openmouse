@@ -222,6 +222,9 @@ aside.testing-note strong { display: none; }
 .keyboard-panel:has(.attackshark-card) { grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); }
 .attackshark-card { min-width: 0; }
 .keyboard-panel [hidden] { display: none !important; }
+/* A lone workspace card must not be squeezed into one auto-fit track when the
+   status line (grid-column: 1 / -1) forces the grid to two columns. */
+.keyboard-panel > .keyboard-workspace-card:only-of-type { grid-column: 1 / -1; }
 .keyboard-status { grid-column: 1 / -1; padding: 12px 16px; border-radius: var(--r-sm); background: var(--surface-2); color: var(--text-2); overflow-wrap: anywhere; }
 .keyboard-actuation-slots ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 6px; max-height: 280px; overflow: auto; padding: 8px 0; list-style: none; }
 .keyboard-actuation-slots li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: var(--r-sm); background: var(--surface-2); font-size: 0.85em; }

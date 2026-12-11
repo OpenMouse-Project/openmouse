@@ -183,8 +183,7 @@ export function describeAssignment(action: string, raw: readonly number[]): stri
     const usage = ((raw[2] ?? 0) << 8) | (raw[3] ?? 0);
     return MEDIA_NAMES.get(usage) ?? `Media key ${usage}`;
   }
-  // A macro record is 00 <button> <macro sector> 00.
-  if (raw[0] === 0x00 && (raw[2] ?? 0) > 0) return "Macro";
+  if (raw[0] === 0x00 && ((raw[1] ?? 0) > 0 || (raw[2] ?? 0) > 0)) return "Macro";
   return "Custom";
 }
 

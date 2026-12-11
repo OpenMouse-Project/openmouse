@@ -6,7 +6,7 @@ import {
   AULA_F99_PRO_LIGHTING_SPEED_MAX,
 } from "@openmouse/keyboard-protocol/aula-f99pro";
 import * as control from "../../../device/controller";
-import type { ControlSnapshot } from "../../../device/types";
+import type { ControlSnapshot, KeyboardView } from "../../../device/types";
 import { displayText, t, tp, type I18nKey } from "../../../i18n/index";
 import { BatteryIcon, OptionMenu, StepperSlider } from "../../../shared/ui";
 
@@ -44,7 +44,10 @@ function batteryText(snapshot: ControlSnapshot, percent: number | null, charging
 export function AulaF99ProPanel({ snapshot }: { snapshot: ControlSnapshot }): ReactNode {
   const keyboard = snapshot.keyboard;
   if (!keyboard || keyboard.family !== "aula-f99pro") return null;
+  return <AulaF99ProWorkspace snapshot={snapshot} keyboard={keyboard} />;
+}
 
+function AulaF99ProWorkspace({ snapshot, keyboard }: { snapshot: ControlSnapshot; keyboard: KeyboardView }): ReactNode {
   const locale = snapshot.preferences.locale;
   const state = keyboard.workspace.aulaF99Pro;
   const busy = keyboard.trigger.busy;
