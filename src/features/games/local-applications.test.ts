@@ -23,6 +23,8 @@ test("profile auto-apply switch has a localized programmatic name", () => {
   assert.equal(switches.length, 2);
   assert.match(switches[0], /aria-label=\{t\(locale, "games.autoApply"\)\}/);
   assert.match(switches[1], /aria-label=\{t\(locale, "games.focusOnly"\)\}/);
+  assert.match(source, /\{autoApply \? \(/);
+  assert.match(source, /saveBridgeLocalApplications\(applications\.map\(\(app\) => \(app\.id === game\.id \? \{ \.\.\.app, activation \}/);
 });
 
 test("game and app profile copy describes local targets and profile activation", async () => {

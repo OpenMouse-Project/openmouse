@@ -50,7 +50,7 @@ function harness(initialProfiles?: any[], gameMetadata: object = {}) {
     if (name === "react/jsx-runtime") return { jsx: (type: unknown, props: unknown) => ({ type, props }), jsxs: (type: unknown, props: unknown) => ({ type, props }) };
     if (name.endsWith("controller")) return control;
     if (name.endsWith("game-profile-snapshot")) return snapshots;
-    if (name.endsWith("/bridge")) return { bridgeProfiles: async () => plain(profiles), saveBridgeProfiles: async (next: any[]) => { if (delayed) await new Promise<void>((resolve, reject) => requests.push({ profiles: plain(next), resolve: () => { profiles = plain(next); resolve(); }, reject: () => reject(new Error("offline")) })); else { if (!ignoreWrites) profiles = plain(next); requests.push({ profiles: plain(next), resolve() {}, reject() {} }); } } };
+    if (name.endsWith("/bridge")) return { bridgeLocalApplications: async () => [], bridgeProfiles: async () => plain(profiles), saveBridgeProfiles: async (next: any[]) => { if (delayed) await new Promise<void>((resolve, reject) => requests.push({ profiles: plain(next), resolve: () => { profiles = plain(next); resolve(); }, reject: () => reject(new Error("offline")) })); else { if (!ignoreWrites) profiles = plain(next); requests.push({ profiles: plain(next), resolve() {}, reject() {} }); } } };
     if (name.endsWith("bridge-hid")) return { subscribeBridgeHidActive: () => () => {} };
     if (name.endsWith("local-applications")) return local;
     if (name.endsWith("useBridgeProfileApplier")) return { profileTarget: (profile: any) => profile.settings.snapshot };

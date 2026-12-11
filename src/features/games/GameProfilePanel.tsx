@@ -16,7 +16,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, Gamepad2, Mouse } from "lucide-react";
 import * as control from "../../device/controller";
 import type { BridgeGame, BridgeProfile } from "../bridge/bridge";
-import { bridgeProfiles, saveBridgeProfiles } from "../bridge/bridge";
+import { bridgeLocalApplications, bridgeProfiles, saveBridgeLocalApplications, saveBridgeProfiles } from "../bridge/bridge";
 import { subscribeBridgeHidActive } from "../bridge/bridge-hid";
 import { fetchGamesCatalog, gameArtwork, type CatalogGame } from "./games-catalog";
 import { AppIcon } from "./AppIcon";
@@ -153,7 +153,8 @@ export function GameProfilePanel({
     setLoaded(false);
     setLoadError(false);
     const controller = new AbortController();
-    void profileWrites.then(() => bridgeProfiles(controller.signal)).then((profiles) => {
+    const local = game.source === "local";
+    void profileWrites.then(() => Promise.all([bridgeProfiles(controller.signal), local ? bridgeLocalApplications(controller.signal) : []])).then(([profiles, applications]) => {
       if (controller.signal.aborted) return;
       targetProfiles.current.clear();
       for (const profile of profiles.filter((entry) => matchesGame(entry, game))) {
@@ -166,7 +167,8 @@ export function GameProfilePanel({
       savedRef.current = existing ? profileTarget(existing) : {};
       savedKey.current = snapshotKey(savedRef.current);
       setAutoApply(existing !== undefined && existing.enabled !== false);
-      setFocusOnly(existing?.application.activation === "focused");
+      const application = applications.find((app) => app.id === game.id);
+      setFocusOnly(local ? targetActivation(application ?? game) === "focused" : existing?.application.activation === "focused");
       const matchedDevice = existing
         ? devices.findIndex((device) => deviceId(device) === existing.device.id)
         : -1;
@@ -318,7 +320,7 @@ export function GameProfilePanel({
     savedKey.current = snapshotKey(savedRef.current);
     lastDraft.current = null;
     setAutoApply(stored?.enabled ?? false);
-    setFocusOnly(stored?.focusOnly ?? false);
+    if (game.source !== "local") setFocusOnly(stored?.focusOnly ?? false);
     setSaveFailed(stored?.error ?? false);
     setTargetIndex(index);
     if (!device.selected && control.hasGameProfileApplyToRestore()) {
@@ -339,14 +341,33 @@ export function GameProfilePanel({
     cancelPending();
     const next = !focusOnly;
     setFocusOnly(next);
+    if (game.source === "local") {
+      void saveLocalActivation(next ? "focused" : "running").then((ok) => {
+        if (!ok) setFocusOnly(!next);
+        setSaveFailed(!ok);
+        notifyResult(locale, game.name, ok && autoApply ? "updated" : null, ok);
+      });
+      return;
+    }
     void persist({ settings: current, targetIndex, autoApply, focusOnly: next }, autoApply ? "updated" : null);
+  }
+
+  async function saveLocalActivation(activation: "running" | "focused"): Promise<boolean> {
+    try {
+      const applications = await bridgeLocalApplications();
+      if (!applications.some((app) => app.id === game.id)) return false;
+      await saveBridgeLocalApplications(applications.map((app) => (app.id === game.id ? { ...app, activation } : app)));
+      return (await bridgeLocalApplications()).find((app) => app.id === game.id)?.activation === activation;
+    } catch {
+      return false;
+    }
   }
 
   function clearProfile(): void {
     cancelPending();
     const wasEnabled = autoApply;
     setAutoApply(false);
-    setFocusOnly(false);
+    if (game.source !== "local") setFocusOnly(false);
     control.resetGameProfileDraft({});
     lastDraft.current = {};
     void persist({ settings: {}, targetIndex, autoApply: false, focusOnly: false }, wasEnabled ? "disabled" : null);
@@ -447,8 +468,8 @@ export function GameProfilePanel({
           <section className="game-profile-section game-profile-auto-apply">
             <div className="game-profile-auto-apply-text">
               <span className="game-profile-auto-apply-title">{displayText(locale, "Apply automatically")}</span>
-              {game.source === "local" && targetActivation(game) === "focused" ? <span className="game-profile-auto-apply-body">{t(locale, "localApps.focusedLimit")}</span> : null}
-              <span className="game-profile-auto-apply-body">{game.source === "local" ? t(locale, targetActivation(game) === "focused" ? "localApps.appHint" : "localApps.gameHint") : tp(locale, "bridge.profileEnabledDetail", { name: game.name })}</span>
+              {game.source === "local" && focusOnly ? <span className="game-profile-auto-apply-body">{t(locale, "localApps.focusedLimit")}</span> : null}
+              <span className="game-profile-auto-apply-body">{game.source === "local" ? t(locale, focusOnly ? "localApps.appHint" : "localApps.gameHint") : tp(locale, "bridge.profileEnabledDetail", { name: game.name })}</span>
             </div>
             <button
               type="button"
@@ -462,7 +483,7 @@ export function GameProfilePanel({
               <span className="switch-thumb game-profile-toggle-thumb" />
             </button>
           </section>
-          {autoApply && game.source !== "local" ? (
+          {autoApply ? (
             <section className="game-profile-section game-profile-auto-apply">
               <div className="game-profile-auto-apply-text">
                 <span className="game-profile-auto-apply-title">{t(locale, "games.focusOnly")}</span>
