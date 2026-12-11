@@ -19,6 +19,25 @@ export function atkSensorModes(features: AtkCatalogFeatures): Array<0 | 1 | 2> {
   return features?.noAthleticsMax === true ? [0, 1] : [0, 1, 2];
 }
 
+/**
+ * BITMOUSE sensor sampling modes: Eco and High on models flagged
+ * noAthleticsMax, otherwise Eco / High / Ultra.
+ */
+export function atkBitmouseSensorModes(
+  features: AtkCatalogFeatures,
+): Array<"Eco" | "High" | "Ultra"> {
+  return features?.noAthleticsMax === true ? ["Eco", "High"] : ["Eco", "High", "Ultra"];
+}
+
+export function atkDebounceOptions(
+  options: readonly number[],
+  features: AtkCatalogFeatures,
+): number[] {
+  return features?.noZeroKeyDebounce === true
+    ? options.filter((ms) => ms !== 0)
+    : [...options];
+}
+
 export function atkVisibleButtons<T extends { id: string }>(
   buttons: readonly T[] | undefined,
   features: AtkCatalogFeatures,

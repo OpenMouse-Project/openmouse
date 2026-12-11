@@ -41,6 +41,7 @@ import {
   type LeobogGm3MacroStep,
 } from "@openmouse/protocol/leobog";
 import { isPulsarProProtocol } from "../../../device/traits";
+import { atkBitmouseSensorModes, atkDebounceOptions } from "./atk-capabilities";
 import { isNoirKsnakeStatus } from "../../../device/noir.ts";
 import {
   RIVAL650_ACTION_LABELS,
@@ -251,10 +252,11 @@ export function DebounceCard({ snapshot }: { snapshot: ControlSnapshot }): React
   const max = snapshot.traits.directMode
     ? snapshot.capabilities?.debounceMaxMs ?? 20
     : snapshot.capabilities?.teevolutionProfile?.debounce.max ?? 20;
-  const offered = snapshot.capabilities?.debounceOptions;
+  const rawOffered = snapshot.capabilities?.debounceOptions;
+  const offered = rawOffered ? atkDebounceOptions(rawOffered, status.atkCatalogFeatures) : undefined;
   const options = offered
     ? valuesWithCurrent([...offered], status.debounceMs)
-    : Array.from({ length: max + 1 }, (_, ms) => ms);
+    : valuesWithCurrent(atkDebounceOptions(Array.from({ length: max + 1 }, (_, ms) => ms), status.atkCatalogFeatures), status.debounceMs);
   const staged = snapshot.pending.keys.includes("debounce");
   return (
     <article id="debounce-settings" className={`setting-card${staged ? " is-staged" : ""}`}>
@@ -524,7 +526,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
               ? (status.sensorMode === "Ultra"
                   ? [{ value: "Eco", label: "LP" }, { value: "High", label: "HP" }, { value: "Ultra", label: t(locale, "adv.sensorSamplingCorded") }]
                   : [{ value: "Eco", label: "LP" }, { value: "High", label: "HP" }])
-              : (["Eco", "High", "Ultra"] as const).map((mode) => ({ value: mode, label: mode }))}
+              : atkBitmouseSensorModes(status.atkCatalogFeatures).map((mode) => ({ value: mode, label: mode }))}
             value={status.sensorMode}
             disabled={status.sensorModeEditable === false || locked}
             onChange={(next) => control.applySensorMode(

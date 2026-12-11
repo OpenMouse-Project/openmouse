@@ -6,6 +6,8 @@ import {
   ATK_R1_MACRO_START_TYPES,
 } from "@openmouse/protocol/atk";
 import {
+  atkBitmouseSensorModes,
+  atkDebounceOptions,
   atkMacroBindingStartType,
   atkMacroSlotState,
   atkSensorModes,
@@ -16,6 +18,17 @@ test("sensor modes drop Shard MAX on noAthleticsMax models", () => {
   assert.deepEqual(atkSensorModes(undefined), [0, 1, 2]);
   assert.deepEqual(atkSensorModes({}), [0, 1, 2]);
   assert.deepEqual(atkSensorModes({ noAthleticsMax: true }), [0, 1]);
+});
+
+test("BITMOUSE sensor modes drop Ultra on noAthleticsMax models", () => {
+  assert.deepEqual(atkBitmouseSensorModes(undefined), ["Eco", "High", "Ultra"]);
+  assert.deepEqual(atkBitmouseSensorModes({}), ["Eco", "High", "Ultra"]);
+  assert.deepEqual(atkBitmouseSensorModes({ noAthleticsMax: true }), ["Eco", "High"]);
+});
+
+test("debounce options drop 0 ms on noZeroKeyDebounce models", () => {
+  assert.deepEqual(atkDebounceOptions([0, 1, 2, 4], undefined), [0, 1, 2, 4]);
+  assert.deepEqual(atkDebounceOptions([0, 1, 2, 4], { noZeroKeyDebounce: true }), [1, 2, 4]);
 });
 
 test("button rows drop the bottom row on noBottomButton models", () => {
