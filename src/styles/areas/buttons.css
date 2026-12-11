@@ -595,3 +595,5 @@ dialog.macro-editor { width: min(640px, calc(100vw - 48px)); max-width: min(640p
 .macro-editor .profile-key-field { display: grid; gap: 6px; }
 .macro-editor .profile-key-field input, .macro-editor .profile-key-field select { width: 100%; }
 .macro-editor .macro-editor-steps { max-height: 220px; }
+.macro-editor-steps li { align-items: center; }
+.macro-editor-steps .macro-editor-delay { width: 6ch; padding: 1px 4px; border-radius: var(--r-sm); background: var(--solid-1); color: var(--text-1); font-size: var(--fs-small); }

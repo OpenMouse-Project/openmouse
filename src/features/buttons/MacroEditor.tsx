@@ -11,6 +11,7 @@ export const MODE_KEYS: Record<MacroMode, [I18nKey, I18nKey]> = {
   toggle: ["lgm.toggle", "lgm.toggleHint"],
   sequence: ["lgm.sequence", "lgm.sequenceHint"],
 };
+const DELAYS = [10, 20, 50, 100, 250];
 const PART_KEYS: Record<Part, I18nKey> = { steps: "lgm.partPress", hold: "lgm.partHold", release: "lgm.partRelease" };
 
 export function MacroEditor({ macro, onSave, onClose }: {
@@ -23,6 +24,7 @@ export function MacroEditor({ macro, onSave, onClose }: {
   const [draft, setDraft] = useState<Macro | null>(macro);
   const [recording, setRecording] = useState<Part | null>(null);
   const last = useRef<number | null>(null);
+  const [fixedDelay, setFixedDelay] = useState<number | null>(null);
 
   useEffect(() => {
     setDraft(macro);
@@ -42,7 +44,8 @@ export function MacroEditor({ macro, onSave, onClose }: {
       event.preventDefault();
       event.stopPropagation();
       const now = performance.now();
-      const delay = last.current === null ? 0 : Math.min(60000, Math.round(now - last.current));
+      const recorded = last.current === null ? 0 : Math.min(60000, Math.round(now - last.current));
+      const delay = fixedDelay ?? recorded;
       last.current = now;
       const step: MacroStep = { usage, down: event.type === "keydown", delay };
       setDraft((current) => current && { ...current, [recording]: [...current[recording], step] });
@@ -53,7 +56,12 @@ export function MacroEditor({ macro, onSave, onClose }: {
       window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("keyup", onKey, true);
     };
-  }, [recording]);
+  }, [recording, fixedDelay]);
+
+  const setDelay = (part: Part, index: number, value: string): void => {
+    const delay = Math.max(0, Math.min(60000, Math.round(Number(value) || 0)));
+    setDraft((current) => current && { ...current, [part]: current[part].map((step, i) => (i === index ? { ...step, delay } : step)) });
+  };
 
   const parts: Part[] = draft?.mode === "sequence" ? ["steps", "hold", "release"] : ["steps"];
   const total = draft ? parts.reduce((sum, part) => sum + draft[part].length, 0) : 0;
@@ -78,6 +86,13 @@ export function MacroEditor({ macro, onSave, onClose }: {
               </select>
               <small className="setting-description">{t(locale, MODE_KEYS[draft.mode][1])}</small>
             </label>
+            <label className="profile-key-field">
+              <span>{t(locale, "lgm.delayNew")}</span>
+              <select value={fixedDelay ?? ""} onChange={(event) => setFixedDelay(event.currentTarget.value === "" ? null : Number(event.currentTarget.value))}>
+                <option value="">{t(locale, "lgm.asRecorded")}</option>
+                {DELAYS.map((ms) => <option key={ms} value={ms}>{`${ms} ms`}</option>)}
+              </select>
+            </label>
             {parts.map((part) => (
               <section key={part} className="macro-editor-part">
                 <div className="macro-editor-part-head">
@@ -89,13 +104,24 @@ export function MacroEditor({ macro, onSave, onClose }: {
                     disabled={recording !== null && recording !== part}
                     onClick={() => setRecording(recording === part ? null : part)}
                   >{t(locale, recording === part ? "lgm.stop" : "lgm.record")}</button>
-                  <button type="button" className="button-map-record" disabled={!draft[part].length} onClick={() => setDraft({ ...draft, [part]: [] })}>{t(locale, "lgm.clear")}</button>
+                  <button type="button" className="button-map-record" disabled={!draft[part].length || recording !== null} onClick={() => setDraft({ ...draft, [part]: draft[part].slice(0, -1) })}>{t(locale, "lgm.removeLast")}</button>
+                  <button type="button" className="button-map-record" disabled={!draft[part].length || recording !== null} onClick={() => setDraft({ ...draft, [part]: [] })}>{t(locale, "lgm.clear")}</button>
                 </div>
                 {recording === part ? <small className="setting-description" role="status">{t(locale, "lgm.recording")}</small> : null}
                 <ol className="macro-editor-steps">
                   {draft[part].length ? draft[part].map((step, index) => (
                     <li key={index}>
-                      {step.delay > 0 ? <small>{tp(locale, "lgm.wait", { ms: step.delay })}</small> : null}
+                      <input
+                        type="number"
+                        className="macro-editor-delay"
+                        min={0}
+                        max={60000}
+                        value={step.delay}
+                        aria-label={t(locale, "lgm.delayLabel")}
+                        title={tp(locale, "lgm.wait", { ms: step.delay })}
+                        onChange={(event) => setDelay(part, index, event.currentTarget.value)}
+                      />
+                      <small>ms</small>
                       <span>{stepName(step.usage)} {step.down ? "↓" : "↑"}</span>
                     </li>
                   )) : <li><small>{t(locale, "lgm.empty")}</small></li>}
