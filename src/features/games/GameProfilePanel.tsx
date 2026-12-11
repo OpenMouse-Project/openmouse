@@ -338,29 +338,40 @@ export function GameProfilePanel({
   }
 
   function toggleFocusOnly(): void {
-    cancelPending();
     const next = !focusOnly;
     setFocusOnly(next);
     if (game.source === "local") {
+      pendingSave.current?.();
       void saveLocalActivation(next ? "focused" : "running").then((ok) => {
         if (!ok) setFocusOnly(!next);
-        setSaveFailed(!ok);
         notifyResult(locale, game.name, ok && autoApply ? "updated" : null, ok);
       });
       return;
     }
+    cancelPending();
     void persist({ settings: current, targetIndex, autoApply, focusOnly: next }, autoApply ? "updated" : null);
   }
 
   async function saveLocalActivation(activation: "running" | "focused"): Promise<boolean> {
-    try {
-      const applications = await bridgeLocalApplications();
-      if (!applications.some((app) => app.id === game.id)) return false;
-      await saveBridgeLocalApplications(applications.map((app) => (app.id === game.id ? { ...app, activation } : app)));
-      return (await bridgeLocalApplications()).find((app) => app.id === game.id)?.activation === activation;
-    } catch {
-      return false;
-    }
+    let ok = false;
+    const write = async (): Promise<void> => {
+      try {
+        const applications = await bridgeLocalApplications();
+        if (!applications.some((app) => app.id === game.id)) return;
+        await saveBridgeLocalApplications(applications.map((app) => (app.id === game.id ? { ...app, activation } : app)));
+        ok = (await bridgeLocalApplications()).find((app) => app.id === game.id)?.activation === activation;
+      } catch {
+        ok = false;
+      } finally {
+        pendingWrites.current--;
+        setSaving(pendingWrites.current > 0);
+      }
+    };
+    pendingWrites.current++;
+    setSaving(true);
+    profileWrites = profileWrites.then(write, write);
+    await profileWrites;
+    return ok;
   }
 
   function clearProfile(): void {

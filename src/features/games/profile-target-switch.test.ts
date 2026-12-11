@@ -23,6 +23,8 @@ function harness(initialProfiles?: any[], gameMetadata: object = {}) {
   let delayed = false;
   let ignoreWrites = false;
   const toasts: unknown[][] = [];
+  let apps: any[] = [{ id: "local:test", name: "Test", executable: "test.exe", path: "C:/test.exe", kind: "game", ...gameMetadata }];
+  const order: string[] = [];
   const react = {
     useRef(initial: unknown) { return slots[cursor++] ??= { current: initial }; },
     useState(initial: unknown) { const i = cursor++; const state = slots[i] ??= { value: initial }; return [state.value, (value: any) => { state.value = typeof value === "function" ? value(state.value) : value; }]; },
@@ -50,7 +52,7 @@ function harness(initialProfiles?: any[], gameMetadata: object = {}) {
     if (name === "react/jsx-runtime") return { jsx: (type: unknown, props: unknown) => ({ type, props }), jsxs: (type: unknown, props: unknown) => ({ type, props }) };
     if (name.endsWith("controller")) return control;
     if (name.endsWith("game-profile-snapshot")) return snapshots;
-    if (name.endsWith("/bridge")) return { bridgeLocalApplications: async () => [], bridgeProfiles: async () => plain(profiles), saveBridgeProfiles: async (next: any[]) => { if (delayed) await new Promise<void>((resolve, reject) => requests.push({ profiles: plain(next), resolve: () => { profiles = plain(next); resolve(); }, reject: () => reject(new Error("offline")) })); else { if (!ignoreWrites) profiles = plain(next); requests.push({ profiles: plain(next), resolve() {}, reject() {} }); } } };
+    if (name.endsWith("/bridge")) return { bridgeLocalApplications: async () => plain(apps), saveBridgeLocalApplications: async (next: any[]) => { order.push("apps"); apps = plain(next); }, bridgeProfiles: async () => plain(profiles), saveBridgeProfiles: async (next: any[]) => { order.push("profiles"); if (delayed) await new Promise<void>((resolve, reject) => requests.push({ profiles: plain(next), resolve: () => { profiles = plain(next); resolve(); }, reject: () => reject(new Error("offline")) })); else { if (!ignoreWrites) profiles = plain(next); requests.push({ profiles: plain(next), resolve() {}, reject() {} }); } } };
     if (name.endsWith("bridge-hid")) return { subscribeBridgeHidActive: () => () => {} };
     if (name.endsWith("local-applications")) return local;
     if (name.endsWith("useBridgeProfileApplier")) return { profileTarget: (profile: any) => profile.settings.snapshot };
@@ -65,7 +67,7 @@ function harness(initialProfiles?: any[], gameMetadata: object = {}) {
     effects.forEach((effect) => effect());
   }
   function nodes(node: any): any[] { if (!node || typeof node !== "object") return []; if (Array.isArray(node)) return node.flatMap((entry) => nodes(entry)); return [node, ...nodes(node.props?.children)]; }
-  return { render, hasText(text: string) { return nodes(tree).some((node) => node.props?.children === text); }, async ready() { render(); await settle(); render(); render(); }, select(index: number) { nodes(tree).filter((node) => node.type === "button" && node.props.className?.includes("game-profile-select"))[index].props.onClick(); }, toggle() { nodes(tree).find((node) => node.props?.role === "switch").props.onClick(); }, clear() { nodes(tree).find((node) => node.props?.className?.includes("game-profile-clear")).props.onClick(); }, retry() { nodes(tree).find((node) => node.props?.className?.includes("game-profile-retry")).props.onClick(); }, enabled: () => nodes(tree).find((node) => node.props?.role === "switch").props["aria-checked"], edit(dpi: number) { draft = { dpi }; render(); }, tick() { const pending = [...timers.values()]; timers.clear(); pending.forEach((callback) => callback()); }, requests, profiles: () => plain(profiles), draft: () => plain(draft), ignoreWrites(value: boolean) { ignoreWrites = value; }, delay() { delayed = true; }, toasts, changeOwnerBeforeRender() { owner = {}; draft = null; }, newSession() { owner = {}; draft = null; render(); render(); }, remount() { slots.length = 0; draft = null; render(); }, unmount() { slots.forEach((slot) => slot?.cleanup?.()); } };
+  return { render, hasText(text: string) { return nodes(tree).some((node) => node.props?.children === text); }, async ready() { render(); await settle(); render(); render(); }, select(index: number) { nodes(tree).filter((node) => node.type === "button" && node.props.className?.includes("game-profile-select"))[index].props.onClick(); }, toggle() { nodes(tree).find((node) => node.props?.role === "switch").props.onClick(); }, focusSwitch: () => nodes(tree).filter((node) => node.props?.role === "switch")[1], apps: () => plain(apps), order, clear() { nodes(tree).find((node) => node.props?.className?.includes("game-profile-clear")).props.onClick(); }, retry() { nodes(tree).find((node) => node.props?.className?.includes("game-profile-retry")).props.onClick(); }, enabled: () => nodes(tree).find((node) => node.props?.role === "switch").props["aria-checked"], edit(dpi: number) { draft = { dpi }; render(); }, tick() { const pending = [...timers.values()]; timers.clear(); pending.forEach((callback) => callback()); }, requests, profiles: () => plain(profiles), draft: () => plain(draft), ignoreWrites(value: boolean) { ignoreWrites = value; }, delay() { delayed = true; }, toasts, changeOwnerBeforeRender() { owner = {}; draft = null; }, newSession() { owner = {}; draft = null; render(); render(); }, remount() { slots.length = 0; draft = null; render(); }, unmount() { slots.forEach((slot) => slot?.cleanup?.()); } };
 }
 
 test("switch mid-debounce flushes only A and old completion cannot change B or a later A session", async () => {
@@ -165,4 +167,16 @@ test("select B loads B1600 and enabled state without persisting A800 into B", as
   h.select(1); h.render(); h.render(); await settle();
   assert.deepEqual(h.draft(), { dpi: 1600 }); assert.equal(h.enabled(), true);
   assert.equal(h.requests.length, 0); assert.equal(h.profiles()[1].settings.dpi, 1600);
+});
+
+test("local focus toggle saves a pending edit first and locks until its own save lands", async () => {
+  const h = harness(); await h.ready(); h.toggle(); await settle(); h.render();
+  h.edit(900); h.focusSwitch().props.onClick(); h.render();
+  assert.equal(h.focusSwitch().props.disabled, true);
+  await settle(); h.render();
+  assert.deepEqual(h.order.slice(-2), ["profiles", "apps"]);
+  assert.equal(h.profiles().find((entry: any) => entry.device.name === "A").settings.dpi, 900);
+  assert.equal(h.apps()[0].activation, "focused");
+  assert.equal(h.focusSwitch().props.disabled, false);
+  assert.equal(h.focusSwitch().props["aria-checked"], true);
 });
