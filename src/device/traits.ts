@@ -114,6 +114,7 @@ const BY_FAMILY: Readonly<Record<string, Partial<DriverTraits>>> = {
   // from ui.showAdvancedSection, but sleep/debounce still need the flags
   // here or the cards never render regardless of applyPulsarValue's list).
   incott: { advancedSection: true, sleep: true, debounce: true },
+  "rapoo-vt2": { debounce: true },
   // The G-Wolves XVI generation (HTX Mini 8K) publishes its own sleep list
   // and reads its before-press debounce; no signal-strength command exists.
   "gwolves-xvi": { advancedSection: true, sleep: true, debounce: true },

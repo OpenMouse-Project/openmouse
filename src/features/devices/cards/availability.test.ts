@@ -53,6 +53,16 @@ test("the selected TurboLink keeps its receiver tab available when optional read
   assert.equal(cardAvailability(snapshot({ status: { ...status, ui: { ...status.ui, receiverControls: true } } })).keychronReceiver, true);
 });
 
+test("Rapoo VT2 exposes press debounce after a successful read", () => {
+  const status = { brand: "Rapoo" as const, ui: { family: "rapoo-vt2", showAdvancedSection: true } };
+  const capabilities = { sleepOptions: [120, 300] };
+  const cards = cardAvailability(snapshot({ status: { ...status, debounceMs: 0, sleepTimeout: 300 }, capabilities }));
+  assert.equal(cards.debounce, true);
+  assert.equal(cards.sleep, true);
+  assert.equal(cardAvailability(snapshot({ status })).debounce, false);
+  assert.equal(cardAvailability(snapshot({ status: { ...status, ui: { family: "rapoo" }, debounceMs: 4 } })).debounce, false);
+});
+
 test("LunaFury exposes only successfully read controls and replaces global debounce", () => {
   const has = cardAvailability(snapshot({ status: {
     brand: "LunaFury", ui: { family: "lunafury" }, debounceMs: 4, angleTuning: -12,
