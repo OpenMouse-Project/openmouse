@@ -20,8 +20,9 @@ test("local-only Bridge caches do not hide available OpenMouse presets", () => {
 test("profile auto-apply switch has a localized programmatic name", () => {
   const source = readFileSync(new URL("./GameProfilePanel.tsx", import.meta.url), "utf8");
   const switches = source.match(/<button\b[^>]*role="switch"[^>]*>/g) ?? [];
-  assert.equal(switches.length, 1);
+  assert.equal(switches.length, 2);
   assert.match(switches[0], /aria-label=\{t\(locale, "games.autoApply"\)\}/);
+  assert.match(switches[1], /aria-label=\{t\(locale, "games.focusOnly"\)\}/);
 });
 
 test("game and app profile copy describes local targets and profile activation", async () => {

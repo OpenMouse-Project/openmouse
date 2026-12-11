@@ -114,6 +114,8 @@ export const vi: Record<I18nKey, string> = {
   "bridge.connected": "Đã kết nối",
   "games.subtitle": "Chọn cấu hình có sẵn hoặc thêm trò chơi và ứng dụng của riêng bạn để lưu cục bộ trong Bridge.",
   "games.autoApply": "Tự động",
+  "games.focusOnly": "Chỉ khi đang focus",
+  "games.focusOnlyHint": "Chỉ áp dụng khi {name} là cửa sổ phía trước. Khi chuyển đi, cài đặt mặc định được khôi phục.",
   "games.needsBridgeTitle": "Hồ sơ trò chơi cần OpenMouse Bridge",
   "games.needsBridgeBody": "Bridge chạy cạnh trình duyệt, nhận biết khi trò chơi bắt đầu và chuyển chuột sang cài đặt của trò chơi đó. Hãy khởi động Bridge hoặc tải về để tạo hồ sơ.",
   "games.settings": "Cài đặt",

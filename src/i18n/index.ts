@@ -167,6 +167,8 @@ const en = {
   "bridge.connected": "Connected",
   "games.subtitle": "Choose a preset or add your own games and apps, saved locally in Bridge.",
   "games.autoApply": "Auto",
+  "games.focusOnly": "Only while in focus",
+  "games.focusOnlyHint": "Applies only while {name} is the window in front. Switching away puts your default settings back.",
   "games.needsBridgeTitle": "Game profiles need OpenMouse Bridge",
   "games.needsBridgeBody": "Bridge runs next to your browser, notices when a game starts and switches your mouse to that game's settings. Start Bridge, or download it, to set up a profile.",
   "games.settings": "Settings",

@@ -114,6 +114,8 @@ export const ko: Record<I18nKey, string> = {
   "bridge.connected": "연결됨",
   "games.subtitle": "프리셋을 선택하거나 나만의 게임과 앱을 추가해 Bridge에 로컬로 저장하세요.",
   "games.autoApply": "자동",
+  "games.focusOnly": "포커스일 때만",
+  "games.focusOnlyHint": "{name} 창이 앞에 있을 때만 적용합니다. 다른 창으로 바꾸면 기본 설정으로 돌아갑니다.",
   "games.needsBridgeTitle": "게임 프로필에는 OpenMouse Bridge가 필요합니다",
   "games.needsBridgeBody": "Bridge는 브라우저 옆에서 실행되며, 게임이 시작되면 이를 감지해 마우스를 해당 게임의 설정으로 전환합니다. 프로필을 만들려면 Bridge를 실행하거나 다운로드하세요.",
   "games.settings": "설정",

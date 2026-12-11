@@ -114,6 +114,8 @@ export const ja: Record<I18nKey, string> = {
   "bridge.connected": "接続済み",
   "games.subtitle": "プリセットを選ぶか、自分のゲームやアプリを追加して、Bridge にローカル保存できます。",
   "games.autoApply": "自動",
+  "games.focusOnly": "フォーカス中のみ",
+  "games.focusOnlyHint": "{name} が前面のウィンドウの間だけ適用します。切り替えると既定の設定に戻ります。",
   "games.needsBridgeTitle": "ゲームプロファイルには OpenMouse Bridge が必要です",
   "games.needsBridgeBody": "Bridge はブラウザと並行して動作し、ゲームの起動を検知してマウスをそのゲームの設定に切り替えます。プロファイルを設定するには Bridge を起動するか、ダウンロードしてください。",
   "games.settings": "設定",

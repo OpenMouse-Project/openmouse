@@ -92,6 +92,9 @@ export function GameProfilePanel({
   const [catalogEntry, setCatalogEntry] = useState<CatalogGame | null>(null);
   const [targetIndex, setTargetIndex] = useState<number | null>(null);
   const [autoApply, setAutoApply] = useState(false);
+  const [focusOnly, setFocusOnly] = useState(false);
+  const focusOnlyRef = useRef(focusOnly);
+  focusOnlyRef.current = focusOnly;
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -101,7 +104,7 @@ export function GameProfilePanel({
   // The profile as Bridge last stored it; the draft opens on these values.
   const savedRef = useRef<GameProfileSnapshot>({});
   const savedKey = useRef("{}");
-  const targetProfiles = useRef(new Map<string, { settings: GameProfileSnapshot; enabled: boolean; pending?: boolean; error?: boolean }>());
+  const targetProfiles = useRef(new Map<string, { settings: GameProfileSnapshot; enabled: boolean; focusOnly?: boolean; pending?: boolean; error?: boolean }>());
   const pendingWrites = useRef(0);
   const pendingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeTarget = useRef<string | null>(null);
@@ -154,7 +157,7 @@ export function GameProfilePanel({
       if (controller.signal.aborted) return;
       targetProfiles.current.clear();
       for (const profile of profiles.filter((entry) => matchesGame(entry, game))) {
-        targetProfiles.current.set(profile.device.id, { settings: profileTarget(profile), enabled: profile.enabled !== false });
+        targetProfiles.current.set(profile.device.id, { settings: profileTarget(profile), enabled: profile.enabled !== false, focusOnly: profile.application.activation === "focused" });
       }
       const selected = devices.find((device) => device.selected);
       const candidates = profiles.filter((profile) => matchesGame(profile, game));
@@ -163,6 +166,7 @@ export function GameProfilePanel({
       savedRef.current = existing ? profileTarget(existing) : {};
       savedKey.current = snapshotKey(savedRef.current);
       setAutoApply(existing !== undefined && existing.enabled !== false);
+      setFocusOnly(existing?.application.activation === "focused");
       const matchedDevice = existing
         ? devices.findIndex((device) => deviceId(device) === existing.device.id)
         : -1;
@@ -211,14 +215,15 @@ export function GameProfilePanel({
   const changedCount = Object.keys(current).length;
 
   async function persist(
-    next: { settings: GameProfileSnapshot; targetIndex: number | null; autoApply: boolean },
+    next: { settings: GameProfileSnapshot; targetIndex: number | null; autoApply: boolean; focusOnly?: boolean },
     notify: NotifyKind,
   ): Promise<void> {
     const device = next.targetIndex !== null ? devices[next.targetIndex] : undefined;
     if (!device || !loaded) return;
     const owner = draftOwner;
     const id = deviceId(device);
-    const stored = { settings: next.settings, enabled: next.autoApply, pending: true, error: false };
+    const focus = game.source !== "local" && (next.focusOnly ?? focusOnlyRef.current);
+    const stored = { settings: next.settings, enabled: next.autoApply, focusOnly: focus, pending: true, error: false };
     targetProfiles.current.set(id, stored);
     pendingWrites.current++;
     setSaving(true);
@@ -232,7 +237,7 @@ export function GameProfilePanel({
         const keep = next.autoApply || Object.keys(next.settings).length > 0;
         if (keep) {
           const profile: BridgeProfile = {
-            application: profileApplication(game),
+            application: { ...profileApplication(game), ...(focus ? { activation: "focused" as const } : {}) },
             device: { id: deviceId(device), name: deviceProfileName(device) },
             enabled: next.autoApply,
             settings: {
@@ -313,6 +318,7 @@ export function GameProfilePanel({
     savedKey.current = snapshotKey(savedRef.current);
     lastDraft.current = null;
     setAutoApply(stored?.enabled ?? false);
+    setFocusOnly(stored?.focusOnly ?? false);
     setSaveFailed(stored?.error ?? false);
     setTargetIndex(index);
     if (!device.selected && control.hasGameProfileApplyToRestore()) {
@@ -329,13 +335,21 @@ export function GameProfilePanel({
     void persist({ settings: current, targetIndex, autoApply: next }, next ? "enabled" : "disabled");
   }
 
+  function toggleFocusOnly(): void {
+    cancelPending();
+    const next = !focusOnly;
+    setFocusOnly(next);
+    void persist({ settings: current, targetIndex, autoApply, focusOnly: next }, autoApply ? "updated" : null);
+  }
+
   function clearProfile(): void {
     cancelPending();
     const wasEnabled = autoApply;
     setAutoApply(false);
+    setFocusOnly(false);
     control.resetGameProfileDraft({});
     lastDraft.current = {};
-    void persist({ settings: {}, targetIndex, autoApply: false }, wasEnabled ? "disabled" : null);
+    void persist({ settings: {}, targetIndex, autoApply: false, focusOnly: false }, wasEnabled ? "disabled" : null);
   }
 
   async function applyNow(): Promise<void> {
@@ -448,6 +462,25 @@ export function GameProfilePanel({
               <span className="switch-thumb game-profile-toggle-thumb" />
             </button>
           </section>
+          {autoApply && game.source !== "local" ? (
+            <section className="game-profile-section game-profile-auto-apply">
+              <div className="game-profile-auto-apply-text">
+                <span className="game-profile-auto-apply-title">{t(locale, "games.focusOnly")}</span>
+                <span className="game-profile-auto-apply-body">{tp(locale, "games.focusOnlyHint", { name: game.name })}</span>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-label={t(locale, "games.focusOnly")}
+                aria-checked={focusOnly}
+                className={`switch-button game-profile-toggle${focusOnly ? " is-on" : ""}`}
+                disabled={!loaded || saving || targetIndex === null}
+                onClick={toggleFocusOnly}
+              >
+                <span className="switch-thumb game-profile-toggle-thumb" />
+              </button>
+            </section>
+          ) : null}
         </div>
       </div>
 

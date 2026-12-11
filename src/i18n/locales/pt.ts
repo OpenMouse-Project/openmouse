@@ -114,6 +114,8 @@ export const pt: Record<I18nKey, string> = {
   "bridge.connected": "Conectado",
   "games.subtitle": "Escolha uma predefinição ou adicione seus próprios jogos e aplicativos, salvos localmente no Bridge.",
   "games.autoApply": "Auto",
+  "games.focusOnly": "Só em primeiro plano",
+  "games.focusOnlyHint": "Aplica só enquanto {name} é a janela em primeiro plano. Ao trocar de janela, suas configurações padrão voltam.",
   "games.needsBridgeTitle": "Os perfis de jogo precisam do OpenMouse Bridge",
   "games.needsBridgeBody": "O Bridge roda ao lado do seu navegador, percebe quando um jogo começa e muda o seu mouse para as configurações desse jogo. Inicie o Bridge, ou baixe-o, para criar um perfil.",
   "games.settings": "Configurações",

@@ -114,6 +114,8 @@ export const zh: Record<I18nKey, string> = {
   "bridge.connected": "已连接",
   "games.subtitle": "选择预设，或添加自己的游戏和应用，并将它们保存在本地 Bridge 中。",
   "games.autoApply": "自动",
+  "games.focusOnly": "仅在焦点时",
+  "games.focusOnlyHint": "仅在 {name} 为前台窗口时应用。切换走时恢复默认设置。",
   "games.needsBridgeTitle": "游戏配置需要 OpenMouse Bridge",
   "games.needsBridgeBody": "Bridge 在浏览器旁运行，检测到游戏启动时会把鼠标切换到该游戏的设置。启动或下载 Bridge 即可创建配置。",
   "games.settings": "设置",

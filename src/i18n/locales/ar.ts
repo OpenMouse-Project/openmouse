@@ -114,6 +114,8 @@ export const ar: Record<I18nKey, string> = {
   "bridge.connected": "متصل",
   "games.subtitle": "اختر إعدادًا جاهزًا أو أضف ألعابك وتطبيقاتك الخاصة لحفظها محليًا في Bridge.",
   "games.autoApply": "تلقائي",
+  "games.focusOnly": "فقط عند التركيز",
+  "games.focusOnlyHint": "يُطبّق فقط ما دامت {name} هي النافذة في المقدمة. عند التبديل تعود إعداداتك الافتراضية.",
   "games.needsBridgeTitle": "بروفايلات الألعاب تتطلب OpenMouse Bridge",
   "games.needsBridgeBody": "يعمل Bridge مع متصفحك، حيث يكتشف تشغيل اللعبة ويحوّل الماوس تلقائياً إلى إعداداتها. شغّل Bridge أو قم بتنزيله لضبط ملف التعريف (البروفايل).",
   "games.settings": "الإعدادات",

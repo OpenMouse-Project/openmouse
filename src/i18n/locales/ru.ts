@@ -114,6 +114,8 @@ export const ru: Record<I18nKey, string> = {
   "bridge.connected": "Подключено",
   "games.subtitle": "Выберите готовый профиль или добавьте свои игры и приложения. Они сохраняются локально в Bridge.",
   "games.autoApply": "Авто",
+  "games.focusOnly": "Только в фокусе",
+  "games.focusOnlyHint": "Действует, только пока {name} в активном окне. При переключении возвращаются настройки по умолчанию.",
   "games.needsBridgeTitle": "Для игровых профилей нужен OpenMouse Bridge",
   "games.needsBridgeBody": "Bridge работает рядом с браузером, замечает запуск игры и переключает мышь на настройки этой игры. Запустите Bridge или скачайте его, чтобы создать профиль.",
   "games.settings": "Настройки",

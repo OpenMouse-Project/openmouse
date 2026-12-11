@@ -113,6 +113,8 @@ export const tr: Record<I18nKey, string> = {
   "bridge.connected": "Bağlı",
   "games.subtitle": "Bir hazır ayar seçin veya kendi oyun ve uygulamalarınızı ekleyin. Bunlar Bridge'de yerel olarak kaydedilir.",
   "games.autoApply": "Otomatik",
+  "games.focusOnly": "Yalnızca odaktayken",
+  "games.focusOnlyHint": "Yalnızca {name} öndeki pencereyken uygulanır. Başka pencereye geçince varsayılan ayarlarınız geri gelir.",
   "games.needsBridgeTitle": "Oyun profilleri için OpenMouse Bridge gerekir",
   "games.needsBridgeBody": "Bridge tarayıcınızın yanında çalışır, bir oyun başladığında bunu fark eder ve farenizi o oyunun ayarlarına geçirir. Profil oluşturmak için Bridge'i başlatın veya indirin.",
   "games.settings": "Ayarlar",

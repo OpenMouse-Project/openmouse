@@ -114,6 +114,8 @@ export const de: Record<I18nKey, string> = {
   "bridge.connected": "Verbunden",
   "games.subtitle": "Wähle eine Vorlage oder füge eigene Spiele und Apps hinzu. Sie werden lokal in Bridge gespeichert.",
   "games.autoApply": "Auto",
+  "games.focusOnly": "Nur im Vordergrund",
+  "games.focusOnlyHint": "Gilt nur, solange {name} das Fenster im Vordergrund ist. Beim Wechseln kommen deine Standardeinstellungen zurück.",
   "games.needsBridgeTitle": "Spielprofile brauchen OpenMouse Bridge",
   "games.needsBridgeBody": "Bridge läuft neben deinem Browser, erkennt den Start eines Spiels und schaltet deine Maus auf die Einstellungen dieses Spiels um. Starte Bridge oder lade es herunter, um ein Profil einzurichten.",
   "games.settings": "Einstellungen",
