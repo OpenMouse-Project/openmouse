@@ -65,7 +65,7 @@ import {
 } from "../../../device/finalmouse-slx.ts";
 import { lunafurySettingLabel, lunafuryTrackingVisible } from "../../../device/lunafury-labels.ts";
 import * as control from "../../../device/controller";
-import { loadRedragonMacroStore, saveRedragonMacroStore, toHardwareEvents, toHardwareMacro, REDRAGON_MACRO_MAX_EVENTS, redragonAssignedMacroId, redragonAssignmentKey, pendingRedragonAssignments } from "../../../device/redragon-macros";
+import { loadRedragonMacroStore, onRedragonMacroStoreChange, saveRedragonMacroStore, syncRedragonStoreWithHardware, toHardwareEvents, toHardwareMacro, REDRAGON_MACRO_MAX_EVENTS, redragonAssignedMacroId, redragonAssignmentKey, pendingRedragonAssignments } from "../../../device/redragon-macros";
 import {
   LEOBOG_MACRO_DOM_BUTTON,
   LEOBOG_MACRO_MOUSE_CHOICES,
@@ -3876,11 +3876,13 @@ export function ButtonMappingCard({ snapshot }: { snapshot: ControlSnapshot }): 
   const [leftLocked, setLeftLocked] = useState(true);
   const [m913Categories, setM913Categories] = useState<Record<string, "default" | "disabled" | "standard" | "combo" | "macro">>({});
   const [m913ComboModifiers, setM913ComboModifiers] = useState<Record<string, string[]>>({});
+  const [, setMacroStoreRev] = useState(0);
   const status = snapshot.status;
   if (!status?.buttonMappings || !status.buttonOptions?.length) return null;
   const locale = snapshot.preferences.locale;
   const options = status.buttonOptions;
   const isRival650 = status.ui?.family === "steelseries-rival650";
+  const isAresonMacros = status.ui?.aresonMacros === true;
   const isM913 = status.brand === "Redragon"
     && (/m913|impact\s*elite/i.test(status.name)
       || Object.keys(status.buttonMappings ?? {})[0]?.startsWith("Button ") === true);
@@ -3907,6 +3909,30 @@ export function ButtonMappingCard({ snapshot }: { snapshot: ControlSnapshot }): 
   useEffect(() => {
     if (!m913Pending) { setM913Categories({}); setM913ComboModifiers({}); }
   }, [m913Pending, status?.name]);
+  useEffect(() => {
+    if (!isAresonMacros) return undefined;
+    return onRedragonMacroStoreChange(() => setMacroStoreRev((rev) => rev + 1));
+  }, [isAresonMacros]);
+  useEffect(() => {
+    if (isAresonMacros && snapshot.redragonMacros === null && !snapshot.redragonMacrosLoading && snapshot.redragonMacrosError === null) {
+      control.loadRedragonMacros();
+    }
+  }, [isAresonMacros, snapshot.redragonMacros, snapshot.redragonMacrosLoading, snapshot.redragonMacrosError]);
+  const aresonHwSig = isAresonMacros ? JSON.stringify(snapshot.redragonMacros) : "";
+  const aresonPendingSig = isAresonMacros ? m913Pending : "";
+  useEffect(() => {
+    if (!isAresonMacros || !snapshot.redragonMacros || !status.buttonMappings) return;
+    const synced = syncRedragonStoreWithHardware(
+      loadRedragonMacroStore(),
+      control.redragonMacroDeviceKey(),
+      snapshot.redragonMacros,
+      Object.keys(status.buttonMappings),
+      0,
+      snapshot.pending.keys,
+    );
+    if (synced.changed) saveRedragonMacroStore(synced.store);
+  }, [isAresonMacros, aresonHwSig, aresonPendingSig]);
+  const aresonStore = isAresonMacros ? loadRedragonMacroStore() : null;
   return (
     <article id="button-mapping-settings" className="setting-card">
       <div className="setting-heading compact"><div><h2>{t(locale, "map.remap")}</h2></div></div>
@@ -4102,46 +4128,111 @@ export function ButtonMappingCard({ snapshot }: { snapshot: ControlSnapshot }): 
                       ) : null}
                     </div>
                   );
-                })() : (
-                  <select
-                    id={selectId}
-                    value={options.includes(assigned) ? assigned : ""}
-                    disabled={isFixed || x11MappingsUnread || (isRival650 && (!assigned || snapshot.settingInProgress))}
-                    onChange={(event) => {
-                      if (isRival650) {
-                        control.stageRival650Button(button, event.currentTarget.value);
-                        return;
-                      }
-                      if (selectedM2NexProfile) {
-                        control.updateM2NexProfileButton(button, event.currentTarget.value);
-                        return;
-                      }
-                      control.applyDeviceButtonMapping(button, event.currentTarget.value);
-                    }}
-                  >
-                    {!options.includes(assigned) && (
-                      <option value="">
-                        {isRival650 ? t(locale, assigned === RIVAL650_CUSTOM_ASSIGNMENT ? "common.custom" : "diag.unknown")
-                          : status.ui?.x11ConfigurationAvailable && assigned === "Unknown" ? "–" : displayText(locale, assigned)}
-                      </option>
-                    )}
-                    {isRival650
-                      ? <>
-                        {[...RIVAL650_ACTION_LABELS].map(([option, label]) => (
-                          <option key={option} value={option}>{t(locale, label)}</option>
-                        ))}
-                        <optgroup label={t(locale, "map.keysSection")}>
-                          {Object.entries(RIVAL650_KEY_NAMES).map(([option, label]) => (
+                })() : (() => {
+                  const pendingMacroId = isAresonMacros && pendingButtons.has(`redragon-macro-${button}`)
+                    ? pendingRedragonAssignments.get(button)
+                    : undefined;
+                  const savedMacroId = isAresonMacros && aresonStore && assigned === "Macro"
+                    ? redragonAssignedMacroId(aresonStore, control.redragonMacroDeviceKey(), button)
+                    : undefined;
+                  const activeMacroId = pendingMacroId ?? savedMacroId;
+                  const hasActiveMacro = !snapshot.gameProfileDraft
+                    && Boolean(activeMacroId && aresonStore?.macros.some((macro) => macro.id === activeMacroId));
+                  const selectValue = hasActiveMacro
+                    ? `redragon-macro:${activeMacroId}`
+                    : (options.includes(assigned) ? assigned : "");
+                  return (
+                    <select
+                      id={selectId}
+                      value={selectValue}
+                      disabled={isFixed || x11MappingsUnread || (isRival650 && (!assigned || snapshot.settingInProgress))}
+                      onChange={(event) => {
+                        const nextValue = event.currentTarget.value;
+                        if (isRival650) {
+                          control.stageRival650Button(button, nextValue);
+                          return;
+                        }
+                        if (selectedM2NexProfile) {
+                          control.updateM2NexProfileButton(button, nextValue);
+                          return;
+                        }
+                        if (isAresonMacros && !snapshot.gameProfileDraft && nextValue.startsWith("redragon-macro:")) {
+                          const macroId = nextValue.slice("redragon-macro:".length);
+                          const current = loadRedragonMacroStore();
+                          const macro = current.macros.find((entry) => entry.id === macroId);
+                          if (!macro) return;
+                          const hwEvents = toHardwareEvents(macro.events, 0);
+                          if (hwEvents.length === 0) {
+                            control.pushToast("warning", t(locale, "macro.noActions"));
+                            return;
+                          }
+                          if (hwEvents.length > REDRAGON_MACRO_MAX_EVENTS) {
+                            control.pushToast("warning", t(locale, "macro.tooLong"));
+                            return;
+                          }
+                          pendingRedragonAssignments.set(button, macro.id);
+                          control.assignRedragonMacro(button, toHardwareMacro(macro, { minDelayMs: 0 }), () => {
+                            pendingRedragonAssignments.delete(button);
+                            const latest = loadRedragonMacroStore();
+                            saveRedragonMacroStore({
+                              ...latest,
+                              assignments: {
+                                ...latest.assignments,
+                                [redragonAssignmentKey(control.redragonMacroDeviceKey(), button)]: macro.id,
+                              },
+                            });
+                          });
+                          return;
+                        }
+                        if (isAresonMacros && !snapshot.gameProfileDraft) {
+                          pendingRedragonAssignments.delete(button);
+                          control.applyDeviceButtonMapping(button, nextValue, () => {
+                            const current = loadRedragonMacroStore();
+                            const device = control.redragonMacroDeviceKey();
+                            if (redragonAssignedMacroId(current, device, button) !== undefined) {
+                              const assignments = { ...current.assignments };
+                              delete assignments[redragonAssignmentKey(device, button)];
+                              saveRedragonMacroStore({ ...current, assignments });
+                            }
+                          });
+                          return;
+                        }
+                        control.applyDeviceButtonMapping(button, nextValue);
+                      }}
+                    >
+                      {!hasActiveMacro && !options.includes(assigned) && (
+                        <option value="">
+                          {isRival650 ? t(locale, assigned === RIVAL650_CUSTOM_ASSIGNMENT ? "common.custom" : "diag.unknown")
+                            : status.ui?.x11ConfigurationAvailable && assigned === "Unknown" ? "–" : displayText(locale, assigned)}
+                        </option>
+                      )}
+                      {isRival650
+                        ? <>
+                          {[...RIVAL650_ACTION_LABELS].map(([option, label]) => (
                             <option key={option} value={option}>{t(locale, label)}</option>
                           ))}
-                          {[...RIVAL650_KEY_LABELS].map(([option, label]) => (
-                            <option key={option} value={option}>{label}</option>
-                          ))}
-                        </optgroup>
-                      </>
-                      : options.map(option => <option key={option} value={option}>{displayText(locale, option)}</option>)}
-                  </select>
-                )}
+                          <optgroup label={t(locale, "map.keysSection")}>
+                            {Object.entries(RIVAL650_KEY_NAMES).map(([option, label]) => (
+                              <option key={option} value={option}>{t(locale, label)}</option>
+                            ))}
+                            {[...RIVAL650_KEY_LABELS].map(([option, label]) => (
+                              <option key={option} value={option}>{label}</option>
+                            ))}
+                          </optgroup>
+                        </>
+                        : <>
+                          {options.map(option => <option key={option} value={option}>{displayText(locale, option)}</option>)}
+                          {isAresonMacros && !snapshot.gameProfileDraft && aresonStore && aresonStore.macros.length > 0 ? (
+                            <optgroup label={t(locale, "map.actionMacro")}>
+                              {aresonStore.macros.map((macro) => (
+                                <option key={macro.id} value={`redragon-macro:${macro.id}`}>{macro.name}</option>
+                              ))}
+                            </optgroup>
+                          ) : null}
+                        </>}
+                    </select>
+                  );
+                })()}
               </span>
             </label>
           );

@@ -949,6 +949,17 @@ test("the ASUS remap card waits for the mouse instead of showing on the receiver
   assert.equal(cardAvailability(snapshot({ status: receiverOnly })).asusButtons, false);
 });
 
+test("Areson JM03 onboard macros follow the driver's aresonMacros flag only", () => {
+  const lamzu: Partial<MouseStatus> = { brand: "Lamzu", name: "Lamzu Atlantis OG", ui: { family: "pulsar", aresonMacros: true } };
+  assert.equal(cardAvailability(snapshot({ status: lamzu })).redragonMacros, true);
+
+  const receiverOnly: Partial<MouseStatus> = { ...lamzu, ui: { family: "pulsar", aresonMacros: true, receiverOnly: true } };
+  assert.equal(cardAvailability(snapshot({ status: receiverOnly })).redragonMacros, false);
+
+  const pulsar: Partial<MouseStatus> = { brand: "Pulsar", name: "Pulsar X2 Mini Wireless", ui: { family: "pulsar" } };
+  assert.equal(cardAvailability(snapshot({ status: pulsar })).redragonMacros, false);
+});
+
 test("VortexSeries IGNIX F3 Pro exposes Performance, Advanced, and Buttons cards over wired and wireless", () => {
   for (const connectionType of ["Wired", "Wireless"] as const) {
     const has = cardAvailability(snapshot({
