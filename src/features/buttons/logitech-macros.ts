@@ -44,7 +44,7 @@ export function stepName(usage: number): string {
 
 const OVERLAP = "lgm.errOverlap";
 
-export function chordsFromSteps(steps: readonly MacroStep[]): LogitechMacroStep[] {
+export function chordsFromSteps(steps: readonly MacroStep[], leadingDelay = false): LogitechMacroStep[] {
   const chords: LogitechMacroStep[] = [];
   let modifiers = 0;
   let pressed: { usage: number; delayMs: number } | null = null;
@@ -57,7 +57,7 @@ export function chordsFromSteps(steps: readonly MacroStep[]): LogitechMacroStep[
       modifiers = step.down ? modifiers | bit : modifiers & ~bit;
     } else if (step.down) {
       if (pressed) throw new Error(OVERLAP);
-      pressed = { usage: step.usage, delayMs: chords.length ? elapsed : 0 };
+      pressed = { usage: step.usage, delayMs: chords.length || leadingDelay ? elapsed : 0 };
     } else {
       if (pressed?.usage !== step.usage) throw new Error(OVERLAP);
       chords.push({ key: step.usage, modifiers, delayMs: pressed.delayMs });
@@ -75,7 +75,7 @@ export function onboardMacro(macro: Macro): { kind: "once" | "hold" | "sequence"
   if (macro.mode === "sequence" && macro.hold.length) throw new Error("lgm.errHoldPart");
   if (!macro.steps.length && !release.length) throw new Error("lgm.errEmpty");
   const steps = chordsFromSteps(macro.steps);
-  const after = chordsFromSteps(release);
+  const after = chordsFromSteps(release, true);
   if (!steps.length && !after.length) throw new Error("lgm.errModifiersOnly");
   return { kind: macro.mode, steps, release: after };
 }

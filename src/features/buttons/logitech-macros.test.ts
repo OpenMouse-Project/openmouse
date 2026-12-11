@@ -32,8 +32,8 @@ test("overlapping keys and modifier-only macros cannot be stored", () => {
 
 test("stored macros keep their type, and a While holding part is refused", () => {
   assert.equal(onboardMacro(macro("hold")).kind, "hold");
-  const sequence = { ...macro("sequence"), release: [step(0x05, true), step(0x05, false)] };
-  assert.deepEqual(onboardMacro(sequence).release, [{ key: 0x05, modifiers: 0, delayMs: 0 }]);
+  const sequence = { ...macro("sequence"), release: [step(0x05, true, 250), step(0x05, false)] };
+  assert.deepEqual(onboardMacro(sequence).release, [{ key: 0x05, modifiers: 0, delayMs: 250 }]);
   assert.throws(() => onboardMacro({ ...sequence, hold: [step(A, true), step(A, false)] }), /lgm.errHoldPart/);
   assert.throws(() => onboardMacro(macro("toggle")), /lgm.toggleNeedsBridge/);
 });
