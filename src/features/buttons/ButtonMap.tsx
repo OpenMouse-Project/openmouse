@@ -135,6 +135,7 @@ function HostProfileNotice({ snapshot }: { snapshot: ControlSnapshot }): ReactNo
 export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): ReactNode {
   const __uiLocale = useUiLocale();
   const bridgeActive = useBridgeRunning();
+  const toggleReady = bridgeActive || live.gameProfileDraft;
   const onHostPage = onHostPageWithBridge(live, bridgeActive);
   const host = inHostMode(live) || onHostPage;
   const snapshot = host ? live : stableSnapshot(live) ?? live;
@@ -384,7 +385,7 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
           {host || !layout ? null : <button type="button" className="om-btn button-map-share" onClick={() => setSharing(true)}>{displayText(__uiLocale, "Share setup")}</button>}
         </div>
         {host || !layout ? null : <SetupCodeDialog open={sharing} snapshot={snapshot} onClose={() => setSharing(false)} />}
-        <MacroEditor macro={editing} onSave={saveMacro} onClose={() => setEditing(null)} />
+        <MacroEditor macro={editing} toggleReady={toggleReady} onSave={saveMacro} onClose={() => setEditing(null)} />
         <div className="button-map-body">
           <aside className="button-map-commands" aria-label={displayText(__uiLocale, "Commands")}>
             <input
@@ -423,7 +424,8 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
                     type="button"
                     className="button-map-command"
                     aria-pressed={hostCurrent !== undefined && "macro" in hostCurrent && hostCurrent.macro.name === macro.name}
-                    disabled={!canAssign}
+                    disabled={!canAssign || (macro.mode === "toggle" && !toggleReady)}
+                    title={macro.mode === "toggle" && !toggleReady ? t(__uiLocale, "lgm.toggleNeedsBridge") : undefined}
                     onClick={() => void assignMacro(macro)}
                   >
                     <span>{macro.name}</span>

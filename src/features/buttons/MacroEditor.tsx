@@ -14,8 +14,9 @@ export const MODE_KEYS: Record<MacroMode, [I18nKey, I18nKey]> = {
 const DELAYS = [10, 20, 50, 100, 250];
 const PART_KEYS: Record<Part, I18nKey> = { steps: "lgm.partPress", hold: "lgm.partHold", release: "lgm.partRelease" };
 
-export function MacroEditor({ macro, onSave, onClose }: {
+export function MacroEditor({ macro, toggleReady, onSave, onClose }: {
   macro: Macro | null;
+  toggleReady: boolean;
   onSave: (macro: Macro) => void;
   onClose: () => void;
 }): ReactNode {
@@ -82,9 +83,10 @@ export function MacroEditor({ macro, onSave, onClose }: {
             <label className="profile-key-field">
               <span>{t(locale, "lgm.type")}</span>
               <select value={draft.mode} onChange={(event) => setDraft({ ...draft, mode: event.currentTarget.value as MacroMode })}>
-                {MACRO_MODES.map((mode) => <option key={mode} value={mode}>{t(locale, MODE_KEYS[mode][0])}</option>)}
+                {MACRO_MODES.map((mode) => <option key={mode} value={mode} disabled={mode === "toggle" && !toggleReady}>{t(locale, MODE_KEYS[mode][0])}</option>)}
               </select>
               <small className="setting-description">{t(locale, MODE_KEYS[draft.mode][1])}</small>
+              {toggleReady ? null : <small className="setting-description">{t(locale, "lgm.toggleNeedsBridge")}</small>}
             </label>
             <label className="profile-key-field">
               <span>{t(locale, "lgm.delayNew")}</span>
