@@ -353,7 +353,7 @@ export const tr: Record<I18nKey, string> = {
   "set.instantFlash": "Anında yazma",
   "set.instantFlashBody": "Değişiklikleri yazma çubuğunda bekletmek yerine, yaptığınız anda fareye yazın.",
   "set.analytics": "Anonim tanılama verilerini paylaş",
-  "set.analyticsBody": "Desteklenen cihazları daha hızlı iyileştirmek için anonim kullanım ve cihaz hatası raporları gönderir. IP adresi, seri numarası veya kişisel veri gönderilmez.",
+  "set.analyticsBody": "PostHog'a anonim kullanım ve hata raporları gönderir: localStorage'da saklanan rastgele bir tarayıcı kimliği, temel tarayıcı/işletim sistemi bilgileri, bağlı cihazın üretici/ürün kimlikleri ve markası, özellik kullanım sayıları (uygulanan ayarlar, donanım testi sonuçları, tanılama ve profil anahtarı işlemleri) ile temizlenmiş çökme veya cihaz hata mesajları. Yalnızca hangi cihazların ve özelliklerin kullanıldığını görmek, bağlantı veya sürücü hatalarını tespit etmek ve hataları daha hızlı gidermek için kullanılır. IP adresinizi, seri numaralarını, özel cihaz adlarını veya kişisel verilerinizi asla göndermez.",
   "set.flashImmediately": "Hemen cihaza yaz",
   "set.sections": "BÖLÜMLER",
   "set.advancedEditors": "Gelişmiş düzenleyiciler",

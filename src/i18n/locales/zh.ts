@@ -365,7 +365,7 @@ export const zh: Record<I18nKey, string> = {
   "set.instantFlash": "即时写入",
   "set.instantFlashBody": "每次修改后立即写入鼠标，而不是先暂存到写入栏。",
   "set.analytics": "共享匿名诊断信息",
-  "set.analyticsBody": "发送匿名的使用情况和设备错误报告,以便更快改进受支持的设备。不会发送 IP 地址、序列号或个人数据。",
+  "set.analyticsBody": "向 PostHog 发送匿名的使用情况和错误报告：保存在 localStorage 中的随机浏览器 ID、基本浏览器/操作系统信息、已连接设备的厂商/产品 ID 与品牌、功能使用计数（已应用的设置、硬件测试结果、诊断下载与配置文件密钥操作），以及脱敏后的崩溃或设备错误消息。仅用于了解大家使用的设备和功能、发现连接或驱动故障并更快修复问题。绝不会发送你的 IP 地址、序列号、自定义设备名称或个人数据。",
   "set.flashImmediately": "立即写入",
   "set.sections": "分区",
   "set.advancedEditors": "高级编辑器",
