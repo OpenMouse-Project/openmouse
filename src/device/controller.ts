@@ -9583,7 +9583,7 @@ async function showFixturePreview(name: Exclude<PreviewMode, KeyboardPreviewMode
     return;
   }
   sidebarDevices = [previewShelfEntry(0, fixture.status.name, true)];
-  dpiOptions = [100, 200, 400, 800, 1600, 3200, 6400, 12800, 25600, 32000];
+  dpiOptions = fixture.dpiOptions ?? [100, 200, 400, 800, 1600, 3200, 6400, 12800, 25600, 32000];
   if (name === "g703") showG703PreviewProfiles();
   if (name === "steelseries-gen2") active = steelseriesStagePreviewClient(fixture.status);
   if (name === "angry-miao-infinity-100") {
