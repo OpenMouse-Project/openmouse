@@ -591,7 +591,3 @@
 .macro-editor-steps { display: flex; flex-wrap: wrap; gap: 4px; max-height: 160px; margin: 0; padding: 0; overflow: auto; list-style: none; }
 .macro-editor-steps li { display: inline-flex; align-items: baseline; gap: 4px; padding: 2px 6px; border-radius: var(--r-sm); background: var(--glint); color: var(--text-1); font-size: var(--fs-meta); }
 .macro-editor-steps small { color: var(--text-3); font-size: var(--fs-small); }
-dialog.macro-editor { width: min(640px, calc(100vw - 48px)); max-width: min(640px, calc(100vw - 48px)); }
-.macro-editor .profile-key-field { display: grid; gap: 6px; }
-.macro-editor .profile-key-field input, .macro-editor .profile-key-field select { width: 100%; }
-.macro-editor .macro-editor-steps { max-height: 220px; }
