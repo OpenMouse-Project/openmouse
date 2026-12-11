@@ -53,7 +53,9 @@ import {
 import type { Rival650ButtonName } from "@openmouse/protocol/steelseries";
 import {
   SLX_CLICK_ANALOG,
+  SLX_CLICK_INTENT_ON,
   SLX_CLICK_MECHANICAL,
+  SLX_INDICATOR_TMR_DS,
   SLX_RELEASE_EARLY,
   SLX_RELEASE_LATE,
   SLX_RELEASE_NORMAL,
@@ -1002,7 +1004,24 @@ export function FinalmouseCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
   const status = snapshot.status;
   if (!status) return null;
   const locale = snapshot.preferences.locale;
+  const slx = isSlxStatus(status);
+  const slxColor = (status as { finalmouseIndicatorColor?: { r: number; g: number; b: number } | null }).finalmouseIndicatorColor ?? null;
+  const colorHex = slxColor
+    ? `#${[slxColor.r, slxColor.g, slxColor.b].map((c) => c.toString(16).padStart(2, "0")).join("")}`
+    : "#ffffff";
   const staged = snapshot.pending.keys.some((key) => key.startsWith("finalmouse-"));
+  const ledOptions = slx
+    ? [
+      { value: 0, label: t(locale, "adv.ledOff") },
+      { value: 1, label: t(locale, "adv.batteryIndicator") },
+      { value: 2, label: "Custom Color" },
+      { value: SLX_INDICATOR_TMR_DS, label: "TMR-DS" },
+    ]
+    : [
+      { value: 0, label: t(locale, "adv.ledOff") },
+      { value: 1, label: t(locale, "adv.batteryIndicator") },
+      { value: 2, label: t(locale, "adv.solidWhite") },
+    ];
   return (
     <article
       id="finalmouse-settings"
@@ -1015,15 +1034,33 @@ export function FinalmouseCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
         <OptionMenu
           id="finalmouse-dongle-led"
           ariaLabel={t(locale, "adv.dongleLed")}
-          options={[
-            { value: 0, label: t(locale, "adv.ledOff") },
-            { value: 1, label: t(locale, "adv.batteryIndicator") },
-            { value: 2, label: t(locale, "adv.solidWhite") },
-          ]}
+          options={ledOptions}
           value={status.finalmouseDongleLedMode ?? 0}
           onChange={(next) => control.applyFinalmouseSetting("dongleLed", next)}
         />
       </div>
+      {slx && status.finalmouseDongleLedMode === 2 ? (
+        <div className="field-label spaced">
+          <span>Custom Color</span>
+          <input
+            id="finalmouse-indicator-color"
+            type="color"
+            aria-label="Custom Color"
+            value={colorHex}
+            disabled={snapshot.settingInProgress}
+            onChange={(event) => {
+              const hex = event.target.value.replace("#", "");
+              if (hex.length === 6) {
+                control.applyFinalmouseIndicatorColor(
+                  Number.parseInt(hex.slice(0, 2), 16),
+                  Number.parseInt(hex.slice(2, 4), 16),
+                  Number.parseInt(hex.slice(4, 6), 16),
+                );
+              }
+            }}
+          />
+        </div>
+      ) : null}
       <div className="field-label spaced">
         <span>{t(locale, "adv.tournamentScroll")}</span>
         <OptionMenu
@@ -1061,6 +1098,7 @@ export function FinalmouseCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
 function tmrSidesDiffer(tmr: NonNullable<ReturnType<typeof slxTmr>>): boolean {
   return tmr.modeL !== tmr.modeR
     || tmr.relL !== tmr.relR
+    || tmr.intL !== tmr.intR
     || tmr.thrL !== tmr.thrR
     || tmr.hystL !== tmr.hystR;
 }
@@ -1077,6 +1115,7 @@ function TmrSideControl({ snapshot, side, both }: {
   const src = both ? "left" : side;
   const mode = src === "left" ? tmr.modeL : tmr.modeR;
   const rel = src === "left" ? tmr.relL : tmr.relR;
+  const intent = src === "left" ? tmr.intL : tmr.intR;
   const thr = src === "left" ? tmr.thrL : tmr.thrR;
   const hyst = src === "left" ? tmr.hystL : tmr.hystR;
   const uncalibrated = both ? tmr.thrL === 0 || tmr.thrR === 0 : thr === 0;
@@ -1087,6 +1126,7 @@ function TmrSideControl({ snapshot, side, both }: {
   const suffix = both ? "both" : side;
   const applyMode = both ? control.applyFinalmouseClickModeBoth : (value: number) => control.applyFinalmouseClickMode(side, value);
   const applyRelease = both ? control.applyFinalmouseReleaseBoth : (value: number) => control.applyFinalmouseRelease(side, value);
+  const applyIntent = both ? control.applyFinalmouseIntentBoth : (enabled: boolean) => control.applyFinalmouseIntent(side, enabled);
   const applyActuation = both ? control.applyFinalmouseTmrActuationBoth : (value: number) => control.applyFinalmouseTmrActuation(side, value);
   const applyRt = both ? control.applyFinalmouseRtSensitivityBoth : (value: number) => control.applyFinalmouseRtSensitivity(side, value);
   return (
@@ -1152,6 +1192,15 @@ function TmrSideControl({ snapshot, side, both }: {
         <span>{t(locale, "tmr.smartRt")}</span>
         <output id={`finalmouse-srt-${suffix}`}>{displayText(locale, analog ? t(locale, "tmr.enabled") : t(locale, "tmr.disabled"))}</output>
       </div>
+      {intent !== null ? (
+        <SwitchRow
+          id={`finalmouse-intent-${suffix}`}
+          label="Intent Trigger"
+          value={intent === SLX_CLICK_INTENT_ON}
+          disabled={!analog || snapshot.settingInProgress}
+          onChange={(enabled) => applyIntent(enabled)}
+        />
+      ) : null}
       {uncalibrated ? (
         <small className="setting-note">{t(locale, "tmr.uncalibrated")}</small>
       ) : null}
