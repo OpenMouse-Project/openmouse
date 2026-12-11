@@ -1,5 +1,6 @@
 import { displayText, t, tp, type I18nKey } from "../../i18n/index";
 import { matchesCommandQuery } from "./command-search";
+import { UNKNOWN_DEVICE_FILENAME } from "../../shared/device-images";
 import { useUiLocale } from "../../shared/ui-locale";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { bridgeDefaultProfile, saveBridgeDefaultProfile, type BridgeProfile } from "../bridge/bridge";
@@ -7,7 +8,7 @@ import { isBridgeHidActive, subscribeBridgeHidActive } from "../bridge/bridge-hi
 import * as control from "../../device/controller";
 import type { LogitechButtonAction } from "@openmouse/protocol/drivers/logitech/onboard-profiles";
 import type { ControlSnapshot } from "../../device/types";
-import { buttonMapLayoutFor, listSpots, type ButtonSpot } from "./logitech-button-map";
+import { buttonMapLayoutFor, listSpots, pictureFor, pictureSpots, type ButtonSpot } from "./logitech-button-map";
 import { COMMAND_SECTIONS, bindingFromKeyEvent, conflictHints, describeAssignment, isAssigned, shortcutText, type CommandEntry } from "./logitech-commands";
 import { SetupCodeDialog } from "./SetupCodeDialog";
 import { MacroEditor, MODE_KEYS } from "./MacroEditor";
@@ -242,10 +243,15 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
   if (!status || !(entry || (host && layout))) return onHostProfile(live) ? <HostProfileNotice snapshot={live} /> : null;
 
   const assignments = entry ? (layer === "primary" ? entry.buttonAssignments : entry.gShiftAssignments) : [];
+  const picture = layout ? null : pictureFor(snapshot.deviceArtwork);
   const spots = layout?.spots ?? listSpots(
     assignments.map((assignment) => assignment.button),
-    (button) => (button === 0 ? "Primary click" : button === 1 ? "Secondary click" : tp(__uiLocale, "lgm.button", { n: button + 1 })),
+    (button) => (button === 0 ? "Primary click" : button === 1 ? "Secondary click"
+      : picture?.points[button] && DEFAULT_ACTION[button] ? DEFAULT_ACTION[button] : tp(__uiLocale, "lgm.button", { n: button + 1 })),
   );
+  const marked = layout?.spots ?? pictureSpots(spots, picture);
+  const listed = spots.filter((spot) => !marked.some((item) => item.button === spot.button));
+  const artwork = snapshot.deviceArtwork && !snapshot.deviceArtwork.endsWith(UNKNOWN_DEVICE_FILENAME) ? snapshot.deviceArtwork : null;
   const assignmentFor = (button: number) => assignments.find((assignment) => assignment.button === button);
   const isLocked = (spot: ButtonSpot): boolean => (host ? !HOST_BUTTONS.includes(spot.button) : spot.locked && layer === "primary");
   const textFor = (spot: ButtonSpot): string => {
@@ -452,9 +458,9 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
             </div>
           </aside>
           <div className="button-map-stage">
-            {layout ? <div className="button-map-canvas" style={{ "--aspect": layout.aspect } as CSSProperties}>
-              {snapshot.deviceArtwork ? <img className="button-map-art" src={snapshot.deviceArtwork} alt={status.name} /> : null}
-              {layout.spots.map((spot) => (
+            {layout || artwork || marked.length ? <div className={`button-map-canvas${layout ? "" : " is-inset"}`} style={{ "--aspect": layout?.aspect ?? picture?.aspect ?? 1 } as CSSProperties}>
+              {artwork ? <img className="button-map-art" src={artwork} alt={status.name} onError={(event) => { event.currentTarget.hidden = true; }} /> : null}
+              {marked.map((spot) => (
                 <div
                   key={spot.button}
                   className={`button-map-spot is-${spot.side}${selected === spot.button ? " is-selected" : ""}${isLocked(spot) ? " is-locked" : ""}`}
@@ -473,9 +479,10 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
                   </button>
                 </div>
               ))}
-            </div> : (
+            </div> : null}
+            {listed.length === 0 ? null : (
               <div className="button-map-grid">
-                {spots.map((spot) => (
+                {listed.map((spot) => (
                   <button key={spot.button} type="button" className="button-map-label" aria-pressed={selected === spot.button} data-button-number={spot.button + 1} onClick={() => setSelected(spot.button)}>
                     <strong>{displayText(__uiLocale, spot.label)}</strong>
                     <span>{displayText(__uiLocale, textFor(spot))}</span>
