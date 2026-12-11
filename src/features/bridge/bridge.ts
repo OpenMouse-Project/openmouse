@@ -1,3 +1,4 @@
+import type { HostButtonAction, TriggerMacro } from "../buttons/logitech-macros";
 import type { GameProfileSnapshot } from "../../device/game-profile-snapshot";
 
 const BRIDGE_URL = "http://127.0.0.1:17846";
@@ -62,7 +63,7 @@ export interface BridgeProfile {
      * only DPI and polling rate above are applied natively (Pulsar), the rest
      * is applied by an open OpenMouse tab over WebHID.
      */
-    snapshot?: GameProfileSnapshot | null;
+    snapshot?: (Omit<GameProfileSnapshot, "hostButtons"> & { hostButtons?: Record<number, HostButtonAction>; triggerMacros?: Record<string, TriggerMacro> }) | null;
   };
 }
 
