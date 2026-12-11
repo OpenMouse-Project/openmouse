@@ -12,6 +12,7 @@ export interface CardAvailability {
   sensor: boolean;
   lightforce: boolean;
   superstrike: boolean;
+  logitechButtons: boolean;
   magnetic: boolean;
   lighting: boolean;
   lightingAdvanced: boolean;
@@ -76,6 +77,7 @@ const NOTHING: CardAvailability = {
   sensor: false,
   lightforce: false,
   superstrike: false,
+  logitechButtons: false,
   magnetic: false,
   lighting: false,
   lightingAdvanced: false,
@@ -189,6 +191,7 @@ function computeCardAvailability(snapshot: ControlSnapshot): CardAvailability {
     )),
     sensor: sensor && ready,
     lightforce: Boolean(status.lightforceSwitchMode),
+    logitechButtons: traits.logitech && status.onboardProfileFormat?.writable === true,
     superstrike: traits.logitech && status.analogButtonTuning?.buttons.length === 2,
     magnetic: status.magneticButtons?.buttons.length === 2,
     lighting: Boolean(status.lighting || status.lightingZones?.length),

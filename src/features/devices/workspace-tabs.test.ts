@@ -175,3 +175,9 @@ test("the macro tab also follows the Redragon Impact Elite macro capability", ()
   }));
   assert.deepEqual(tabs, ["overview", "performance", "buttons", "macro", "lighting", "advanced"]);
 });
+
+test("a Logitech mouse with writable onboard profiles gets Buttons, but not in a game profile", () => {
+  const has = availability({ logitechButtons: true });
+  assert.equal(availableWorkspaceTabs(true, has).includes("buttons"), true);
+  assert.equal(availableWorkspaceTabs(true, has, { gameProfile: true }).includes("buttons"), false);
+});

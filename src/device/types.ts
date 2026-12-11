@@ -325,6 +325,7 @@ export interface ControlSnapshot {
   profilesExpanded: boolean;
   deviceMode: MouseStatus["deviceMode"];
   profileFormat: MouseStatus["onboardProfileFormat"];
+  onboardMacros: boolean;
   profile: ProfileView;
   dpiSlotPlan: DpiStagePlan | null;
   dpiAxisLocks: boolean[];

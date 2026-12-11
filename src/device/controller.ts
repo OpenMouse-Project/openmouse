@@ -125,7 +125,9 @@ import type {
   LogitechButtonAction,
   LogitechButtonBinding,
   LogitechMacroStep,
+  LogitechMacroShape,
 } from "@openmouse/protocol/drivers/logitech/onboard-profiles";
+import type { HostMacro } from "../features/buttons/logitech-macros";
 import type { MagneticButtonClient } from "@openmouse/protocol/drivers/magnetic";
 import { setCaptureContext } from "../features/capture/capture-context";
 import {
@@ -364,6 +366,7 @@ const pulsarClient = (): PulsarClient | null =>
 void ensureDriverModules();
 
 let onboardProfiles: OnboardProfile[] | null = null;
+let onboardMacros = false;
 let buttons: LogitechReprogrammableControl[] | null = null;
 const KSNAKE_MACROS_KEY = "ksnake-macros";
 const KSNAKE_DEFAULT_BUTTON_MAPPINGS: Readonly<Record<string, string>> = {
@@ -795,6 +798,7 @@ function buildSnapshot(): ControlSnapshot {
     profilesExpanded,
     deviceMode: lastDeviceMode,
     profileFormat: lastProfileFormat,
+    onboardMacros,
     dpiSlotPlan,
     dpiAxisLocks,
     stagedBunnyHopMs,
@@ -6038,7 +6042,7 @@ let stagedProfileName: string | null = null;
 let stagedProfileRates: { wireless: number | null; wired: number | null } = { wireless: null, wired: null };
 type StagedProfileButtonEdit =
   | { kind: "assignment"; layer: "primary" | "g-shift"; button: number; binding: LogitechButtonAction | LogitechButtonBinding }
-  | { kind: "macro"; layer: "primary" | "g-shift"; button: number; steps: LogitechMacroStep[] };
+  | { kind: "macro"; layer: "primary" | "g-shift"; button: number; steps: LogitechMacroStep[]; shape: LogitechMacroShape };
 const stagedProfileButtonEdits = new Map<string, StagedProfileButtonEdit>();
 /**
  * DPI slots live in the active profile's stage table. The plan is edited as a
@@ -6071,7 +6075,7 @@ async function writeStagedProfileSector(): Promise<void> {
       .map(({ layer, button, binding }) => ({ layer, button, binding })),
     buttonMacros: buttonEdits
       .filter((edit): edit is Extract<StagedProfileButtonEdit, { kind: "macro" }> => edit.kind === "macro")
-      .map(({ layer, button, steps }) => ({ layer, button, steps })),
+      .map(({ layer, button, steps, shape }) => ({ layer, button, steps, ...shape })),
   });
   if (!await reloadOnboardProfiles()) onboardProfiles = null;
 }
@@ -6410,6 +6414,8 @@ export async function reloadOnboardProfiles(): Promise<boolean> {
   setOnboardStatus(st("ctl.readingProfiles"));
   try {
     onboardProfiles = await client.readOnboardProfiles();
+    onboardMacros = clientHasMethod("readOnboardMacroSupport")
+      && await client.readOnboardMacroSupport().catch(() => null) !== null;
     syncProfileDerivedState();
     return true;
   } catch (error) {
@@ -6833,12 +6839,13 @@ export async function applyLogitechKeyboardSequence(
   layer: "primary" | "g-shift",
   button: number,
   steps: LogitechMacroStep[],
+  shape: LogitechMacroShape = {},
 ): Promise<void> {
   if (blockedByGameProfileDraft()) return;
   const entry = editedProfileEntry();
-  if (!logitechClient() || !entry || settingInProgress || !steps.length) return;
+  if (!logitechClient() || !entry || settingInProgress || !(steps.length || shape.release?.length)) return;
   const key = `${PROFILE_BUTTON_KEY_PREFIX}-${layer}-${button}`;
-  stagedProfileButtonEdits.set(key, { kind: "macro", layer, button, steps });
+  stagedProfileButtonEdits.set(key, { kind: "macro", layer, button, steps, shape });
   stageChange({
     key,
     group: PROFILE_SECTOR_GROUP,
@@ -7068,10 +7075,10 @@ function stageHostButtons(buttons: NonNullable<MouseStatus["hostButtons"]>): voi
 }
 
 /** Assigns a side button (bit 8 back, 16 front) a key or media key, or null for its normal click. */
-export function applyHostButton(bit: number, action: NonNullable<MouseStatus["hostButtons"]>[number] | null): void {
+export function applyHostButton(bit: number, action: NonNullable<MouseStatus["hostButtons"]>[number] | HostMacro | null): void {
   if (!latestDeviceStatus || !hostBunnyHopSupported(latestDeviceStatus)) return;
   const next = { ...(withPendingChanges(latestDeviceStatus).hostButtons ?? {}) };
-  if (action) next[bit] = action;
+  if (action) next[bit] = action as NonNullable<MouseStatus["hostButtons"]>[number];
   else delete next[bit];
   stageHostButtons(next);
 }
@@ -9140,11 +9147,13 @@ async function refreshStatus(): Promise<MouseStatus | null> {
     if (client !== currentClient || client.device !== activeDevice) return null;
     const key = JSON.stringify(status);
     if (key !== lastRenderedStatusKey) {
-      if (isA(client, CM()?.MchoseHidClient)
-        && (status.name !== latestDeviceStatus?.name
-          || status.supportsSeparateDpiAxes !== latestDeviceStatus?.supportsSeparateDpiAxes)) {
+      if ((isA(client, CM()?.MchoseHidClient)
+          && (status.name !== latestDeviceStatus?.name
+            || status.supportsSeparateDpiAxes !== latestDeviceStatus?.supportsSeparateDpiAxes))
+        || status.ui?.family !== latestDeviceStatus?.ui?.family
+        || status.ui?.settingsReady !== latestDeviceStatus?.ui?.settingsReady) {
         capabilities = readCapabilities(status);
-        dpiOptions = client.getDpiOptions();
+        dpiOptions = await client.getDpiOptions();
       }
       applyStatus(status, key);
     }
@@ -9668,7 +9677,7 @@ async function showFixturePreview(name: Exclude<PreviewMode, KeyboardPreviewMode
     return;
   }
   sidebarDevices = [previewShelfEntry(0, fixture.status.name, true)];
-  dpiOptions = [100, 200, 400, 800, 1600, 3200, 6400, 12800, 25600, 32000];
+  dpiOptions = fixture.dpiOptions ?? [100, 200, 400, 800, 1600, 3200, 6400, 12800, 25600, 32000];
   if (name === "g703") showG703PreviewProfiles();
   if (name === "steelseries-gen2") active = steelseriesStagePreviewClient(fixture.status);
   if (name === "angry-miao-infinity-100") {

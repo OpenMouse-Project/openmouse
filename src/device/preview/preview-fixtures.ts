@@ -1,4 +1,5 @@
 import type { MouseLighting, MouseStatus } from "@openmouse/protocol/drivers/mouse-types";
+import { atkDpiOptionsForSensor } from "@openmouse/protocol/atk";
 import { LUNAFURY_BUTTON_ACTIONS } from "@openmouse/protocol/lamzu";
 import { PREVIEW_KEYS, type FixturePreviewMode } from "./preview-modes.ts";
 import { ANGRY_MIAO_FIXTURES } from "../angry-miao/preview-fixtures.ts";
@@ -19,6 +20,7 @@ export { PREVIEW_KEYS };
 export interface PreviewFixture {
   label: string;
   status: MouseStatus;
+  dpiOptions?: number[];
 }
 
 const PULSAR: MouseStatus = {
@@ -490,22 +492,38 @@ const ATK_F1: MouseStatus = {
 
 const ATK_A9_PLUS_2_0: MouseStatus = {
   brand: "ATK",
+  atkCatalogFeatures: {
+    isNearlink: true,
+    noAthleticsMax: true,
+    noDpiRGB: true,
+    noFarDistance: true,
+    noZeroKeyDebounce: true,
+  },
   name: "ATK A9 Plus 2.0+",
-  ui: { family: "atk", hideUnsupportedPollingRates: true, forceShowBattery: true },
-  batteryPercent: 71,
+  ui: {
+    family: "atk-bitmouse", hideUnsupportedPollingRates: true, forceShowBattery: true,
+    dpiStageEditor: { maxStages: 1, countEditable: false, minDpi: 100, maxDpi: 30000, stepDpi: 50 },
+  },
+  batteryPercent: 65,
   batteryState: "Discharging",
-  dpi: 1600,
-  dpiY: 1600,
+  dpi: 800,
   supportsSeparateDpiAxes: false,
-  dpiStages: [400, 800, 1600, 3200, 6400],
-  activeDpiStage: 2,
+  dpiStages: [800],
+  activeDpiStage: 0,
   pollingRateHz: 1000,
-  supportedPollingRates: [125, 250, 500, 1000, 2000, 4000, 8000],
-  activeProfile: null,
+  supportedPollingRates: [125, 250, 500, 1000],
+  activeProfile: 0,
+  debounceMs: 2,
+  sleepTimeout: 120,
+  motionSync: false,
+  rippleControl: false,
+  angleSnapping: false,
+  sensorMode: "Eco",
+  sensorModeEditable: true,
   liftOffDistance: "Medium",
   connectionType: "Wireless",
-  connectionDetail: "2.4 GHz receiver",
-  firmware: ["1.0.0"],
+  connectionDetail: "NearLink receiver",
+  firmware: ["Mouse 1.0.14", "Dongle 1.0.20"],
 };
 
 const ORBITAL: MouseStatus = {
@@ -1300,7 +1318,11 @@ export const PREVIEW_FIXTURES: Record<FixturePreviewMode, PreviewFixture> = {
   m3k: { label: "Zaunkoenig M3K", status: M3K },
   atk: { label: "ATK A9 Ultra", status: ATK },
   "atk-f1": { label: "ATK F1 Ultimate 2.0", status: ATK_F1 },
-  "atk-a9-plus-2-0": { label: "ATK A9 Plus 2.0+", status: ATK_A9_PLUS_2_0 },
+  "atk-a9-plus-2-0": {
+    label: ATK_A9_PLUS_2_0.name,
+    status: ATK_A9_PLUS_2_0,
+    dpiOptions: atkDpiOptionsForSensor("PAW3395Ultra"),
+  },
   orbital: { label: "Orbital One", status: ORBITAL },
   razer: { label: "Razer Viper V3 Pro", status: RAZER },
   "razer-viper-v2": { label: "Razer Viper V2 Pro", status: RAZER_VIPER_V2 },
