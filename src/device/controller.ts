@@ -1008,9 +1008,35 @@ function requireClientMethod<K extends string>(
 }
 
 /** Whether the connected client exposes a given method, for capabilities that are read-only on some firmware. */
-function clientHasMethod(method: string): boolean {
+export function hasClientMethod(method: string): boolean {
   const client = active as unknown as Record<string, unknown> | null;
   return typeof client?.[method] === "function";
+}
+
+function clientHasMethod(method: string): boolean {
+  return hasClientMethod(method);
+}
+
+/** Generic staged write for protocol-specific controls that map directly to a client method. */
+export function applyClientSetting(
+  key: string,
+  label: string,
+  method: string,
+  args: readonly unknown[],
+  preview?: (status: MouseStatus) => void,
+): void {
+  if (!hasActiveClient() || !hasClientMethod(method)) return;
+  stageChange({
+    key,
+    label,
+    command: `Change ${label}`,
+    progress: `Applying ${label}…`,
+    preview: preview ?? (() => {}),
+    apply: async () => {
+      const client = requireClientMethod(method, label) as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>;
+      await client[method](...args);
+    },
+  });
 }
 
 /**
