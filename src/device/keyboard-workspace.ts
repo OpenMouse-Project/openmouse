@@ -1,6 +1,8 @@
 import type { ArbiterCommand, ArbiterWorkspace } from './arbiter-workspace.ts';
 import type { AttackSharkWorkspace } from './attackshark-workspace.ts';
 import type { AulaCommand, AulaWorkspace } from './aula-workspace.ts';
+import type { AulaF99ProState } from '@openmouse/keyboard-protocol/aula-f99pro';
+import type { AulaF99ProKeyboardCommand } from './aula-f99pro-keyboard.ts';
 import type { Yc500Lighting } from '@openmouse/keyboard-protocol/attackshark';
 import type { GloriousCommand, GloriousWorkspace } from './glorious-workspace.ts';
 import type { M484Command } from './redragon-keyboard.ts';
@@ -66,10 +68,12 @@ export interface KeyboardWorkspace {
   mchose?: MchoseWorkspace | null;
   holtek?: HoltekKeyboardState | null;
   aula?: AulaWorkspace | null;
+  aulaF99Pro?: AulaF99ProState | null;
   attackshark?: AttackSharkWorkspace | null;
 }
 export const emptyKeyboardWorkspace = (): KeyboardWorkspace => ({ global: null, lighting: null, custom: [], shell: null, layer: null, styles: [], defaults: [], macro: null, higher: null, adc: null });
 export type KeyboardCommand =
+  | AulaF99ProKeyboardCommand
   | RazerKeyboardCommand | LogitechKeyboardCommand | SteelSeriesKeyboardCommand | KeychronKeyboardCommand | ViaKeyboardCommand | HoltekKeyboardCommand
   | { kind: 'refresh' }
   | { kind: 'attackSharkReadKeymap' }

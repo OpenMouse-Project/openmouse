@@ -2185,6 +2185,7 @@ export const ko: Record<I18nKey, string> = {
   "calib.start": "보정 시작",
   "calib.copy": "보정 데이터 복사",
   "kb.aulaNote": "8K 무선 수신기로 연결되었습니다. 모든 쓰기는 독립적인 재읽기로 확인됩니다.",
+  "kb.aulaF99ProNote": "2.4GHz 수신기에서는 조명 제어만 사용할 수 있습니다.",
   "kb.aulaBattery": "배터리",
   "kb.aulaBatteryCharging": "{percent}% (충전 중)",
   "kb.aulaBatteryFull": "{percent}% (완충)",

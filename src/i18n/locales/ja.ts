@@ -2185,6 +2185,7 @@ export const ja: Record<I18nKey, string> = {
   "calib.start": "キャリブレーションを開始",
   "calib.copy": "キャリブレーションデータをコピー",
   "kb.aulaNote": "8Kワイヤレスレシーバー経由で接続中。すべての書き込みは独立した読み戻しで確認されます。",
+  "kb.aulaF99ProNote": "2.4 GHzレシーバーではライティングのみ操作できます。",
   "kb.aulaBattery": "バッテリー",
   "kb.aulaBatteryCharging": "{percent}%（充電中）",
   "kb.aulaBatteryFull": "{percent}%（満充電）",

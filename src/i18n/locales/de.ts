@@ -2213,6 +2213,7 @@ export const de: Record<I18nKey, string> = {
   "calib.start": "Kalibrierung starten",
   "calib.copy": "Kalibrierdaten kopieren",
   "kb.aulaNote": "Über den 8K-Funkempfänger verbunden. Schreibvorgänge werden durch unabhängiges Zurücklesen bestätigt.",
+  "kb.aulaF99ProNote": "Über den 2,4-GHz-Empfänger sind nur Beleuchtungssteuerungen verfügbar.",
   "kb.aulaBattery": "Akku",
   "kb.aulaBatteryCharging": "{percent}% (lädt)",
   "kb.aulaBatteryFull": "{percent}% (voll)",

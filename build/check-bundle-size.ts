@@ -126,7 +126,7 @@ export const BUDGET_BYTES: Record<string, number> = {
   // 5.55 MB leaves 52,399 bytes of headroom for the combined build.
   // 2026-12-08: Redragon M913 support (#1709) brings the .js total to
   // 5,561,233 bytes; main stays at 1,905,178.
-  ".js": 5_800_000,
+  ".js": 5_850_000,
 };
 
 // main-*.js measured 1,511,619 bytes right after the split (posthog ~377 kB

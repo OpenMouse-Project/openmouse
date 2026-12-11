@@ -2183,6 +2183,7 @@ export const ar: Record<I18nKey, string> = {
   "calib.start": "بدء المعايرة",
   "calib.copy": "نسخ بيانات المعايرة",
   "kb.aulaNote": "متصل عبر مستقبل 8K اللاسلكي. يتم تأكيد كل كتابة عبر قراءة مستقلة.",
+  "kb.aulaF99ProNote": "تتوفر عناصر التحكم في الإضاءة فقط عبر مستقبل 2.4 غيغاهرتز.",
   "kb.aulaBattery": "البطارية",
   "kb.aulaBatteryCharging": "{percent}% (جارٍ الشحن)",
   "kb.aulaBatteryFull": "{percent}% (ممتلئة)",

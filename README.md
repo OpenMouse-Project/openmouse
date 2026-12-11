@@ -27,7 +27,10 @@ This branch is deployed as the public development control panel at
 ## Keyboard controls
 
 OpenMouse also detects supported Wooting, Wuque, Kochi, Razer, Logitech and
-SteelSeries keyboard command interfaces through WebHID. The Razer, Logitech
+SteelSeries keyboard command interfaces through WebHID. AULA F99 Pro is
+supported through its 2.4 GHz receiver for battery status and global lighting
+controls; key remapping, macros and per-key RGB are not available over this
+wireless link. The Razer, Logitech
 and SteelSeries panels expose only controls implemented by the corresponding
 keyboard-protocol driver; some settings are shown only when the keyboard
 advertises the feature. Razer effect writes and SteelSeries direct lighting
