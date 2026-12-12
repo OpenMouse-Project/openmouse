@@ -9,7 +9,8 @@ import * as control from "../../device/controller";
 import type { LogitechButtonAction } from "@openmouse/protocol/drivers/logitech/onboard-profiles";
 import type { ControlSnapshot } from "../../device/types";
 import { buttonMapLayoutFor, listSpots, pictureFor, pictureSpots, type ButtonSpot } from "./logitech-button-map";
-import { COMMAND_SECTIONS, bindingFromKeyEvent, conflictHints, describeAssignment, isAssigned, isModifierCode, shortcutText, type CommandEntry } from "./logitech-commands";
+import { isModifierCode } from "../../shared/hid-keys";
+import { COMMAND_SECTIONS, bindingFromKeyEvent, conflictHints, describeAssignment, isAssigned, shortcutText, type CommandEntry } from "./logitech-commands";
 import { SetupCodeDialog } from "./SetupCodeDialog";
 import { MacroEditor, MODE_KEYS } from "./MacroEditor";
 import { hostMacro, loadMacros, onboardMacro, saveMacros, triggerKeyFor, type HostButtonAction, type Macro } from "./logitech-macros";
@@ -235,7 +236,10 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
         return;
       }
       const binding = bindingFromKeyEvent(event);
-      if (!binding || binding.kind !== "keyboard") return;
+      if (!binding || binding.kind !== "keyboard") {
+        alone = 0;
+        return;
+      }
       if (binding.key === 0) {
         alone |= binding.modifiers;
         return;
@@ -250,9 +254,14 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
       alone = 0;
       if (!host) apply(0, modifiers);
     };
+    const onBlur = (): void => {
+      alone = 0;
+    };
     window.addEventListener("keydown", onKey, true);
     window.addEventListener("keyup", onKeyUp, true);
+    window.addEventListener("blur", onBlur);
     return () => {
+      window.removeEventListener("blur", onBlur);
       window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("keyup", onKeyUp, true);
     };
