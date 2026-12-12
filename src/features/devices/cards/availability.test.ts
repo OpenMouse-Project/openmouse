@@ -840,6 +840,24 @@ test("the original Glorious Model I opens debounce and the profile card, but not
   assert.equal(cards.signal, false);
 });
 
+test("the ROCCAT Kone Pro Air opens debounce, processing and the profile card, but not sleep or signal", () => {
+  const cards = cardAvailability(snapshot({
+    status: {
+      brand: "ROCCAT",
+      ui: { family: "roccat", hideSleepCard: true, hideSignalCard: true },
+      debounceMs: 2,
+      angleSnapping: false,
+      activeProfile: 1,
+      profileCount: 3,
+    },
+  }));
+  assert.equal(cards.debounce, true);
+  assert.equal(cards.processing, true);
+  assert.equal(cards.onboardProfiles, true);
+  assert.equal(cards.sleep, false);
+  assert.equal(cards.signal, false);
+});
+
 /**
  * The GM3 publishes both settings from its vendor configuration block. Its
  * advanced section comes from `ui.showAdvancedSection`, but the cards are
