@@ -260,6 +260,9 @@ function computeDeviceImageFilename(displayName: string): string {
   // (0x5009) and wireless (0x500b) PIDs, so one name rule covers both.
   if (/mi\s*gaming\s*mouse/i.test(displayName)) return "xiaomi-mi-gaming-mouse.png";
   if (/\bevofox\s*phantom\s*air\b/i.test(displayName)) return "evofox-phantom-air.png";
+  // VortexSeries IGNIX F3 Pro shares the 0x1d57:0xfa60 receiver with other
+  // Beken mice, so match by verified model name across wired and wireless.
+  if (/\bvortexseries\s+ignix\s*f3\s*pro\b/i.test(displayName)) return "vortexseries-ignix-f3-pro.png";
   return "unknown-device.png";
 }
 

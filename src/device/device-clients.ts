@@ -1,6 +1,7 @@
 import { RedragonKeyboardClient } from "./redragon-keyboard.ts";
 import { ArbiterKeyboardClient } from "./arbiter-keyboard.ts";
 import { AulaKeyboardClient } from "./aula-keyboard.ts";
+import { AulaF99ProKeyboardClient } from "./aula-f99pro-keyboard.ts";
 import { AttackSharkKeyboardClient } from "./attackshark-keyboard.ts";
 import { GloriousKeyboardClient } from "./glorious-keyboard.ts";
 import { HoltekKeyboardClient } from "./holtek-keyboard.ts";
@@ -154,7 +155,7 @@ export function isKeyboardClient(client: SupportedClient | KeyboardClient): clie
   return client instanceof WuqueKeyboardClient || client instanceof KochiKeyboardClient || client instanceof WootingKeyboardClient
     || client instanceof RazerKeyboardClient || client instanceof LogitechKeyboardClient || client instanceof SteelSeriesKeyboardClient
     || client instanceof KeychronKeyboardClient || client instanceof ArbiterKeyboardClient || client instanceof MchoseKeyboardClient
-    || client instanceof AulaKeyboardClient
+    || client instanceof AulaKeyboardClient || client instanceof AulaF99ProKeyboardClient
     || client instanceof RedragonKeyboardClient || client instanceof GloriousKeyboardClient || client instanceof HoltekKeyboardClient || client instanceof AttackSharkKeyboardClient || client instanceof AttackSharkR82KeyboardClient || client instanceof ViaKeyboardClient;
 }
 
@@ -180,6 +181,7 @@ export function createKeyboardClient(device: HIDDevice): KeyboardClient | null {
   if (SteelSeriesKeyboardClient.isSupported(device)) return new SteelSeriesKeyboardClient(device);
   if (ArbiterKeyboardClient.isSupported(device)) return new ArbiterKeyboardClient(device);
   if (MchoseKeyboardClient.isSupported(device)) return new MchoseKeyboardClient(device);
+  if (AulaF99ProKeyboardClient.isSupported(device)) return new AulaF99ProKeyboardClient(device);
   if (AulaKeyboardClient.isSupported(device)) return new AulaKeyboardClient(device);
   if (AttackSharkKeyboardClient.isSupported(device)) return new AttackSharkKeyboardClient(device);
   if (AttackSharkR82KeyboardClient.isSupported(device)) return new AttackSharkR82KeyboardClient(device);

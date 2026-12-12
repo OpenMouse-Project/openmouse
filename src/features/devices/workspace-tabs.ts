@@ -10,7 +10,7 @@ export function availableWorkspaceTabs(
 ): readonly WorkspaceTab[] {
   if (!connected) return WORKSPACE_TAB_ORDER.filter(tab => tab !== "receiver");
   const hasButtons = has.eggButtons || has.eggHanded || has.razerButtons || has.mxMasterButtons || has.atkButtons
-    || has.buttonMapping || has.asusButtons || has.debounce || has.lightforce || has.eggSpdt || has.superstrike || has.magnetic
+    || has.buttonMapping || has.asusButtons || has.debounce || has.lightforce || has.eggSpdt || has.superstrike || (!options.gameProfile && has.logitechButtons) || has.magnetic
     || has.ksnakeScroll || has.lunafuryButtons || has.lunafuryWheelGuard
     || (!options.gameProfile && has.lunafuryBottomButton) || has.tmrDs;
   const hasProfiles = has.profiles || has.keychronNapeLayers || has.atkProfile
@@ -74,6 +74,7 @@ export function availableKeyboardWorkspaceTabs(family?: string, logitech?: Logit
   if (family === "holtek") return ["overview", "lighting", "profiles", "advanced"];
   if (family === "mchose") return ["overview", "performance", "buttons", "macro", "lighting", "advanced"];
   if (family === "aula") return ["overview", "performance", "buttons", "lighting"];
+  if (family === "aula-f99pro") return ["overview", "lighting"];
   if (family === "attackshark") return ["overview", "performance", "lighting", "macro"];
   if (family === "via") return ["overview", "buttons", "macro", "lighting", "advanced"];
   return WORKSPACE_TAB_ORDER;

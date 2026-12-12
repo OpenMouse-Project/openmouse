@@ -12,6 +12,7 @@ export interface CardAvailability {
   sensor: boolean;
   lightforce: boolean;
   superstrike: boolean;
+  logitechButtons: boolean;
   magnetic: boolean;
   lighting: boolean;
   lightingAdvanced: boolean;
@@ -76,6 +77,7 @@ const NOTHING: CardAvailability = {
   sensor: false,
   lightforce: false,
   superstrike: false,
+  logitechButtons: false,
   magnetic: false,
   lighting: false,
   lightingAdvanced: false,
@@ -189,6 +191,7 @@ function computeCardAvailability(snapshot: ControlSnapshot): CardAvailability {
     )),
     sensor: sensor && ready,
     lightforce: Boolean(status.lightforceSwitchMode),
+    logitechButtons: traits.logitech && status.onboardProfileFormat?.writable === true,
     superstrike: traits.logitech && status.analogButtonTuning?.buttons.length === 2,
     magnetic: status.magneticButtons?.buttons.length === 2,
     lighting: Boolean(status.lighting || status.lightingZones?.length),
@@ -203,10 +206,11 @@ function computeCardAvailability(snapshot: ControlSnapshot): CardAvailability {
     // with local slots because this firmware does not expose a reliable macro
     // read through the browser.
     ksnakeMacros: ui?.family === "ksnake" || isNoirKsnake,
-    // The Impact Elite keeps one macro region per button, named and written
-    // through the OEM command channel.
-    redragonMacros: ui?.family === "redragon"
-      && (ui?.defaultDisplayName ?? status.name) === "Redragon Impact Elite",
+    // The Impact Elite and Areson JM03 mice (e.g. Lamzu Atlantis OG) keep one
+    // macro region per button, written through the OEM command channel.
+    redragonMacros: (ui?.family === "redragon"
+      && (ui?.defaultDisplayName ?? status.name) === "Redragon Impact Elite")
+      || (!mouseDisconnected && ui?.aresonMacros === true),
     // The Xiaomi Mi Gaming Mouse exposes per-button custom combos and macros
     // through the vendor control interface.
     xiaomiMacros: ui?.family === "xiaomi",

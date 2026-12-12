@@ -40,7 +40,7 @@ function panelHarness() {
     if (name === "react/jsx-runtime") return { jsx: () => null, jsxs: () => null };
     if (name.endsWith("controller")) return control;
     if (name.endsWith("game-profile-snapshot")) return snapshots;
-    if (name.endsWith("/bridge")) return { bridgeProfiles: async () => [], saveBridgeProfiles: async () => {} };
+    if (name.endsWith("/bridge")) return { bridgeLocalApplications: async () => [], bridgeProfiles: async () => [], saveBridgeProfiles: async () => {} };
     if (name.endsWith("bridge-hid")) return { subscribeBridgeHidActive: () => () => {} };
     if (name.endsWith("local-applications")) return targets;
     if (name.endsWith("workspace-tabs")) return { availableWorkspaceTabs: () => [] };

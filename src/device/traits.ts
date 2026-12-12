@@ -141,6 +141,13 @@ const BY_FAMILY: Readonly<Record<string, Partial<DriverTraits>>> = {
   // The Iris stores an 8-32 ms button response in each onboard profile and
   // publishes that list; it has no sleep timer.
   thermaltake: { advancedSection: true, debounce: true },
+  // VortexSeries IGNIX F3 Pro (0x1d57:0x211b wired, 0x1d57:0xfa60 model 0xbc
+  // wireless) reads and writes sleep, deep sleep, and debounce via its 0x05
+  // feature report with its own option lists.
+  vortexseries: { advancedSection: true, sleep: true, debounce: true },
+  // The Kone Pro Air writes debounce (0-10 ms, every profile in use) and angle
+  // snapping through its block 0; it has no sleep timer or signal readout.
+  roccat: { advancedSection: true, debounce: true },
 };
 
 const BY_BRAND: Readonly<Record<string, string>> = {

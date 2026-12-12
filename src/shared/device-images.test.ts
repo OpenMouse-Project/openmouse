@@ -579,3 +579,13 @@ test("Redragon M913 Impact Elite resolves to its CDN artwork", () => {
   assert.equal(deviceImage(null, "Redragon Impact Elite"), CDN + "redragon-m913.png");
   assert.equal(deviceImage(null, "Redragon M913"), CDN + "redragon-m913.png");
 });
+
+test("VortexSeries IGNIX F3 Pro resolves by verified name across wired and wireless without claiming shared 0xfa60 siblings", () => {
+  const art = CDN + "vortexseries-ignix-f3-pro.png";
+  assert.equal(deviceImage(dev(0x1d57, 0x211b), "VortexSeries IGNIX F3 Pro (Wired)"), art);
+  assert.equal(deviceImage(dev(0x1d57, 0xfa60), "VortexSeries IGNIX F3 Pro (Wireless)"), art);
+  assert.equal(isUnknownDevice(dev(0x1d57, 0xfa60), "VortexSeries IGNIX F3 Pro (Wireless)"), false);
+  assert.equal(deviceImage(dev(0x1d57, 0xfa60), "2.4G Wireless Device"), CDN + "unknown-device.png");
+  assert.equal(deviceImage(dev(0x1d57, 0xfa60), "Attack Shark mouse (2.4 GHz receiver)"), CDN + "unknown-device.png");
+  assert.equal(isUnknownDevice(null, "VortexSeries IGNIX F3"), true);
+});
