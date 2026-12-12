@@ -1,7 +1,32 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { buttonMapLayoutFor, listSpots, pictureFor, pictureSpots } from "./logitech-button-map.ts";
+import {
+  buttonMapLayoutFor,
+  engravedButtonNumberForProfileSlot,
+  listSpots,
+  pictureFor,
+  pictureSpots,
+} from "./logitech-button-map.ts";
+
+test("G502 X family profiles show engraved button numbers for their slots", () => {
+  const expected = [1, 2, 3, 4, 6, 5, 10, 11, 9, 8, 7];
+  for (const productId of [0xc099, 0xc098, 0xc095]) {
+    const numbers = Array.from({ length: 11 }, (_, slot) => engravedButtonNumberForProfileSlot(slot, 0x046d, productId));
+    assert.deepEqual(numbers, expected, `PID 0x${productId.toString(16)}`);
+  }
+});
+
+test("G502 X paired behind a shared receiver is recognized by its model name", () => {
+  assert.equal(engravedButtonNumberForProfileSlot(6, 0x046d, 0xc547, "G502 X LIGHTSPEED"), 10);
+  assert.equal(engravedButtonNumberForProfileSlot(10, 0x046d, 0xc547, "G502 X PLUS"), 7);
+});
+
+test("other devices keep their one-based onboard slot numbers", () => {
+  const numbers = Array.from({ length: 11 }, (_, slot) => engravedButtonNumberForProfileSlot(slot, 0x046d, 0xc094));
+  assert.deepEqual(numbers, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+  assert.equal(engravedButtonNumberForProfileSlot(6, 0x1234, 0xc099, "G502 X"), 7);
+});
 
 test("the Superstrike mice have a layout, whatever the spacing or case of the name", () => {
   assert.ok(buttonMapLayoutFor("PRO X3 SUPERSTRIKE"));

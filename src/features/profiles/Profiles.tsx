@@ -4,6 +4,7 @@ import { capabilitiesForFormat } from "@openmouse/protocol/drivers/logitech/onbo
 import { LOGITECH_BUTTON_ACTIONS, type LogitechButtonAction } from "@openmouse/protocol/drivers/logitech/onboard-profiles";
 import * as control from "../../device/controller";
 import type { ControlSnapshot } from "../../device/types";
+import { engravedButtonNumberForProfileSlot } from "../buttons/logitech-button-map";
 import { hidKeyForCode, shortcutLabel } from "./hid-keys";
 import { t, tp } from "../../i18n/index";
 import { Circle, CircleDot, Eye, EyeOff, Pencil, RefreshCw, Share2, Trash2 } from "lucide-react";
@@ -54,6 +55,13 @@ export function Profiles({
   const openedProfile = typeof snapshot.editedProfile === "number"
     ? profiles?.find((profile) => profile.sector === snapshot.editedProfile) ?? null
     : null;
+  const activeMouse = snapshot.devices.find((device) => device.selected && device.kind === "mouse");
+  const engravedButtonNumber = (slot: number): number => engravedButtonNumberForProfileSlot(
+    slot,
+    activeMouse?.vendorId,
+    activeMouse?.productId,
+    snapshot.profileDeviceName ?? snapshot.status?.name,
+  );
 
   return (
     <section
@@ -267,16 +275,20 @@ export function Profiles({
                 </div>
               </div>
               <div className="assignment-grid">
-                {(assignmentLayer === "primary" ? openedProfile.buttonAssignments : openedProfile.gShiftAssignments).map((assignment) => {
+                {[...(assignmentLayer === "primary" ? openedProfile.buttonAssignments : openedProfile.gShiftAssignments)]
+                  .sort((a, b) => engravedButtonNumber(a.button) - engravedButtonNumber(b.button))
+                  .map((assignment) => {
+                  const engravedNumber = engravedButtonNumber(assignment.button);
                   const buttonNames = ["Left click", "Right click", "Wheel click", "Back", "Forward", "DPI Shift", "DPI up", "DPI down"];
+                  const buttonName = buttonNames[engravedNumber - 1] ?? tp(locale, "lgm.button", { n: engravedNumber });
                   const stagedAssignment = snapshot.stagedProfileButtonAssignments.find(
                     (staged) => staged.layer === assignmentLayer && staged.button === assignment.button,
                   );
                   const primaryLocked = assignmentLayer === "primary" && assignment.button <= 1;
                   return (
                     <label key={`${assignmentLayer}-${assignment.button}`} className="assignment-card">
-                      <span className="assignment-button-number">G{assignment.button + 1}</span>
-                      <span className="assignment-button-name">{displayText(locale, buttonNames[assignment.button] ?? `Button ${assignment.button + 1}`)}</span>
+                      <span className="assignment-button-number">G{engravedNumber}</span>
+                      <span className="assignment-button-name">{displayText(locale, buttonName)}</span>
                       <span className="assignment-select-wrap">
                         <select
                           value={stagedAssignment?.value ?? assignment.action}

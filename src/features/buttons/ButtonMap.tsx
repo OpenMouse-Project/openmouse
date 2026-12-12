@@ -8,7 +8,14 @@ import { isBridgeHidActive, subscribeBridgeHidActive } from "../bridge/bridge-hi
 import * as control from "../../device/controller";
 import type { LogitechButtonAction } from "@openmouse/protocol/drivers/logitech/onboard-profiles";
 import type { ControlSnapshot } from "../../device/types";
-import { buttonMapLayoutFor, listSpots, pictureFor, pictureSpots, type ButtonSpot } from "./logitech-button-map";
+import {
+  buttonMapLayoutFor,
+  engravedButtonNumberForProfileSlot,
+  listSpots,
+  pictureFor,
+  pictureSpots,
+  type ButtonSpot,
+} from "./logitech-button-map";
 import { COMMAND_SECTIONS, bindingFromKeyEvent, conflictHints, describeAssignment, isAssigned, shortcutText, type CommandEntry } from "./logitech-commands";
 import { SetupCodeDialog } from "./SetupCodeDialog";
 import { MacroEditor, MODE_KEYS } from "./MacroEditor";
@@ -241,6 +248,13 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
   const status = snapshot.status;
   const entry = snapshot.profile.entry;
   const layout = status ? buttonMapLayoutFor(status.name) : null;
+  const activeMouse = snapshot.devices.find((device) => device.selected && device.kind === "mouse");
+  const engravedButtonNumber = (slot: number): number => engravedButtonNumberForProfileSlot(
+    slot,
+    activeMouse?.vendorId,
+    activeMouse?.productId,
+    snapshot.profileDeviceName ?? status?.name,
+  );
   if (!status || !(entry || (host && layout))) return onHostProfile(live) ? <HostProfileNotice snapshot={live} /> : null;
 
   const assignments = entry ? (layer === "primary" ? entry.buttonAssignments : entry.gShiftAssignments) : [];
@@ -248,10 +262,12 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
   const spots = layout?.spots ?? listSpots(
     assignments.map((assignment) => assignment.button),
     (button) => (button === 0 ? "Primary click" : button === 1 ? "Secondary click"
-      : picture?.points[button] && DEFAULT_ACTION[button] ? DEFAULT_ACTION[button] : tp(__uiLocale, "lgm.button", { n: button + 1 })),
+      : picture?.points[button] && DEFAULT_ACTION[button] ? DEFAULT_ACTION[button]
+        : tp(__uiLocale, "lgm.button", { n: engravedButtonNumber(button) })),
   );
-  const marked = layout?.spots ?? pictureSpots(spots, picture);
-  const listed = spots.filter((spot) => !marked.some((item) => item.button === spot.button));
+  const displaySpots = layout ? spots : [...spots].sort((a, b) => engravedButtonNumber(a.button) - engravedButtonNumber(b.button));
+  const marked = layout?.spots ?? pictureSpots(displaySpots, picture);
+  const listed = displaySpots.filter((spot) => !marked.some((item) => item.button === spot.button));
   const artwork = snapshot.deviceArtwork && !snapshot.deviceArtwork.endsWith(UNKNOWN_DEVICE_FILENAME) ? snapshot.deviceArtwork : null;
   const assignmentFor = (button: number) => assignments.find((assignment) => assignment.button === button);
   const isLocked = (spot: ButtonSpot): boolean => (host ? !HOST_BUTTONS.includes(spot.button) : spot.locked && layer === "primary");
@@ -474,8 +490,8 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
                     className="button-map-dot"
                     aria-label={displayText(__uiLocale, `Select ${spot.label}`)}
                     onClick={() => setSelected(spot.button)}
-                  >{spot.button + 1}</button>
-                  <button type="button" className="button-map-label" data-button-number={spot.button + 1} onClick={() => setSelected(spot.button)}>
+                  >{engravedButtonNumber(spot.button)}</button>
+                  <button type="button" className="button-map-label" data-button-number={engravedButtonNumber(spot.button)} onClick={() => setSelected(spot.button)}>
                     <strong>{displayText(__uiLocale, spot.label)}</strong>
                     <span>{displayText(__uiLocale, textFor(spot))}</span>
                   </button>
@@ -485,7 +501,7 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
             {listed.length === 0 ? null : (
               <div className="button-map-grid">
                 {listed.map((spot) => (
-                  <button key={spot.button} type="button" className="button-map-label" aria-pressed={selected === spot.button} data-button-number={spot.button + 1} onClick={() => setSelected(spot.button)}>
+                  <button key={spot.button} type="button" className="button-map-label" aria-pressed={selected === spot.button} data-button-number={engravedButtonNumber(spot.button)} onClick={() => setSelected(spot.button)}>
                     <strong>{displayText(__uiLocale, spot.label)}</strong>
                     <span>{displayText(__uiLocale, textFor(spot))}</span>
                   </button>

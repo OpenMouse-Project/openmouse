@@ -73,6 +73,35 @@ const PICTURES: Record<string, PictureLayout> = {
   "logitech-g903.png": picture([0.378, 0.216], [0.622, 0.216], [0.497, 0.23]),
 };
 
+const LOGITECH_VENDOR_ID = 0x046d;
+const G502_X_PRODUCT_IDS = new Set([0xc099, 0xc098, 0xc095]);
+const G502_X_MODEL_NAMES = new Set(["G502 X", "G502 X LIGHTSPEED", "G502 X PLUS"]);
+const G502_X_ENGRAVED_NUMBER_BY_PROFILE_SLOT: Readonly<Record<number, number>> = {
+  4: 6,
+  5: 5,
+  6: 10,
+  7: 11,
+  8: 9,
+  9: 8,
+  10: 7,
+};
+
+/** Maps an onboard-profile slot to the engraved G number shown to users. */
+export function engravedButtonNumberForProfileSlot(
+  slot: number,
+  vendorId: number | undefined,
+  productId: number | undefined,
+  deviceName?: string | null,
+): number {
+  const modelName = deviceName?.trim().replace(/\s+/g, " ").toUpperCase();
+  const isG502X = G502_X_PRODUCT_IDS.has(productId ?? -1)
+    || (modelName !== undefined && G502_X_MODEL_NAMES.has(modelName));
+  if (vendorId === LOGITECH_VENDOR_ID && isG502X) {
+    return G502_X_ENGRAVED_NUMBER_BY_PROFILE_SLOT[slot] ?? slot + 1;
+  }
+  return slot + 1;
+}
+
 export const ART_TOP = 0.14;
 
 export function pictureFor(artwork: string | null): PictureLayout | null {
