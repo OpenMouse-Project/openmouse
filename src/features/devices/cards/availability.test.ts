@@ -844,6 +844,24 @@ test("the original Glorious Model I opens debounce and the profile card, but not
   assert.equal(cards.signal, false);
 });
 
+test("the ROCCAT Kone Pro Air opens debounce, processing and the profile card, but not sleep or signal", () => {
+  const cards = cardAvailability(snapshot({
+    status: {
+      brand: "ROCCAT",
+      ui: { family: "roccat", hideSleepCard: true, hideSignalCard: true },
+      debounceMs: 2,
+      angleSnapping: false,
+      activeProfile: 1,
+      profileCount: 3,
+    },
+  }));
+  assert.equal(cards.debounce, true);
+  assert.equal(cards.processing, true);
+  assert.equal(cards.onboardProfiles, true);
+  assert.equal(cards.sleep, false);
+  assert.equal(cards.signal, false);
+});
+
 /**
  * The GM3 publishes both settings from its vendor configuration block. Its
  * advanced section comes from `ui.showAdvancedSection`, but the cards are
@@ -999,4 +1017,45 @@ test("Logitech Options+ and Razer structured button / HyperScroll cards follow r
   }));
   assert.equal(legacyRazer.razerButtons, true);
   assert.equal(legacyRazer.razerLayoutButtons, false);
+});
+
+test("Areson JM03 onboard macros follow the driver's aresonMacros flag only", () => {
+  const lamzu: Partial<MouseStatus> = { brand: "Lamzu", name: "Lamzu Atlantis OG", ui: { family: "pulsar", aresonMacros: true } };
+  assert.equal(cardAvailability(snapshot({ status: lamzu })).redragonMacros, true);
+
+  const receiverOnly: Partial<MouseStatus> = { ...lamzu, ui: { family: "pulsar", aresonMacros: true, receiverOnly: true } };
+  assert.equal(cardAvailability(snapshot({ status: receiverOnly })).redragonMacros, false);
+
+  const pulsar: Partial<MouseStatus> = { brand: "Pulsar", name: "Pulsar X2 Mini Wireless", ui: { family: "pulsar" } };
+  assert.equal(cardAvailability(snapshot({ status: pulsar })).redragonMacros, false);
+});
+
+test("VortexSeries IGNIX F3 Pro exposes Performance, Advanced, and Buttons cards over wired and wireless", () => {
+  for (const connectionType of ["Wired", "Wireless"] as const) {
+    const has = cardAvailability(snapshot({
+      status: {
+        brand: "VortexSeries" as MouseStatus["brand"],
+        name: `VortexSeries IGNIX F3 Pro (${connectionType})`,
+        connectionType,
+        ui: { family: "vortexseries", settingsReady: true, showAdvancedSection: true, hideProcessingCard: false },
+        dpi: 1600,
+        dpiStages: [1600, 2400, 3200, 5600, 8000, 40000],
+        pollingRateHz: 1000,
+        supportedPollingRates: [125, 250, 500, 1000],
+        liftOffDistance: "Low",
+        supportedLiftOffDistances: ["Low", "High"],
+        motionSync: false,
+        angleSnapping: false,
+        rippleControl: false,
+        sleepTimeout: 30,
+        deepSleepMinutes: 10,
+        debounceMs: 8,
+        buttonMappings: { Left: "Left Click", Forward: "Forward" },
+        buttonOptions: ["Left Click", "Forward", "Play/Pause"],
+      },
+    }));
+    for (const card of ["dpi", "polling", "sensor", "processing", "sleep", "debounce", "buttonMapping"] as const) {
+      assert.equal(has[card], true, `${connectionType} ${card}`);
+    }
+  }
 });
