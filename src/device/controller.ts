@@ -58,6 +58,12 @@ import {
 import { forgetMouseReceiver, persistableDeviceKey, receiverKey, rememberMouseReceiver } from "./mouse-receivers";
 import { rememberDeviceName, rememberedDeviceName } from "./device-names";
 import { lunafurySettingLabel, lunafurySettingPriority } from "./lunafury-labels.ts";
+import {
+  decodeLogitechPersistentAction,
+  decodeRazerLayoutAction,
+  encodeLogitechPersistentAction,
+  encodeRazerLayoutAction,
+} from "../features/buttons/logitech-razer-presets";
 import { lunaFuryLightningPriority, stageLunaFuryProfile } from "./lunafury-profile.ts";
 import { formatHex, hidTraffic, isMark, markHidActivity, startHidCapture, type HidTrafficEntry } from "./hid-diagnostics";
 import {
@@ -163,14 +169,17 @@ import {
 import { isNoirE1Status, isNoirKsnakeStatus as isNoirKsnakeIdentity, isNoirS1Status as isNoirS1Identity } from "./noir.ts";
 import type {
   LogitechHapticPreset,
+  LogitechPersistentRemapEntry,
   LogitechReprogrammableControl,
 } from "@openmouse/protocol/logitech";
 import type { OrbitalHidClient } from "@openmouse/protocol/drivers/orbital/hid";
+import type { HitscanXviHidClient } from "@openmouse/protocol/drivers/hitscan/xvi-hid";
 import type { RazerHidClient } from "@openmouse/protocol/drivers/razer/hid";
 import type {
   RazerButtonControl,
   RazerButtonMapping,
   RazerKeyAction,
+  RazerScrollMode,
   RazerToggleControl,
 } from "@openmouse/protocol/razer";
 import type { RazerViperMiniHidClient } from "@openmouse/protocol/drivers/razer/viper-mini-hid";
@@ -204,7 +213,7 @@ import { RAZER_PRODUCTS } from "@openmouse/protocol/razer-devices";
 import { parsePreviewMode, previewsEnabled, type FixturePreviewMode, type KeyboardPreviewMode, type PreviewMode } from "./preview/preview-modes";
 import { sleepLabel } from "./options";
 import { traitsFor, verifiedDeviceSettings } from "./traits";
-import type { SlxStatus } from "./finalmouse-slx.ts";
+import { SLX_CLICK_INTENT_OFF, SLX_CLICK_INTENT_ON, type SlxStatus } from "./finalmouse-slx.ts";
 import type {
   AnalogTuning,
   AnalogTuningState,
@@ -217,6 +226,7 @@ import type {
   KeyboardTriggerPatch,
   KeyboardView,
   ProfileView,
+  RazerLayoutButtonEntry,
   DeviceCapabilities,
   DiagnosticsView,
   NapeAssignmentControl,
@@ -342,6 +352,7 @@ const dmClient = (): WLMouseHidClient | LamzuHidClient | LamzuAtlantisHidClient 
 const razerClient = (): RazerHidClient | RazerViperMiniHidClient | RazerViperHidClient | RazerCobraHidClient | null =>
   activeAs<RazerHidClient | RazerViperMiniHidClient | RazerViperHidClient | RazerCobraHidClient>(...razerClasses());
 const viperClient = (): RazerViperV4ProHidClient | null => activeAs(CM()?.RazerViperV4ProHidClient);
+const hitscanXviClient = (): HitscanXviHidClient | null => activeAs(CM()?.HitscanXviHidClient);
 
 const teevolutionClient = (): TeevolutionHidClient | null => activeAs(CM()?.TeevolutionHidClient);
 const dpiLightingClient = (): TeevolutionHidClient | AtkHidClient | DareuHidClient | null =>
@@ -370,6 +381,8 @@ void ensureDriverModules();
 let onboardProfiles: OnboardProfile[] | null = null;
 let onboardMacros = false;
 let buttons: LogitechReprogrammableControl[] | null = null;
+let logitechPersistentButtons: LogitechPersistentRemapEntry[] | null = null;
+let razerLayoutButtons: RazerLayoutButtonEntry[] | null = null;
 const KSNAKE_MACROS_KEY = "ksnake-macros";
 const KSNAKE_DEFAULT_BUTTON_MAPPINGS: Readonly<Record<string, string>> = {
   Left: "Left click",
@@ -796,6 +809,8 @@ function buildSnapshot(): ControlSnapshot {
     customDpiText,
     onboardProfiles,
     buttons,
+    logitechPersistentButtons,
+    razerLayoutButtons,
     editedProfile,
     profilesExpanded,
     deviceMode: lastDeviceMode,
@@ -807,6 +822,8 @@ function buildSnapshot(): ControlSnapshot {
     stagedProfileRates,
     stagedProfileName,
     stagedButtonMappings: Object.fromEntries(stagedButtonMappings),
+    stagedLogitechPersistentButtons: Object.fromEntries(stagedLogitechPersistentButtons),
+    stagedRazerLayoutButtons: Object.fromEntries(stagedRazerLayoutButtons),
     ksnakeMacros: stagedKsnakeMacros ?? ksnakeMacros,
     ksnakeMacrosLoading,
     ksnakeMacrosError,
@@ -1017,6 +1034,13 @@ function requireClientMethod<K extends string>(
 function clientHasMethod(method: string): boolean {
   const client = active as unknown as Record<string, unknown> | null;
   return typeof client?.[method] === "function";
+}
+
+type ClientMethod = SupportedClient extends infer C ? C extends unknown ? keyof C & string : never : never;
+
+function clientWithMethod<K extends ClientMethod>(method: K): Extract<SupportedClient, Record<K, unknown>> | null {
+  const client = activeSettingsClient();
+  return client !== null && method in client ? client as Extract<SupportedClient, Record<K, unknown>> : null;
 }
 
 /**
@@ -2128,6 +2152,8 @@ function gameProfileFieldsOf(change: PendingChange): string[] | null {
 type PendingStash = {
   changes: PendingChange[];
   analog: Map<0 | 1, AnalogTuning>;
+  logitechPersistent: Map<number, string>;
+  razerLayout: Map<number, string>;
   manualFlashBatch: boolean;
 };
 
@@ -2136,8 +2162,12 @@ type PendingStash = {
 function stashEverything(): PendingStash {
   const analog = new Map(stagedAnalogButtons);
   stagedAnalogButtons.clear();
+  const logitechPersistent = new Map(stagedLogitechPersistentButtons);
+  stagedLogitechPersistentButtons.clear();
+  const razerLayout = new Map(stagedRazerLayoutButtons);
+  stagedRazerLayoutButtons.clear();
   const manual = manualFlashBatch;
-  return { changes: stashPendingChanges(), analog, manualFlashBatch: manual };
+  return { changes: stashPendingChanges(), analog, logitechPersistent, razerLayout, manualFlashBatch: manual };
 }
 
 function restoreEverything(stash: PendingStash): void {
@@ -2145,6 +2175,10 @@ function restoreEverything(stash: PendingStash): void {
   restorePendingChanges(stash.changes);
   stagedAnalogButtons.clear();
   for (const [button, tuning] of stash.analog) stagedAnalogButtons.set(button, tuning);
+  stagedLogitechPersistentButtons.clear();
+  for (const [controlId, encoded] of stash.logitechPersistent) stagedLogitechPersistentButtons.set(controlId, encoded);
+  stagedRazerLayoutButtons.clear();
+  for (const [buttonId, encoded] of stash.razerLayout) stagedRazerLayoutButtons.set(buttonId, encoded);
 }
 
 function overlayHeldValues(status: MouseStatus): void {
@@ -2817,6 +2851,232 @@ async function writeStagedButtonMappings(): Promise<void> {
   // intact so a retry re-sends the batch instead of letting flashPendingChanges
   // drop the staged changes as if they had been written.
   stagedButtonMappings.clear();
+}
+
+const LOGI_PERSIST_GROUP = "logitech-persistent-buttons";
+const stagedLogitechPersistentButtons = new Map<number, string>();
+
+async function readPersistentButtons(status: MouseStatus): Promise<void> {
+  const client = logitechClient();
+  if (!client || status.logitechPersistentButtonsSupported !== true) {
+    logitechPersistentButtons = null;
+    return;
+  }
+  try {
+    const entries = await client.readPersistentButtons();
+    logitechPersistentButtons = entries.length > 0 ? entries : null;
+  } catch {
+    logitechPersistentButtons = null;
+  }
+}
+
+export function applyLogitechPersistentButton(controlId: number, encoded: string, label: string): void {
+  if (blockedByGameProfileDraft()) return;
+  if (!logitechClient()) return;
+  const entry = logitechPersistentButtons?.find((candidate) => candidate.controlId === controlId);
+  if (!entry) return;
+  if (encodeLogitechPersistentAction(entry) === encoded) {
+    stagedLogitechPersistentButtons.delete(controlId);
+    dropPendingChange(`logi-persist-${controlId}`);
+    emit();
+    return;
+  }
+  if (encoded.startsWith("custom:")) return;
+  stagedLogitechPersistentButtons.set(controlId, encoded);
+  stageChange({
+    key: `logi-persist-${controlId}`,
+    group: LOGI_PERSIST_GROUP,
+    label: `${entry.name} → ${label}`,
+    command: `Remap ${entry.name} (0x${controlId.toString(16).padStart(4, "0")}) to ${label}`,
+    progress: `Remapping ${entry.name} to ${label}…`,
+    apply: writeStagedLogitechPersistentButtons,
+  });
+}
+
+async function writeStagedLogitechPersistentButtons(): Promise<void> {
+  const client = logitechClient();
+  if (!client) return;
+  let reread = false;
+  for (const [controlId, encoded] of stagedLogitechPersistentButtons) {
+    const action = decodeLogitechPersistentAction(encoded);
+    const updated = action
+      ? await client.setPersistentButtonAction(controlId, action)
+      : await client.resetPersistentButtonAction(controlId);
+    if (!updated) reread = true;
+    else if (logitechPersistentButtons) {
+      logitechPersistentButtons = logitechPersistentButtons.map((item) => (item.controlId === controlId ? updated : item));
+    }
+  }
+  stagedLogitechPersistentButtons.clear();
+  if (reread && latestDeviceStatus) await readPersistentButtons(latestDeviceStatus);
+}
+
+export function applyLogitechPointerSpeed(speed: number): void {
+  if (blockedByGameProfileDraft()) return;
+  const client = logitechClient();
+  if (!client) return;
+  const value = Math.max(46, Math.min(511, Math.round(speed)));
+  const percent = Math.round((value / 256) * 100);
+  stageChange({
+    key: "logitech-pointer-speed",
+    label: `Pointer speed ${percent}%`,
+    command: `Set pointer speed to ${value} (${percent}%)`,
+    progress: `Setting pointer speed to ${percent}%…`,
+    preview: (status) => { status.logitechPointerSpeed = value; },
+    apply: async () => {
+      await client.setPointerSpeed(value);
+    },
+  });
+}
+
+export function applyLogitechForceButton(index: number, force: number): void {
+  if (blockedByGameProfileDraft()) return;
+  const client = logitechClient();
+  if (!client) return;
+  const value = Math.round(force);
+  stageChange({
+    key: `logitech-force-${index}`,
+    label: `Force threshold ${value}`,
+    command: `Set force button ${index} threshold to ${value}`,
+    progress: `Setting force threshold to ${value}…`,
+    preview: (status) => {
+      if (!Array.isArray(status.logitechForceButtons)) return;
+      status.logitechForceButtons = status.logitechForceButtons.map((item) =>
+        item.index === index ? { ...item, currentForce: value } : item,
+      );
+    },
+    apply: async () => {
+      await client.setForceButton(index, value);
+    },
+  });
+}
+
+export function applyLogitechAngleSnapping(enabled: boolean): void {
+  if (blockedByGameProfileDraft()) return;
+  const client = logitechClient();
+  if (!client) return;
+  stageChange({
+    key: "logitech-angle-snapping",
+    label: `Angle snapping ${enabled ? "on" : "off"}`,
+    command: `Set angle snapping ${enabled ? "on" : "off"}`,
+    progress: `Turning angle snapping ${enabled ? "on" : "off"}…`,
+    preview: (status) => { status.angleSnapping = enabled; },
+    apply: async () => {
+      await client.setAngleSnapping(enabled);
+    },
+  });
+}
+
+type RazerLayoutClient = Pick<RazerHidClient, "readLayoutButtonActions" | "setButtonAction">;
+type RazerScrollClient = Pick<RazerHidClient, "setScrollMode" | "setScrollAcceleration" | "setScrollSmartReel">;
+
+const RAZER_LAYOUT_GROUP = "razer-layout-buttons";
+const stagedRazerLayoutButtons = new Map<number, string>();
+
+function razerLayoutProfile(status: MouseStatus | null): { profile?: number } {
+  return typeof status?.activeProfile === "number" ? { profile: status.activeProfile } : {};
+}
+
+async function readRazerLayoutButtons(status: MouseStatus): Promise<void> {
+  const client = razerClientWith("readLayoutButtonActions") as RazerLayoutClient | null;
+  if (!client || !status.razerButtonLayout || status.razerButtonMappings) {
+    razerLayoutButtons = null;
+    return;
+  }
+  try {
+    const entries = await client.readLayoutButtonActions(razerLayoutProfile(status));
+    razerLayoutButtons = entries && entries.length > 0 ? entries : null;
+  } catch {
+    razerLayoutButtons = null;
+  }
+}
+
+export function applyRazerLayoutButton(buttonId: number, buttonLabel: string, encoded: string, actionLabel: string): void {
+  if (blockedByGameProfileDraft()) return;
+  if (!razerClientWith("setButtonAction")) return;
+  const entry = razerLayoutButtons?.find((candidate) => candidate.control.id === buttonId);
+  if (!entry) return;
+  if (encodeRazerLayoutAction(entry.action, entry.label) === encoded) {
+    stagedRazerLayoutButtons.delete(buttonId);
+    dropPendingChange(`razer-layout-${buttonId}`);
+    emit();
+    return;
+  }
+  if (encoded.startsWith("custom:")) return;
+  stagedRazerLayoutButtons.set(buttonId, encoded);
+  stageChange({
+    key: `razer-layout-${buttonId}`,
+    group: RAZER_LAYOUT_GROUP,
+    label: `${buttonLabel} → ${actionLabel}`,
+    command: `Remap ${buttonLabel} (0x${buttonId.toString(16).padStart(2, "0")}) to ${actionLabel}`,
+    progress: `Remapping ${buttonLabel} to ${actionLabel}…`,
+    apply: writeStagedRazerLayoutButtons,
+  });
+}
+
+async function writeStagedRazerLayoutButtons(): Promise<void> {
+  const client = razerClientWith("setButtonAction") as RazerLayoutClient | null;
+  if (!client) return;
+  const options = razerLayoutProfile(latestDeviceStatus);
+  for (const [buttonId, encoded] of stagedRazerLayoutButtons) {
+    const action = decodeRazerLayoutAction(encoded);
+    if (!action) continue;
+    const updated = await client.setButtonAction(buttonId, action, options);
+    if (razerLayoutButtons) {
+      razerLayoutButtons = razerLayoutButtons.map((item) =>
+        item.control.id === buttonId ? { ...item, action: updated.action, label: updated.label } : item,
+      );
+    }
+  }
+  stagedRazerLayoutButtons.clear();
+}
+
+export function applyRazerScrollMode(mode: RazerScrollMode): void {
+  if (blockedByGameProfileDraft()) return;
+  const client = razerClientWith("setScrollMode") as RazerScrollClient | null;
+  if (!client) return;
+  stageChange({
+    key: "razer-scroll-mode",
+    label: `HyperScroll ${mode}`,
+    command: `Set HyperScroll mode to ${mode}`,
+    progress: `Setting HyperScroll mode to ${mode}…`,
+    preview: (status) => { status.razerScrollMode = mode; },
+    apply: async () => {
+      await client.setScrollMode(mode);
+    },
+  });
+}
+
+export function applyRazerScrollAcceleration(enabled: boolean): void {
+  if (blockedByGameProfileDraft()) return;
+  const client = razerClientWith("setScrollAcceleration") as RazerScrollClient | null;
+  if (!client) return;
+  stageChange({
+    key: "razer-scroll-accel",
+    label: `Scroll acceleration ${enabled ? "on" : "off"}`,
+    command: `Set scroll acceleration ${enabled ? "on" : "off"}`,
+    progress: `Turning scroll acceleration ${enabled ? "on" : "off"}…`,
+    preview: (status) => { status.razerScrollAcceleration = enabled; },
+    apply: async () => {
+      await client.setScrollAcceleration(enabled);
+    },
+  });
+}
+
+export function applyRazerScrollSmartReel(enabled: boolean): void {
+  if (blockedByGameProfileDraft()) return;
+  const client = razerClientWith("setScrollSmartReel") as RazerScrollClient | null;
+  if (!client) return;
+  stageChange({
+    key: "razer-scroll-smart-reel",
+    label: `Smart-Reel ${enabled ? "on" : "off"}`,
+    command: `Set Smart-Reel ${enabled ? "on" : "off"}`,
+    progress: `Turning Smart-Reel ${enabled ? "on" : "off"}…`,
+    preview: (status) => { status.razerScrollSmartReel = enabled; },
+    apply: async () => {
+      await client.setScrollSmartReel(enabled);
+    },
+  });
 }
 
 /**
@@ -4764,6 +5024,8 @@ async function activateClientNow(
     m2nexProfileDirty = false;
   }
   buttons = null;
+  logitechPersistentButtons = null;
+  razerLayoutButtons = null;
   clearNapeKeymaps();
   activeDevice = client.device;
   recordDiagnosticCommand("Read device status");
@@ -4831,6 +5093,8 @@ async function activateClientNow(
         m2nexProfileDirty = false;
       }
       await readButtons();
+      await readPersistentButtons(status);
+      await readRazerLayoutButtons(status);
       await probeReceiverFirmware(client, status.connectionType);
       await loadNapeKeymap(status.napeLayer ?? editedNapeLayer ?? 1);
       if (isA(client, CM()?.RedragonM719ProHidClient)) {
@@ -5092,6 +5356,8 @@ function showDisconnectedState(): Promise<void> | undefined {
   clearPendingChanges();
   latestDeviceStatus = null;
   buttons = null;
+  logitechPersistentButtons = null;
+  razerLayoutButtons = null;
   clearNapeKeymaps();
   setPageTitle();
   deviceStatusText = st("ctl.noDevice");
@@ -7592,6 +7858,90 @@ export function stageKeychronReset(): void {
   });
 }
 
+function stageExtraSetting(key: string, label: string, apply: () => Promise<unknown>, preview?: (status: MouseStatus) => void): void {
+  stageChange({ key, label, command: `Change ${label}`, progress: st("extra.progress", { label }), preview, apply: async () => { await apply(); } });
+}
+
+export function applyUsbSpeed(speed: NonNullable<MouseStatus["usbSpeed"]>): void {
+  if (latestDeviceStatus?.usbSpeed == null || !clientWithMethod("setUsbSpeed")) return;
+  stageExtraSetting("usb-speed", st("extra.usbSpeed"), () => requireClientMethod("setUsbSpeed", "USB speed").setUsbSpeed(speed),
+    (status) => { status.usbSpeed = speed; if (speed === "Full") status.pollingRateHz = 1000; });
+}
+
+export function applyPrimaryButton(button: NonNullable<MouseStatus["primaryButton"]>): void {
+  if (latestDeviceStatus?.primaryButton == null || !clientWithMethod("setPrimaryButton")) return;
+  stageExtraSetting("primary-button", st("extra.primaryButton"), () => requireClientMethod("setPrimaryButton", "primary button").setPrimaryButton(button),
+    (status) => { status.primaryButton = button; });
+}
+
+export function applyRemoteLedMode(channel: 0 | 1, mode: number): void {
+  if (!clientWithMethod("setRemoteLedMode")) return;
+  const field = channel === 0 ? "remoteLedMode1" : "remoteLedMode2";
+  if (latestDeviceStatus?.[field] == null) return;
+  stageExtraSetting(`remote-led-${channel}`, st("extra.remoteLed", { n: channel + 1 }),
+    () => requireClientMethod("setRemoteLedMode", "remote LED").setRemoteLedMode(channel, mode),
+    (status) => { status[field] = mode; });
+}
+
+export function supportsBacklightLevel(): boolean {
+  return clientWithMethod("setBacklight") !== null;
+}
+
+export function applyBacklightLevel(level: number): void {
+  if (!supportsBacklightLevel()) return;
+  stageExtraSetting("backlight-level", st("extra.backlight"), () => requireClientMethod("setBacklight", "backlight").setBacklight(level));
+}
+
+export function supportsOmniPairing(): boolean {
+  return clientWithMethod("setOmniPairingMode")?.isOmni === true;
+}
+
+export function startOmniPairing(): void {
+  if (!supportsOmniPairing()) return;
+  stageExtraSetting("omni-pairing", st("extra.omniPairing"), () => requireClientMethod("setOmniPairingMode", "receiver pairing").setOmniPairingMode(true));
+}
+
+export function applyHitscanSpdt(left: boolean, right: boolean): void {
+  if (latestDeviceStatus?.hitscanSpdt == null || !hitscanXviClient()) return;
+  stageExtraSetting("hitscan-spdt", st("extra.spdt"), async () => {
+    const client = hitscanXviClient();
+    if (!client) throw new Error(st("ctl.gone"));
+    await client.setSpdt(left, right);
+  }, (status) => { status.hitscanSpdt = { left, right }; });
+}
+
+export function applyHitscanTournamentScroll(enabled: boolean): void {
+  if (latestDeviceStatus?.hitscanTournamentScroll == null || !hitscanXviClient()) return;
+  stageExtraSetting("hitscan-tournament-scroll", st("extra.tournamentScroll"), async () => {
+    const client = hitscanXviClient();
+    if (!client) throw new Error(st("ctl.gone"));
+    await client.setScrollHighPerformance(enabled);
+  }, (status) => { status.hitscanTournamentScroll = enabled; });
+}
+
+const MAINTENANCE = {
+  resetProfile: () => requireClientMethod("resetProfile", "profile reset").resetProfile(),
+  clearPairing: () => requireClientMethod("clearPairing", "receiver pairing").clearPairing(),
+  resetButtonMap: () => requireClientMethod("resetButtonMap", "button map").resetButtonMap(),
+  resetFirmware: () => requireClientMethod("resetFirmware", "firmware reset").resetFirmware(),
+} satisfies Partial<Record<ClientMethod, () => Promise<void>>>;
+
+export type MaintenanceAction = keyof typeof MAINTENANCE;
+
+function maintenanceAvailable(action: MaintenanceAction): boolean {
+  return clientWithMethod(action) !== null && (action !== "clearPairing" || finalmouseClient()?.isSlx !== false);
+}
+
+export function maintenanceActions(): MaintenanceAction[] {
+  return (Object.keys(MAINTENANCE) as MaintenanceAction[]).filter(maintenanceAvailable);
+}
+
+export function stageMaintenanceAction(action: MaintenanceAction): void {
+  if (!maintenanceAvailable(action)) return;
+  if (!window.confirm(st(`extra.${action}Confirm`))) return;
+  stageExtraSetting(`maintenance-${action}`, st(`extra.${action}`), MAINTENANCE[action]);
+}
+
 export function applyKsnakeScrollDirection(
   direction: NonNullable<MouseStatus["scrollDirection"]>,
 ): void {
@@ -8625,75 +8975,144 @@ export function applyFinalmouseSetting(
 }
 
 type SlxWriteClient = {
-  setClickMode(modeL: number, modeR: number, relL?: number, relR?: number): Promise<unknown>;
+  setClickMode(modeL: number, modeR: number, relL?: number, relR?: number, intL?: number, intR?: number): Promise<unknown>;
   setTmrActuation(actuationMmL: number, actuationMmR: number, rtUmL?: number, rtUmR?: number): Promise<unknown>;
   setActiveProfile(index: number): Promise<unknown>;
   setProfileName(index: number, name: string): Promise<unknown>;
   setProfileEnabled(index: number, enabled: boolean): Promise<unknown>;
+  setIndicatorColor(r: number, g: number, b: number): Promise<unknown>;
 };
 
 function slxStatus(): SlxStatus | null {
   if (!finalmouseClient() || !latestDeviceStatus) return null;
-  return latestDeviceStatus as SlxStatus;
+  return withPendingChanges(latestDeviceStatus) as SlxStatus;
 }
 
-function requireSlxWrite(method: "setClickMode" | "setTmrActuation" | "setActiveProfile" | "setProfileName" | "setProfileEnabled", label: string): SlxWriteClient {
+function requireSlxWrite(
+  method: "setClickMode" | "setTmrActuation" | "setActiveProfile" | "setProfileName" | "setProfileEnabled" | "setIndicatorColor",
+  label: string,
+): SlxWriteClient {
   return requireClientMethod(method, label) as unknown as SlxWriteClient;
 }
 
-/**
- * Starlight X click mode per switch (0 mechanical, 1 TMR analog). The
- * command always carries both switches, so the untouched half is filled
- * from the current status.
- */
-export function applyFinalmouseClickMode(side: "left" | "right", mode: number): void {
-  const status = slxStatus();
-  if (!status) return;
-  const modeL = side === "left" ? mode : (status.finalmouseClickModeL ?? 0);
-  const modeR = side === "right" ? mode : (status.finalmouseClickModeR ?? 0);
-  const relL = status.finalmouseClickReleaseL ?? undefined;
-  const relR = status.finalmouseClickReleaseR ?? undefined;
-  const bothKnown = relL !== undefined && relR !== undefined;
+type SlxClickState = {
+  modeL: number;
+  modeR: number;
+  relL: number | null | undefined;
+  relR: number | null | undefined;
+  intL: number | null | undefined;
+  intR: number | null | undefined;
+};
+
+function slxClickState(status: SlxStatus): SlxClickState {
+  return {
+    modeL: status.finalmouseClickModeL ?? 0,
+    modeR: status.finalmouseClickModeR ?? 0,
+    relL: status.finalmouseClickReleaseL,
+    relR: status.finalmouseClickReleaseR,
+    intL: status.finalmouseClickIntentL,
+    intR: status.finalmouseClickIntentR,
+  };
+}
+
+function stageFinalmouseClick(
+  state: SlxClickState,
+  text: { label: string; command: string; progress: string; what: string },
+): void {
+  const { modeL, modeR, relL, relR, intL, intR } = state;
+  const relKnown = relL != null && relR != null;
+  const intentKnown = relKnown && intL != null && intR != null;
   stageChange({
     key: "finalmouse-click-mode",
-    label: `Finalmouse ${side} click ${mode === 1 ? "TMR analog" : "mechanical"}`,
-    command: `Change Finalmouse ${side} click mode`,
-    progress: `Changing Finalmouse ${side} click mode…`,
+    label: text.label,
+    command: text.command,
+    progress: text.progress,
     preview: (next) => {
-      (next as unknown as Record<string, unknown>).finalmouseClickModeL = modeL;
-      (next as unknown as Record<string, unknown>).finalmouseClickModeR = modeR;
+      const fields = next as unknown as Record<string, unknown>;
+      fields.finalmouseClickModeL = modeL;
+      fields.finalmouseClickModeR = modeR;
+      if (relL != null) fields.finalmouseClickReleaseL = relL;
+      if (relR != null) fields.finalmouseClickReleaseR = relR;
+      if (intL != null) fields.finalmouseClickIntentL = intL;
+      if (intR != null) fields.finalmouseClickIntentR = intR;
     },
     apply: async () => {
-      await requireSlxWrite("setClickMode", "click mode").setClickMode(
-        modeL, modeR, bothKnown ? relL : undefined, bothKnown ? relR : undefined,
+      await requireSlxWrite("setClickMode", text.what).setClickMode(
+        modeL, modeR,
+        relKnown ? relL : undefined, relKnown ? relR : undefined,
+        intentKnown ? intL : undefined, intentKnown ? intR : undefined,
       );
     },
   });
 }
 
-/**
- * Starlight X release point per switch (0 normal, 1 early, 2 late). Like
- * the mode, it rides with both switches in one command.
- */
+export function applyFinalmouseClickMode(side: "left" | "right", mode: number): void {
+  const status = slxStatus();
+  if (!status) return;
+  const state = slxClickState(status);
+  stageFinalmouseClick({ ...state, [side === "left" ? "modeL" : "modeR"]: mode }, {
+    label: `Finalmouse ${side} click ${mode === 1 ? "TMR analog" : "mechanical"}`,
+    command: `Change Finalmouse ${side} click mode`,
+    progress: `Changing Finalmouse ${side} click mode…`,
+    what: "click mode",
+  });
+}
+
+const SLX_RELEASE_NAMES = ["normal", "early", "late"] as const;
+
 export function applyFinalmouseRelease(side: "left" | "right", rel: number): void {
   const status = slxStatus();
   if (!status) return;
-  const modeL = status.finalmouseClickModeL ?? 0;
-  const modeR = status.finalmouseClickModeR ?? 0;
-  const relL = side === "left" ? rel : (status.finalmouseClickReleaseL ?? 0);
-  const relR = side === "right" ? rel : (status.finalmouseClickReleaseR ?? 0);
-  const names = ["normal", "early", "late"] as const;
-  stageChange({
-    key: "finalmouse-click-mode",
-    label: `Finalmouse ${side} release ${names[rel] ?? rel}`,
+  const state = slxClickState(status);
+  stageFinalmouseClick({
+    ...state,
+    relL: side === "left" ? rel : (state.relL ?? 0),
+    relR: side === "right" ? rel : (state.relR ?? 0),
+  }, {
+    label: `Finalmouse ${side} release ${SLX_RELEASE_NAMES[rel] ?? rel}`,
     command: `Change Finalmouse ${side} release point`,
     progress: `Changing Finalmouse ${side} release point…`,
+    what: "release point",
+  });
+}
+
+function stageFinalmouseIntent(scope: "left" | "right" | "both", enabled: boolean): void {
+  const status = slxStatus();
+  if (!status) return;
+  const state = slxClickState(status);
+  const next = enabled ? SLX_CLICK_INTENT_ON : SLX_CLICK_INTENT_OFF;
+  const intL = scope === "right" ? state.intL : next;
+  const intR = scope === "left" ? state.intR : next;
+  if (intL == null || intR == null || state.relL == null || state.relR == null) return;
+  const name = scope === "both" ? "both clicks" : scope;
+  stageFinalmouseClick({ ...state, intL, intR }, {
+    label: `Finalmouse ${name} Intent Trigger ${enabled ? "on" : "off"}`,
+    command: `Change Finalmouse ${name} Intent Trigger`,
+    progress: `Changing Finalmouse ${name} Intent Trigger…`,
+    what: "Intent Trigger",
+  });
+}
+
+export function applyFinalmouseIntent(side: "left" | "right", enabled: boolean): void {
+  stageFinalmouseIntent(side, enabled);
+}
+
+export function applyFinalmouseIntentBoth(enabled: boolean): void {
+  stageFinalmouseIntent("both", enabled);
+}
+
+export function applyFinalmouseIndicatorColor(r: number, g: number, b: number): void {
+  if (!finalmouseClient()) return;
+  stageChange({
+    key: "finalmouse-indicator-color",
+    label: `Finalmouse indicator colour rgb(${r}, ${g}, ${b})`,
+    command: "Change Finalmouse indicator colour",
+    progress: "Changing Finalmouse indicator colour…",
     preview: (next) => {
-      (next as unknown as Record<string, unknown>).finalmouseClickReleaseL = relL;
-      (next as unknown as Record<string, unknown>).finalmouseClickReleaseR = relR;
+      (next as unknown as Record<string, unknown>).finalmouseIndicatorColor = { r, g, b };
     },
     apply: async () => {
-      await requireSlxWrite("setClickMode", "release point").setClickMode(modeL, modeR, relL, relR);
+      await requireSlxWrite("setIndicatorColor", "indicator colour").setIndicatorColor(r, g, b);
     },
   });
 }
@@ -8756,23 +9175,11 @@ export function applyFinalmouseRtSensitivity(side: "left" | "right", um: number)
 export function applyFinalmouseClickModeBoth(mode: number): void {
   const status = slxStatus();
   if (!status) return;
-  const relL = status.finalmouseClickReleaseL ?? undefined;
-  const relR = status.finalmouseClickReleaseR ?? undefined;
-  const bothKnown = relL !== undefined && relR !== undefined;
-  stageChange({
-    key: "finalmouse-click-mode",
+  stageFinalmouseClick({ ...slxClickState(status), modeL: mode, modeR: mode }, {
     label: `Finalmouse both clicks ${mode === 1 ? "TMR analog" : "mechanical"}`,
     command: "Change Finalmouse click mode for both switches",
     progress: "Changing Finalmouse click mode…",
-    preview: (next) => {
-      (next as unknown as Record<string, unknown>).finalmouseClickModeL = mode;
-      (next as unknown as Record<string, unknown>).finalmouseClickModeR = mode;
-    },
-    apply: async () => {
-      await requireSlxWrite("setClickMode", "click mode").setClickMode(
-        mode, mode, bothKnown ? relL : undefined, bothKnown ? relR : undefined,
-      );
-    },
+    what: "click mode",
   });
 }
 
@@ -8780,21 +9187,11 @@ export function applyFinalmouseClickModeBoth(mode: number): void {
 export function applyFinalmouseReleaseBoth(rel: number): void {
   const status = slxStatus();
   if (!status) return;
-  const modeL = status.finalmouseClickModeL ?? 0;
-  const modeR = status.finalmouseClickModeR ?? 0;
-  const names = ["normal", "early", "late"] as const;
-  stageChange({
-    key: "finalmouse-click-mode",
-    label: `Finalmouse both clicks release ${names[rel] ?? rel}`,
+  stageFinalmouseClick({ ...slxClickState(status), relL: rel, relR: rel }, {
+    label: `Finalmouse both clicks release ${SLX_RELEASE_NAMES[rel] ?? rel}`,
     command: "Change Finalmouse release point for both switches",
     progress: "Changing Finalmouse release point…",
-    preview: (next) => {
-      (next as unknown as Record<string, unknown>).finalmouseClickReleaseL = rel;
-      (next as unknown as Record<string, unknown>).finalmouseClickReleaseR = rel;
-    },
-    apply: async () => {
-      await requireSlxWrite("setClickMode", "release point").setClickMode(modeL, modeR, rel, rel);
-    },
+    what: "release point",
   });
 }
 
@@ -9906,6 +10303,12 @@ export function start(): void {
     // later flash would write a mapping the user took back.
     for (const controlId of stagedButtonMappings.keys()) {
       if (!isPendingChange(`button-${controlId}`)) stagedButtonMappings.delete(controlId);
+    }
+    for (const controlId of stagedLogitechPersistentButtons.keys()) {
+      if (!isPendingChange(`logi-persist-${controlId}`)) stagedLogitechPersistentButtons.delete(controlId);
+    }
+    for (const buttonId of stagedRazerLayoutButtons.keys()) {
+      if (!isPendingChange(`razer-layout-${buttonId}`)) stagedRazerLayoutButtons.delete(buttonId);
     }
     dropStaleNapeAssignments();
     if (!isPendingChange(DPI_SLOTS_KEY)) {
