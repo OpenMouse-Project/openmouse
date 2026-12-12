@@ -1,3 +1,5 @@
+import type { WLMouseMacroEvent } from "@openmouse/protocol/wlmouse";
+
 export interface WLMouseDirectLock {
   busy(): boolean;
   hold(label: string): void;
@@ -49,4 +51,46 @@ export function wlmouseMoveStep<T>(steps: readonly T[], index: number, by: -1 | 
   const next = [...steps];
   [next[index], next[to]] = [next[to]!, next[index]!];
   return next;
+}
+
+function macroInput(step: WLMouseMacroEvent): { down: boolean; id: string } | null {
+  if (step.type === "keyDown" || step.type === "keyUp") return { down: step.type === "keyDown", id: `key${step.keyCode}` };
+  if (step.type === "mouseDown" || step.type === "mouseUp") return { down: step.type === "mouseDown", id: `mouse${step.button}` };
+  return null;
+}
+
+export function wlmouseMacroPartner(events: readonly WLMouseMacroEvent[], index: number): number | null {
+  const step = events[index];
+  const own = step ? macroInput(step) : null;
+  if (!own) return null;
+  const by = own.down ? 1 : -1;
+  let depth = 0;
+  for (let at = index + by; at >= 0 && at < events.length; at += by) {
+    const other = macroInput(events[at]!);
+    if (!other || other.id !== own.id) continue;
+    if (other.down === own.down) depth += 1;
+    else if (depth === 0) return at;
+    else depth -= 1;
+  }
+  return null;
+}
+
+export function wlmouseEditMacroStep(
+  events: readonly WLMouseMacroEvent[],
+  index: number,
+  next: WLMouseMacroEvent,
+): WLMouseMacroEvent[] {
+  const partner = wlmouseMacroPartner(events, index);
+  return events.map((step, at) => {
+    if (at === index) return next;
+    if (at !== partner) return step;
+    if ((step.type === "keyDown" || step.type === "keyUp") && "keyCode" in next) return { type: step.type, keyCode: next.keyCode };
+    if ((step.type === "mouseDown" || step.type === "mouseUp") && "button" in next) return { type: step.type, button: next.button };
+    return step;
+  });
+}
+
+export function wlmouseRemoveMacroStep(events: readonly WLMouseMacroEvent[], index: number): WLMouseMacroEvent[] {
+  const partner = wlmouseMacroPartner(events, index);
+  return events.filter((_, at) => at !== index && at !== partner);
 }

@@ -15,7 +15,14 @@ import {
 import * as control from "../../../device/controller";
 import type { ControlSnapshot } from "../../../device/types";
 import { keyNameForUsage } from "../../../device/redragon-macros";
-import { wlmouseCoverCrop, wlmouseGifSize, wlmouseMoveStep } from "../../../device/wlmouse";
+import {
+  wlmouseCoverCrop,
+  wlmouseEditMacroStep,
+  wlmouseGifSize,
+  wlmouseMacroPartner,
+  wlmouseMoveStep,
+  wlmouseRemoveMacroStep,
+} from "../../../device/wlmouse";
 import { t, tp, type I18nKey } from "../../../i18n/index";
 import type { InterfaceLocale } from "../../settings/interface-preferences";
 import { hidKeyUsage, isModifierCode } from "../../../shared/hid-keys";
@@ -432,8 +439,12 @@ export function WLMouseMacroCard({ snapshot }: { snapshot: ControlSnapshot }): R
       }
       const keyCode = isModifierCode(event.code) ? null : hidKeyUsage(event.code);
       if (keyCode === null) return;
-      setEvents((current) => current.map((step, index) =>
-        index === capturing && (step.type === "keyDown" || step.type === "keyUp") ? { type: step.type, keyCode } : step));
+      setEvents((current) => {
+        const step = current[capturing];
+        return step && (step.type === "keyDown" || step.type === "keyUp")
+          ? wlmouseEditMacroStep(current, capturing, { type: step.type, keyCode })
+          : current;
+      });
       setCapturing(null);
     };
     window.addEventListener("keydown", onKeyDown, true);
@@ -454,7 +465,7 @@ export function WLMouseMacroCard({ snapshot }: { snapshot: ControlSnapshot }): R
   }
 
   function updateStep(index: number, next: WLMouseMacroEvent): void {
-    setEvents(events.map((step, at) => (at === index ? next : step)));
+    setEvents(wlmouseEditMacroStep(events, index, next));
   }
 
   async function run(work: () => Promise<void>): Promise<void> {
@@ -621,7 +632,7 @@ export function WLMouseMacroCard({ snapshot }: { snapshot: ControlSnapshot }): R
               <button
                 type="button"
                 className="ksnake-macro-delete incott-macro-move"
-                disabled={disabled || index === 0}
+                disabled={disabled || index === 0 || wlmouseMacroPartner(events, index) === index - 1}
                 onClick={() => setEvents(wlmouseMoveStep(events, index, -1))}
                 aria-label={tp(locale, "macro.incottMoveUp", { n: index + 1 })}
                 title={tp(locale, "macro.incottMoveUp", { n: index + 1 })}
@@ -631,7 +642,7 @@ export function WLMouseMacroCard({ snapshot }: { snapshot: ControlSnapshot }): R
               <button
                 type="button"
                 className="ksnake-macro-delete incott-macro-move"
-                disabled={disabled || index === events.length - 1}
+                disabled={disabled || index === events.length - 1 || wlmouseMacroPartner(events, index) === index + 1}
                 onClick={() => setEvents(wlmouseMoveStep(events, index, 1))}
                 aria-label={tp(locale, "macro.incottMoveDown", { n: index + 1 })}
                 title={tp(locale, "macro.incottMoveDown", { n: index + 1 })}
@@ -644,7 +655,7 @@ export function WLMouseMacroCard({ snapshot }: { snapshot: ControlSnapshot }): R
                 disabled={disabled}
                 onClick={() => {
                   setCapturing(null);
-                  setEvents(events.filter((_, at) => at !== index));
+                  setEvents(wlmouseRemoveMacroStep(events, index));
                 }}
                 aria-label={tp(locale, "wl.macroRemoveStep", { n: index + 1 })}
                 title={tp(locale, "wl.macroRemoveStep", { n: index + 1 })}

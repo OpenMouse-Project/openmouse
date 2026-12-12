@@ -4,11 +4,15 @@ import test from "node:test";
 import {
   runWLMouseDirect,
   wlmouseCoverCrop,
+  wlmouseEditMacroStep,
   wlmouseGifSize,
+  wlmouseMacroPartner,
   wlmouseMoveStep,
+  wlmouseRemoveMacroStep,
   wlmouseStandardLodMm,
   type WLMouseDirectLock,
 } from "./wlmouse.ts";
+import type { WLMouseMacroEvent } from "@openmouse/protocol/wlmouse";
 
 function lock(busy = false): WLMouseDirectLock & { log: string[] } {
   const log: string[] = [];
@@ -72,4 +76,39 @@ test("macro steps move one place and stay put at the ends", () => {
   assert.deepEqual(wlmouseMoveStep(["a", "b", "c"], 1, 1), ["a", "c", "b"]);
   assert.deepEqual(wlmouseMoveStep(["a", "b", "c"], 0, -1), ["a", "b", "c"]);
   assert.deepEqual(wlmouseMoveStep(["a", "b", "c"], 2, 1), ["a", "b", "c"]);
+});
+
+test("macro down and up steps stay paired when edited or removed", () => {
+  const events: WLMouseMacroEvent[] = [
+    { type: "keyDown", keyCode: 0x04 },
+    { type: "keyDown", keyCode: 0x04 },
+    { type: "keyUp", keyCode: 0x04 },
+    { type: "delay", ms: 50 },
+    { type: "keyUp", keyCode: 0x04 },
+    { type: "mouseDown", button: "Left" },
+    { type: "mouseUp", button: "Left" },
+  ];
+  assert.equal(wlmouseMacroPartner(events, 0), 4);
+  assert.equal(wlmouseMacroPartner(events, 2), 1);
+  assert.equal(wlmouseMacroPartner(events, 3), null);
+  assert.deepEqual(wlmouseEditMacroStep(events, 0, { type: "keyDown", keyCode: 0x05 }), [
+    { type: "keyDown", keyCode: 0x05 },
+    { type: "keyDown", keyCode: 0x04 },
+    { type: "keyUp", keyCode: 0x04 },
+    { type: "delay", ms: 50 },
+    { type: "keyUp", keyCode: 0x05 },
+    { type: "mouseDown", button: "Left" },
+    { type: "mouseUp", button: "Left" },
+  ]);
+  assert.deepEqual(wlmouseEditMacroStep(events, 6, { type: "mouseUp", button: "Right" }).slice(5), [
+    { type: "mouseDown", button: "Right" },
+    { type: "mouseUp", button: "Right" },
+  ]);
+  assert.deepEqual(wlmouseRemoveMacroStep(events, 2), [
+    { type: "keyDown", keyCode: 0x04 },
+    { type: "delay", ms: 50 },
+    { type: "keyUp", keyCode: 0x04 },
+    { type: "mouseDown", button: "Left" },
+    { type: "mouseUp", button: "Left" },
+  ]);
 });
