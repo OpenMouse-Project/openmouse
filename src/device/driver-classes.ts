@@ -79,6 +79,7 @@ export type DriverModules = typeof import("@openmouse/protocol/drivers/endgame/e
   & typeof import("@openmouse/protocol/drivers/redragon/m719-pro-hid")
   & typeof import("@openmouse/protocol/drivers/redgear/hid")
   & typeof import("@openmouse/protocol/drivers/hitscan/hid")
+  & typeof import("@openmouse/protocol/drivers/hitscan/xvi-hid")
   & typeof import("@openmouse/protocol/drivers/xiaomi/hid")
   & typeof import("@openmouse/protocol/drivers/thermaltake/hid")
   & typeof import("@openmouse/protocol/drivers/angry-miao/am30-hid")
@@ -151,6 +152,7 @@ export function ensureDriverModules(): Promise<DriverModules> {
     import("@openmouse/protocol/drivers/redragon/m719-pro-hid"),
     import("@openmouse/protocol/drivers/redgear/hid"),
     import("@openmouse/protocol/drivers/hitscan/hid"),
+    import("@openmouse/protocol/drivers/hitscan/xvi-hid"),
     import("@openmouse/protocol/drivers/xiaomi/hid"),
     import("@openmouse/protocol/drivers/thermaltake/hid"),
     import("@openmouse/protocol/drivers/angry-miao/am30-hid"),
