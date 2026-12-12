@@ -145,7 +145,7 @@ const MAX_BODY_BYTES = 8 * 1024 * 1024;
 const GET_LIMIT_PER_MINUTE = 240;
 const POST_LIMIT_PER_MINUTE = 30;
 
-function clientIp(request) {
+export function clientIp(request) {
   return (
     request.headers.get("CF-Connecting-IP") ||
     request.headers.get("x-real-ip") ||
@@ -156,7 +156,7 @@ function clientIp(request) {
 
 // Adds a strike; returns true when the threshold is crossed and the IP is now
 // permanently banned.
-async function strike(kv, ip) {
+export async function strike(kv, ip) {
   const current = Number((await kv.get(`strikes:${ip}`)) ?? "0");
   const next = current + 1;
   if (next >= STRIKES_TO_BAN) {
@@ -181,30 +181,36 @@ export async function onRequest(context) {
 }
 
 async function handle({ request, env, next }) {
-  const limit = MAX_BODY_BYTES;
-  try {
-    request = await boundedRequest(request, limit);
-  } catch (error) {
-    return error instanceof BodyTooLarge ? tooLarge() : new Response("Invalid body", { status: 400 });
-  }
-  const forward = () => next(request);
   const kv = env.SECURITY_KV;
-  if (!kv) return forward();
-
   const ip = clientIp(request);
   const url = new URL(request.url);
 
   // Subresources are the bulk of traffic and the bulk of the KV bill; skip them
-  // before any storage work.
-  if (isStaticSubresource(request, url)) return forward();
+  // before any storage work or body buffering.
+  if (kv && isStaticSubresource(request, url)) return next(request);
 
+  // Check permanent bans before buffering up to MAX_BODY_BYTES into memory.
   // An admin who is themselves caught by a ban (shared/NAT IP) still has to
   // reach the unban endpoint, so that one path is exempt — and only when the
   // request carries the correct ADMIN_TOKEN, which the endpoint re-checks.
-  const banReason = await kv.get(`ban:${ip}`);
-  if (banReason && !isAdminUnbanRequest(request, env, url.pathname)) {
-    return banPage(banReason === "1" ? "security" : banReason);
+  if (kv) {
+    const banReason = await kv.get(`ban:${ip}`);
+    if (banReason && !isAdminUnbanRequest(request, env, url.pathname)) {
+      return banPage(banReason === "1" ? "security" : banReason);
+    }
   }
+
+  try {
+    request = await boundedRequest(request, MAX_BODY_BYTES);
+  } catch (error) {
+    if (error instanceof BodyTooLarge) {
+      if (kv) await strike(kv, ip);
+      return tooLarge();
+    }
+    return new Response("Invalid body", { status: 400 });
+  }
+  const forward = () => next(request);
+  if (!kv) return forward();
 
   const method = request.method.toUpperCase();
 
@@ -224,11 +230,6 @@ async function handle({ request, env, next }) {
   if (origin && origin !== url.origin && method !== "GET" && method !== "HEAD" && method !== "OPTIONS") {
     await strike(kv, ip);
     return block();
-  }
-
-  if (method === "POST" && Number(request.headers.get("Content-Length") ?? "0") > MAX_BODY_BYTES) {
-    await strike(kv, ip);
-    return tooLarge();
   }
 
   if (kvRateLimit && await enforceRateLimit(kv, request, ip)) {

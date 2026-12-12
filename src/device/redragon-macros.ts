@@ -155,23 +155,114 @@ export function redragonTextToEvents(text: string): RedragonMacroEvent[] {
 // ── Hardware conversion ─────────────────────────────────────────────────────
 
 /** M913 stores key/modifier/mouse events. */
-export function toHardwareEvents(events: readonly RedragonMacroEvent[]): RedragonM913MacroEvent[] {
+export function toHardwareEvents(
+  events: readonly RedragonMacroEvent[],
+  minDelayMs: number = REDRAGON_MACRO_MIN_DELAY_MS,
+): RedragonM913MacroEvent[] {
   return events
-    .map((event) => ({ ...event, delayMs: Math.max(REDRAGON_MACRO_MIN_DELAY_MS, event.delayMs) }));
+    .map((event) => ({ ...event, delayMs: Math.max(minDelayMs, event.delayMs) }));
 }
 
-function checkedHardwareEvents(events: readonly RedragonMacroEvent[]): RedragonM913MacroEvent[] {
-  const out = toHardwareEvents(events);
+function checkedHardwareEvents(
+  events: readonly RedragonMacroEvent[],
+  minDelayMs: number = REDRAGON_MACRO_MIN_DELAY_MS,
+): RedragonM913MacroEvent[] {
+  const out = toHardwareEvents(events, minDelayMs);
   if (out.length > REDRAGON_MACRO_MAX_EVENTS) throw new RangeError(`Macro has ${out.length} events; max ${REDRAGON_MACRO_MAX_EVENTS}.`);
   return out;
 }
 
-export function toHardwareMacro(macro: RedragonStoredMacro): RedragonM913Macro {
+export function toHardwareMacro(
+  macro: RedragonStoredMacro,
+  options?: { minDelayMs?: number },
+): RedragonM913Macro {
   return {
     name: macro.name.trim().slice(0, REDRAGON_MACRO_NAME_MAX) || "Macro",
     repeat: clampRepeat(macro.repeat),
-    events: checkedHardwareEvents(macro.events),
+    events: checkedHardwareEvents(macro.events, options?.minDelayMs),
   };
+}
+
+function hardwareMacroEquals(a: RedragonM913Macro, b: RedragonM913Macro): boolean {
+  if (a.name.trim() !== b.name.trim() || a.repeat !== b.repeat || a.events.length !== b.events.length) return false;
+  for (let i = 0; i < a.events.length; i += 1) {
+    const left = a.events[i]!;
+    const right = b.events[i]!;
+    if (left.kind !== right.kind || left.code !== right.code || left.press !== right.press || left.delayMs !== right.delayMs) {
+      return false;
+    }
+  }
+  return true;
+}
+
+const syncedHardwareByDevice = new Map<string, string>();
+
+/**
+ * Reconcile active macros read from hardware flash into the local library once
+ * per hardware snapshot: imports any bound hardware macro not yet in the
+ * library and updates `device::button` assignments to match what the mouse
+ * actually has bound. Skips buttons with unapplied pending edits and avoids
+ * re-running on tab switches for the same hardware snapshot.
+ */
+export function syncRedragonStoreWithHardware(
+  store: RedragonMacroStore,
+  device: string | null,
+  hardwareMacros: readonly (RedragonM913Macro | null)[],
+  buttons: readonly string[],
+  minDelayMs: number = REDRAGON_MACRO_MIN_DELAY_MS,
+  pendingKeys: readonly string[] = [],
+): { store: RedragonMacroStore; changed: boolean } {
+  const deviceKey = device ?? "unknown";
+  const hasPendingMacro = pendingKeys.some((key) => key.startsWith("redragon-macro-") || key.startsWith("button-"));
+  const sig = JSON.stringify(hardwareMacros);
+  if (hasPendingMacro || syncedHardwareByDevice.get(deviceKey) === sig) {
+    return { store, changed: false };
+  }
+  syncedHardwareByDevice.set(deviceKey, sig);
+
+  const macros = store.macros.slice();
+  const assignments = { ...store.assignments };
+  let changed = false;
+
+  buttons.forEach((button, index) => {
+    const key = redragonAssignmentKey(device, button);
+    const hw = hardwareMacros[index] ?? null;
+    if (!hw) {
+      if (key in assignments) {
+        delete assignments[key];
+        changed = true;
+      }
+      return;
+    }
+    let match = macros.find((candidate) => {
+      try {
+        return hardwareMacroEquals(toHardwareMacro(candidate, { minDelayMs }), hw);
+      } catch {
+        return false;
+      }
+    });
+    if (!match) {
+      match = {
+        id: newRedragonMacroId(),
+        name: hw.name.trim().slice(0, REDRAGON_MACRO_NAME_MAX) || `Macro ${macros.length + 1}`,
+        repeat: clampRepeat(hw.repeat),
+        events: hw.events.map((event) => ({
+          kind: event.kind,
+          code: event.code,
+          press: event.press,
+          delayMs: event.delayMs,
+        })),
+      };
+      macros.push(match);
+      changed = true;
+    }
+    if (assignments[key] !== match.id) {
+      assignments[key] = match.id;
+      changed = true;
+    }
+  });
+
+  return { store: { macros, assignments }, changed };
 }
 
 export function clampRepeat(repeat: RedragonMacroRepeat): RedragonMacroRepeat {

@@ -234,7 +234,7 @@ export interface KeyboardTriggerView {
 }
 
 export interface KeyboardView {
-  family?: "wuque" | "kochi" | "wooting" | "razer" | "logitech" | "steelseries" | "keychron" | "arbiter" | "glorious" | "mchose" | "aula" | "redragon" | "holtek" | "via" | "attackshark" | "attackshark-r82";
+  family?: "wuque" | "kochi" | "wooting" | "razer" | "logitech" | "steelseries" | "keychron" | "arbiter" | "glorious" | "mchose" | "aula" | "aula-f99pro" | "redragon" | "holtek" | "via" | "attackshark" | "attackshark-r82";
   /** True when the driver marked the session unusable; reconnect before retrying. */
   faulted?: boolean;
   name: string;
@@ -325,6 +325,7 @@ export interface ControlSnapshot {
   profilesExpanded: boolean;
   deviceMode: MouseStatus["deviceMode"];
   profileFormat: MouseStatus["onboardProfileFormat"];
+  onboardMacros: boolean;
   profile: ProfileView;
   dpiSlotPlan: DpiStagePlan | null;
   dpiAxisLocks: boolean[];
