@@ -1,4 +1,4 @@
-import type { LogitechButtonAction } from "@openmouse/protocol/drivers/logitech/onboard-profiles";
+import { LOGITECH_BUTTON_ACTIONS, type LogitechButtonAction } from "@openmouse/protocol/drivers/logitech/onboard-profiles";
 
 export type CommandTarget =
   | { kind: "action"; action: LogitechButtonAction }
@@ -37,12 +37,15 @@ const KEY_NAMES: Record<number, string> = {
   0x4c: "Delete", 0x4d: "End", 0x4e: "Page Down", 0x4f: "→", 0x50: "←", 0x51: "↓", 0x52: "↑",
 };
 
-const action = (name: LogitechButtonAction, hint?: string): CommandEntry => ({
+const action = (name: string, hint?: string): CommandEntry => ({
   id: `action:${name}`,
   label: name,
   hint,
-  target: { kind: "action", action: name },
+  target: { kind: "action", action: name as LogitechButtonAction },
 });
+
+const stored = (entry: CommandEntry) =>
+  entry.target.kind !== "action" || (LOGITECH_BUTTON_ACTIONS as readonly string[]).includes(entry.target.action);
 
 const shortcut = (id: string, label: string, key: number, modifiers: number): CommandEntry => ({
   id: `key:${id}`,
@@ -64,13 +67,13 @@ const bareKey = (label: string, usage: number): CommandEntry => ({
   target: { kind: "keyboard", key: usage, modifiers: 0 },
 });
 
-export const COMMAND_SECTIONS: readonly CommandSection[] = [
+const SECTIONS: readonly CommandSection[] = [
   {
     id: "mouse",
     title: "Mouse",
     entries: [
       action("Left click"), action("Right click"), action("Middle click"), action("Back"), action("Forward"),
-      action("Tilt left"), action("Tilt right"), action("Disabled"),
+      action("Tilt left"), action("Tilt right"), action("Scroll up"), action("Scroll down"), action("Disabled"),
     ],
   },
   {
@@ -82,7 +85,8 @@ export const COMMAND_SECTIONS: readonly CommandSection[] = [
     id: "profiles",
     title: "Profiles",
     entries: [
-      action("Next profile"), action("Previous profile"), action("Cycle profiles"), action("G-Shift"), action("Battery indicator"),
+      action("Next profile"), action("Previous profile"), action("Cycle profiles"), action("G-Shift"), action("Toggle performance mode"),
+      action("Host button"), action("Battery indicator"),
     ],
   },
   {
@@ -147,6 +151,8 @@ export const COMMAND_SECTIONS: readonly CommandSection[] = [
   },
 ];
 
+export const COMMAND_SECTIONS: readonly CommandSection[] = SECTIONS.map((section) => ({ ...section, entries: section.entries.filter(stored) }));
+
 export function keyName(usage: number): string {
   if (usage >= 0x04 && usage <= 0x1d) return String.fromCharCode(0x41 + usage - 0x04);
   if (usage >= 0x1e && usage <= 0x26) return String(usage - 0x1d);
@@ -183,8 +189,7 @@ export function describeAssignment(action: string, raw: readonly number[]): stri
     const usage = ((raw[2] ?? 0) << 8) | (raw[3] ?? 0);
     return MEDIA_NAMES.get(usage) ?? `Media key ${usage}`;
   }
-  // A macro record is 00 <button> <macro sector> 00.
-  if (raw[0] === 0x00 && (raw[2] ?? 0) > 0) return "Macro";
+  if (raw[0] === 0x00 && ((raw[1] ?? 0) > 0 || (raw[2] ?? 0) > 0)) return "Macro";
   return "Custom";
 }
 

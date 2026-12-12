@@ -242,6 +242,10 @@
 .button-map-spot.is-right .button-map-line { left: var(--dotx); top: calc(var(--sy) * 100%); height: 1px; width: max(0px, calc(100% - var(--dotx) - var(--label-w))); }
 .button-map-spot.is-top .button-map-label { left: var(--dotx); top: 0; transform: translateX(-50%); text-align: center; }
 .button-map-spot.is-top .button-map-line { left: var(--dotx); top: 48px; width: 1px; height: max(0px, calc(var(--sy) * 100% - 48px)); }
+.is-inset .button-map-art { top: calc(var(--map-h) * .14); height: calc(var(--map-h) * .86); width: calc(var(--map-h) * .86 * var(--aspect)); }
+.button-map-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.button-map-grid .button-map-label { position: static; width: auto; background: var(--btn); text-align: start; }
+.button-map-grid .button-map-label[aria-pressed="true"] { background: var(--accent-soft); }
 .button-map-hints { display: grid; gap: 4px; list-style: none; padding: 0; color: var(--warn); font-size: var(--fs-meta); }
 .button-map-host .connect-button { align-self: flex-start; }
 
@@ -582,3 +586,18 @@
   #asus-button-mapping-settings .asus-map-label span { display: block; }
   #asus-button-mapping-settings .asus-map-line, #asus-button-mapping-settings .asus-map-dot { display: none; }
 }
+.button-map-macro { display: flex; align-items: center; gap: 2px; }
+.button-map-macro .button-map-command { flex: 1; min-width: 0; }
+.button-map-macros > .button-map-record { width: 100%; margin-top: 4px; }
+.macro-editor-part { display: grid; gap: 6px; }
+.macro-editor-part-head { display: flex; align-items: center; gap: 6px; }
+.macro-editor-part-head h3 { flex: 1; color: var(--text-2); font-size: var(--fs-meta); font-weight: 550; }
+.macro-editor-steps { display: flex; flex-wrap: wrap; gap: 4px; max-height: 160px; margin: 0; padding: 0; overflow: auto; list-style: none; }
+.macro-editor-steps li { display: inline-flex; align-items: baseline; gap: 4px; padding: 2px 6px; border-radius: var(--r-sm); background: var(--glint); color: var(--text-1); font-size: var(--fs-meta); }
+.macro-editor-steps small { color: var(--text-3); font-size: var(--fs-small); }
+dialog.macro-editor { width: min(640px, calc(100vw - 48px)); max-width: min(640px, calc(100vw - 48px)); }
+.macro-editor .profile-key-field { display: grid; gap: 6px; }
+.macro-editor .profile-key-field input, .macro-editor .profile-key-field select { width: 100%; }
+.macro-editor .macro-editor-steps { max-height: 220px; }
+.macro-editor-steps li { align-items: center; }
+.macro-editor-steps .macro-editor-delay { width: 6ch; padding: 1px 4px; border-radius: var(--r-sm); background: var(--solid-1); color: var(--text-1); font-size: var(--fs-small); }

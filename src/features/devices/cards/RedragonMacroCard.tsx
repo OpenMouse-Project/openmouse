@@ -5,6 +5,7 @@ import { dropPendingChange } from "../../../device/pending-changes";
 import {
   REDRAGON_KEY_NAMES,
   REDRAGON_MACRO_MAX_EVENTS,
+  REDRAGON_MACRO_MIN_DELAY_MS,
   REDRAGON_MACRO_NAME_MAX,
   REDRAGON_MODIFIER_NAMES,
   emptyRedragonMacro,
@@ -15,6 +16,7 @@ import {
   redragonEventsToText,
   redragonTextToEvents,
   saveRedragonMacroStore,
+  syncRedragonStoreWithHardware,
   toHardwareEvents,
   toHardwareMacro,
   usageForKeyName,
@@ -65,12 +67,15 @@ function normalizeText(value: string): string {
   return value.replace(/^\n+/, "").replace(/\n+$/, "") + "\n";
 }
 
-/** Redragon Impact Elite macro library; assigning to a button happens in Buttons. */
+/** Redragon Impact Elite & Areson JM03 macro library; assigning to a button happens in Buttons. */
 export function RedragonMacroCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNode {
   const status = snapshot.status;
   const locale = snapshot.preferences.locale;
-  const capable = status?.ui?.family === "redragon"
-    && (status.ui?.defaultDisplayName ?? status.name) === "Redragon Impact Elite";
+  const isAreson = status?.ui?.aresonMacros === true;
+  const capable = (status?.ui?.family === "redragon"
+    && (status.ui?.defaultDisplayName ?? status.name) === "Redragon Impact Elite")
+    || isAreson;
+  const minDelayMs = isAreson ? 0 : REDRAGON_MACRO_MIN_DELAY_MS;
 
   const [store, setStore] = useState<RedragonMacroStore>(() => loadRedragonMacroStore());
   const [selectedId, setSelectedId] = useState<string | null>(() => loadRedragonMacroStore().macros[0]?.id ?? null);
@@ -104,6 +109,34 @@ export function RedragonMacroCard({ snapshot }: { snapshot: ControlSnapshot }): 
     setStore(next);
   }), []);
 
+  useEffect(() => {
+    if (isAreson && snapshot.redragonMacros === null && !snapshot.redragonMacrosLoading && snapshot.redragonMacrosError === null) {
+      control.loadRedragonMacros();
+    }
+  }, [isAreson, snapshot.redragonMacros, snapshot.redragonMacrosLoading, snapshot.redragonMacrosError]);
+
+  const hwMacrosSig = isAreson ? JSON.stringify(snapshot.redragonMacros) : "";
+  const pendingMacroSig = isAreson
+    ? snapshot.pending.keys.filter((key) => key.startsWith("redragon-macro-") || key.startsWith("button-")).join(" ")
+    : "";
+  useEffect(() => {
+    if (!isAreson || !snapshot.redragonMacros || !status?.buttonMappings) return;
+    const synced = syncRedragonStoreWithHardware(
+      storeRef.current,
+      control.redragonMacroDeviceKey(),
+      snapshot.redragonMacros,
+      Object.keys(status.buttonMappings),
+      0,
+      snapshot.pending.keys,
+    );
+    if (synced.changed) persist(synced.store);
+    if (!selectedIdRef.current && synced.store.macros[0]) {
+      const first = synced.store.macros[0];
+      setSelectedId(first.id);
+      setText(normalizeText(redragonEventsToText(first.events)));
+    }
+  }, [isAreson, hwMacrosSig, pendingMacroSig]);
+
   const persist = (next: RedragonMacroStore): void => {
     storeRef.current = next;
     setStore(next);
@@ -130,13 +163,18 @@ export function RedragonMacroCard({ snapshot }: { snapshot: ControlSnapshot }): 
     const buttons = Object.keys(assignments)
       .filter((key) => key.startsWith(prefix) && assignments[key] === macro.id)
       .map((key) => key.slice(prefix.length));
-    if (toHardwareEvents(macro.events).length > REDRAGON_MACRO_MAX_EVENTS) {
+    const hwEvents = toHardwareEvents(macro.events, minDelayMs);
+    if (hwEvents.length > REDRAGON_MACRO_MAX_EVENTS) {
       setMacroTooLong(true);
       for (const button of buttons) dropPendingChange(`redragon-macro-${button}`);
       return;
     }
     setMacroTooLong(false);
-    for (const button of buttons) control.assignRedragonMacro(button, toHardwareMacro(macro));
+    if (isAreson && hwEvents.length === 0) {
+      for (const button of buttons) dropPendingChange(`redragon-macro-${button}`);
+      return;
+    }
+    for (const button of buttons) control.assignRedragonMacro(button, toHardwareMacro(macro, { minDelayMs }));
   };
 
   // Stop recording: re-stage the completed macro once (not per event).
@@ -253,7 +291,7 @@ export function RedragonMacroCard({ snapshot }: { snapshot: ControlSnapshot }): 
   if (!status || !capable) return null;
 
   const parsedEvents = redragonTextToEvents(text);
-  const hardwareEventCount = toHardwareEvents(parsedEvents).length;
+  const hardwareEventCount = toHardwareEvents(parsedEvents, minDelayMs).length;
   const choice = selected ? repeatChoice(selected.repeat) : "once";
   const staged = snapshot.pending.keys.some((key) => key.startsWith("redragon-macro-"));
 
@@ -334,7 +372,7 @@ export function RedragonMacroCard({ snapshot }: { snapshot: ControlSnapshot }): 
                 <li key={macro.id} className={`redragon-macro-item${macro.id === selectedId ? " is-selected" : ""}`}>
                   <button type="button" className="redragon-macro-open" disabled={disabled} onClick={() => openMacro(macro.id)}>
                     <span className="redragon-macro-name">{macro.name}</span>
-                    <small>{tp(locale, "macro.steps", { n: toHardwareEvents(macro.events).length })}</small>
+                    <small>{tp(locale, "macro.steps", { n: toHardwareEvents(macro.events, minDelayMs).length })}</small>
                   </button>
                   <button
                     type="button" className="redragon-macro-delete" disabled={disabled}

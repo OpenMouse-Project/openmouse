@@ -125,7 +125,9 @@ import type {
   LogitechButtonAction,
   LogitechButtonBinding,
   LogitechMacroStep,
+  LogitechMacroShape,
 } from "@openmouse/protocol/drivers/logitech/onboard-profiles";
+import type { HostMacro } from "../features/buttons/logitech-macros";
 import type { MagneticButtonClient } from "@openmouse/protocol/drivers/magnetic";
 import { setCaptureContext } from "../features/capture/capture-context";
 import {
@@ -364,6 +366,7 @@ const pulsarClient = (): PulsarClient | null =>
 void ensureDriverModules();
 
 let onboardProfiles: OnboardProfile[] | null = null;
+let onboardMacros = false;
 let buttons: LogitechReprogrammableControl[] | null = null;
 const KSNAKE_MACROS_KEY = "ksnake-macros";
 const KSNAKE_DEFAULT_BUTTON_MAPPINGS: Readonly<Record<string, string>> = {
@@ -795,6 +798,7 @@ function buildSnapshot(): ControlSnapshot {
     profilesExpanded,
     deviceMode: lastDeviceMode,
     profileFormat: lastProfileFormat,
+    onboardMacros,
     dpiSlotPlan,
     dpiAxisLocks,
     stagedBunnyHopMs,
@@ -1634,12 +1638,49 @@ type RedragonMacroClient = {
   getM913Macros(): Promise<(RedragonM913Macro | null)[]>;
   setM913Macro(button: string, macro: RedragonM913Macro): Promise<void>;
   clearM913Macro(button: string): Promise<void>;
+  setButtonMapping?(button: string, action: string): Promise<void>;
 };
 
+const ARESON_DEFAULT_BUTTON_ACTIONS: Readonly<Record<string, string>> = {
+  Left: "Left Click",
+  Right: "Right Click",
+  Middle: "Middle Click",
+  Back: "Backward",
+  Forward: "Forward",
+  DPI: "DPI Loop",
+};
+
+const aresonMacroAdapters = new WeakMap<object, RedragonMacroClient>();
+
 function redragonMacroClient(): RedragonMacroClient | null {
-  return clientHasMethod("getM913Macros") && clientHasMethod("setM913Macro") && clientHasMethod("clearM913Macro")
-    ? active as unknown as RedragonMacroClient
-    : null;
+  if (clientHasMethod("getM913Macros") && clientHasMethod("setM913Macro") && clientHasMethod("clearM913Macro")) {
+    return active as unknown as RedragonMacroClient;
+  }
+  if (
+    active
+    && latestDeviceStatus?.ui?.aresonMacros === true
+    && clientHasMethod("getMacros")
+    && clientHasMethod("setMacro")
+    && clientHasMethod("clearMacro")
+  ) {
+    const cached = aresonMacroAdapters.get(active);
+    if (cached) return cached;
+    const raw = active as unknown as {
+      getMacros(): Promise<(RedragonM913Macro | null)[]>;
+      setMacro(button: string, macro: RedragonM913Macro): Promise<void>;
+      clearMacro(button: string): Promise<void>;
+      setButtonMapping?(button: string, action: string): Promise<void>;
+    };
+    const adapter: RedragonMacroClient = {
+      getM913Macros: () => raw.getMacros(),
+      setM913Macro: (button, macro) => raw.setMacro(button, macro),
+      clearM913Macro: (button) => raw.clearMacro(button),
+      setButtonMapping: raw.setButtonMapping ? (button, action) => raw.setButtonMapping!(button, action) : undefined,
+    };
+    aresonMacroAdapters.set(active, adapter);
+    return adapter;
+  }
+  return null;
 }
 
 /** Index of a button label in the snapshot's button order, or -1. */
@@ -1689,16 +1730,30 @@ export function applyRedragonMacro(button: string, macro: RedragonM913Macro, onA
     ...macro,
     events: macro.events.map((event) => ({ ...event })),
   };
+  const isAreson = latestDeviceStatus?.ui?.aresonMacros === true;
   stageChange({
     key: `redragon-macro-${button}`,
     label: `${button} macro`,
     command: `Save ${button} macro`,
     progress: `Saving ${button.toLowerCase()} macro…`,
+    ...(isAreson ? {
+      preview: (status: MouseStatus) => {
+        if (status.ui?.aresonMacros === true && status.buttonMappings) {
+          status.buttonMappings = { ...status.buttonMappings, [button]: "Macro" };
+        }
+      },
+    } : {}),
     apply: async () => {
       const live = redragonMacroClient();
       if (!live) throw new Error(st("ctl.gone"));
       await live.setM913Macro(button, snapshot);
       if (redragonMacroClient() === live) {
+        if (latestDeviceStatus?.ui?.aresonMacros === true && latestDeviceStatus.buttonMappings) {
+          latestDeviceStatus = {
+            ...latestDeviceStatus,
+            buttonMappings: { ...latestDeviceStatus.buttonMappings, [button]: "Macro" },
+          };
+        }
         const index = redragonMacroIndex(button);
         if (index >= 0) {
           redragonMacros = (redragonMacros ?? Array.from({ length: 16 }, () => null)).map((entry, at) =>
@@ -1709,7 +1764,7 @@ export function applyRedragonMacro(button: string, macro: RedragonM913Macro, onA
       }
       onApplied?.();
     },
-  });
+  }, isAreson ? { force: true } : undefined);
 }
 
 /**
@@ -1730,15 +1785,39 @@ export function clearRedragonMacro(button: string, onApplied?: () => void): void
     emit();
     return;
   }
+  const isAreson = latestDeviceStatus?.ui?.aresonMacros === true;
   stageChange({
     key: `redragon-macro-${button}`,
     label: `Clear ${button} macro`,
     command: `Clear ${button} macro`,
     progress: `Clearing ${button.toLowerCase()} macro…`,
+    ...(isAreson ? {
+      preview: (status: MouseStatus) => {
+        const fallback = ARESON_DEFAULT_BUTTON_ACTIONS[button];
+        if (status.ui?.aresonMacros === true && fallback && status.buttonMappings?.[button] === "Macro") {
+          status.buttonMappings = { ...status.buttonMappings, [button]: fallback };
+        }
+      },
+    } : {}),
     apply: async () => {
       const live = redragonMacroClient();
       if (!live) throw new Error(st("ctl.gone"));
       await live.clearM913Macro(button);
+      const fallback = ARESON_DEFAULT_BUTTON_ACTIONS[button];
+      if (
+        latestDeviceStatus?.ui?.aresonMacros === true
+        && fallback
+        && latestDeviceStatus.buttonMappings?.[button] === "Macro"
+        && live.setButtonMapping
+      ) {
+        await live.setButtonMapping(button, fallback);
+        if (redragonMacroClient() === live && latestDeviceStatus?.buttonMappings) {
+          latestDeviceStatus = {
+            ...latestDeviceStatus,
+            buttonMappings: { ...latestDeviceStatus.buttonMappings, [button]: fallback },
+          };
+        }
+      }
       if (redragonMacroClient() === live) {
         const index = redragonMacroIndex(button);
         if (index >= 0) {
@@ -1750,7 +1829,7 @@ export function clearRedragonMacro(button: string, onApplied?: () => void): void
       }
       onApplied?.();
     },
-  });
+  }, isAreson ? { force: true } : undefined);
 }
 
 /** Read the eight Xiaomi Mi Gaming Mouse button bindings and macro bodies. */
@@ -2035,6 +2114,9 @@ export function revertPendingChanges(): void {
 // Returns the fields the change sets, or null when it cannot be part of one.
 function gameProfileFieldsOf(change: PendingChange): string[] | null {
   if (!change.preview || !latestDeviceStatus) return null;
+  // Onboard macro bodies live outside MouseStatus and cannot be saved/restored
+  // by game profiles even when a preview updates buttonMappings.
+  if (change.key.startsWith("redragon-macro-")) return null;
   const base = withPendingChanges(latestDeviceStatus);
   const preview = structuredClone(base);
   change.preview(preview);
@@ -5960,7 +6042,7 @@ let stagedProfileName: string | null = null;
 let stagedProfileRates: { wireless: number | null; wired: number | null } = { wireless: null, wired: null };
 type StagedProfileButtonEdit =
   | { kind: "assignment"; layer: "primary" | "g-shift"; button: number; binding: LogitechButtonAction | LogitechButtonBinding }
-  | { kind: "macro"; layer: "primary" | "g-shift"; button: number; steps: LogitechMacroStep[] };
+  | { kind: "macro"; layer: "primary" | "g-shift"; button: number; steps: LogitechMacroStep[]; shape: LogitechMacroShape };
 const stagedProfileButtonEdits = new Map<string, StagedProfileButtonEdit>();
 /**
  * DPI slots live in the active profile's stage table. The plan is edited as a
@@ -5993,7 +6075,7 @@ async function writeStagedProfileSector(): Promise<void> {
       .map(({ layer, button, binding }) => ({ layer, button, binding })),
     buttonMacros: buttonEdits
       .filter((edit): edit is Extract<StagedProfileButtonEdit, { kind: "macro" }> => edit.kind === "macro")
-      .map(({ layer, button, steps }) => ({ layer, button, steps })),
+      .map(({ layer, button, steps, shape }) => ({ layer, button, steps, ...shape })),
   });
   if (!await reloadOnboardProfiles()) onboardProfiles = null;
 }
@@ -6332,6 +6414,8 @@ export async function reloadOnboardProfiles(): Promise<boolean> {
   setOnboardStatus(st("ctl.readingProfiles"));
   try {
     onboardProfiles = await client.readOnboardProfiles();
+    onboardMacros = clientHasMethod("readOnboardMacroSupport")
+      && await client.readOnboardMacroSupport().catch(() => null) !== null;
     syncProfileDerivedState();
     return true;
   } catch (error) {
@@ -6755,12 +6839,13 @@ export async function applyLogitechKeyboardSequence(
   layer: "primary" | "g-shift",
   button: number,
   steps: LogitechMacroStep[],
+  shape: LogitechMacroShape = {},
 ): Promise<void> {
   if (blockedByGameProfileDraft()) return;
   const entry = editedProfileEntry();
-  if (!logitechClient() || !entry || settingInProgress || !steps.length) return;
+  if (!logitechClient() || !entry || settingInProgress || !(steps.length || shape.release?.length)) return;
   const key = `${PROFILE_BUTTON_KEY_PREFIX}-${layer}-${button}`;
-  stagedProfileButtonEdits.set(key, { kind: "macro", layer, button, steps });
+  stagedProfileButtonEdits.set(key, { kind: "macro", layer, button, steps, shape });
   stageChange({
     key,
     group: PROFILE_SECTOR_GROUP,
@@ -6990,10 +7075,10 @@ function stageHostButtons(buttons: NonNullable<MouseStatus["hostButtons"]>): voi
 }
 
 /** Assigns a side button (bit 8 back, 16 front) a key or media key, or null for its normal click. */
-export function applyHostButton(bit: number, action: NonNullable<MouseStatus["hostButtons"]>[number] | null): void {
+export function applyHostButton(bit: number, action: NonNullable<MouseStatus["hostButtons"]>[number] | HostMacro | null): void {
   if (!latestDeviceStatus || !hostBunnyHopSupported(latestDeviceStatus)) return;
   const next = { ...(withPendingChanges(latestDeviceStatus).hostButtons ?? {}) };
-  if (action) next[bit] = action;
+  if (action) next[bit] = action as NonNullable<MouseStatus["hostButtons"]>[number];
   else delete next[bit];
   stageHostButtons(next);
 }
@@ -8282,7 +8367,7 @@ function stageRival650ButtonDraft(draft: Rival650ButtonDraft): void {
  * Named for the device-level map to keep it distinct from `applyButtonMapping`
  * above, which reassigns a Logitech control by id.
  */
-export function applyDeviceButtonMapping(button: string, action: string): void {
+export function applyDeviceButtonMapping(button: string, action: string, onApplied?: () => void): void {
   // A staged Incott macro upload ends by binding the button to Macro. A later
   // remap to anything else supersedes it, and must do so even when stageChange
   // drops the remap as "already matches", or Apply would still bind Macro.
@@ -8320,11 +8405,27 @@ export function applyDeviceButtonMapping(button: string, action: string): void {
         invalidateXiaomiCache();
         emit();
       }
+      if (latestDeviceStatus?.ui?.aresonMacros === true) {
+        if (latestDeviceStatus.buttonMappings) {
+          latestDeviceStatus = {
+            ...latestDeviceStatus,
+            buttonMappings: { ...latestDeviceStatus.buttonMappings, [button]: action },
+          };
+        }
+        if (action !== "Macro" && redragonMacros) {
+          const index = redragonMacroIndex(button);
+          if (index >= 0) {
+            redragonMacros = redragonMacros.map((entry, at) => (at === index ? null : entry));
+            emit();
+          }
+        }
+      }
       // S1's firmware acknowledges SET_KEYS but returns an all-0xff map on
       // the next GET_KEYS. Keep the selected local profile in sync with the
       // confirmed write so the profile overlay does not put the old value
       // back into the editor after the status refresh.
       syncActiveM2NexProfileButton(button, action);
+      onApplied?.();
     },
   });
 }
@@ -9138,11 +9239,13 @@ async function refreshStatus(): Promise<MouseStatus | null> {
     if (client !== currentClient || client.device !== activeDevice) return null;
     const key = JSON.stringify(status);
     if (key !== lastRenderedStatusKey) {
-      if (isA(client, CM()?.MchoseHidClient)
-        && (status.name !== latestDeviceStatus?.name
-          || status.supportsSeparateDpiAxes !== latestDeviceStatus?.supportsSeparateDpiAxes)) {
+      if ((isA(client, CM()?.MchoseHidClient)
+          && (status.name !== latestDeviceStatus?.name
+            || status.supportsSeparateDpiAxes !== latestDeviceStatus?.supportsSeparateDpiAxes))
+        || status.ui?.family !== latestDeviceStatus?.ui?.family
+        || status.ui?.settingsReady !== latestDeviceStatus?.ui?.settingsReady) {
         capabilities = readCapabilities(status);
-        dpiOptions = client.getDpiOptions();
+        dpiOptions = await client.getDpiOptions();
       }
       applyStatus(status, key);
     }
@@ -9666,7 +9769,7 @@ async function showFixturePreview(name: Exclude<PreviewMode, KeyboardPreviewMode
     return;
   }
   sidebarDevices = [previewShelfEntry(0, fixture.status.name, true)];
-  dpiOptions = [100, 200, 400, 800, 1600, 3200, 6400, 12800, 25600, 32000];
+  dpiOptions = fixture.dpiOptions ?? [100, 200, 400, 800, 1600, 3200, 6400, 12800, 25600, 32000];
   if (name === "g703") showG703PreviewProfiles();
   if (name === "steelseries-gen2") active = steelseriesStagePreviewClient(fixture.status);
   if (name === "angry-miao-infinity-100") {
