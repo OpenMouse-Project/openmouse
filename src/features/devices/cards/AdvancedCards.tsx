@@ -42,6 +42,7 @@ import {
 } from "@openmouse/protocol/leobog";
 import { isPulsarProProtocol } from "../../../device/traits";
 import { isNoirKsnakeStatus } from "../../../device/noir.ts";
+import { atkDebounceMinMs } from "./atk-capabilities";
 import {
   RIVAL650_ACTION_LABELS,
   RIVAL650_BUTTON_LABELS,
@@ -219,6 +220,7 @@ export function DebounceCard({ snapshot }: { snapshot: ControlSnapshot }): React
   // read-back rejects anything the firmware refuses.
   if (status.atkSensorMode != null && status.debounceMs != null) {
     const ms = status.debounceMs;
+    const minMs = atkDebounceMinMs(status.atkCatalogFeatures);
     const staged = snapshot.pending.keys.includes("debounce");
     return (
       <article id="debounce-settings" className={`setting-card${staged ? " is-staged" : ""}`}>
@@ -226,7 +228,7 @@ export function DebounceCard({ snapshot }: { snapshot: ControlSnapshot }): React
         <StepperSlider
           id="atk-debounce-slider"
           label={t(locale, "adv.debounceDelay")}
-          toggle={
+          toggle={minMs === 0 ? (
             <SwitchRow
               id="atk-debounce-toggle"
               label={t(locale, "adv.keyDebounce")}
@@ -234,12 +236,12 @@ export function DebounceCard({ snapshot }: { snapshot: ControlSnapshot }): React
               disabled={snapshot.settingInProgress || snapshot.settingsPending}
               onChange={(next) => control.applyPulsarValue("debounce", next ? 1 : 0)}
             />
-          }
+          ) : undefined}
           value={ms}
-          min={0}
+          min={minMs}
           max={20}
           step={1}
-          scale={["0 ms", "10 ms", "20 ms"]}
+          scale={[`${minMs} ms`, "10 ms", "20 ms"]}
           formatValue={(shown) => `${shown} ms`}
           disabled={snapshot.settingInProgress || snapshot.settingsPending}
           pendingKey="debounce"
