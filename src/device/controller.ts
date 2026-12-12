@@ -128,6 +128,7 @@ import type {
   LogitechMacroShape,
 } from "@openmouse/protocol/drivers/logitech/onboard-profiles";
 import type { HostMacro } from "../features/buttons/logitech-macros";
+import { engravedButtonNumberForProfileSlot } from "../features/buttons/logitech-button-map";
 import type { MagneticButtonClient } from "@openmouse/protocol/drivers/magnetic";
 import { setCaptureContext } from "../features/capture/capture-context";
 import {
@@ -6809,17 +6810,23 @@ export async function applyLogitechButtonAssignment(
   const entry = editedProfileEntry();
   if (!logitechClient() || !entry || settingInProgress) return;
   const label = typeof binding === "string" ? binding : binding.kind === "keyboard" ? "keyboard shortcut" : "media key";
+  const displayButton = engravedButtonNumberForProfileSlot(
+    button,
+    activeDevice?.vendorId,
+    activeDevice?.productId,
+    latestDeviceStatus?.name,
+  );
   const key = `${PROFILE_BUTTON_KEY_PREFIX}-${layer}-${button}`;
   stagedProfileButtonEdits.set(key, { kind: "assignment", layer, button, binding });
   stageChange({
     key,
     group: PROFILE_SECTOR_GROUP,
-    label: `Button ${button + 1} ${label}`,
-    command: `Map ${layer} button ${button + 1} to ${label}`,
-    progress: `Assigning button ${button + 1} to ${label}…`,
+    label: `Button ${displayButton} ${label}`,
+    command: `Map ${layer} button ${displayButton} to ${label}`,
+    progress: `Assigning button ${displayButton} to ${label}…`,
     apply: writeStagedProfileSector,
   });
-  setOnboardStatus(`Button ${button + 1} assignment staged.`);
+  setOnboardStatus(`Button ${displayButton} assignment staged.`);
 }
 
 export function applyLogitechConsumerAssignment(layer: "primary" | "g-shift", button: number, usage: number): void {
@@ -6844,17 +6851,23 @@ export async function applyLogitechKeyboardSequence(
   if (blockedByGameProfileDraft()) return;
   const entry = editedProfileEntry();
   if (!logitechClient() || !entry || settingInProgress || !(steps.length || shape.release?.length)) return;
+  const displayButton = engravedButtonNumberForProfileSlot(
+    button,
+    activeDevice?.vendorId,
+    activeDevice?.productId,
+    latestDeviceStatus?.name,
+  );
   const key = `${PROFILE_BUTTON_KEY_PREFIX}-${layer}-${button}`;
   stagedProfileButtonEdits.set(key, { kind: "macro", layer, button, steps, shape });
   stageChange({
     key,
     group: PROFILE_SECTOR_GROUP,
-    label: `Button ${button + 1} ${steps.length}-step macro`,
-    command: `Map ${layer} button ${button + 1} to a ${steps.length}-step onboard macro`,
-    progress: `Saving ${steps.length}-step macro to button ${button + 1}…`,
+    label: `Button ${displayButton} ${steps.length}-step macro`,
+    command: `Map ${layer} button ${displayButton} to a ${steps.length}-step onboard macro`,
+    progress: `Saving ${steps.length}-step macro to button ${displayButton}…`,
     apply: writeStagedProfileSector,
   });
-  setOnboardStatus(`Button ${button + 1} macro staged.`);
+  setOnboardStatus(`Button ${displayButton} macro staged.`);
 }
 
 export function renameOnboardProfile(sector: number): void {
