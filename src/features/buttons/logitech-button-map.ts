@@ -73,6 +73,65 @@ const PICTURES: Record<string, PictureLayout> = {
   "logitech-g903.png": picture([0.378, 0.216], [0.622, 0.216], [0.497, 0.23]),
 };
 
+const LOGITECH_VENDOR_ID = 0x046d;
+const G502_X_PRODUCT_IDS = new Set([0xc099, 0xc098, 0xc095]);
+const G502_X_MODEL_NAMES = new Set(["G502 X", "G502 X LIGHTSPEED", "G502 X PLUS"]);
+const ONBOARD_PROFILE_BUTTON_NAMES = ["Left click", "Right click", "Wheel click", "Back", "Forward", "DPI Shift", "DPI up", "DPI down"];
+const G502_X_ENGRAVED_BUTTON_NAMES: Readonly<Record<number, string>> = {
+  7: "DPI down",
+  8: "DPI up",
+  10: "Horizontal scroll left",
+  11: "Horizontal scroll right",
+};
+const G502_X_ENGRAVED_NUMBER_BY_PROFILE_SLOT: Readonly<Record<number, number>> = {
+  4: 6,
+  5: 5,
+  6: 10,
+  7: 11,
+  8: 9,
+  9: 8,
+  10: 7,
+};
+
+function isG502XDevice(
+  vendorId: number | undefined,
+  productId: number | undefined,
+  deviceName?: string | null,
+): boolean {
+  const modelName = deviceName?.trim().replace(/\s+/g, " ").toUpperCase();
+  return vendorId === LOGITECH_VENDOR_ID && (
+    G502_X_PRODUCT_IDS.has(productId ?? -1)
+    || (modelName !== undefined && G502_X_MODEL_NAMES.has(modelName))
+  );
+}
+
+/** Maps an onboard-profile slot to the engraved G number shown to users. */
+export function engravedButtonNumberForProfileSlot(
+  slot: number,
+  vendorId: number | undefined,
+  productId: number | undefined,
+  deviceName?: string | null,
+): number {
+  if (isG502XDevice(vendorId, productId, deviceName)) {
+    return G502_X_ENGRAVED_NUMBER_BY_PROFILE_SLOT[slot] ?? slot + 1;
+  }
+  return slot + 1;
+}
+
+/** Returns the familiar onboard name for a slot, correcting the G502 X DPI labels. */
+export function engravedButtonNameForProfileSlot(
+  slot: number,
+  vendorId: number | undefined,
+  productId: number | undefined,
+  deviceName?: string | null,
+): string | null {
+  const number = engravedButtonNumberForProfileSlot(slot, vendorId, productId, deviceName);
+  if (isG502XDevice(vendorId, productId, deviceName)) {
+    return G502_X_ENGRAVED_BUTTON_NAMES[number] ?? ONBOARD_PROFILE_BUTTON_NAMES[number - 1] ?? null;
+  }
+  return ONBOARD_PROFILE_BUTTON_NAMES[slot] ?? null;
+}
+
 export const ART_TOP = 0.14;
 
 export function pictureFor(artwork: string | null): PictureLayout | null {
