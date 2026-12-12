@@ -25,7 +25,7 @@ type Layer = "primary" | "g-shift";
 
 
 /** What each unlocked button does out of the box; G-Shift starts with nothing on them. */
-const DEFAULT_ACTION: Record<number, CommandEntry["label"]> = { 2: "Middle click", 3: "Back", 4: "Forward" };
+const DEFAULT_ACTION: Record<number, CommandEntry["label"]> = { 3: "Middle click", 4: "Back", 5: "Forward" };
 
 const HOST_BUTTONS = [3, 4];
 const hostBit = (button: number): number => 1 << button;
@@ -67,7 +67,7 @@ function hostActionFor(command: CommandEntry): HostAction | null {
 }
 
 function hostText(action: HostAction | undefined, button: number): string {
-  if (!action) return DEFAULT_ACTION[button] ?? "-";
+  if (!action) return DEFAULT_ACTION[button + 1] ?? "-";
   if ("key" in action) return shortcutText(action.key, action.modifiers);
   if ("macro" in action) return action.macro.name || "Macro";
   const media = COMMAND_SECTIONS.flatMap((section) => section.entries)
@@ -262,7 +262,7 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
   const spots = layout?.spots ?? listSpots(
     assignments.map((assignment) => assignment.button),
     (button) => (button === 0 ? "Primary click" : button === 1 ? "Secondary click"
-      : picture?.points[button] && DEFAULT_ACTION[button] ? DEFAULT_ACTION[button]
+      : picture?.points[button] && DEFAULT_ACTION[engravedButtonNumber(button)] ? DEFAULT_ACTION[engravedButtonNumber(button)]
         : tp(__uiLocale, "lgm.button", { n: engravedButtonNumber(button) })),
   );
   const displaySpots = layout ? spots : [...spots].sort((a, b) => engravedButtonNumber(a.button) - engravedButtonNumber(b.button));
@@ -362,15 +362,17 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
   });
   const shownMacros = macros.filter((macro) => matchesCommandQuery(__uiLocale, query, macro.name));
 
-  const defaultFor = (button: number): LogitechButtonAction => (layer === "primary" ? DEFAULT_ACTION[button] : "Disabled") as LogitechButtonAction;
+  const defaultFor = (button: number): LogitechButtonAction | undefined => (layer === "primary" ? DEFAULT_ACTION[engravedButtonNumber(button)] : "Disabled") as LogitechButtonAction | undefined;
   const reset = async (buttons: number[]): Promise<void> => {
     if (host) {
       updateHostButtons(buttons.map((button): [number, null] => [hostBit(button), null]));
       return;
     }
     for (const button of buttons) {
-      await control.applyLogitechButtonAssignment(layer, button, defaultFor(button));
-      setPending((previous) => ({ ...previous, [`${layer}-${button}`]: defaultFor(button) }));
+      const action = defaultFor(button);
+      if (!action) continue;
+      await control.applyLogitechButtonAssignment(layer, button, action);
+      setPending((previous) => ({ ...previous, [`${layer}-${button}`]: action }));
     }
   };
   const unlocked = spots.filter((spot) => !isLocked(spot)).map((spot) => spot.button);

@@ -75,7 +75,6 @@ const PICTURES: Record<string, PictureLayout> = {
 
 const LOGITECH_VENDOR_ID = 0x046d;
 const G502_X_PRODUCT_IDS = new Set([0xc099, 0xc098, 0xc095]);
-const G502_X_MODEL_NAMES = new Set(["G502 X", "G502 X LIGHTSPEED", "G502 X PLUS"]);
 const ONBOARD_PROFILE_BUTTON_NAMES = ["Left click", "Right click", "Wheel click", "Back", "Forward", "DPI Shift", "DPI up", "DPI down"];
 const G502_X_ENGRAVED_BUTTON_NAMES: Readonly<Record<number, string>> = {
   7: "DPI down",
@@ -101,7 +100,7 @@ function isG502XDevice(
   const modelName = deviceName?.trim().replace(/\s+/g, " ").toUpperCase();
   return vendorId === LOGITECH_VENDOR_ID && (
     G502_X_PRODUCT_IDS.has(productId ?? -1)
-    || (modelName !== undefined && G502_X_MODEL_NAMES.has(modelName))
+    || modelName?.startsWith("G502 X") === true
   );
 }
 

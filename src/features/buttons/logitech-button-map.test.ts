@@ -21,6 +21,8 @@ test("G502 X family profiles show engraved button numbers for their slots", () =
 test("G502 X paired behind a shared receiver is recognized by its model name", () => {
   assert.equal(engravedButtonNumberForProfileSlot(6, 0x046d, 0xc547, "G502 X LIGHTSPEED"), 10);
   assert.equal(engravedButtonNumberForProfileSlot(10, 0x046d, 0xc547, "G502 X PLUS"), 7);
+  assert.equal(engravedButtonNumberForProfileSlot(4, 0x046d, 0xc547, "g502 x  plus wireless"), 6);
+  assert.equal(engravedButtonNumberForProfileSlot(4, 0x046d, 0xc547, "G502 HERO"), 5);
 });
 
 test("G502 X engraved DPI labels match Logitech's G7/G8 functions", () => {
