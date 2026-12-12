@@ -126,7 +126,10 @@ export const BUDGET_BYTES: Record<string, number> = {
   // 5.55 MB leaves 52,399 bytes of headroom for the combined build.
   // 2026-12-08: Redragon M913 support (#1709) brings the .js total to
   // 5,561,233 bytes; main stays at 1,905,178.
-  ".js": 5_850_000,
+  // 2026-12-12: @openmouse/protocol 0.79.0 -> 0.81.0 (all ATK mice and
+  // BITMOUSE receivers, Lamzu Aurora, Finalmouse SLX, Logitech remapping,
+  // Razer button codecs) adds 79,065 bytes of JS (5,810,601 -> 5,889,666).
+  ".js": 5_980_000,
 };
 
 // main-*.js measured 1,511,619 bytes right after the split (posthog ~377 kB
@@ -152,7 +155,9 @@ export const BUDGET_BYTES: Record<string, number> = {
 // margin for the next upstream merge instead of riding 13 bytes from the edge.
 // 2026-12-08: protocol 0.72.0 drivers referenced from main measured 1,890,333
 // bytes; 1.93 MB keeps a margin for the next bump.
-export const MAIN_CHUNK_BUDGET_BYTES = 1_990_000;
+// 2026-12-12: protocol 0.81.0 drivers referenced from main grow it 49,660
+// bytes (1,980,387 -> 2,030,047).
+export const MAIN_CHUNK_BUDGET_BYTES = 2_080_000;
 
 export const ASSETS = join("dist", "assets");
 
