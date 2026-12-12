@@ -984,7 +984,7 @@ const STAGE_COLOR_HEX = /^#[0-9a-f]{6}$/i;
  * input events continuously while dragging, so the mouse is only written once
  * the choice is committed (the native `change` event), not on every step.
  */
-function StageColorPicker({ color, label, disabled, onCommit }: {
+export function StageColorPicker({ color, label, disabled, onCommit }: {
   color: string;
   label: string;
   disabled: boolean;

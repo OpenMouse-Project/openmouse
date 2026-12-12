@@ -7,6 +7,11 @@ import { atkSupportsMacroBindings } from "./atk-capabilities.ts";
 
 export interface CardAvailability {
   keychronReceiver: boolean;
+  wlmouseReceiver: boolean;
+  wlmouseSensor: boolean;
+  wlmouseDynamicDpi: boolean;
+  wlmouseMacros: boolean;
+  wlmouseReset: boolean;
   dpi: boolean;
   polling: boolean;
   sensor: boolean;
@@ -44,6 +49,8 @@ export interface CardAvailability {
   eggV2Sensor: boolean;
   eggHanded: boolean;
   razerButtons: boolean;
+  razerLayoutButtons: boolean;
+  razerHyperScroll: boolean;
   atkButtons: boolean;
   atkMacros: boolean;
   atkProfile: boolean;
@@ -51,6 +58,9 @@ export interface CardAvailability {
   atkF1Sensor: boolean;
   atkF1Dongle: boolean;
   mxMasterButtons: boolean;
+  mxPersistentButtons: boolean;
+  logitechForceButtons: boolean;
+  logitechPointerSpeed: boolean;
   pulsarPro: boolean;
   onboardProfiles: boolean;
   buttonMapping: boolean;
@@ -72,6 +82,11 @@ export interface CardAvailability {
 
 const NOTHING: CardAvailability = {
   keychronReceiver: false,
+  wlmouseReceiver: false,
+  wlmouseSensor: false,
+  wlmouseDynamicDpi: false,
+  wlmouseMacros: false,
+  wlmouseReset: false,
   dpi: false,
   polling: false,
   sensor: false,
@@ -109,6 +124,8 @@ const NOTHING: CardAvailability = {
   eggV2Sensor: false,
   eggHanded: false,
   razerButtons: false,
+  razerLayoutButtons: false,
+  razerHyperScroll: false,
   atkButtons: false,
   atkMacros: false,
   atkProfile: false,
@@ -116,6 +133,9 @@ const NOTHING: CardAvailability = {
   atkF1Sensor: false,
   atkF1Dongle: false,
   mxMasterButtons: false,
+  mxPersistentButtons: false,
+  logitechForceButtons: false,
+  logitechPointerSpeed: false,
   pulsarPro: false,
   onboardProfiles: false,
   buttonMapping: false,
@@ -173,9 +193,14 @@ function computeCardAvailability(snapshot: ControlSnapshot): CardAvailability {
     && selectableValues(capabilities.razerLowPowerOptions, status.lowBatteryWarning) !== null;
 
   return {
-    keychronReceiver: Boolean(status.keychronReceiver || ui?.receiverControls
+    keychronReceiver: Boolean(status.keychronReceiver || (ui?.receiverControls && status.brand === "Keychron")
       || snapshot.devices?.some(device => device.selected
         && device.vendorId === 0x3434 && device.productId === 0xd05a)),
+    wlmouseReceiver: Boolean(status.wlmouse?.dongleScreen),
+    wlmouseSensor: Boolean(status.wlmouse && (status.wlmouse.lodMode != null || status.wlmouse.bhopWheel != null || status.wlmouse.sensorPosition != null)),
+    wlmouseDynamicDpi: Boolean(status.wlmouse?.dynamicDpi),
+    wlmouseMacros: Boolean(status.wlmouse && status.wlmouse.macroSlots > 0),
+    wlmouseReset: Boolean(status.wlmouse),
     dpi: ready,
     // The Attack Shark X11's settings channel is native-only (settingsReady
     // stays false), but its polling rate is still controllable through
@@ -290,6 +315,13 @@ function computeCardAvailability(snapshot: ControlSnapshot): CardAvailability {
     // only for a product whose profile sets buttonMapping; the Viper Mini and
     // Naga V2 HyperSpeed clients populate it from their own control sets.
     razerButtons: status.razerButtonMappings != null,
+    razerLayoutButtons: !mouseDisconnected && status.razerButtonMappings == null
+      && (snapshot.razerLayoutButtons?.length ?? 0) > 0,
+    razerHyperScroll: !mouseDisconnected && (
+      typeof status.razerScrollMode === "string"
+      || typeof status.razerScrollAcceleration === "boolean"
+      || typeof status.razerScrollSmartReel === "boolean"
+    ),
     atkButtons: (status.atkButtonMappings?.length ?? 0) > 0,
     atkMacros: atkSupportsMacroBindings(status),
     atkProfile: status.atkProfileCount !== undefined && status.activeProfile !== null,
@@ -299,6 +331,11 @@ function computeCardAvailability(snapshot: ControlSnapshot): CardAvailability {
     // selector to Battery (vendor default) until the first write lands.
     atkF1Dongle: status.atkSensorMode != null,
     mxMasterButtons: traits.logitech && (snapshot.buttons?.length ?? 0) > 0,
+    mxPersistentButtons: traits.logitech && (snapshot.logitechPersistentButtons?.length ?? 0) > 0,
+    logitechForceButtons: traits.logitech
+      && (status.logitechForceButtons?.some((entry) => entry.changeable !== false) ?? false),
+    logitechPointerSpeed: traits.logitech
+      && (typeof status.logitechPointerSpeed === "number" || typeof status.angleSnapping === "boolean"),
     pulsarPro: host && isPulsarProProtocol(status),
   };
 }

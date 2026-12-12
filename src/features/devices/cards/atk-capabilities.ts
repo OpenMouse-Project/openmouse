@@ -19,6 +19,10 @@ export function atkSensorModes(features: AtkCatalogFeatures): Array<0 | 1 | 2> {
   return features?.noAthleticsMax === true ? [0, 1] : [0, 1, 2];
 }
 
+export function atkDebounceMinMs(features: AtkCatalogFeatures): 0 | 1 {
+  return features?.noZeroKeyDebounce === true ? 1 : 0;
+}
+
 export function atkVisibleButtons<T extends { id: string }>(
   buttons: readonly T[] | undefined,
   features: AtkCatalogFeatures,

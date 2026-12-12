@@ -4,7 +4,8 @@ import type { WuqueDeviceFeature, WuquePerformanceBlock } from "@openmouse/keybo
 import type { MouseStatus } from "@openmouse/protocol/drivers/mouse-types";
 import type { KsnakeMacroProfile } from "@openmouse/protocol/ksnake";
 import type { KeychronNapeLayerKeymap } from "@openmouse/protocol/keychron";
-import type { LogitechReprogrammableControl } from "@openmouse/protocol/logitech";
+import type { LogitechPersistentRemapEntry, LogitechReprogrammableControl } from "@openmouse/protocol/logitech";
+import type { RazerHidClient } from "@openmouse/protocol/drivers/razer/hid";
 import type { WallhackCurvePoint, WallhackMacroStep } from "@openmouse/protocol/wallhack";
 import type { RedragonM913Macro } from "@openmouse/protocol/redragon";
 import type { XiaomiBinding, XiaomiMacroEvent } from "@openmouse/protocol/xiaomi";
@@ -13,6 +14,8 @@ import type { InterfacePreferences } from "../features/settings/interface-prefer
 import type { PreviewMode } from "./preview/preview-modes";
 import type { DriverTraits } from "./traits";
 import type { M2NexProfile } from "./m2nex-profiles";
+
+export type RazerLayoutButtonEntry = NonNullable<Awaited<ReturnType<RazerHidClient["readLayoutButtonActions"]>>>[number];
 
 export type WorkspaceTab = "overview" | "performance" | "buttons" | "macro" | "lighting" | "gameMode" | "receiver" | "profiles" | "advanced";
 
@@ -321,6 +324,8 @@ export interface ControlSnapshot {
    * and after a write rather than alongside the status.
    */
   buttons: LogitechReprogrammableControl[] | null;
+  logitechPersistentButtons: LogitechPersistentRemapEntry[] | null;
+  razerLayoutButtons: RazerLayoutButtonEntry[] | null;
   editedProfile: number | "host" | null;
   profilesExpanded: boolean;
   deviceMode: MouseStatus["deviceMode"];
@@ -333,6 +338,8 @@ export interface ControlSnapshot {
   stagedProfileRates: { wireless: number | null; wired: number | null };
   stagedProfileName: string | null;
   stagedButtonMappings: Record<number, number>;
+  stagedLogitechPersistentButtons: Record<number, string>;
+  stagedRazerLayoutButtons: Record<number, string>;
   /** M2-NEX/K-snake onboard macro slots, prepared locally for a full-table write. */
   ksnakeMacros: KsnakeMacroProfile[] | null;
   ksnakeMacrosLoading: boolean;

@@ -22,6 +22,8 @@ function snapshot(overrides: {
   showExperimental?: boolean;
   gameProfileDraft?: boolean;
   buttons?: ControlSnapshot["buttons"];
+  logitechPersistentButtons?: ControlSnapshot["logitechPersistentButtons"];
+  razerLayoutButtons?: ControlSnapshot["razerLayoutButtons"];
   devices?: ControlSnapshot["devices"];
 }): ControlSnapshot {
   const status = overrides.status === null ? null : { ...STATUS, ...overrides.status };
@@ -32,6 +34,8 @@ function snapshot(overrides: {
     settingsPending: overrides.settingsPending ?? false,
     gameProfileDraft: overrides.gameProfileDraft ?? false,
     buttons: overrides.buttons ?? null,
+    logitechPersistentButtons: overrides.logitechPersistentButtons ?? null,
+    razerLayoutButtons: overrides.razerLayoutButtons ?? null,
     devices: overrides.devices ?? [],
     preferences: { showExperimental: overrides.showExperimental ?? true },
   } as unknown as ControlSnapshot;
@@ -51,6 +55,50 @@ test("the selected TurboLink keeps its receiver tab available when optional read
   assert.equal(cardAvailability(snapshot({ status, devices: [{ ...receiver, selected: false }] })).keychronReceiver, false);
   assert.equal(cardAvailability(snapshot({ status, devices: [{ ...receiver, productId: 0xd086 }] })).keychronReceiver, false);
   assert.equal(cardAvailability(snapshot({ status: { ...status, ui: { ...status.ui, receiverControls: true } } })).keychronReceiver, true);
+});
+
+const WLMOUSE = {
+  lodMode: null, lodMm: null, bhopWheel: null, sensorPosition: null,
+  dynamicDpi: null, dongleScreen: null, macroSlots: 0,
+} satisfies NonNullable<MouseStatus["wlmouse"]>;
+
+test("WLMouse receiver controls open the WLMouse receiver tab, not the Keychron one", () => {
+  const dongleScreen = { enabled: true, defaultScreen: "mouse-stats" as const, doubleTapEnabled: false,
+    width: 320, height: 170, hasHighSpeedChannel: true };
+  const has = cardAvailability(snapshot({ status: {
+    brand: "WLMouse", ui: { receiverControls: true }, wlmouse: { ...WLMOUSE, dongleScreen },
+  } }));
+  assert.equal(has.wlmouseReceiver, true);
+  assert.equal(has.keychronReceiver, false);
+  const wired = cardAvailability(snapshot({ status: { brand: "WLMouse", wlmouse: WLMOUSE } }));
+  assert.equal(wired.wlmouseReceiver, false);
+  assert.equal(wired.keychronReceiver, false);
+});
+
+test("receiverControls opens the Keychron receiver tab only for Keychron mice", () => {
+  const ui = { receiverControls: true };
+  assert.equal(cardAvailability(snapshot({ status: { brand: "Keychron", ui } })).keychronReceiver, true);
+  assert.equal(cardAvailability(snapshot({ status: { brand: "Logitech", ui } })).keychronReceiver, false);
+});
+
+test("WLMouse cards follow the controls the mouse reported", () => {
+  const none = cardAvailability(snapshot({ status: { brand: "WLMouse", wlmouse: WLMOUSE } }));
+  assert.equal(none.wlmouseSensor, false);
+  assert.equal(none.wlmouseDynamicDpi, false);
+  assert.equal(none.wlmouseMacros, false);
+  assert.equal(none.wlmouseReset, true);
+  const full = cardAvailability(snapshot({ status: { brand: "WLMouse", wlmouse: {
+    ...WLMOUSE,
+    lodMode: "standard", lodMm: 1,
+    dynamicDpi: { enabled: false, points: [{ speed: 10, ratio: 1 }] },
+    macroSlots: 4,
+  } } }));
+  assert.equal(full.wlmouseSensor, true);
+  assert.equal(full.wlmouseDynamicDpi, true);
+  assert.equal(full.wlmouseMacros, true);
+  const other = cardAvailability(snapshot({ status: {} }));
+  assert.equal(other.wlmouseReset, false);
+  assert.equal(other.wlmouseSensor, false);
 });
 
 test("LunaFury exposes only successfully read controls and replaces global debounce", () => {
@@ -840,6 +888,24 @@ test("the original Glorious Model I opens debounce and the profile card, but not
   assert.equal(cards.signal, false);
 });
 
+test("the ROCCAT Kone Pro Air opens debounce, processing and the profile card, but not sleep or signal", () => {
+  const cards = cardAvailability(snapshot({
+    status: {
+      brand: "ROCCAT",
+      ui: { family: "roccat", hideSleepCard: true, hideSignalCard: true },
+      debounceMs: 2,
+      angleSnapping: false,
+      activeProfile: 1,
+      profileCount: 3,
+    },
+  }));
+  assert.equal(cards.debounce, true);
+  assert.equal(cards.processing, true);
+  assert.equal(cards.onboardProfiles, true);
+  assert.equal(cards.sleep, false);
+  assert.equal(cards.signal, false);
+});
+
 /**
  * The GM3 publishes both settings from its vendor configuration block. Its
  * advanced section comes from `ui.showAdvancedSection`, but the cards are
@@ -947,6 +1013,53 @@ test("the ASUS remap card waits for the mouse instead of showing on the receiver
 
   const receiverOnly: Partial<MouseStatus> = { ...status, ui: { family: "asus", receiverOnly: true } };
   assert.equal(cardAvailability(snapshot({ status: receiverOnly })).asusButtons, false);
+});
+
+test("Logitech Options+ and Razer structured button / HyperScroll cards follow reported fields", () => {
+  const logi = cardAvailability(snapshot({
+    status: {
+      brand: "Logitech",
+      ui: { family: "logitech-hidpp" },
+      logitechPointerSpeed: 256,
+      angleSnapping: true,
+      logitechForceButtons: [{ index: 0, changeable: true, defaultForce: 150, minForce: 50, maxForce: 300, currentForce: 180 }],
+    },
+    logitechPersistentButtons: [{
+      controlId: 0x0052, name: "Middle Button", actionId: 2, value: 4, modifiers: 0, status: 0,
+      remapped: false, action: { kind: "mouse", buttonMask: 4 }, label: "Middle Click",
+    }],
+  }));
+  assert.equal(logi.mxPersistentButtons, true);
+  assert.equal(logi.logitechForceButtons, true);
+  assert.equal(logi.logitechPointerSpeed, true);
+
+  const razer = cardAvailability(snapshot({
+    status: {
+      brand: "Razer",
+      name: "Razer Basilisk V3 Pro",
+      razerScrollMode: "Free-spin",
+      razerScrollAcceleration: true,
+      razerScrollSmartReel: false,
+    },
+    razerLayoutButtons: [{
+      control: { id: 0x0f, key: "sniperClutch", label: "Sniper / Clutch Button" },
+      action: { kind: "dpiClutch", x: 400, y: 400 },
+      label: "DPI Clutch",
+    }],
+  }));
+  assert.equal(razer.razerLayoutButtons, true);
+  assert.equal(razer.razerHyperScroll, true);
+
+  const legacyRazer = cardAvailability(snapshot({
+    status: { brand: "Razer", razerButtonMappings: { leftClick: "Left Click" } as MouseStatus["razerButtonMappings"] },
+    razerLayoutButtons: [{
+      control: { id: 0x01, key: "leftClick", label: "Left Click" },
+      action: { kind: "mouse", button: 1 },
+      label: "Left Click",
+    }],
+  }));
+  assert.equal(legacyRazer.razerButtons, true);
+  assert.equal(legacyRazer.razerLayoutButtons, false);
 });
 
 test("Areson JM03 onboard macros follow the driver's aresonMacros flag only", () => {

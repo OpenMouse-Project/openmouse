@@ -1,4 +1,5 @@
 import { KeychronDynamicDpiCard, KeychronPairingCard, KeychronResetCard } from "./cards/KeychronMouseCards";
+import { ExtraProtocolAdvancedCard, ExtraProtocolButtonsCard, ExtraProtocolPerformanceCard, extraAdvancedAvailable, extraButtonsAvailable } from "./cards/ExtraProtocolCards";
 import { KeychronReceiverButtonsCard, KeychronReceiverLightingCard } from "./cards/KeychronReceiverCards";
 import { slotCards } from "../../shared/CardSlot";
 import { displayText } from "../../i18n/index";
@@ -33,7 +34,15 @@ import { FirmwareCard } from "./cards/FirmwareCard";
 import { AngleTuningCard, DynamicSensitivityCard, LiftOffCard, LightforceCard, PollingCard, SensorCard, SensorScanningCard, hasLiftOff } from "./cards/PerformanceCards";
 import { LightingCard } from "./cards/LightingCard";
 import { LunaFuryBottomButtonCard, LunaFuryButtonsCard, LunaFuryReceiverLightCard, LunaFuryWheelCard } from "./cards/LunaFuryCards";
-import { MxMasterButtonsCard, MxMasterCards } from "./cards/MxMasterCards";
+import { WLMouseDongleScreenCard, WLMouseDynamicDpiCard, WLMouseMacroCard, WLMouseResetCard, WLMouseSensorCard } from "./cards/WLMouseCards";
+import {
+  LogitechPointerSpeedCard,
+  MxForceSensingCard,
+  MxMasterButtonsCard,
+  MxMasterCards,
+  MxPersistentButtonsCard,
+} from "./cards/MxMasterCards";
+import { RazerHyperScrollCard, RazerLayoutButtonsCard } from "./cards/RazerExtraCards";
 import { AtkButtonCard, AtkDongleCard, AtkMacroCard, AtkProfileCard, AtkReceiverCard, AtkSensorCard } from "./cards/AtkCards";
 import {
   DebounceCard,
@@ -87,7 +96,7 @@ import { SHARED_FAMILY_MODELS } from "../../device/shared-models";
 import { BatteryIcon, OptionMenu } from "../../shared/ui";
 import { BatteryHistoryPanel, CurrentSetupPanel, DeviceHero } from "./DeviceHero";
 import { DevicesHome } from "./DevicesHome";
-import { availableKeyboardWorkspaceTabs, availableWorkspaceTab, availableWorkspaceTabs } from "./workspace-tabs";
+import { availableKeyboardWorkspaceTabs, availableWorkspaceTab, availableWorkspaceTabs, receiverPanel } from "./workspace-tabs";
 
 const IncottMacroCard = lazy(() => import("./cards/IncottMacroCard").then(({ IncottMacroCard }) => ({ default: IncottMacroCard })));
 const RedragonMacroCard = lazy(() => import("./cards/RedragonMacroCard").then(({ RedragonMacroCard }) => ({ default: RedragonMacroCard })));
@@ -440,6 +449,8 @@ export function Workspace({
         pageReset={hasAsusPageDefaults(snapshot) ? () => resetAsusPerformancePage(snapshot) : undefined}
       /> : null,
     show(has.polling, ["performance"]) ? <PollingCard key="polling" snapshot={snapshot} /> : null,
+    show(has.logitechPointerSpeed, ["performance"])
+      ? <LogitechPointerSpeedCard key="logitech-pointer-speed" snapshot={snapshot} /> : null,
     show(status.angleTuning != null && status.ui?.angleTuningOnPerformance === true, ["performance"])
       ? <AngleTuningCard key="angle-tuning" snapshot={snapshot} />
       : null,
@@ -467,8 +478,16 @@ export function Workspace({
     show(has.eggHanded, ["buttons"]) ? <EggHandedCard key="egghanded" snapshot={snapshot} /> : null,
     show(has.eggButtons, ["buttons"]) ? <EggButtonCard key="eggbuttons" snapshot={snapshot} /> : null,
     show(has.razerButtons, ["buttons"]) ? <RazerButtonCard key="razerbuttons" snapshot={snapshot} /> : null,
+    show(has.razerLayoutButtons, ["buttons"])
+      ? <RazerLayoutButtonsCard key="razer-layout-buttons" snapshot={snapshot} /> : null,
+    show(has.razerHyperScroll, ["buttons"])
+      ? <RazerHyperScrollCard key="razer-hyperscroll" snapshot={snapshot} /> : null,
+    show(has.mxPersistentButtons, ["buttons"])
+      ? <MxPersistentButtonsCard key="mx-persistent-buttons" snapshot={snapshot} /> : null,
     show(has.mxMasterButtons, ["buttons"])
       ? <MxMasterButtonsCard key="mxmaster-buttons" snapshot={snapshot} /> : null,
+    show(has.logitechForceButtons, ["buttons"])
+      ? <MxForceSensingCard key="mx-force-sensing" snapshot={snapshot} /> : null,
     show(has.atkButtons, ["buttons"]) ? <AtkButtonCard key="atk-buttons" snapshot={snapshot} /> : null,
     show(has.buttonMapping && !snapshot.traits.teevolution, ["buttons"])
       ? <ButtonMappingCard key="button-mapping" snapshot={snapshot} /> : null,
@@ -480,6 +499,10 @@ export function Workspace({
     show(has.lunafuryWheelGuard, ["buttons"]) ? <LunaFuryWheelCard key="lunafury-wheel" snapshot={snapshot} /> : null,
     device && show(has.lunafuryBottomButton, ["buttons"]) ? <LunaFuryBottomButtonCard key="lunafury-bottom-button" snapshot={snapshot} /> : null,
     show(status.keychronMouse?.dynamicDpi != null, ["performance"]) ? <KeychronDynamicDpiCard key="keychron-dynamic" snapshot={snapshot} /> : null,
+    show(has.wlmouseSensor, ["performance"]) ? <WLMouseSensorCard key="wlmouse-sensor" snapshot={snapshot} /> : null,
+    show(has.wlmouseDynamicDpi, ["performance"]) ? <WLMouseDynamicDpiCard key="wlmouse-dynamic" snapshot={snapshot} /> : null,
+    show(extraButtonsAvailable(status), ["buttons"]) ? <ExtraProtocolButtonsCard key="extra-protocol-buttons" snapshot={snapshot} /> : null,
+    show(status.usbSpeed != null, ["performance"]) ? <ExtraProtocolPerformanceCard key="extra-protocol-perf" snapshot={snapshot} /> : null,
   ].filter((node) => node !== null);
 
   const macro = [
@@ -503,6 +526,7 @@ export function Workspace({
     show(has.xiaomiMacros, ["macro"]) ? <XiaomiMacroCard key="xiaomi-macros" snapshot={snapshot} /> : null,
     show(has.leobogMacros, ["macro"]) ? <LeobogMacroCard key="leobog-macros" snapshot={snapshot} /> : null,
     show(has.atkMacros, ["macro"]) ? <AtkMacroCard key="atk-macros" snapshot={snapshot} /> : null,
+    show(has.wlmouseMacros, ["macro"]) ? <WLMouseMacroCard key={`wlmouse-macros-${snapshot.activeDeviceRecordKey ?? snapshot.activeDeviceKey ?? ""}-${status.activeProfile ?? ""}`} snapshot={snapshot} /> : null,
   ].filter((node) => node !== null);
 
   const advanced = [
@@ -511,6 +535,7 @@ export function Workspace({
     show(has.lightingAdvanced, ["advanced"])
       ? <LightingCard key="lighting" snapshot={snapshot} variant="advanced" {...asusLightingExtras(snapshot)} /> : null,
     device && show(status.keychronMouse?.factoryReset === true, ["advanced"]) ? <KeychronResetCard key="keychron-reset" snapshot={snapshot} /> : null,
+    device && show(has.wlmouseReset, ["advanced"]) ? <WLMouseResetCard key="wlmouse-reset" snapshot={snapshot} /> : null,
     device && show(status.keychronMouse?.pairing != null, ["advanced"]) ? <KeychronPairingCard key="keychron-pairing" snapshot={snapshot} /> : null,
     show(has.lowPower, ["advanced"]) ? <LowPowerCard key="lowpower" snapshot={snapshot} /> : null,
     device && show(status.ui?.powerSettings != null, ["advanced"])
@@ -535,6 +560,7 @@ export function Workspace({
         {snapshot.asus?.profileOperations && <ProfileOperationsSection snapshot={snapshot} />}
       </OnboardProfileCard> : null,
     show(has.pulsarPro, ["profiles"]) ? <PulsarProCard key="pulsarpro" snapshot={snapshot} /> : null,
+    device && show(extraAdvancedAvailable(status), ["advanced"]) ? <ExtraProtocolAdvancedCard key="extra-protocol-adv" snapshot={snapshot} /> : null,
   ].filter((node) => node !== null);
 
   const allLightingZones = status.lightingZones?.length ? status.lightingZones : status.lighting ? [status.lighting] : [];
@@ -566,7 +592,8 @@ export function Workspace({
     && (status.hapticIntensity != null || status.wheelMode != null || status.friendlyName != null || status.hostCount != null);
   const showDiagnostics = device && on(tab, ["advanced"]);
   const showOverview = on(tab, ["overview"]);
-  const showReceiver = device && show(has.keychronReceiver, ["receiver"]);
+  const receiver = receiverPanel(has);
+  const showReceiver = device && show(receiver !== null, ["receiver"]);
   const showButtonMarkers = on(tab, ["buttons"]) && isNoirKsnakeStatus(status) && status.buttonMappings != null;
 
   const anyPanel = performance.length > 0 || macro.length > 0 || advanced.length > 0 || lighting.length > 0
@@ -598,12 +625,18 @@ export function Workspace({
       {showTeevolutionProfiles ? <TeevolutionProfileCard snapshot={snapshot} /> : null}
       {showNapeLayers ? <Suspense fallback={null}><KeychronNapeLayers snapshot={snapshot} /></Suspense> : null}
       {showReceiver ? <section className="settings-grid receiver-settings device-data" role="tabpanel" aria-labelledby="workspace-tab-receiver">
-        {status.keychronReceiver ? slotCards([
-          <KeychronReceiverButtonsCard key="keychron-receiver-buttons" snapshot={snapshot} />,
-          <KeychronReceiverLightingCard key="keychron-receiver-lighting" snapshot={snapshot} />,
-        ]) : <article className="setting-card"><div className="setting-heading"><div><h2>{t(locale, "tab.receiver")}</h2></div></div><p>{t(locale, "diag.notReported")}</p></article>}
-        <button type="button" className="om-btn" disabled={snapshot.settingInProgress}
-          onClick={() => void control.refreshKeychronReceiver()}>{t(locale, "magnetic.refreshReceiver")}</button>
+        {receiver === "wlmouse" ? slotCards([
+          <WLMouseDongleScreenCard key="wlmouse-dongle-screen" snapshot={snapshot} />,
+        ]) : (
+          <>
+            {status.keychronReceiver ? slotCards([
+              <KeychronReceiverButtonsCard key="keychron-receiver-buttons" snapshot={snapshot} />,
+              <KeychronReceiverLightingCard key="keychron-receiver-lighting" snapshot={snapshot} />,
+            ]) : <article className="setting-card"><div className="setting-heading"><div><h2>{t(locale, "tab.receiver")}</h2></div></div><p>{t(locale, "diag.notReported")}</p></article>}
+            <button type="button" className="om-btn" disabled={snapshot.settingInProgress}
+              onClick={() => void control.refreshKeychronReceiver()}>{t(locale, "magnetic.refreshReceiver")}</button>
+          </>
+        )}
       </section> : null}
       {showMagnetic ? <Suspense fallback={null}><MagneticButtons snapshot={snapshot} /></Suspense> : null}
 
