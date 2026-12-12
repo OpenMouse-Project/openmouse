@@ -7606,7 +7606,7 @@ function stageExtraSetting(key: string, label: string, apply: () => Promise<unkn
 export function applyUsbSpeed(speed: NonNullable<MouseStatus["usbSpeed"]>): void {
   if (latestDeviceStatus?.usbSpeed == null || !clientWithMethod("setUsbSpeed")) return;
   stageExtraSetting("usb-speed", st("extra.usbSpeed"), () => requireClientMethod("setUsbSpeed", "USB speed").setUsbSpeed(speed),
-    (status) => { status.usbSpeed = speed; });
+    (status) => { status.usbSpeed = speed; if (speed === "Full") status.pollingRateHz = 1000; });
 }
 
 export function applyPrimaryButton(button: NonNullable<MouseStatus["primaryButton"]>): void {
@@ -7669,12 +7669,16 @@ const MAINTENANCE = {
 
 export type MaintenanceAction = keyof typeof MAINTENANCE;
 
+function maintenanceAvailable(action: MaintenanceAction): boolean {
+  return clientWithMethod(action) !== null && (action !== "clearPairing" || finalmouseClient()?.isSlx !== false);
+}
+
 export function maintenanceActions(): MaintenanceAction[] {
-  return (Object.keys(MAINTENANCE) as MaintenanceAction[]).filter((action) => clientWithMethod(action) !== null);
+  return (Object.keys(MAINTENANCE) as MaintenanceAction[]).filter(maintenanceAvailable);
 }
 
 export function stageMaintenanceAction(action: MaintenanceAction): void {
-  if (!clientWithMethod(action)) return;
+  if (!maintenanceAvailable(action)) return;
   if (!window.confirm(st(`extra.${action}Confirm`))) return;
   stageExtraSetting(`maintenance-${action}`, st(`extra.${action}`), MAINTENANCE[action]);
 }
