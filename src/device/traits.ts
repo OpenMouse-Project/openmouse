@@ -83,6 +83,9 @@ const BY_FAMILY: Readonly<Record<string, Partial<DriverTraits>>> = {
   // CompX direct-mode driver — it publishes its own debounce/sleep option
   // lists, so it takes the plain flags.
   gearhub: { advancedSection: true, sleep: true, debounce: true },
+  // Angry Miao's own Yichip driver: the same option block cards, read and
+  // written with its own layout.
+  "angry-miao": { advancedSection: true, sleep: true, debounce: true },
   // MCHOSE reads debounce and sleep from its config blob and writes both, but
   // it is not a direct-mode (CompX) driver, so it takes the plain flags.
   mchose: { advancedSection: true, sleep: true, debounce: true },
@@ -102,6 +105,9 @@ const BY_FAMILY: Readonly<Record<string, Partial<DriverTraits>>> = {
   // Model O/D Wireless: the protocol driver already implements MXW's
   // per-profile debounce command through setDebounceTime.
   "glorious-classic": { advancedSection: true, debounce: true },
+  // The original wired Model I reads and writes debounce through the same
+  // combined performance write as its DPI table; no sleep or signal command.
+  "glorious-model-i": { advancedSection: true, debounce: true },
   // Incott supports a 0-30 ms debounce and a 1-900 s sleep timer over its own
   // vendor protocol, not the CompX direct-mode transport, so it takes the
   // plain flags rather than DIRECT_MODE (its advancedSection already comes
@@ -111,15 +117,19 @@ const BY_FAMILY: Readonly<Record<string, Partial<DriverTraits>>> = {
   // The G-Wolves XVI generation (HTX Mini 8K) publishes its own sleep list
   // and reads its before-press debounce; no signal-strength command exists.
   "gwolves-xvi": { advancedSection: true, sleep: true, debounce: true },
+  // VAXEE publishes click latency through setDebounceTime and reads it back;
+  // the rest of its processing controls live in the Processing card.
+  vaxee: { advancedSection: true, debounce: true },
   hyperx: {},
   "cooler master": { advancedSection: true, debounce: true },
   "coolermaster-mm711": { advancedSection: true, debounce: true },
   // The NJ07/NJ08 family keeps the sleep timer in its config block and has no
   // debounce setting in the vendor panel, so only the sleep card.
   ajazz: { advancedSection: true, sleep: true },
-  // Hitscan stores a 0-8 ms debounce in flash and publishes its own ceiling.
-  // Its sleep units are unresolved, so the driver hides the sleep card.
-  hitscan: { advancedSection: true, debounce: true },
+  // Hitscan stores a 0-8 ms debounce and a sleep timer (10 s units) in flash
+  // and publishes its own ceiling and sleep list.
+  hitscan: { advancedSection: true, sleep: true, debounce: true },
+  "hecate-g3m-pro": { advancedSection: true, debounce: true },
   // LEOBOG GM3 keeps both in its vendor configuration block: a six-step button
   // debounce and a 1-20 minute auto-sleep timer (plus an off switch). Its
   // advancedSection already comes from ui.showAdvancedSection, but the cards
@@ -131,6 +141,13 @@ const BY_FAMILY: Readonly<Record<string, Partial<DriverTraits>>> = {
   // The Iris stores an 8-32 ms button response in each onboard profile and
   // publishes that list; it has no sleep timer.
   thermaltake: { advancedSection: true, debounce: true },
+  // VortexSeries IGNIX F3 Pro (0x1d57:0x211b wired, 0x1d57:0xfa60 model 0xbc
+  // wireless) reads and writes sleep, deep sleep, and debounce via its 0x05
+  // feature report with its own option lists.
+  vortexseries: { advancedSection: true, sleep: true, debounce: true },
+  // The Kone Pro Air writes debounce (0-10 ms, every profile in use) and angle
+  // snapping through its block 0; it has no sleep timer or signal readout.
+  roccat: { advancedSection: true, debounce: true },
 };
 
 const BY_BRAND: Readonly<Record<string, string>> = {

@@ -1,9 +1,176 @@
 {
-  "_comment": "AUTO-GENERATED — do not edit by hand. Regenerate with: node scripts/generate-firmware-manifest.mjs. Sources: Logitech update CDN depots listed in scripts/firmware-depots.seed.json (plain HTTPS, no auth). Versions/hashes/blockers are re-derived from each depot's dfu.json every run.",
+  "_comment": "AUTO-GENERATED — do not edit by hand. Regenerate with: node scripts/generate-firmware-manifest.mjs. Sources: Logitech update CDN depots listed in scripts/firmware-depots.seed.json (plain HTTPS, no auth), and vendor version tables (ammaster.angrymiao.com). Versions/hashes/blockers are re-derived from each depot's dfu.json every run.",
   "manifestVersion": 3,
-  "updatedAt": "2026-10-10T19:45:56.998Z",
-  "source": "scripts/generate-firmware-manifest.mjs over updates.ghub.logitechg.com",
+  "updatedAt": "2026-12-05T04:56:09.955Z",
+  "source": "scripts/generate-firmware-manifest.mjs over updates.ghub.logitechg.com and ammaster.angrymiao.com",
   "devices": [
+    {
+      "id": "8bitdo-retro-r8-mouse",
+      "brand": "8BitDo",
+      "nameMatch": [
+        "Retro R8"
+      ],
+      "firmwareName": "Mouse",
+      "latestVersion": "11.03",
+      "required": false,
+      "downloadUrl": "https://support.8bitdo.com/",
+      "releaseNotes": "Mouse 11.03 == latest non-beta R8 mouse firmware in the 8BitDo firmware API (firmware_type 84) on 2026-12-01. Check-only: update through 8BitDo Ultimate Software V2."
+    },
+    {
+      "id": "8bitdo-retro-r8-receiver",
+      "brand": "8BitDo",
+      "nameMatch": [
+        "Retro R8"
+      ],
+      "firmwareName": "Receiver",
+      "latestVersion": "10.14",
+      "required": false,
+      "downloadUrl": "https://support.8bitdo.com/",
+      "releaseNotes": "Receiver 10.14 == latest non-beta R8 2.4G receiver firmware in the 8BitDo firmware API (firmware_type 85) on 2026-12-01. Check-only; see mouse entry."
+    },
+    {
+      "id": "angry-miao-am30-mouse",
+      "brand": "Angry Miao",
+      "interfaceIds": [
+        "3151_402a",
+        "3151_5007",
+        "3151_402c"
+      ],
+      "packageOf": {
+        "device": "mouse",
+        "parts": [
+          "Mouse USB",
+          "Mouse SoC"
+        ],
+        "versions": {
+          "1.0.3,1.0.4": "1.0",
+          "1.0.3,1.0.5": "1.1",
+          "1.0.3,1.0.7": "1.2",
+          "1.0.3,1.0.8": "1.3",
+          "1.0.3,1.0.9": "1.4",
+          "1.0.3,1.1.0": "1.5",
+          "1.0.3,1.1.1": "1.6",
+          "1.0.3,1.1.2": "1.7",
+          "1.0.3,1.1.3": "1.8",
+          "1.0.3,1.1.4": "1.9"
+        }
+      },
+      "latestVersion": "1.9"
+    },
+    {
+      "id": "angry-miao-am30-mouse-soc",
+      "brand": "Angry Miao",
+      "interfaceIds": [
+        "3151_402a",
+        "3151_5007",
+        "3151_402c"
+      ],
+      "firmwareName": "Mouse SoC",
+      "versionNames": {
+        "0x0317": "1.1.0",
+        "0x0318": "1.1.1",
+        "0x0319": "1.1.2",
+        "0x0320": "1.1.3",
+        "0x0321": "1.1.4"
+      },
+      "latestVersion": "1.1.4"
+    },
+    {
+      "id": "angry-miao-am30-mouse-usb",
+      "brand": "Angry Miao",
+      "interfaceIds": [
+        "3151_402a",
+        "3151_5007",
+        "3151_402c"
+      ],
+      "firmwareName": "Mouse USB",
+      "versionNames": {
+        "0x0100": "1.0.0",
+        "0x0101": "1.0.3"
+      },
+      "latestVersion": "1.0.3"
+    },
+    {
+      "id": "angry-miao-am30-receiver",
+      "brand": "Angry Miao",
+      "interfaceIds": [
+        "3151_402a",
+        "3151_5007",
+        "3151_402c"
+      ],
+      "packageOf": {
+        "device": "receiver",
+        "parts": [
+          "Receiver USB",
+          "Receiver RF",
+          "Receiver LED"
+        ],
+        "versions": {
+          "1.0.4,1.0.5,1.0.3": "1.0",
+          "1.0.4,1.0.5,1.0.4": "1.1",
+          "1.0.4,1.0.6,1.0.5": "1.2",
+          "1.0.4,1.0.7,1.0.5": "1.3",
+          "1.0.4,1.0.8,1.0.5": "1.4",
+          "1.0.5,1.0.8,1.0.5": "1.5",
+          "1.0.7,1.0.8,1.0.5": "1.6"
+        }
+      },
+      "latestVersion": "1.6"
+    },
+    {
+      "id": "angry-miao-am30-receiver-led",
+      "brand": "Angry Miao",
+      "interfaceIds": [
+        "3151_402a",
+        "3151_5007",
+        "3151_402c"
+      ],
+      "firmwareName": "Receiver LED",
+      "versionNames": {
+        "0x0104": "1.0.1",
+        "0x0105": "1.0.2",
+        "0x0106": "1.0.3",
+        "0x0108": "1.0.4",
+        "0x0109": "1.0.5"
+      },
+      "latestVersion": "1.0.5"
+    },
+    {
+      "id": "angry-miao-am30-receiver-rf",
+      "brand": "Angry Miao",
+      "interfaceIds": [
+        "3151_402a",
+        "3151_5007",
+        "3151_402c"
+      ],
+      "firmwareName": "Receiver RF",
+      "versionNames": {
+        "0xea": "1.0.3",
+        "0xeb": "1.0.4",
+        "0xec": "1.0.5",
+        "0xed": "1.0.6",
+        "0xee": "1.0.7",
+        "0xf0": "1.0.8"
+      },
+      "latestVersion": "1.0.8"
+    },
+    {
+      "id": "angry-miao-am30-receiver-usb",
+      "brand": "Angry Miao",
+      "interfaceIds": [
+        "3151_402a",
+        "3151_5007",
+        "3151_402c"
+      ],
+      "firmwareName": "Receiver USB",
+      "versionNames": {
+        "0x0004": "1.0.3",
+        "0x0005": "1.0.4",
+        "0x0006": "1.0.5",
+        "0x0008": "1.0.7"
+      },
+      "latestVersion": "1.0.7"
+    },
     {
       "id": "c53a_dfu@40.3.14:046d_c53a",
       "depot": "c53a_dfu",
@@ -686,30 +853,6 @@
       "releaseNotes": "Updated USB device name to \"Yeti X WoW Edition\"",
       "startBlockers": [],
       "startWarnings": []
-    },
-    {
-      "id": "8bitdo-retro-r8-mouse",
-      "brand": "8BitDo",
-      "nameMatch": [
-        "Retro R8"
-      ],
-      "firmwareName": "Mouse",
-      "latestVersion": "11.03",
-      "required": false,
-      "downloadUrl": "https://support.8bitdo.com/",
-      "releaseNotes": "Mouse 11.03 == latest non-beta R8 mouse firmware in the 8BitDo firmware API (firmware_type 84) on 2026-12-01. Check-only: update through 8BitDo Ultimate Software V2."
-    },
-    {
-      "id": "8bitdo-retro-r8-receiver",
-      "brand": "8BitDo",
-      "nameMatch": [
-        "Retro R8"
-      ],
-      "firmwareName": "Receiver",
-      "latestVersion": "10.14",
-      "required": false,
-      "downloadUrl": "https://support.8bitdo.com/",
-      "releaseNotes": "Receiver 10.14 == latest non-beta R8 2.4G receiver firmware in the 8BitDo firmware API (firmware_type 85) on 2026-12-01. Check-only; see mouse entry."
     }
   ]
 }

@@ -1,5 +1,10 @@
+import { RedragonKeyboardClient } from "./redragon-keyboard.ts";
 import { ArbiterKeyboardClient } from "./arbiter-keyboard.ts";
+import { AulaKeyboardClient } from "./aula-keyboard.ts";
+import { AulaF99ProKeyboardClient } from "./aula-f99pro-keyboard.ts";
+import { AttackSharkKeyboardClient } from "./attackshark-keyboard.ts";
 import { GloriousKeyboardClient } from "./glorious-keyboard.ts";
+import { HoltekKeyboardClient } from "./holtek-keyboard.ts";
 import { KochiKeyboardClient } from "./kochi-keyboard.ts";
 import type { KeyboardClient } from "./keyboard-client.ts";
 import { WuqueKeyboardClient } from "./wuque-keyboard.ts";
@@ -13,6 +18,7 @@ import { ViaKeyboardClient } from "./via-keyboard.ts";
 import { mouseReceiverRole, receiverKey } from "./mouse-receivers.ts";
 import { expandSharedLightspeed, SharedLightspeedDevice } from "./shared-lightspeed.ts";
 import { MchoseKeyboardClient } from "./mchose-keyboard.ts";
+import { AttackSharkR82KeyboardClient } from "./attackshark-r82-keyboard.ts";
 import type { PulsarClient, SupportedClient } from "@openmouse/protocol/drivers/registry";
 export { describeHidDevice } from "./hid-diagnostics.ts";
 export { type PulsarClient, type SupportedClient };
@@ -38,6 +44,7 @@ type RazerBridgeModules = typeof import("@openmouse/protocol/drivers/razer/hid")
   & typeof import("@openmouse/protocol/drivers/razer/cobra-hid")
   & typeof import("@openmouse/protocol/drivers/razer/viper-hid")
   & typeof import("@openmouse/protocol/drivers/razer/viper-mini-hid")
+  & typeof import("@openmouse/protocol/drivers/razer/naga-hid")
   & typeof import("@openmouse/protocol/drivers/razer/viper-v4-pro-hid")
   & typeof import("@openmouse/protocol/razer-devices");
 
@@ -49,10 +56,11 @@ function loadRazerBridge(): Promise<RazerBridgeModules> {
     import("@openmouse/protocol/drivers/razer/cobra-hid"),
     import("@openmouse/protocol/drivers/razer/viper-hid"),
     import("@openmouse/protocol/drivers/razer/viper-mini-hid"),
+    import("@openmouse/protocol/drivers/razer/naga-hid"),
     import("@openmouse/protocol/drivers/razer/viper-v4-pro-hid"),
     import("@openmouse/protocol/razer-devices"),
-  ]).then(([hid, cobra, viper, viperMini, viperV4Pro, products]) => ({
-    ...hid, ...cobra, ...viper, ...viperMini, ...viperV4Pro, ...products,
+  ]).then(([hid, cobra, viper, viperMini, naga, viperV4Pro, products]) => ({
+    ...hid, ...cobra, ...viper, ...viperMini, ...naga, ...viperV4Pro, ...products,
   }));
   return razerBridgePromise;
 }
@@ -67,6 +75,7 @@ function bridgeRazerClientFrom(device: HIDDevice, mods: RazerBridgeModules): Sup
     COBRA_PRODUCT_ID, RazerCobraHidClient,
     RazerHidClient, RazerViperHidClient, VIPER_PRODUCT_ID,
     RazerViperMiniHidClient, VIPER_MINI_PRODUCT_ID,
+    RazerNagaHidClient, NAGA_V2_HYPERSPEED_PRODUCT_ID,
     RazerViperV4ProHidClient, VIPER_V4_PRO_PRODUCTS,
     RAZER_PRODUCTS,
   } = mods;
@@ -74,6 +83,7 @@ function bridgeRazerClientFrom(device: HIDDevice, mods: RazerBridgeModules): Sup
   if (device.productId === COBRA_PRODUCT_ID) return new RazerCobraHidClient(device);
   if (device.productId === VIPER_PRODUCT_ID) return new RazerViperHidClient(device);
   if (device.productId === VIPER_MINI_PRODUCT_ID) return new RazerViperMiniHidClient(device);
+  if (device.productId === NAGA_V2_HYPERSPEED_PRODUCT_ID) return new RazerNagaHidClient(device);
   if (RAZER_PRODUCTS.has(device.productId)) return new RazerHidClient(device);
   return null;
 }
@@ -121,8 +131,20 @@ export async function prepareAutoConnectClient(client: SupportedClient): Promise
   // Check the transport before loading the Razer modules: every non-bridge
   // client takes this path on connect, and none of them is a Razer client.
   if ((client.device as NativeBridgeDevice).openMouseTransport !== "bridge") return client;
-  const { RazerHidClient, razerProbeControlInterface } = await loadRazerBridge();
+  const { RazerHidClient, RazerNagaHidClient, razerProbeControlInterface } = await loadRazerBridge();
   if (!(client instanceof RazerHidClient)) return client;
+  // The Naga's own client carries its buttons, and the probe below always builds
+  // the shared one, so it is probed in place the same way instead.
+  if (client instanceof RazerNagaHidClient) {
+    try {
+      await client.open();
+      if (await client.probeReachable()) return client;
+    } catch {
+      // Falls through to the close below, as the shared probe does.
+    }
+    await client.close().catch(() => undefined);
+    return null;
+  }
   // Bridge can expose a sibling with the same VID/PID that cannot answer commands.
   return razerProbeControlInterface([client.device]);
 }
@@ -133,7 +155,8 @@ export function isKeyboardClient(client: SupportedClient | KeyboardClient): clie
   return client instanceof WuqueKeyboardClient || client instanceof KochiKeyboardClient || client instanceof WootingKeyboardClient
     || client instanceof RazerKeyboardClient || client instanceof LogitechKeyboardClient || client instanceof SteelSeriesKeyboardClient
     || client instanceof KeychronKeyboardClient || client instanceof ArbiterKeyboardClient || client instanceof MchoseKeyboardClient
-    || client instanceof GloriousKeyboardClient || client instanceof ViaKeyboardClient;
+    || client instanceof AulaKeyboardClient || client instanceof AulaF99ProKeyboardClient
+    || client instanceof RedragonKeyboardClient || client instanceof GloriousKeyboardClient || client instanceof HoltekKeyboardClient || client instanceof AttackSharkKeyboardClient || client instanceof AttackSharkR82KeyboardClient || client instanceof ViaKeyboardClient;
 }
 
 /**
@@ -149,6 +172,7 @@ export function createKeyboardClient(device: HIDDevice): KeyboardClient | null {
       open: () => device.open(), close: () => device.close(),
     }) : null;
   }
+  if (RedragonKeyboardClient.isSupported(device)) return new RedragonKeyboardClient(device);
   if (WootingKeyboardClient.isSupported(device)) return new WootingKeyboardClient(device);
   if (KochiKeyboardClient.isSupported(device)) return new KochiKeyboardClient(device);
   if (WuqueKeyboardClient.isSupported(device)) return new WuqueKeyboardClient(device);
@@ -157,9 +181,14 @@ export function createKeyboardClient(device: HIDDevice): KeyboardClient | null {
   if (SteelSeriesKeyboardClient.isSupported(device)) return new SteelSeriesKeyboardClient(device);
   if (ArbiterKeyboardClient.isSupported(device)) return new ArbiterKeyboardClient(device);
   if (MchoseKeyboardClient.isSupported(device)) return new MchoseKeyboardClient(device);
+  if (AulaF99ProKeyboardClient.isSupported(device)) return new AulaF99ProKeyboardClient(device);
+  if (AulaKeyboardClient.isSupported(device)) return new AulaKeyboardClient(device);
+  if (AttackSharkKeyboardClient.isSupported(device)) return new AttackSharkKeyboardClient(device);
+  if (AttackSharkR82KeyboardClient.isSupported(device)) return new AttackSharkR82KeyboardClient(device);
   if (keychronHallEffectEnabled() && KeychronKeyboardClient.isSupported(device)) return new KeychronKeyboardClient(device);
   // Ahead of VIA: the GMMK Eternal's stock firmware uses QMK's raw HID page.
   if (GloriousKeyboardClient.isSupported(device)) return new GloriousKeyboardClient(device);
+  if (HoltekKeyboardClient.isSupported(device)) return new HoltekKeyboardClient(device);
   if (ViaKeyboardClient.isSupported(device)) return new ViaKeyboardClient(device);
   return null;
 }

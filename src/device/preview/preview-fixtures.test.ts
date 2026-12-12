@@ -14,6 +14,26 @@ function snapshotFor(key: FixturePreviewMode): ControlSnapshot {
   } as ControlSnapshot;
 }
 
+test("A9 Plus 2.0+ preview uses the PAW3395 Ultra DPI range and the 1K receiver", () => {
+  const { status, dpiOptions } = PREVIEW_FIXTURES["atk-a9-plus-2-0"];
+  assert.equal(status.ui?.family, "atk-bitmouse");
+  assert.deepEqual(status.dpiStages, [800]);
+  assert.equal(status.activeDpiStage, 0);
+  assert.ok(dpiOptions);
+  assert.equal(dpiOptions[0], 100);
+  assert.equal(dpiOptions.at(-1), 30_000);
+  assert.ok(dpiOptions.includes(850));
+  assert.deepEqual(status.supportedPollingRates, [125, 250, 500, 1000]);
+  assert.equal(status.atkCatalogFeatures?.noAthleticsMax, true);
+  assert.equal(status.sensorMode, "Eco");
+  assert.equal(status.sensorModeEditable, true);
+  const has = cardAvailability({
+    ...snapshotFor("atk-a9-plus-2-0"),
+    settingsPending: false,
+  } as ControlSnapshot);
+  assert.equal(has.processing, true);
+});
+
 test("atk-f1 fixture matches the F1 Ultimate 2.0 driver shape", () => {
   const { status } = PREVIEW_FIXTURES["atk-f1"];
   assert.equal(status.brand, "ATK");
@@ -153,6 +173,17 @@ test("steelseries-gen2 fixture pairs its stage table with the Y table", () => {
   assert.equal(status.dpiY, status.dpiStagesY?.[active]);
   // A fixture whose axes never differ would not exercise the column at all.
   assert.notDeepEqual(status.dpiStagesY, status.dpiStages);
+});
+
+test("asus-mini fixture opens the write-only remap card, not the shared remapper", () => {
+  const snapshot = snapshotFor("asus-mini");
+  const has = cardAvailability({ ...snapshot, settingsPending: false } as ControlSnapshot);
+  assert.equal(has.asusButtons, true);
+  assert.equal(has.buttonMapping, false);
+  const { status } = PREVIEW_FIXTURES["asus-mini"];
+  assert.deepEqual(status.asusButtons?.fixedButtons, ["left"]);
+  assert.ok(status.asusButtons?.buttons.includes("wheelDown"));
+  assert.ok(status.asusButtons?.multimediaActions.includes("volumeUp"));
 });
 
 test("incott fixture opens the receiver card and the macro card", () => {

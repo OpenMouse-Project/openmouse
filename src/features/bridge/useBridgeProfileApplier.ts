@@ -43,8 +43,16 @@ function signature(profile: BridgeProfile): string {
 }
 
 export function useBridgeProfileApplier(snapshot: ControlSnapshot): void {
-  const deviceStatusRef = useRef({ owner: control.getGameProfileOwner(), status: snapshot.deviceStatus });
-  deviceStatusRef.current = { owner: control.getGameProfileOwner(), status: snapshot.deviceStatus };
+  const deviceStatusRef = useRef({
+    owner: control.getGameProfileOwner(),
+    status: snapshot.deviceStatus,
+    rawName: snapshot.profileDeviceName ?? snapshot.deviceStatus?.name ?? null,
+  });
+  deviceStatusRef.current = {
+    owner: control.getGameProfileOwner(),
+    status: snapshot.deviceStatus,
+    rawName: snapshot.profileDeviceName ?? snapshot.deviceStatus?.name ?? null,
+  };
   const localeRef = useRef(snapshot.preferences.locale);
   localeRef.current = snapshot.preferences.locale;
   const appliedSignature = useRef<string | null>(null);
@@ -76,9 +84,10 @@ export function useBridgeProfileApplier(snapshot: ControlSnapshot): void {
       const current = () => !disposed && ownerRef.current === owner && control.isGameProfileOwner(owner);
       if (deviceStatusRef.current.owner !== owner) return;
       const status = deviceStatusRef.current.status;
+      const rawName = deviceStatusRef.current.rawName;
       const profile = bridge?.activeProfile ?? null;
 
-      if (!profile || !status || profile.device.name !== status.name) {
+      if (!profile || !status || (profile.device.name !== status.name && profile.device.name !== rawName)) {
         // Nothing (recognized) is active for this mouse right now. If we were
         // the one who applied a profile, put back what was there before it.
         const prior = priorSettings.current;

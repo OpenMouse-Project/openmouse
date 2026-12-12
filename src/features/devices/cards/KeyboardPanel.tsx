@@ -9,12 +9,18 @@ import * as control from "../../../device/controller";
 import type { ControlSnapshot, KeyboardTriggerKey } from "../../../device/types";
 import { t, tp } from "../../../i18n/index";
 import { RateSlider, StepperSlider } from "../../../shared/ui";
+const AttackSharkExtraCards = lazy(() => import("./AttackSharkExtraCards").then(({ AttackSharkExtraCards }) => ({ default: AttackSharkExtraCards })));
+const RedragonKeyboardPanel = lazy(() => import("./RedragonKeyboardPanel").then(({ RedragonKeyboardPanel }) => ({ default: RedragonKeyboardPanel })));
 const KeychronKeyboardPanel = lazy(() => import("./KeychronKeyboardPanel").then(({ KeychronKeyboardPanel }) => ({ default: KeychronKeyboardPanel })));
 const RazerKeyboardPanel = lazy(() => import("./RazerKeyboardPanel").then(({ RazerKeyboardPanel }) => ({ default: RazerKeyboardPanel })));
 const MchoseKeyboardPanel = lazy(() => import("./MchoseKeyboardPanel").then(({ MchoseKeyboardPanel }) => ({ default: MchoseKeyboardPanel })));
+const AulaKeyboardPanel = lazy(() => import("./AulaKeyboardPanel").then(({ AulaKeyboardPanel }) => ({ default: AulaKeyboardPanel })));
+const AulaF99ProPanel = lazy(() => import("./AulaF99ProPanel").then(({ AulaF99ProPanel }) => ({ default: AulaF99ProPanel })));
 const ViaKeyboardPanel = lazy(() => import("./ViaKeyboardPanel").then(({ ViaKeyboardPanel }) => ({ default: ViaKeyboardPanel })));
 const GloriousKeyboardPanel = lazy(() => import("./GloriousKeyboardPanel").then(({ GloriousKeyboardPanel }) => ({ default: GloriousKeyboardPanel })));
+const HoltekKeyboardPanel = lazy(() => import("./HoltekKeyboardPanel").then(({ HoltekKeyboardPanel }) => ({ default: HoltekKeyboardPanel })));
 const SteelSeriesKeyboardPanel = lazy(() => import("./SteelSeriesKeyboardPanel").then(({ SteelSeriesKeyboardPanel }) => ({ default: SteelSeriesKeyboardPanel })));
+const AttackSharkKeyboardPanel = lazy(() => import("./AttackSharkKeyboardPanel").then(({ AttackSharkKeyboardPanel }) => ({ default: AttackSharkKeyboardPanel })));
 
 const TRAVEL = { min: 0.1, max: 4, step: 0.1, scale: ["0.1", "", "4.0"] as const };
 const RAPID_TRIGGER = { min: 0.1, max: 2, step: 0.1, scale: ["0.1", "", "2.0"] as const };
@@ -32,6 +38,7 @@ function millimetres(value: number): string {
 export function KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): ReactNode {
   const keyboard = snapshot.keyboard;
   if (!keyboard) return null;
+  if (keyboard.family === "redragon") return <Suspense fallback={null}><RedragonKeyboardPanel key={keyboard.name} snapshot={snapshot} /></Suspense>;
   if (keyboard.family === "kochi") return <KochiKeyboardPanel snapshot={snapshot} />;
   if (keyboard.family === "keychron") return <Suspense fallback={null}><KeychronKeyboardPanel snapshot={snapshot} /></Suspense>;
   if (keyboard.family === "wooting") return <WootingKeyboardPanel snapshot={snapshot} />;
@@ -40,8 +47,12 @@ export function KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): Reac
   if (keyboard.family === "steelseries") return <Suspense fallback={null}><SteelSeriesKeyboardPanel snapshot={snapshot} /></Suspense>;
   if (keyboard.family === "arbiter") return <ArbiterKeyboardPanel snapshot={snapshot} />;
   if (keyboard.family === "glorious") return <Suspense fallback={null}><GloriousKeyboardPanel snapshot={snapshot} /></Suspense>;
+  if (keyboard.family === "holtek") return <Suspense fallback={null}><HoltekKeyboardPanel snapshot={snapshot} /></Suspense>;
   if (keyboard.family === "mchose") return <Suspense fallback={null}><MchoseKeyboardPanel snapshot={snapshot} /></Suspense>;
+  if (keyboard.family === "aula") return <Suspense fallback={null}><AulaKeyboardPanel snapshot={snapshot} /></Suspense>;
+  if (keyboard.family === "aula-f99pro") return <Suspense fallback={null}><AulaF99ProPanel snapshot={snapshot} /></Suspense>;
   if (keyboard.family === "via") return <Suspense fallback={null}><ViaKeyboardPanel snapshot={snapshot} /></Suspense>;
+  if (keyboard.family === "attackshark-r82") return <Suspense fallback={null}><AttackSharkKeyboardPanel snapshot={snapshot} /></Suspense>;
   const locale = snapshot.preferences.locale;
   const { identity, polling, trigger } = keyboard;
   const busy = trigger.busy;
@@ -244,6 +255,20 @@ export function KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): Reac
             />
             </section>
             <section className="keyboard-tuning-group"><h4>{t(locale, "kb.deadGroup")}</h4><p>{t(locale, "kb.deadHint")}</p>
+            {keyboard.family === "attackshark" ? (
+              <StepperSlider
+                id="keyboard-dead-shared"
+                label={t(locale, "kb.deadZone")}
+                value={selectedKey.deadBandPressMm}
+                min={DEAD_ZONE.min}
+                max={DEAD_ZONE.max}
+                step={precision}
+                scale={DEAD_ZONE.scale}
+                formatValue={(value) => value.toFixed(3)}
+                disabled={disabled}
+                onCommit={(value) => control.applyKeyboardTrigger({ deadBandPressMm: value })}
+              />
+            ) : <>
             <StepperSlider
               id="keyboard-dead-press"
               label={t(locale, "kb.deadBandPress")}
@@ -268,6 +293,7 @@ export function KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): Reac
               disabled={disabled}
               onCommit={(value) => control.applyKeyboardTrigger({ deadBandReleaseMm: value })}
             />
+            </>}
             </section>
           </div>
           </div>
@@ -277,7 +303,8 @@ export function KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): Reac
           </p>
         )}
       </article>
-      <KeyboardWorkspaceCards snapshot={snapshot} />
+      {keyboard.family === "attackshark" ? <Suspense fallback={null}><AttackSharkExtraCards snapshot={snapshot} /></Suspense> : null}
+      {keyboard.family === undefined || keyboard.family === "wuque" ? <KeyboardWorkspaceCards snapshot={snapshot} /> : null}
     </section>
   );
 }

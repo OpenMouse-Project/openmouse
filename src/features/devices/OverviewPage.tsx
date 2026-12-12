@@ -14,21 +14,23 @@ import {
   Usb,
   type LucideIcon,
 } from "lucide-react";
-import { lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { detachedM484Drafts } from "../../device/m484-draft-session.ts";
+import { downloadJson } from "../../shared/download-json";
 import * as control from "../../device/controller";
 import { isNoirE1Status, isNoirKsnakeStatus, isNoirS1Status, noirBrandLabel } from "../../device/noir.ts";
 import type { ControlSnapshot, WorkspaceTab } from "../../device/types";
-import { t, tp, connectionText, type I18nKey } from "../../i18n/index";
+import { t, tp, connectionLink, connectionText, type I18nKey } from "../../i18n/index";
 import { Diagnostics, LogitechDetails } from "./Diagnostics";
-import { KeychronNapeLayers } from "./KeychronNapeLayers";
-import { Profiles } from "../profiles/Profiles";
-import { MagneticButtons } from "./MagneticButtons";
-import { Superstrike } from "../superstrike/Superstrike";
+const KeychronNapeLayers = lazy(() => import("./KeychronNapeLayers").then((m) => ({ default: m.KeychronNapeLayers })));
+const Profiles = lazy(() => import("../profiles/Profiles").then((m) => ({ default: m.Profiles })));
+const MagneticButtons = lazy(() => import("./MagneticButtons").then((m) => ({ default: m.MagneticButtons })));
+const Superstrike = lazy(() => import("../superstrike/Superstrike").then((m) => ({ default: m.Superstrike })));
 import { ButtonMap, buttonMapAvailable } from "../buttons/ButtonMap";
 import { DpiCard } from "./cards/DpiCard";
 import { KeyboardPanel } from "./cards/KeyboardPanel";
 import { FirmwareCard } from "./cards/FirmwareCard";
-import { DynamicSensitivityCard, LightforceCard, PollingCard, SensorCard, SensorScanningCard } from "./cards/PerformanceCards";
+import { AngleTuningCard, DynamicSensitivityCard, LiftOffCard, LightforceCard, PollingCard, SensorCard, SensorScanningCard, hasLiftOff } from "./cards/PerformanceCards";
 import { LightingCard } from "./cards/LightingCard";
 import { LunaFuryBottomButtonCard, LunaFuryButtonsCard, LunaFuryReceiverLightCard, LunaFuryWheelCard } from "./cards/LunaFuryCards";
 import { WLMouseDongleScreenCard, WLMouseDynamicDpiCard, WLMouseMacroCard, WLMouseResetCard, WLMouseSensorCard } from "./cards/WLMouseCards";
@@ -67,16 +69,29 @@ import {
   DpiLightingCard,
   TmrDsCard,
 } from "./cards/AdvancedCards";
-import { IncottMacroCard } from "./cards/IncottMacroCard";
+import {
+  asusLightingExtras,
+  firmwareManifestEntries,
+  hasAsusPageDefaults,
+  ProfileOperationsSection,
+  PowerSettingsCard,
+  resetAsusPerformancePage,
+  resetAsusPowerPage,
+  SurfaceCalibrationCard,
+} from "./cards/AsusCards";
+import { AsusButtonMappingCard } from "./cards/asus/ButtonMappingCard";
 import { X11ShortcutCard } from "./cards/X11ShortcutCard";
 import { cardAvailability } from "./cards/availability";
 import { TeevolutionProfileCard } from "./cards/teevolution/ProfileCard";
 import { deviceImage } from "../../shared/device-images";
-import { BatteryIcon } from "../../shared/ui";
+import { SHARED_FAMILY_MODELS } from "../../device/shared-models";
+import { BatteryIcon, OptionMenu } from "../../shared/ui";
 import { BatteryHistoryPanel, CurrentSetupPanel, DeviceHero } from "./DeviceHero";
 import { DevicesHome } from "./DevicesHome";
 import { availableKeyboardWorkspaceTabs, availableWorkspaceTab, availableWorkspaceTabs } from "./workspace-tabs";
 
+const IncottMacroCard = lazy(() => import("./cards/IncottMacroCard").then(({ IncottMacroCard }) => ({ default: IncottMacroCard })));
+const RedragonMacroCard = lazy(() => import("./cards/RedragonMacroCard").then(({ RedragonMacroCard }) => ({ default: RedragonMacroCard })));
 const X11MacroCard = lazy(() => import("./cards/X11MacroCard").then(({ X11MacroCard }) => ({ default: X11MacroCard })));
 
 function on(tab: WorkspaceTab, tabs: readonly WorkspaceTab[]): boolean {
@@ -302,7 +317,7 @@ export function DeviceShowcaseSidebar({ snapshot }: { snapshot: ControlSnapshot 
         {t(locale, "side.connected")}
         {status.connectionType ? (
           <span className="device-showcase-status-detail">
-            {displayText(locale, " · ")}{displayText(locale, connectionText(locale, status.connectionType))}
+            {displayText(locale, " · ")}{displayText(locale, connectionText(locale, connectionLink(status)))}
           </span>
         ) : null}
         {status.batteryPercent !== null ? (
@@ -320,6 +335,41 @@ export function DeviceShowcaseSidebar({ snapshot }: { snapshot: ControlSnapshot 
   );
 }
 
+function SharedModelCard({ snapshot }: {
+  snapshot: ControlSnapshot;
+}): ReactNode {
+  const family = snapshot.status?.ui?.family;
+  const models = family ? SHARED_FAMILY_MODELS[family] : undefined;
+  if (!family || !models?.length) return null;
+  const locale = snapshot.preferences.locale;
+  const selected = snapshot.selectedDeviceModel ?? "";
+  return (
+    <section id="shared-device-model-settings" className="om-panel">
+      <div className="om-panel-head">
+        <h2>{t(locale, "dev.modelCard")}</h2>
+      </div>
+      <div className="setting-row">
+        <div className="setting-label">
+          <span className="setting-title">{t(locale, "dev.modelLabel")}</span>
+          <span className="setting-description">{t(locale, "dev.modelNote")}</span>
+        </div>
+        <div className="setting-control">
+          <OptionMenu
+            id="shared-device-model-select"
+            ariaLabel={t(locale, "dev.modelLabel")}
+            options={[
+              { value: "", label: t(locale, "dev.modelAuto") },
+              ...models.map((entry) => ({ value: entry.name, label: entry.name })),
+            ]}
+            value={selected}
+            onChange={(next) => control.setDeviceModel(family, next || null)}
+          />
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function OverviewContent({ snapshot }: {
   snapshot: ControlSnapshot;
 }): ReactNode {
@@ -332,10 +382,11 @@ function OverviewContent({ snapshot }: {
     <>
       <M2NexProfileOverview snapshot={snapshot} />
       <CurrentSetupPanel snapshot={snapshot} />
+      <SharedModelCard snapshot={snapshot} />
       <div className={`om-overview-grid${status.batteryPercent === null ? " is-single" : ""}`}>
         <BatteryHistoryPanel snapshot={snapshot} />
         <section id="firmware-update-settings" className="device-data" aria-label={displayText(__uiLocale, "Firmware update")}>
-          <FirmwareCard snapshot={snapshot} />
+          <FirmwareCard snapshot={snapshot} manifestEntries={firmwareManifestEntries(snapshot)} />
         </section>
       </div>
       {powerOverview && (has.teevolutionDpiLighting || has.sleep) ? (
@@ -383,8 +434,16 @@ export function Workspace({
   const powerOverview = status.ui?.powerOverview === true;
 
   const performance = [
-    show(has.dpi, ["performance"]) ? <DpiCard key="dpi" snapshot={snapshot} /> : null,
+    show(has.dpi, ["performance"])
+      ? <DpiCard
+        key="dpi"
+        snapshot={snapshot}
+        pageReset={hasAsusPageDefaults(snapshot) ? () => resetAsusPerformancePage(snapshot) : undefined}
+      /> : null,
     show(has.polling, ["performance"]) ? <PollingCard key="polling" snapshot={snapshot} /> : null,
+    show(status.angleTuning != null && status.ui?.angleTuningOnPerformance === true, ["performance"])
+      ? <AngleTuningCard key="angle-tuning" snapshot={snapshot} />
+      : null,
     show(has.sensor, ["performance"]) ? <SensorCard key="sensor" snapshot={snapshot} /> : null,
     show(has.wallhackScanning, ["performance"]) ? <SensorScanningCard key="wallhack-scanning" snapshot={snapshot} /> : null,
     show(has.wallhackCurves, ["performance"]) ? <DynamicSensitivityCard key="wallhack-curves" snapshot={snapshot} /> : null,
@@ -396,6 +455,9 @@ export function Workspace({
     show(has.ninjutsoClick, ["performance"])
       ? <NinjutsoClickCard key="ninjutso-click" snapshot={snapshot} /> : null,
     show(has.processing, ["performance"]) ? <ProcessingCard key="processing" snapshot={snapshot} /> : null,
+    show(has.sensor && status.brand === "Attack Shark" && hasLiftOff(snapshot), ["performance"])
+      ? <LiftOffCard key="lift-off" snapshot={snapshot} />
+      : null,
     show(has.eggFilter, ["performance"]) ? <EggFilterCard key="eggfilter" snapshot={snapshot} /> : null,
     show(has.eggV2Sensor, ["performance"]) ? <EggV2SensorCard key="eggsensor" snapshot={snapshot} /> : null,
     show(has.eggPolling, ["performance"]) ? <EggPollingCard key="eggpolling" snapshot={snapshot} /> : null,
@@ -425,8 +487,17 @@ export function Workspace({
 
   const macro = [
     show(has.ksnakeMacros, ["macro"]) ? <KsnakeMacroCard key="ksnake-macros" snapshot={snapshot} /> : null,
+    show(has.redragonMacros, ["macro"]) ? (
+      <Suspense key="redragon-macros" fallback={<p className="field-note">{t(locale, "macro.loading")}</p>}>
+        <RedragonMacroCard snapshot={snapshot} />
+      </Suspense>
+    ) : null,
     show(has.wallhackMacros, ["macro"]) ? <WallhackMacroCard key="wallhack-macros" snapshot={snapshot} /> : null,
-    show(has.incottMacros, ["macro"]) ? <IncottMacroCard key="incott-macros" snapshot={snapshot} /> : null,
+    show(has.incottMacros, ["macro"]) ? (
+      <Suspense key="incott-macros" fallback={<p className="field-note">{t(locale, "macro.loading")}</p>}>
+        <IncottMacroCard snapshot={snapshot} />
+      </Suspense>
+    ) : null,
     show(has.x11Macros, ["macro"]) ? (
       <Suspense key="x11-macros" fallback={<p className="field-note">{t(locale, "macro.loading")}</p>}>
         <X11MacroCard snapshot={snapshot} />
@@ -442,11 +513,19 @@ export function Workspace({
     device && show(has.signal, ["advanced"]) ? <SignalCard key="signal" snapshot={snapshot} /> : null,
     !powerOverview && show(has.sleep, ["advanced"]) ? <SleepCard key="sleep" snapshot={snapshot} /> : null,
     show(has.lightingAdvanced, ["advanced"])
-      ? <LightingCard key="lighting" snapshot={snapshot} variant="advanced" /> : null,
+      ? <LightingCard key="lighting" snapshot={snapshot} variant="advanced" {...asusLightingExtras(snapshot)} /> : null,
     device && show(status.keychronMouse?.factoryReset === true, ["advanced"]) ? <KeychronResetCard key="keychron-reset" snapshot={snapshot} /> : null,
     device && show(has.wlmouseReset, ["advanced"]) ? <WLMouseResetCard key="wlmouse-reset" snapshot={snapshot} /> : null,
     device && show(status.keychronMouse?.pairing != null, ["advanced"]) ? <KeychronPairingCard key="keychron-pairing" snapshot={snapshot} /> : null,
     show(has.lowPower, ["advanced"]) ? <LowPowerCard key="lowpower" snapshot={snapshot} /> : null,
+    device && show(status.ui?.powerSettings != null, ["advanced"])
+      ? <PowerSettingsCard
+        key="power"
+        snapshot={snapshot}
+        pageReset={hasAsusPageDefaults(snapshot) ? () => resetAsusPowerPage(snapshot) : undefined}
+      /> : null,
+    device && show(status.ui?.surfaceCalibration === true, ["advanced"])
+      ? <SurfaceCalibrationCard key="surface-calibration" snapshot={snapshot} /> : null,
     show(has.perfectPolling, ["advanced"]) ? <PerfectPollingCard key="finalmouse-pp" snapshot={snapshot} /> : null,
     show(has.finalmouse, ["advanced"]) ? <FinalmouseCard key="finalmouse" snapshot={snapshot} /> : null,
     show(has.finalmouseProfiles, ["advanced"]) ? <FinalmouseProfilesCard key="finalmouse-profiles" snapshot={snapshot} /> : null,
@@ -457,14 +536,25 @@ export function Workspace({
     device && show(has.atkReceiver, ["advanced"]) ? <AtkReceiverCard key="atk-receiver" snapshot={snapshot} /> : null,
     show(has.atkF1Dongle, ["advanced"]) ? <AtkDongleCard key="atk-dongle" snapshot={snapshot} /> : null,
     show(has.onboardProfiles && !snapshot.traits.teevolution, ["profiles"])
-      ? <OnboardProfileCard key="onboard-profile" snapshot={snapshot} /> : null,
+      ? <OnboardProfileCard key="onboard-profile" snapshot={snapshot}>
+        {snapshot.asus?.profileOperations && <ProfileOperationsSection snapshot={snapshot} />}
+      </OnboardProfileCard> : null,
     show(has.pulsarPro, ["profiles"]) ? <PulsarProCard key="pulsarpro" snapshot={snapshot} /> : null,
   ].filter((node) => node !== null);
 
-  const lightingZones = status.lightingZones?.length ? status.lightingZones : status.lighting ? [status.lighting] : [];
+  const allLightingZones = status.lightingZones?.length ? status.lightingZones : status.lighting ? [status.lighting] : [];
+  const lightingZones = status.name === "Redragon Impact Elite"
+    ? allLightingZones.filter(zone => zone.zone !== "DPI indicator")
+    : allLightingZones;
+  const lightingExtras = asusLightingExtras(snapshot);
+  const lightingCards = !show(has.lighting, ["lighting"]) ? []
+    : status.ui?.separateLightingZones
+      ? lightingZones.map((zone, index) => (
+        <LightingCard key={`lighting-tab-${index}`} snapshot={snapshot} variant="tab" lighting={zone} zoneIndex={index} {...lightingExtras} />
+      ))
+      : [<LightingCard key="lighting-tab" snapshot={snapshot} variant="tab" zones={lightingZones} {...lightingExtras} />];
   const lighting = [
-    show(has.lighting, ["lighting"])
-      ? <LightingCard key="lighting-tab" snapshot={snapshot} variant="tab" zones={lightingZones} /> : null,
+    ...lightingCards,
     !powerOverview && show(has.teevolutionDpiLighting, ["lighting"])
       ? <DpiLightingCard key="dpi-indicator" snapshot={snapshot} /> : null,
   ].filter((node) => node !== null);
@@ -474,6 +564,7 @@ export function Workspace({
   const showNapeLayers = show(has.keychronNapeLayers, ["profiles"]);
   const showSuperstrike = show(has.superstrike, ["buttons"]);
   const showButtonMap = show(buttonMapAvailable(snapshot), ["buttons"]);
+  const showAsusButtons = show(has.asusButtons, ["buttons"]);
   const showMagnetic = show(has.magnetic, ["buttons"]);
   const showLogitechDetails = device && show(has.logitechDetails, ["advanced"]);
   const showMxMaster = on(tab, ["advanced"])
@@ -484,7 +575,7 @@ export function Workspace({
   const showButtonMarkers = on(tab, ["buttons"]) && isNoirKsnakeStatus(status) && status.buttonMappings != null;
 
   const anyPanel = performance.length > 0 || macro.length > 0 || advanced.length > 0 || lighting.length > 0
-    || showProfiles || showTeevolutionProfiles || showNapeLayers || showSuperstrike || showMagnetic
+    || showProfiles || showTeevolutionProfiles || showNapeLayers || showSuperstrike || showButtonMap || showAsusButtons || showMagnetic
     || showLogitechDetails || showMxMaster || showDiagnostics || showOverview;
 
   const slotsAvailable = snapshot.profile.slotsAvailable;
@@ -508,9 +599,9 @@ export function Workspace({
         </section>
       ) : null}
 
-      {showProfiles ? <Profiles snapshot={snapshot} onShareProfile={onShareProfile} /> : null}
+      {showProfiles ? <Suspense fallback={null}><Profiles snapshot={snapshot} onShareProfile={onShareProfile} /></Suspense> : null}
       {showTeevolutionProfiles ? <TeevolutionProfileCard snapshot={snapshot} /> : null}
-      {showNapeLayers ? <KeychronNapeLayers snapshot={snapshot} /> : null}
+      {showNapeLayers ? <Suspense fallback={null}><KeychronNapeLayers snapshot={snapshot} /></Suspense> : null}
       {showReceiver ? <section className="settings-grid receiver-settings device-data" role="tabpanel" aria-labelledby="workspace-tab-receiver">
         {has.wlmouseReceiver ? slotCards([
           <WLMouseDongleScreenCard key="wlmouse-dongle-screen" snapshot={snapshot} />,
@@ -525,30 +616,31 @@ export function Workspace({
           </>
         )}
       </section> : null}
-      {showMagnetic ? <MagneticButtons snapshot={snapshot} /> : null}
+      {showMagnetic ? <Suspense fallback={null}><MagneticButtons snapshot={snapshot} /></Suspense> : null}
 
-      {performance.length > 0 || showSuperstrike || showButtonMap ? (
+      {performance.length > 0 || showSuperstrike || showButtonMap || showAsusButtons ? (
         <section
           id="performance-settings"
           className={[
             "performance-layout device-data",
             slotsAvailable || stagesAvailable ? "has-dpi-slots" : "",
             // The button map has its own mouse, so the side panel's would be a second one.
-            showButtonMap || !showButtonMarkers ? "has-no-sidebar" : "",
+            showButtonMap || showAsusButtons || !showButtonMarkers ? "has-no-sidebar" : "",
           ].filter(Boolean).join(" ")}
           data-workspace-host
           role="tabpanel"
           aria-label={displayText(locale, "Mouse settings")}
         >
-          {device && !showButtonMap && showButtonMarkers ? (
+          {device && !showButtonMap && !showAsusButtons && showButtonMarkers ? (
             <aside className="performance-sidebar">
               <DeviceShowcaseSidebar snapshot={snapshot} />
             </aside>
           ) : null}
           <div className="performance-main">
             {/* The HITS card keeps its own card chrome, first, beside the mouse panel. */}
-            {showSuperstrike ? <Superstrike snapshot={snapshot} /> : null}
+            {showSuperstrike ? <Suspense fallback={null}><Superstrike snapshot={snapshot} /></Suspense> : null}
             {showButtonMap ? <ButtonMap snapshot={snapshot} /> : null}
+            {showAsusButtons ? <AsusButtonMappingCard snapshot={snapshot} /> : null}
             {performance.length > 0 ? (
               <div className={`performance-controls card-flow${status.keychronMouse ? " keychron-performance" : ""}`}>
                 {slotCards(performance)}
@@ -616,6 +708,25 @@ export function Workspace({
   );
 }
 
+/** Detached drafts remain available even with no connected keyboard. */
+function M484RecoveryCard(): ReactNode {
+  const locale = useUiLocale();
+  const drafts = useSyncExternalStore(detachedM484Drafts.subscribe, detachedM484Drafts.getSnapshot);
+  if (!drafts.length) return null;
+  return <article className="setting-card">
+    <div className="setting-heading"><div><h2>{t(locale, "kb.m484.recoveryTitle")}</h2>
+      <p className="setting-note">{t(locale, "kb.m484.recoveryHint")}</p></div></div>
+    {drafts.map(({ id, image, recordedAt }) => <div key={id} className="keyboard-selection-actions">
+      <span>{tp(locale, "kb.m484.recoveryEntry", { firmware: image.identity.firmware, time: new Date(recordedAt).toLocaleString(locale) })}</span>
+      <button type="button" className="om-btn is-sm" onClick={() =>
+        downloadJson(image, `redragon-k721wrb-recovery-${id}.json`)}>{t(locale, "kb.m484.saveDraft")}</button>
+      <button type="button" className="om-btn is-sm" onClick={() => {
+        if (window.confirm(t(locale, "kb.m484.discardDraftConfirm"))) detachedM484Drafts.remove(id);
+      }}>{t(locale, "kb.viaMacroDiscard")}</button>
+    </div>)}
+  </article>;
+}
+
 /** The device overview: status, workspace tabs and the active device's cards. */
 export function OverviewPage({
   snapshot,
@@ -631,8 +742,11 @@ export function OverviewPage({
   const { preferences } = snapshot;
 
   const keyboard = snapshot.keyboard;
+  const m484 = keyboard?.workspace.vendorStatus?.m484;
+  const faultedM484 = keyboard?.faulted ? keyboard.workspace.m484FaultedStatus : undefined;
   const tabs = keyboard
-    ? availableKeyboardWorkspaceTabs(keyboard.family, keyboard.workspace.vendorStatus?.logitech)
+    ? availableKeyboardWorkspaceTabs(keyboard.family, keyboard.workspace.vendorStatus?.logitech, m484?.configuration ?? faultedM484?.configuration,
+        m484?.writable === true || faultedM484 !== undefined, m484?.writable === true || faultedM484 !== undefined)
     : availableWorkspaceTabs(status !== null, cardAvailability(snapshot), { hideLighting: isNoirKsnakeStatus(status) });
   const workspaceTab = availableWorkspaceTab(snapshot.workspaceTab, tabs);
   const workspaceSnapshot = workspaceTab === snapshot.workspaceTab
@@ -661,6 +775,7 @@ export function OverviewPage({
 
   return (
     <section className={`page page-overview${showingDeviceDashboard ? " om-page om-device-page" : ""}`} ref={panel}>
+      <M484RecoveryCard />
       {showingDeviceDashboard ? (
         <>
           <DeviceHero

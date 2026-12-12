@@ -1,5 +1,11 @@
 import type { ArbiterCommand, ArbiterWorkspace } from './arbiter-workspace.ts';
+import type { AttackSharkWorkspace } from './attackshark-workspace.ts';
+import type { AulaCommand, AulaWorkspace } from './aula-workspace.ts';
+import type { AulaF99ProState } from '@openmouse/keyboard-protocol/aula-f99pro';
+import type { AulaF99ProKeyboardCommand } from './aula-f99pro-keyboard.ts';
+import type { Yc500Lighting } from '@openmouse/keyboard-protocol/attackshark';
 import type { GloriousCommand, GloriousWorkspace } from './glorious-workspace.ts';
+import type { M484Command } from './redragon-keyboard.ts';
 import type { MchoseCommand, MchoseWorkspace } from './mchose-workspace.ts';
 import type { WuqueGlobalState, WuqueKeyState, WuqueLightingState } from '@openmouse/keyboard-protocol/drivers';
 import type { KeyboardStatus } from '@openmouse/keyboard-protocol/drivers';
@@ -12,6 +18,9 @@ import type { LogitechKeyboardCommand } from './logitech-keyboard.ts';
 import type { SteelSeriesKeyboardCommand } from './steelseries-keyboard.ts';
 import type { KeychronKeyboardCommand, KeychronWorkspace } from './keychron-keyboard.ts';
 import type { ViaKeyboardCommand, ViaWorkspace } from './via-keyboard.ts';
+import type { AttackSharkKeymapEntry } from '@openmouse/keyboard-protocol/attackshark';
+import type { HoltekKeyboardCommand } from './holtek-keyboard.ts';
+import type { HoltekKeyboardState } from '@openmouse/keyboard-protocol/holtek';
 
 export interface WootingRgbView {
   core: WootingRgbCore | null;
@@ -23,6 +32,10 @@ export interface KeyboardWorkspace {
   wooting?: KeyboardStatus | null;
   /** Status returned by a Razer, Logitech or SteelSeries keyboard. */
   vendorStatus?: KeyboardStatus | null;
+  /** Last verified M484 snapshot, retained solely for faulted-session diagnostics. */
+  m484FaultedStatus?: NonNullable<KeyboardStatus["m484"]>;
+  /** Verified global M484 sensor stability setting. */
+  m484AntiShake?: number | null;
   logitechOnboard?: LogitechOnboardMemory;
   razerGameModeLed?: boolean | null;
   /** Typed RGB core and color pages; raw `wooting.rgb` stays for diagnostics. */
@@ -30,6 +43,14 @@ export interface KeyboardWorkspace {
   /** Keychron Hall-effect state; set only while the experimental flag is on. */
   keychron?: KeychronWorkspace | null;
   via?: ViaWorkspace | null;
+  /** R82 HE actuation in raw 0.005 mm firmware counts, one value per slot. */
+  attackSharkActuation?: readonly number[] | null;
+  /** R82 HE per-key release point in raw 0.005 mm firmware counts. */
+  attackSharkRelease?: readonly number[] | null;
+  /** Whether the most recent release-point read failed. */
+  attackSharkReleaseReadFailed?: boolean | null;
+  /** Active base keymap, one decoded assignment per protocol slot. */
+  attackSharkKeymap?: readonly AttackSharkKeymapEntry[] | null;
   /** HB68 mode; independent of the Wuque global-settings structure. */
   systemMode?: "win" | "mac";
   global: WuqueGlobalState | null;
@@ -45,11 +66,21 @@ export interface KeyboardWorkspace {
   arbiter?: ArbiterWorkspace | null;
   glorious?: GloriousWorkspace | null;
   mchose?: MchoseWorkspace | null;
+  holtek?: HoltekKeyboardState | null;
+  aula?: AulaWorkspace | null;
+  aulaF99Pro?: AulaF99ProState | null;
+  attackshark?: AttackSharkWorkspace | null;
 }
 export const emptyKeyboardWorkspace = (): KeyboardWorkspace => ({ global: null, lighting: null, custom: [], shell: null, layer: null, styles: [], defaults: [], macro: null, higher: null, adc: null });
 export type KeyboardCommand =
-  | RazerKeyboardCommand | LogitechKeyboardCommand | SteelSeriesKeyboardCommand | KeychronKeyboardCommand | ViaKeyboardCommand
+  | AulaF99ProKeyboardCommand
+  | RazerKeyboardCommand | LogitechKeyboardCommand | SteelSeriesKeyboardCommand | KeychronKeyboardCommand | ViaKeyboardCommand | HoltekKeyboardCommand
   | { kind: 'refresh' }
+  | { kind: 'attackSharkReadKeymap' }
+  | { kind: 'attackSharkReadRelease' }
+  | { kind: 'attackSharkSetKeyActuation'; slot: number; count: number }
+  | { kind: 'attackSharkSetKeyRelease'; slot: number; count: number }
+  | { kind: 'attackSharkSetActuation'; count: number }
   | { kind: 'wootingKeyActuation'; keys: number | readonly number[]; actuationMm: number | null }
   | { kind: 'wootingKeyRapidTrigger'; keys: number | readonly number[]; target: WootingRapidTriggerTarget | null }
   | { kind: 'wootingRgbApply'; core?: WootingRgbCoreWrite; colors1?: readonly (readonly number[])[]; colors2?: readonly (readonly number[])[]; save: boolean }
@@ -75,7 +106,15 @@ export type KeyboardCommand =
   | { kind: 'adc'; row: number }
   | ArbiterCommand
   | GloriousCommand
-  | MchoseCommand;
+  | MchoseCommand
+  | AulaCommand
+  | { kind: "attacksharkLighting"; lighting: Yc500Lighting }
+  | { kind: "attacksharkLightingRead" }
+  | { kind: "attacksharkMacroRead"; slot: number }
+  | { kind: "attacksharkMacroWrite"; slot: number; data: readonly number[] }
+  | { kind: "attacksharkCalibrationRead" }
+  | { kind: "attacksharkCalibration"; active: boolean }
+  | M484Command;
 
 function integer(value: number, max: number): void {
   if (!Number.isInteger(value) || value < 0 || value > max) throw new RangeError(`Expected a whole number from 0 to ${max}.`);
@@ -192,3 +231,4 @@ export async function runKeyboardCommand(client: WuqueHidClient, command: Keyboa
     default: throw new Error('This command is only for a different keyboard brand.');
   }
 }
+

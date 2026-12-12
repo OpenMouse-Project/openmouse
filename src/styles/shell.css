@@ -81,6 +81,10 @@ html, body { background: var(--ink-1); }
 .om-side-device-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 12.5px; }
 .om-side-device-sub { display: flex; align-items: center; gap: 6px; color: var(--text-3); font-size: var(--fs-small); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .om-side-device-sub .battery-icon { width: 18px; height: 9px; }
+.om-side-device-spare { display: inline-flex; align-items: center; gap: 4px; margin-inline-start: 4px; }
+.om-side-device-sub > :first-child.om-side-device-spare { margin-inline-start: 0; }
+.om-side-device-spare .battery-icon { width: 14px; height: 7px; }
+.om-side-device-spare .battery-icon.is-ok .battery-fill { fill: currentColor; }
 
 .om-sidebar-foot { display: grid; gap: 10px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line-1); }
 .om-bridge { position: relative; }
@@ -220,7 +224,8 @@ a.news-banner-link:hover { text-decoration-color: var(--text-2); }
 .toast-copy span { color: var(--text-2); font-size: var(--fs-meta); overflow-wrap: anywhere; }
 .toast-action { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; color: var(--accent); font-size: var(--fs-meta); font-weight: 600; }
 .toast-action svg { width: 13px; height: 13px; }
-.toast-dismiss { display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--r-sm); color: var(--text-3); }
+/* Negative block margin: the 26px hit area must not make a one-line toast taller than its title line. */
+.toast-dismiss { display: grid; place-items: center; width: 26px; height: 26px; margin-block: -4px; border-radius: var(--r-sm); color: var(--text-3); }
 .toast-dismiss:hover { background: var(--glint); color: var(--text-1); }
 .toast-dismiss svg { width: 14px; height: 14px; }
 .toast-prominent { box-shadow: var(--lit), inset 0 0 0 1px var(--accent-line), var(--shadow-float); }

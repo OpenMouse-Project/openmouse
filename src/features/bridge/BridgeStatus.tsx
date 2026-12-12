@@ -5,7 +5,7 @@ import type { BridgeStatus } from "./bridge";
 import { displayText, t } from "../../i18n/index";
 import type { InterfaceLocale } from "../settings/interface-preferences";
 import { latestRelease } from "./updates";
-import { useBridgeActive } from "../games/GamesPage";
+import { useBridgeActive } from "./useBridgeActive";
 
 export const BRIDGE_REPOSITORY = "OpenMouse-Project/OpenMouse-Bridge";
 export const BRIDGE_RELEASES_URL = `https://github.com/${BRIDGE_REPOSITORY}/releases/latest`;

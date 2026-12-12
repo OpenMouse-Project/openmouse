@@ -106,6 +106,8 @@ test("a recorded key press becomes the HID key and modifiers the profile stores"
 
 test("a macro record is described as a macro", () => {
   assert.equal(describeAssignment("Custom", [0x00, 0x04, 0x07, 0x00]), "Macro");
+  assert.equal(describeAssignment("Custom", [0x00, 0x07, 0x00, 0x00]), "Macro");
+  assert.equal(describeAssignment("Custom", [0x00, 0x00, 0x00, 0x00]), "Custom");
 });
 
 test("two buttons doing the same thing are called out, and nothing else is", () => {

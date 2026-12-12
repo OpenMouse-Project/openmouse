@@ -80,7 +80,9 @@ export type DriverModules = typeof import("@openmouse/protocol/drivers/endgame/e
   & typeof import("@openmouse/protocol/drivers/redgear/hid")
   & typeof import("@openmouse/protocol/drivers/hitscan/hid")
   & typeof import("@openmouse/protocol/drivers/xiaomi/hid")
-  & typeof import("@openmouse/protocol/drivers/thermaltake/hid");
+  & typeof import("@openmouse/protocol/drivers/thermaltake/hid")
+  & typeof import("@openmouse/protocol/drivers/angry-miao/am30-hid")
+  & typeof import("@openmouse/protocol/drivers/angry-miao/am35-hid");
 
 let loaded: DriverModules | null = null;
 let loading: Promise<DriverModules> | null = null;
@@ -151,6 +153,8 @@ export function ensureDriverModules(): Promise<DriverModules> {
     import("@openmouse/protocol/drivers/hitscan/hid"),
     import("@openmouse/protocol/drivers/xiaomi/hid"),
     import("@openmouse/protocol/drivers/thermaltake/hid"),
+    import("@openmouse/protocol/drivers/angry-miao/am30-hid"),
+    import("@openmouse/protocol/drivers/angry-miao/am35-hid"),
   ]).then((mods) => (loaded = Object.assign({}, ...mods) as DriverModules));
   return loading;
 }

@@ -3,6 +3,7 @@ import * as control from "../../../device/controller";
 import type { ControlSnapshot } from "../../../device/types";
 import { createViaBackup, createViaLayoutFile, parseViaBackup, viaBackupFileName, viaBackupFromLayoutFile, viaBackupProblem, viaLayoutFileName, type ViaBackup, type ViaBackupProblem } from "../../../device/via-keyboard";
 import { t, tp, type I18nKey } from "../../../i18n/index";
+import { downloadJson } from "../../../shared/download-json";
 
 const MAX_BACKUP_BYTES = 1_000_000;
 
@@ -25,21 +26,13 @@ export function ViaBackupCard({ snapshot }: { snapshot: ControlSnapshot }): Reac
   const busy = keyboard.trigger.busy;
   const ready = Boolean(via?.definition && via.keymap);
 
-  const download = (content: unknown, fileName: string): void => {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(content, null, 2)], { type: "application/json" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = fileName;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
   const save = (): void => {
     const backup = via ? createViaBackup(via, keyboard) : null;
-    if (backup) download(backup, viaBackupFileName(backup));
+    if (backup) downloadJson(backup, viaBackupFileName(backup));
   };
   const saveLayout = (): void => {
     const file = via ? createViaLayoutFile(via, keyboard) : null;
-    if (file) download(file, viaLayoutFileName(file));
+    if (file) downloadJson(file, viaLayoutFileName(file));
   };
 
   const choose = async (event: ChangeEvent<HTMLInputElement>): Promise<void> => {

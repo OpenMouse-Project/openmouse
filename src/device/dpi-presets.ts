@@ -17,6 +17,14 @@ export function dpiStageEditor(status: Pick<MouseStatus, "ui"> | null | undefine
   return status?.ui?.dpiStageEditor;
 }
 
+// Protocol packages without L7 Ultra support omit the stored tables.
+export function storedDpiStages(status: (MouseStatus & {
+  dpiStoredStages?: readonly number[];
+  dpiStoredStagesY?: readonly number[];
+}) | null | undefined): { x?: readonly number[]; y?: readonly number[] } {
+  return { x: status?.dpiStoredStages, y: status?.dpiStoredStagesY };
+}
+
 export function closestDpiOption(options: readonly number[], target: number): number | null {
   let closest: number | null = null;
   for (const option of options) {

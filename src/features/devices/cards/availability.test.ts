@@ -464,13 +464,13 @@ test("the Atlantis family (Lamzu Atlantis, Scyrox V8S) gets debounce and sleep",
   assert.equal(traitsFor({ ...STATUS, ...status }).directMode, true, "the debounce ceiling comes from the driver");
 });
 
-test("the Hitscan family alone gives the advanced section and debounce, not sleep or signal", () => {
+test("the Hitscan family alone gives the advanced section, debounce and sleep, not signal", () => {
   // No ui flags beyond the family, so the result comes from the traits entry.
   const status = { brand: "Hitscan", ui: { family: "hitscan" }, debounceMs: 4, sleepTimeout: 60, signalStrength: 80 } as const;
   const has = cardAvailability(snapshot({ status }));
   assert.equal(traitsFor({ ...STATUS, ...status }).advancedSection, true);
   assert.equal(has.debounce, true);
-  assert.equal(has.sleep, false);
+  assert.equal(has.sleep, true);
   assert.equal(has.signal, false);
 });
 
@@ -817,6 +817,47 @@ test("the Glorious Model O2 Pro 4K/8K opens debounce, Motion Sync and the profil
   assert.equal(cards.signal, false);
 });
 
+test("the original Glorious Model I opens debounce and the profile card, but not processing, sleep or signal", () => {
+  const cards = cardAvailability(snapshot({
+    status: {
+      brand: "Glorious",
+      ui: {
+        family: "glorious-model-i",
+        showAdvancedSection: true,
+        hideProcessingCard: true,
+        hideSleepCard: true,
+        hideSignalCard: true,
+      },
+      debounceMs: 0,
+      activeProfile: 1,
+      profileCount: 3,
+    },
+  }));
+  assert.equal(cards.debounce, true);
+  assert.equal(cards.onboardProfiles, true);
+  assert.equal(cards.processing, false);
+  assert.equal(cards.sleep, false);
+  assert.equal(cards.signal, false);
+});
+
+test("the ROCCAT Kone Pro Air opens debounce, processing and the profile card, but not sleep or signal", () => {
+  const cards = cardAvailability(snapshot({
+    status: {
+      brand: "ROCCAT",
+      ui: { family: "roccat", hideSleepCard: true, hideSignalCard: true },
+      debounceMs: 2,
+      angleSnapping: false,
+      activeProfile: 1,
+      profileCount: 3,
+    },
+  }));
+  assert.equal(cards.debounce, true);
+  assert.equal(cards.processing, true);
+  assert.equal(cards.onboardProfiles, true);
+  assert.equal(cards.sleep, false);
+  assert.equal(cards.signal, false);
+});
+
 /**
  * The GM3 publishes both settings from its vendor configuration block. Its
  * advanced section comes from `ui.showAdvancedSection`, but the cards are
@@ -876,4 +917,93 @@ test("Rival 650 shows the button editor only outside game profile drafts", () =>
     buttonMappings: { button1: "adv.leftButton" }, buttonOptions: ["adv.leftButton"] };
   assert.equal(cardAvailability(snapshot({ status })).buttonMapping, true);
   assert.equal(cardAvailability(snapshot({ status, gameProfileDraft: true })).buttonMapping, false);
+});
+
+test("a receiver whose mouse is away keeps only the receiver's own cards", () => {
+  const receiverLight = {
+    zone: "Receiver", modes: ["Off", "Static"], mode: "Static", color: "#ffffff", color2: null,
+    colorModes: ["Static"], dualColorModes: [], reactiveModes: [], speeds: [], speed: null,
+  } as const;
+  const status: Partial<MouseStatus> = {
+    brand: "Angry Miao",
+    name: "Angry Miao Receiver",
+    ui: { family: "angry-miao", settingsReady: false, receiverOnly: true, separateLightingZones: true },
+    dpi: 0,
+    pollingRateHz: 0,
+    batteryPercent: null,
+    debounceMs: 10,
+    motionSync: false,
+    lightingZones: [receiverLight],
+    buttonMappings: { Left: "Left Click" },
+    buttonOptions: ["Left Click"],
+    profileCount: 2,
+    activeProfile: 1,
+  };
+  const has = cardAvailability(snapshot({ settingsPending: true, status }));
+  assert.equal(has.lighting, true);
+  for (const card of ["dpi", "polling", "sleep", "debounce", "processing", "buttonMapping", "onboardProfiles"] as const) {
+    assert.equal(has[card], false, card);
+  }
+  // The same status with the mouse answering keeps those cards, so the receiver-only guard is what hides them.
+  const withMouse = cardAvailability(snapshot({ settingsPending: true, status: { ...status, ui: { ...status.ui, receiverOnly: false } } }));
+  for (const card of ["sleep", "debounce", "processing", "buttonMapping", "onboardProfiles"] as const) {
+    assert.equal(withMouse[card], true, card);
+  }
+});
+
+test("the ASUS remap card waits for the mouse instead of showing on the receiver", () => {
+  // `asusButtons` is published from the mouse's own status, so a receiver that
+  // reports the family must not leave an inert remap page behind.
+  const asusButtons: NonNullable<MouseStatus["asusButtons"]> = {
+    buttons: ["back", "forward"],
+    fixedButtons: ["left"],
+    mouseActions: [],
+    multimediaActions: [],
+  };
+  const status: Partial<MouseStatus> = { brand: "Asus", name: "ROG Harpe Ace Mini", ui: { family: "asus" }, asusButtons };
+  assert.equal(cardAvailability(snapshot({ status })).asusButtons, true);
+
+  const receiverOnly: Partial<MouseStatus> = { ...status, ui: { family: "asus", receiverOnly: true } };
+  assert.equal(cardAvailability(snapshot({ status: receiverOnly })).asusButtons, false);
+});
+
+test("Areson JM03 onboard macros follow the driver's aresonMacros flag only", () => {
+  const lamzu: Partial<MouseStatus> = { brand: "Lamzu", name: "Lamzu Atlantis OG", ui: { family: "pulsar", aresonMacros: true } };
+  assert.equal(cardAvailability(snapshot({ status: lamzu })).redragonMacros, true);
+
+  const receiverOnly: Partial<MouseStatus> = { ...lamzu, ui: { family: "pulsar", aresonMacros: true, receiverOnly: true } };
+  assert.equal(cardAvailability(snapshot({ status: receiverOnly })).redragonMacros, false);
+
+  const pulsar: Partial<MouseStatus> = { brand: "Pulsar", name: "Pulsar X2 Mini Wireless", ui: { family: "pulsar" } };
+  assert.equal(cardAvailability(snapshot({ status: pulsar })).redragonMacros, false);
+});
+
+test("VortexSeries IGNIX F3 Pro exposes Performance, Advanced, and Buttons cards over wired and wireless", () => {
+  for (const connectionType of ["Wired", "Wireless"] as const) {
+    const has = cardAvailability(snapshot({
+      status: {
+        brand: "VortexSeries" as MouseStatus["brand"],
+        name: `VortexSeries IGNIX F3 Pro (${connectionType})`,
+        connectionType,
+        ui: { family: "vortexseries", settingsReady: true, showAdvancedSection: true, hideProcessingCard: false },
+        dpi: 1600,
+        dpiStages: [1600, 2400, 3200, 5600, 8000, 40000],
+        pollingRateHz: 1000,
+        supportedPollingRates: [125, 250, 500, 1000],
+        liftOffDistance: "Low",
+        supportedLiftOffDistances: ["Low", "High"],
+        motionSync: false,
+        angleSnapping: false,
+        rippleControl: false,
+        sleepTimeout: 30,
+        deepSleepMinutes: 10,
+        debounceMs: 8,
+        buttonMappings: { Left: "Left Click", Forward: "Forward" },
+        buttonOptions: ["Left Click", "Forward", "Play/Pause"],
+      },
+    }));
+    for (const card of ["dpi", "polling", "sensor", "processing", "sleep", "debounce", "buttonMapping"] as const) {
+      assert.equal(has[card], true, `${connectionType} ${card}`);
+    }
+  }
 });

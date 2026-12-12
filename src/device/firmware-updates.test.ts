@@ -4,12 +4,15 @@ import test from "node:test";
 import {
   compareVersions,
   currentFirmwareVersion,
+  describeFirmware,
   describeFirmwareEntities,
   extractVersionToken,
+  firmwareCheckOutcome,
   getDfuInfo,
   matchManifestEntry,
   type FirmwareDeviceRef,
   type FirmwareManifest,
+  type FirmwareRow,
 } from "./firmware-updates.ts";
 
 const manifest: FirmwareManifest = {
@@ -281,4 +284,71 @@ test("Cooler Master MM711 entry matches by interfaceId and compares version", ()
 
   const current = getDfuInfo({ ...ref, firmware: ["1.05.00"] }, m);
   assert.equal(current?.dfuAvailable, false);
+});
+
+const coded: FirmwareManifest = {
+  manifestVersion: 3,
+  updatedAt: "2026-12-05T00:00:00.000Z",
+  source: "test",
+  devices: [
+    { id: "main", interfaceIds: ["1234_0001"], firmwareName: "Main", versionNames: { "0x0002": "2.0", "0x0003": "3.0" }, latestVersion: "3.0" },
+    { id: "radio", interfaceIds: ["1234_0001"], firmwareName: "Radio", versionNames: { "0x10": "1.0" }, latestVersion: "1.0" },
+    {
+      id: "mouse",
+      interfaceIds: ["1234_0001"],
+      packageOf: { device: "mouse", parts: ["Main", "Radio"], versions: { "2.0,1.0": "1.1", "3.0,1.0": "1.2" } },
+      latestVersion: "1.2",
+    },
+  ],
+};
+const codedRef = (firmware: string[]): FirmwareDeviceRef => ({ brand: "Any", name: "Any", firmware, interfaceId: "1234_0001" });
+
+test("versionNames turns a raw code into the vendor's version", () => {
+  const [main] = describeFirmwareEntities(codedRef(["Main 0x0002"]), coded);
+  assert.equal(main?.version, "2.0");
+  assert.equal(main?.available, true);
+  assert.equal(describeFirmwareEntities(codedRef(["Main 0x0009"]), coded)[0]?.version, null);
+});
+
+test("describeFirmware names a package from the versions of all its parts", () => {
+  const [row] = describeFirmware(codedRef(["Main 0x0002", "Radio 0x10"]), coded);
+  assert.equal(row?.info?.currentVersion, "1.1");
+  assert.equal(row?.info?.dfuAvailable, true);
+  assert.deepEqual(row?.parts, [{ element: "Main 0x0002", name: "Main", version: "2.0" }, { element: "Radio 0x10", name: "Radio", version: "1.0" }]);
+
+  const [partial] = describeFirmware(codedRef(["Main 0x0003"]), coded);
+  assert.equal(partial?.info, null);
+  assert.equal(partial?.parts.length, 1);
+
+  // A missing part leaves the package version unknown, but a part behind its own latest is still an update.
+  const [partialBehind] = describeFirmware(codedRef(["Main 0x0002"]), coded);
+  assert.equal(partialBehind?.info?.currentVersion, null);
+  assert.equal(partialBehind?.info?.latestVersion, "1.2");
+  assert.equal(partialBehind?.info?.dfuAvailable, true);
+});
+
+test("package entries are never a device-level match", () => {
+  assert.equal(matchManifestEntry(codedRef(["Main 0x0002"]), coded), null);
+});
+
+test("describeFirmware gives a device without packages its getDfuInfo row", () => {
+  const ref = device();
+  assert.deepEqual(describeFirmware(ref, manifest), [{
+    device: "mouse",
+    info: getDfuInfo(ref, manifest),
+    parts: ref.firmware.map((element) => ({ element, name: null, version: null })),
+  }]);
+});
+
+test("firmwareCheckOutcome: behind wins, current needs every row known", () => {
+  const row = (dfuAvailable: boolean | null): FirmwareRow => ({
+    device: "mouse",
+    info: dfuAvailable === null ? null : { currentVersion: "1.0", latestVersion: "1.1", dfuAvailable, dfuRequired: false },
+    parts: [],
+  });
+  assert.equal(firmwareCheckOutcome([row(false), row(true)]), "available");
+  assert.equal(firmwareCheckOutcome([row(true), row(null)]), "available");
+  assert.equal(firmwareCheckOutcome([row(false), row(false)]), "current");
+  assert.equal(firmwareCheckOutcome([row(false), row(null)]), "unknown");
+  assert.equal(firmwareCheckOutcome([]), "unknown");
 });

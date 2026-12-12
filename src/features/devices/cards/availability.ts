@@ -17,6 +17,7 @@ export interface CardAvailability {
   sensor: boolean;
   lightforce: boolean;
   superstrike: boolean;
+  logitechButtons: boolean;
   magnetic: boolean;
   lighting: boolean;
   lightingAdvanced: boolean;
@@ -58,7 +59,9 @@ export interface CardAvailability {
   pulsarPro: boolean;
   onboardProfiles: boolean;
   buttonMapping: boolean;
+  asusButtons: boolean;
   ksnakeMacros: boolean;
+  redragonMacros: boolean;
   xiaomiMacros: boolean;
   leobogMacros: boolean;
   x11Macros: boolean;
@@ -84,6 +87,7 @@ const NOTHING: CardAvailability = {
   sensor: false,
   lightforce: false,
   superstrike: false,
+  logitechButtons: false,
   magnetic: false,
   lighting: false,
   lightingAdvanced: false,
@@ -125,7 +129,9 @@ const NOTHING: CardAvailability = {
   pulsarPro: false,
   onboardProfiles: false,
   buttonMapping: false,
+  asusButtons: false,
   ksnakeMacros: false,
+  redragonMacros: false,
   xiaomiMacros: false,
   leobogMacros: false,
   x11Macros: false,
@@ -145,6 +151,8 @@ function computeCardAvailability(snapshot: ControlSnapshot): CardAvailability {
   const ui = status.ui;
   const { traits, capabilities } = snapshot;
   const ready = !snapshot.settingsPending;
+  // Receiver detected, mouse disconnected.
+  const mouseDisconnected = ui?.receiverOnly === true;
   const host = traits.advancedSection;
   const isNoirKsnake = isNoirKsnakeStatus(status);
 
@@ -157,6 +165,7 @@ function computeCardAvailability(snapshot: ControlSnapshot): CardAvailability {
     || (status.angleSnapping != null && ui?.hideAngleSnapping !== true)
     || (status.rippleControl != null && ui?.hideRippleControl !== true)
     || (status.performanceMode != null && !traits.eggFamily && !traits.finalmouse)
+    || status.trackingTrajectory != null
     || status.hyperMode != null
     || status.turboMode != null
     || status.buttonCombination != null
@@ -197,17 +206,26 @@ function computeCardAvailability(snapshot: ControlSnapshot): CardAvailability {
     )),
     sensor: sensor && ready,
     lightforce: Boolean(status.lightforceSwitchMode),
+    logitechButtons: traits.logitech && status.onboardProfileFormat?.writable === true,
     superstrike: traits.logitech && status.analogButtonTuning?.buttons.length === 2,
     magnetic: status.magneticButtons?.buttons.length === 2,
     lighting: Boolean(status.lighting || status.lightingZones?.length),
     lightingAdvanced: host && ui?.hideAdvancedLighting !== true && !isNoirKsnake && Boolean(status.lighting || status.lightingZones?.length),
-    onboardProfiles: (status.profileCount ?? 0) > 1 && status.activeProfile != null,
-    buttonMapping: Boolean(status.buttonMappings) && Boolean(status.buttonOptions?.length)
+    onboardProfiles: !mouseDisconnected && (status.profileCount ?? 0) > 1 && status.activeProfile != null,
+    buttonMapping: !mouseDisconnected && Boolean(status.buttonMappings) && Boolean(status.buttonOptions?.length)
       && !(snapshot.gameProfileDraft && ui?.family === "steelseries-rival650"),
+    // Gear Link's remap page. The mouse cannot read the mapping back, so the
+    // card keeps its own record instead of exposing `buttonMappings`.
+    asusButtons: !mouseDisconnected && Boolean(status.asusButtons),
     // K-snake/M2-NEX exposes the macro write/commit path. The editor starts
     // with local slots because this firmware does not expose a reliable macro
     // read through the browser.
     ksnakeMacros: ui?.family === "ksnake" || isNoirKsnake,
+    // The Impact Elite and Areson JM03 mice (e.g. Lamzu Atlantis OG) keep one
+    // macro region per button, written through the OEM command channel.
+    redragonMacros: (ui?.family === "redragon"
+      && (ui?.defaultDisplayName ?? status.name) === "Redragon Impact Elite")
+      || (!mouseDisconnected && ui?.aresonMacros === true),
     // The Xiaomi Mi Gaming Mouse exposes per-button custom combos and macros
     // through the vendor control interface.
     xiaomiMacros: ui?.family === "xiaomi",
@@ -228,14 +246,14 @@ function computeCardAvailability(snapshot: ControlSnapshot): CardAvailability {
     advancedHost: host,
 
     signal: host && traits.signal,
-    debounce: host && traits.debounce
+    debounce: host && !mouseDisconnected && traits.debounce
       && status.lunafury?.leftDebounceMs == null && status.lunafury?.rightDebounceMs == null
       && status.debounceMs !== null && status.debounceMs !== undefined,
-    sleep: host && (traits.sleep || capabilities?.sleepOptions != null || razerSleep)
+    sleep: host && !mouseDisconnected && (traits.sleep || capabilities?.sleepOptions != null || razerSleep)
       && ui?.hideSleepCard !== true,
     ksnakeScroll: (ui?.family === "ksnake" || isNoirKsnake || ui?.family === "keychron-8k") && status.scrollDirection != null,
     lowPower: host && razerLowPower,
-    processing: host && processing,
+    processing: host && !mouseDisconnected && processing,
     ninjutsoSensor: host && traits.ninjutso
       && Boolean(status.ninjutsoSystemMode || status.ninjutsoOpticalEngine),
     ninjutsoClick: host && traits.ninjutso
@@ -283,8 +301,9 @@ function computeCardAvailability(snapshot: ControlSnapshot): CardAvailability {
     // and this card lives in the buttons tab regardless.
     // Razer has no BY_FAMILY entry in traits.ts — it reaches the advanced
     // section through the ui.showAdvancedSection escape hatch — so this reads
-    // the driver's own field directly. Only the base RazerHidClient populates
-    // it, and only for a product whose profile sets buttonMapping.
+    // the driver's own field directly. The base RazerHidClient populates it
+    // only for a product whose profile sets buttonMapping; the Viper Mini and
+    // Naga V2 HyperSpeed clients populate it from their own control sets.
     razerButtons: status.razerButtonMappings != null,
     atkButtons: (status.atkButtonMappings?.length ?? 0) > 0,
     atkMacros: atkSupportsMacroBindings(status),

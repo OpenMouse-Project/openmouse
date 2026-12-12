@@ -29,6 +29,28 @@ export function receiverKey(device: HIDDevice): string {
   return [device.vendorId, device.productId, device.productName ?? ""].join(":");
 }
 
+/** Bridge's stable key: `hid-<vendor><product>-<hash>`, maybe with `-<n>`. */
+const STABLE_BRIDGE_KEY = /^hid-[0-9a-f]{8}-[0-9a-f]{8}(?:-\d+)?$/;
+
+/**
+ * The key to persist a per-device record under, or `null` when the platform
+ * cannot promise the key names the same physical device after a reload.
+ *
+ * Bridge reports a stable device path (and the serial when the platform
+ * exposes one), so two identical mice stay apart. Older Bridge versions
+ * numbered devices per session (`hid-1`, `hid-2`, ...) in no fixed order, and
+ * those keys must never be persisted. WebHID exposes no serial or path at all,
+ * so identical serial-less units of one model still share a record there; the
+ * vendor/product/name fallback is the most specific identity it offers.
+ */
+export function persistableDeviceKey(device: HIDDevice): string | null {
+  const bridge = device as { openMouseTransport?: string; key?: string };
+  if (bridge.openMouseTransport !== "bridge") {
+    return [device.vendorId, device.productId, device.productName ?? ""].join(":");
+  }
+  return STABLE_BRIDGE_KEY.test(bridge.key ?? "") ? `bridge:${bridge.key}` : null;
+}
+
 function storage(): Storage | null {
   try {
     return typeof localStorage === "undefined" ? null : localStorage;

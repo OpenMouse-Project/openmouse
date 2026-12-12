@@ -3,19 +3,14 @@
  * "Scyrox V8" instead of its receiver's "SCYROX 8K Dongle" after a reload,
  * before the mouse is opened again.
  *
- * Keyed like remembered receivers (`receiverKey`): Bridge's device key, or
- * WebHID's vendor/product/name. Bridge versions before stable keys numbered
- * devices per session (`hid-1`, `hid-2`, ...) in no fixed order, so a name
- * saved under one of those could land on another device after a reload;
- * those keys are never used here.
+ * Keyed like remembered receivers (`receiverKey`), except that a Bridge
+ * per-session key is never used: it can name another device after a reload.
  */
-import { receiverKey } from "./mouse-receivers.ts";
+import { persistableDeviceKey } from "./mouse-receivers.ts";
 
 const STORAGE_KEY = "openmouse.device-names";
 /** Plenty for one person's devices; the oldest goes first past this. */
 const MAX_NAMES = 64;
-/** Bridge's stable key: `hid-<vendor><product>-<hash>`, maybe with `-<n>`. */
-const STABLE_BRIDGE_KEY = /^hid-[0-9a-f]{8}-[0-9a-f]{8}(?:-\d+)?$/;
 
 let names: Map<string, string> | null = null;
 
@@ -53,9 +48,7 @@ function save(entries: Map<string, string>): void {
 
 /** The key to remember `device` under, or `null` when its key is not stable. */
 function nameKey(device: HIDDevice): string | null {
-  const bridge = device as { openMouseTransport?: string; key?: string };
-  if (bridge.openMouseTransport === "bridge" && !STABLE_BRIDGE_KEY.test(bridge.key ?? "")) return null;
-  return receiverKey(device);
+  return persistableDeviceKey(device);
 }
 
 /** The name `device`'s mouse last reported, if it differs from the device's own. */

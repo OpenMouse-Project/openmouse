@@ -31,7 +31,12 @@ function resolveDeviceImageFilename(_device: HIDDevice | null | undefined, displ
 }
 
 function computeDeviceImageFilename(displayName: string): string {
+  if (/^redragon k721wrb(?: \(preview data\))?$/i.test(displayName)) return "redragon-k721wrb.png";
+  if (/\bredragon\b.*\bm913\b|\bm913\b.*\bredragon\b|\bimpact\s*elite\b/i.test(displayName)) {
+    return "redragon-m913.png";
+  }
   if (/\bg915\s*x\b.*\btkl\b/i.test(displayName)) return "logitech-g915-x-tkl.png";
+  if (/\bk400\s*plus\b/i.test(displayName)) return "logitech-k400-plus.png";
   // Lightspeed receivers are shared product IDs, so paired G502 X variants
   // must use the friendly name read from the mouse itself.
   if (/g502\s*x\s*plus/i.test(displayName)) return "logitech-g502-x-plus.png";
@@ -58,9 +63,12 @@ function computeDeviceImageFilename(displayName: string): string {
   if (/\bviper\s*v3\s*pro\b(?!\s*se)/i.test(displayName)) return "razer-viper-v3-pro.png";
   if (/\bviper\s*mini\b/i.test(displayName)) return "razer-viper-mini.webp";
   if (/\borochi\s*v2\b/i.test(displayName)) return "razer-orochi-v2.png";
+  if (/\bnaga\s*v2\s*hyperspeed\b/i.test(displayName)) return "razer-naga-v2-hyperspeed.png";
   if (/\bcobra\b/i.test(displayName)) return "razer-cobra.webp";
   if (/\bnape\s*pro\b/i.test(displayName)) return "unknown-device.png";
   if (/\bko-one\b/i.test(displayName)) return "crdrako-ko-one.png";
+  // ROCCAT Kone XP (wired 0x1e7d:0x2c8b); the Kone XP Air is a different shell.
+  if (/\bkone\s*xp\b(?!\s*air)/i.test(displayName)) return "roccat-kone-xp.png";
   // VXE R1 family: the series render was never uploaded to the bucket, so
   // this returns the locally committed R1 SE art (the family shares the shell).
   if (/\bvxe\s+r1(?:\s+(?:se\+?|pro(?:\s+max)?))?\b/i.test(displayName)) {
@@ -68,11 +76,15 @@ function computeDeviceImageFilename(displayName: string): string {
   }
   if (/\br5\s*ultra\b/i.test(displayName)) return "attackshark-r5-ultra.png";
   if (/\battack\s*shark\s*rs3\s*ultra\b/i.test(displayName)) return "attackshark-rs3-ultra.png";
+  if (/^(?:attack\s*shark\s+)?v2\s*air$/i.test(displayName.trim())) return "attackshark-v2-air.png";
   if (/\bfloat\s*88\b/i.test(displayName)) return "ipi-float-88.png";
   if (/\batk\s*zero\b/i.test(displayName)) return "atk-zero.png";
   // R2 shares PID 0x402D with the Lingbao M5 Pro, so it can only be told apart
   // by the name the gearhub driver reads back from the device id.
   if (/\battack\s*shark\s*r2\b/i.test(displayName)) return "attackshark-r2.png";
+  // Xinmeng M3 shares RY6601 PIDs (0x5043/0x5045/0x503C) with other brands,
+  // so it resolves from the verified model name reported by the driver.
+  if (/\bxinmeng\s*[-_]?\s*m3\b/i.test(displayName)) return "xinmeng-m3.png";
   if (/\bdelux\b.*\bm800/i.test(displayName) || /\bm800\s*(mini|pro)?\b/i.test(displayName)) {
     return "delux-m800-mini.png";
   }
@@ -80,8 +92,10 @@ function computeDeviceImageFilename(displayName: string): string {
   // generic /pulsar/i rule below) never borrows this render, and so X11/X1
   // don't match.
   if (/\battack\s*shark\s*x3\b/i.test(displayName)) return "attackshark-x3.png";
+  if (/\battack\s*shark\s*k85\b/i.test(displayName)) return "attackshark-k85.png";
   if (/\bm[23]k\b/i.test(displayName)) return "zaunkoenig-m3k.png";
   // Name, not PID: over the ROG Omni receiver the device is 0x1ACE.
+  if (/\bgladius\s*iii\b.*\baimpoint\b/i.test(displayName)) return "asus-rog-gladius-iii-wireless-aimpoint.png";
   if (/\bharpe\s*ace\s*aim\s*lab\b/i.test(displayName)) return "asus-rog-harpe-ace-aim-lab.png";
   if (/\bredragon\s*m991\b/i.test(displayName)) return "redragon-m991.png";
   if (/\bmx\s*master\s*3s\b/i.test(displayName)) return "logitech-mx-master-3s.png";
@@ -138,16 +152,51 @@ function computeDeviceImageFilename(displayName: string): string {
   if (/\bmaya\s*x\b/i.test(displayName)) return "lamzu-maya-x.png";
   // The original Maya shares its ids with the Atlantis family; the driver names it.
   if (/\blamzu\s+maya$/i.test(displayName)) return "lamzu-maya.png";
+  // Scyrox shares CompX's vendor id, and the V6 sits on the V8's product ids
+  // (0x3554:0xf5f6/0xf5f7), so only the name the driver reads from the mouse's
+  // handshake tells the models apart. V8S before V8, so "V8S" never lands on
+  // the V8's render; the receiver's own name ("SCYROX 8K Dongle") matches none.
+  if (/\bscyrox\s*v8s\b/i.test(displayName)) return "scyrox-v8s.png";
+  if (/\bscyrox\s*v8\b/i.test(displayName)) return "scyrox-v8.png";
+  if (/\bscyrox\s*v6\b/i.test(displayName)) return "scyrox-v6.png";
+  // VAXEE's receivers are shared across the lineup, and the driver reads the
+  // paired model (including the NP-01S revision) from the mouse itself. Match
+  // the longer names first so "XE-S-L" never lands on the XE-S render,
+  // "NP-01S Ergo" never lands on the plain NP-01S, and a revision never falls
+  // through to its base model. ZYGEN and OUTSET are the retail names on the
+  // NP-01 and AX product strings; the driver prefixes those with "VAXEE".
+  if (/\b(?:vaxee|zygen)\b.*\bnp[\s-]*01s\b.*\bv3\b/i.test(displayName)) return "vaxee-np-01s-v3-wireless.png";
+  if (/\b(?:vaxee|zygen)\b.*\bnp[\s-]*01s\b.*\bv2\b/i.test(displayName)) return "vaxee-np-01s-v2-wireless.png";
+  if (/\b(?:vaxee|zygen)\b.*\bnp[\s-]*01s\b.*\bergo\b/i.test(displayName)) return "vaxee-np-01s-ergo-wireless.png";
+  if (/\b(?:vaxee|zygen)\b.*\bnp[\s-]*01s\b/i.test(displayName)) return "vaxee-np-01s-wireless.png";
+  if (/\b(?:vaxee|zygen)\b.*\bnp[\s-]*01\b.*\bergo\b/i.test(displayName)) return "vaxee-np-01-ergo-wireless.png";
+  if (/\b(?:vaxee|zygen)\b.*\bnp[\s-]*01\b/i.test(displayName)) return "vaxee-np-01-wireless.png";
+  if (/\bvaxee\b.*\bxe[\s-]*s[\s-]*l\b/i.test(displayName)) return "vaxee-xe-s-l-wireless.png";
+  if (/\bvaxee\b.*\bxe[\s-]*s\b/i.test(displayName)) return "vaxee-xe-s-wireless.png";
+  if (/\bvaxee\b.*\bxe\s*v2\b/i.test(displayName)) return "vaxee-xe-v2-wireless.png";
+  if (/\bvaxee\b.*\bxe\b/i.test(displayName)) return "vaxee-xe-wireless.png";
+  if (/\b(?:vaxee|outset)\b.*\bax\b/i.test(displayName)) return "vaxee-ax-wireless.png";
+  if (/\bvaxee\b.*\be1\b/i.test(displayName)) return "vaxee-e1-wireless.png";
+  if (/\bvaxee\b.*\bsora\b/i.test(displayName)) return "vaxee-sora-wireless.png";
+  // Zaopin receivers are shared across models; the driver names the model from its handshake.
+  if (/\bzaopin\s+z1\s+pro$/i.test(displayName)) return "zaopin-z1-pro.png";
   if (/\bnoir\s*s1\b/i.test(displayName)) return "noir-s1.png";
   if (/k[\s-]*snake/i.test(displayName)) return "ksnake-x11.png";
   if (/\bf1\s*v2\b/i.test(displayName)) return "atk-f1-v2-ultra-max.png";
   if (/\ba7\s*v3\b/i.test(displayName)) return "mchose-a7-v3.png";
   if (/\ba7\s*v2\b/i.test(displayName)) return "mchose-a7-v2.png";
   if (/\ba950\s*pro\s*mg\b/i.test(displayName)) return "dareu-a950-pro-mg.png";
+  if (/\ba950\s*wing\b/i.test(displayName)) return "dareu-a950-wing.png";
   if (/\baerox\s*3\s*wireless\b/i.test(displayName)) return "steelseries-aerox-3-wireless.png";
+  if (/\bhitscan\b|\bhyperlight\b/i.test(displayName)) return "hitscan-hyperlight.png";
   if (/\bmm711\b/i.test(displayName)) return "coolermaster-mm711.png";
   if (/\baula\s+sc380\s*pro\b/i.test(displayName)) return "aula-sc380-pro.png";
   if (/\baula[\s-]+sc590\s*pro\b/i.test(displayName)) return "aula-sc590-pro.png";
+  // AULA HERO 68 XS shares its 8K wireless receiver PID (372e:106c); match by verified name.
+  if (/\baula[\s-]+hero[\s-]*68[\s-]*xs\b/i.test(displayName)) return "aula-hero-68-xs.png";
+  // INPHIC IN9 shares receiver PID 248a:5b2f with Delux M800 Pro; match by
+  // reported model name (excluding IN9 Pro, which is a separate model).
+  if (/\binphic[\s-]+in9\b(?![\s-]*pro\b)/i.test(displayName)) return "inphic-in9.png";
   if (/\bsora\s*v3\b/i.test(displayName)) return "ninjutso-sora-v3.png";
   if (/\bsora\s*v2\b/i.test(displayName)) return "ninjutso-sora-v2.png";
   if (/\bninjutso\b.*\bten\b/i.test(displayName)) return "ninjutso-ten.png";
@@ -210,6 +259,10 @@ function computeDeviceImageFilename(displayName: string): string {
   // The driver reports the model as "Mi Gaming Mouse" for both the wired
   // (0x5009) and wireless (0x500b) PIDs, so one name rule covers both.
   if (/mi\s*gaming\s*mouse/i.test(displayName)) return "xiaomi-mi-gaming-mouse.png";
+  if (/\bevofox\s*phantom\s*air\b/i.test(displayName)) return "evofox-phantom-air.png";
+  // VortexSeries IGNIX F3 Pro shares the 0x1d57:0xfa60 receiver with other
+  // Beken mice, so match by verified model name across wired and wireless.
+  if (/\bvortexseries\s+ignix\s*f3\s*pro\b/i.test(displayName)) return "vortexseries-ignix-f3-pro.png";
   return "unknown-device.png";
 }
 
@@ -248,6 +301,9 @@ const LOCAL_OVERRIDES: Readonly<Record<string, string>> = {
   "redragon-m991.png": "/devices/redragon-m991.png",
   "logitech-g915-x-tkl.png": "/devices/logitech-g915-x-tkl.png",
   "steelseries-aerox-3-wireless.png": "/devices/steelseries-aerox-3-wireless.png",
+  "scyrox-v6.png": "/devices/scyrox-v6.png",
+  "scyrox-v8.png": "/devices/scyrox-v8.png",
+  "scyrox-v8s.png": "/devices/scyrox-v8s.png",
 };
 
 export type DeviceImageKind = "mouse" | "keyboard";
@@ -264,6 +320,81 @@ function withPlaceholder(filename: string, displayName: string, kind: DeviceImag
 
 function imageUrl(filename: string): string {
   return LOCAL_OVERRIDES[filename] ?? DEVICE_IMAGE_BASE_URL + filename;
+}
+
+/**
+ * Kebab-case filename guesses derived from a device's display name for
+ * `img.openmouse.app/<slug>.png` (e.g. "Endgame Gear EL1" ->
+ * ["endgame-gear-el1.png"], "Keychron G6 HE 8K" ->
+ * ["keychron-g6-he-8k.png", "keychron-g6-he.png"]).
+ * Mirrors the desktop app's automatic title-based artwork lookup so newly
+ * uploaded renders work without hardcoding a rule per model.
+ */
+function slugImageCandidates(displayName: string): string[] {
+  const base = displayName
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  if (!base) return [];
+  const out: string[] = [];
+  const push = (slug: string) => {
+    if (!slug) return;
+    const file = `${slug}.png`;
+    if (!out.includes(file)) out.push(file);
+  };
+  push(base);
+  const suffixes = [
+    "-gaming-mouse",
+    "-wireless-mouse",
+    "-mouse",
+    "-wireless",
+    "-wired",
+    "-receiver",
+    "-dongle",
+    "-8k",
+    "-4k",
+    "-2k",
+    "-1k",
+  ];
+  let cur = base;
+  for (let pass = 0; pass < 3; pass += 1) {
+    let stripped = false;
+    for (const suffix of suffixes) {
+      if (cur.endsWith(suffix) && cur.length > suffix.length) {
+        cur = cur.slice(0, -suffix.length);
+        push(cur);
+        stripped = true;
+        break;
+      }
+    }
+    if (!stripped) break;
+  }
+  return out;
+}
+
+/**
+ * Ordered artwork URL candidates for a device: explicit name rule first when
+ * known, then kebab-case slug guesses derived from the display name, and the
+ * mouse/keyboard placeholder last.
+ */
+export function deviceImageCandidates(
+  device: HIDDevice | null | undefined,
+  displayName = "",
+  kind: DeviceImageKind = "mouse",
+): string[] {
+  const urls: string[] = [];
+  const push = (url: string) => {
+    if (url && !urls.includes(url)) urls.push(url);
+  };
+  const resolved = resolveDeviceImageFilename(device, displayName);
+  if (resolved !== UNKNOWN_DEVICE_FILENAME && resolved !== UNKNOWN_KEYBOARD_FILENAME) {
+    push(imageUrl(resolved));
+  }
+  for (const slug of slugImageCandidates(displayName)) {
+    push(imageUrl(slug));
+  }
+  push(imageUrl(withPlaceholder(UNKNOWN_DEVICE_FILENAME, displayName, kind)));
+  return urls;
 }
 
 export function deviceImage(

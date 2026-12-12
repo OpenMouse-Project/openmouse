@@ -1,11 +1,12 @@
-import { connectionText, displayText, t, tp, type I18nKey } from "../../i18n/index";
-import { ChevronRight, ImageUp } from "lucide-react";
+import { batteryStateText, connectionLink, connectionText, displayText, t, tp, type I18nKey } from "../../i18n/index";
+import { ChevronRight, ImageUp, Info, Lock, Unplug } from "lucide-react";
 import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import * as control from "../../device/controller";
 import { cachedBatterySamples, type BatterySample } from "./battery-history";
 import type { ControlSnapshot, WorkspaceTab } from "../../device/types";
-import { deviceImage, isUnknownDevice, placeholderImage } from "../../shared/device-images";
+import { deviceImageCandidates } from "../../shared/device-images";
 import { ConnectionIcon } from "./DeviceStats";
+import { BatteryIcon } from "../../shared/ui";
 
 const ARTWORK_DISCUSSION_URL =
   "https://github.com/OpenMouse-Project/openmouse/discussions/new?category=artwork-request";
@@ -26,18 +27,31 @@ export function DeviceHero({
   const locale = snapshot.preferences.locale;
   const status = snapshot.status;
   const keyboard = snapshot.keyboard;
-  const [imageFailed, setImageFailed] = useState(false);
   const active = control.getActiveDevice();
   const activeEntry = snapshot.devices.find((device) => device.selected) ?? null;
   const name = status?.name ?? keyboard?.name ?? activeEntry?.name ?? "";
-  // A keyboard with no render of its own gets the keyboard placeholder, never the mouse one.
-  const image = snapshot.deviceArtwork
-    ?? (keyboard ? deviceImage({ vendorId: keyboard.vendorId, productId: keyboard.productId } as HIDDevice, keyboard.name, "keyboard") : null);
-  const needsArtwork = Boolean(status && active && (imageFailed || isUnknownDevice(
-    { vendorId: active.vendorId, productId: active.productId } as HIDDevice,
-    status.name,
-  )));
+  const imageKind = keyboard && !snapshot.deviceArtwork ? "keyboard" : "mouse";
+  const imageDevice = snapshot.deviceArtwork
+    ? active
+    : keyboard
+      ? ({ vendorId: keyboard.vendorId, productId: keyboard.productId } as HIDDevice)
+      : null;
+  const candidates = (snapshot.deviceArtwork || keyboard)
+    ? deviceImageCandidates(imageDevice, name, imageKind)
+    : [];
+  const [candidateIndex, setCandidateIndex] = useState(0);
+  useEffect(() => {
+    setCandidateIndex(0);
+  }, [name, imageKind]);
+  const image = candidates.length > 0 ? candidates[Math.min(candidateIndex, candidates.length - 1)]! : null;
+  const atPlaceholder = candidates.length > 0 && candidateIndex >= candidates.length - 1;
+  const needsArtwork = Boolean(status && active && atPlaceholder);
   const artworkHref = `${ARTWORK_DISCUSSION_URL}${name ? `&title=${encodeURIComponent(`Artwork request: ${name}`)}` : ""}`;
+  const receiverOnly = status?.ui?.receiverOnly === true;
+  const readOnly = !receiverOnly && snapshot.settingsPending && status?.ui?.valuesVerified === true;
+  // The driver's own sentence on why the device is limited (asleep mouse,
+  // silent receiver, read-only values). Driver copy, so through displayText.
+  const statusNote = status?.ui?.statusNote ?? null;
 
   const onTabKey = (event: KeyboardEvent<HTMLButtonElement>, current: WorkspaceTab): void => {
     const index = tabs.indexOf(current);
@@ -69,8 +83,20 @@ export function DeviceHero({
           </span>
           {status?.connectionType ? (
             <span className="om-device-fact" title={status.connectionDetail ? displayText(locale, status.connectionDetail) : undefined}>
-              <ConnectionIcon type={status.connectionType} />
-              {connectionText(locale, status.connectionType)}
+              <ConnectionIcon type={connectionLink(status)} />
+              {connectionText(locale, connectionLink(status))}
+            </span>
+          ) : null}
+          {receiverOnly || readOnly ? (
+            <span className="om-device-fact is-note">
+              {receiverOnly ? <Unplug strokeWidth={1.9} aria-hidden="true" /> : <Lock strokeWidth={1.9} aria-hidden="true" />}
+              {t(locale, receiverOnly ? "dev.receiverOnly" : "dev.readOnly")}
+            </span>
+          ) : null}
+          {statusNote ? (
+            <span className="om-device-fact is-note">
+              <Info strokeWidth={1.9} aria-hidden="true" />
+              {displayText(locale, statusNote)}
             </span>
           ) : null}
         </p>
@@ -86,10 +112,8 @@ export function DeviceHero({
               src={image}
               alt={name}
               draggable={false}
-              onError={(event) => {
-                event.currentTarget.onerror = null;
-                event.currentTarget.src = placeholderImage(keyboard && !snapshot.deviceArtwork ? "keyboard" : "mouse");
-                setImageFailed(true);
+              onError={() => {
+                setCandidateIndex((i) => (i + 1 < candidates.length ? i + 1 : i));
               }}
             />
           </div>
@@ -135,7 +159,8 @@ export function CurrentSetupPanel({ snapshot }: { snapshot: ControlSnapshot }): 
   const stages = Array.isArray(status.dpiStages) ? status.dpiStages.filter((value) => value > 0) : [];
   const activeStage = typeof status.activeDpiStage === "number" ? status.activeDpiStage : -1;
   const maxRate = status.supportedPollingRates?.length ? Math.max(...status.supportedPollingRates) : null;
-  const figures: Array<{ key: string; label: string; value: string; unit?: string; sub?: string }> = [];
+  const spare = status.spareBattery ?? null;
+  const figures: Array<{ key: string; label: string; value: string; unit?: string; sub?: string; icon?: ReactNode; extra?: ReactNode }> = [];
   if (status.dpi > 0) {
     figures.push({
       key: "dpi",
@@ -155,15 +180,35 @@ export function CurrentSetupPanel({ snapshot }: { snapshot: ControlSnapshot }): 
     });
   }
   if (status.batteryPercent !== null) {
+    // A spare battery joins the mouse's figure as a secondary line, so the mouse stays first.
     figures.push({
       key: "battery",
       label: t(locale, "ov.batteryLabel"),
       value: String(status.batteryPercent),
       unit: "%",
       sub: displayText(locale, status.batteryState),
+      icon: spare ? <BatteryIcon percent={status.batteryPercent} state={status.batteryState} /> : undefined,
+      extra: spare ? (
+        <span className="om-setup-spare">
+          <BatteryIcon percent={spare.percent} state={spare.state} />
+          <span>{t(locale, "side.spare")}</span>
+          <b>{spare.percent}%</b>
+          <span>{batteryStateText(locale, spare.state)}</span>
+        </span>
+      ) : undefined,
     });
   } else if (status.ui?.forceShowBattery === true) {
     figures.push({ key: "battery", label: t(locale, "ov.batteryLabel"), value: "–" });
+  }
+  if (spare && status.batteryPercent === null) {
+    figures.push({
+      key: "spare-battery",
+      label: t(locale, "ov.spareBattery"),
+      value: String(spare.percent),
+      unit: "%",
+      sub: batteryStateText(locale, spare.state),
+      icon: <BatteryIcon percent={spare.percent} state={spare.state} />,
+    });
   }
   if (status.activeProfile != null) {
     figures.push({ key: "profile", label: t(locale, "ov.onboardProfile"), value: String(status.activeProfile) });
@@ -179,8 +224,9 @@ export function CurrentSetupPanel({ snapshot }: { snapshot: ControlSnapshot }): 
         {figures.map((figure) => (
           <div key={figure.key} className="om-setup-figure">
             <span className="om-label">{figure.label}</span>
-            <span className="om-fig">{figure.value}{figure.unit ? <span className="om-unit">{figure.unit}</span> : null}</span>
+            <span className="om-fig">{figure.icon}{figure.value}{figure.unit ? <span className="om-unit">{figure.unit}</span> : null}</span>
             {figure.sub ? <span className="om-meta">{figure.sub}</span> : null}
+            {figure.extra}
           </div>
         ))}
       </div>

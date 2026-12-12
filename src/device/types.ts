@@ -1,10 +1,12 @@
 import type { KeyboardWorkspace } from "./keyboard-workspace.ts";
+import type { AsusWorkspace } from "./asus-workspace.ts";
 import type { WuqueDeviceFeature, WuquePerformanceBlock } from "@openmouse/keyboard-protocol/wuque";
 import type { MouseStatus } from "@openmouse/protocol/drivers/mouse-types";
 import type { KsnakeMacroProfile } from "@openmouse/protocol/ksnake";
 import type { KeychronNapeLayerKeymap } from "@openmouse/protocol/keychron";
 import type { LogitechReprogrammableControl } from "@openmouse/protocol/logitech";
 import type { WallhackCurvePoint, WallhackMacroStep } from "@openmouse/protocol/wallhack";
+import type { RedragonM913Macro } from "@openmouse/protocol/redragon";
 import type { XiaomiBinding, XiaomiMacroEvent } from "@openmouse/protocol/xiaomi";
 import type { DpiStageCapabilities, DpiStagePlan, OnboardProfile } from "@openmouse/protocol/drivers/logitech/onboard-profiles";
 import type { InterfacePreferences } from "../features/settings/interface-preferences";
@@ -75,6 +77,9 @@ export interface SidebarDevice {
   kind: "mouse" | "keyboard";
   transport: "bridge" | "webhid";
   canForget?: boolean;
+  /** Stable hardware identity for game-profile matching when display name/brand is overridden. */
+  profileDeviceId?: string;
+  profileDeviceName?: string;
 }
 
 export interface DiagnosticsView {
@@ -229,7 +234,7 @@ export interface KeyboardTriggerView {
 }
 
 export interface KeyboardView {
-  family?: "wuque" | "kochi" | "wooting" | "razer" | "logitech" | "steelseries" | "keychron" | "arbiter" | "glorious" | "mchose" | "via";
+  family?: "wuque" | "kochi" | "wooting" | "razer" | "logitech" | "steelseries" | "keychron" | "arbiter" | "glorious" | "mchose" | "aula" | "aula-f99pro" | "redragon" | "holtek" | "via" | "attackshark" | "attackshark-r82";
   /** True when the driver marked the session unusable; reconnect before retrying. */
   faulted?: boolean;
   name: string;
@@ -244,8 +249,17 @@ export interface KeyboardView {
 export interface ControlSnapshot {
   deviceStatus: MouseStatus | null;
   status: MouseStatus | null;
+  selectedDeviceModel?: string | null;
+  /** Un-overridden hardware device name for stable game-profile matching. */
+  profileDeviceName?: string | null;
   /** Populated only while a keyboard device is active; mouse `status` stays null then. */
   keyboard: KeyboardView | null;
+  /**
+   * Gear Link's ASUS surfaces for the active mouse, projected from the real
+   * device status. Optional: most devices have none, and the ASUS card is the
+   * only reader.
+   */
+  asus?: AsusWorkspace;
   traits: DriverTraits;
   capabilities: DeviceCapabilities | null;
   settingsPending: boolean;
@@ -262,6 +276,15 @@ export interface ControlSnapshot {
   hasActiveDevice: boolean;
   /** Identity of the active device (vendorId:productId:name), or null. */
   activeDeviceKey: string | null;
+  /**
+   * Key for the write-only records the app keeps on the user's behalf (surface
+   * calibration, Harpe Ace Mini button map). It follows the device path when
+   * Bridge exposes a stable one, so identical mice keep separate records; the
+   * other per-device storage stays on `activeDeviceKey`.
+   */
+  activeDeviceRecordKey: string | null;
+  /** Bumps when profile actions rewrite the browser-local write-only records. */
+  deviceRecordsRevision: number;
   deviceArtwork: string | null;
   settingInProgress: boolean;
   atkR1SePlusPairingAvailable: boolean;
@@ -302,6 +325,7 @@ export interface ControlSnapshot {
   profilesExpanded: boolean;
   deviceMode: MouseStatus["deviceMode"];
   profileFormat: MouseStatus["onboardProfileFormat"];
+  onboardMacros: boolean;
   profile: ProfileView;
   dpiSlotPlan: DpiStagePlan | null;
   dpiAxisLocks: boolean[];
@@ -322,6 +346,14 @@ export interface ControlSnapshot {
   wallhackMacros: (WallhackMacroStep[] | null)[] | null;
   wallhackMacrosLoading: boolean;
   wallhackMacrosError: string | null;
+  /**
+   * Redragon Impact Elite per-button macros (16, in physical button order).
+   * Each button owns one 384-byte region, so a macro is bound by saving it to
+   * its button; empty regions are null.
+   */
+  redragonMacros: (RedragonM913Macro | null)[] | null;
+  redragonMacrosLoading: boolean;
+  redragonMacrosError: string | null;
   /**
    * Xiaomi Mi Gaming Mouse per-button macro slots (8), read from the device.
    * A slot is null when the button is not bound to a macro mode. Macros are

@@ -8,9 +8,10 @@ import {
 import * as control from "../../../device/controller";
 import type { ControlSnapshot, LiftOffLevel } from "../../../device/types";
 import { isNoirE1Status, isNoirKsnakeStatus, isNoirS1Status, NOIR_DPI_STAGE_COLORS } from "../../../device/noir.ts";
-import { closestDpiOption, dpiOptionsForStage, dpiPresetValues, dpiStageEditor } from "../../../device/dpi-presets";
+import { closestDpiOption, dpiOptionsForStage, dpiPresetValues, dpiStageEditor, storedDpiStages } from "../../../device/dpi-presets";
 import { t, tp } from "../../../i18n/index";
 import { LiftOffDistance, hasLiftOff } from "./PerformanceCards";
+import { ResetButton, ResetConfirm } from "./PageReset";
 
 const MAX_EDITOR_ROWS = 4;
 /** G HUB's Host profile has five DPI slots. */
@@ -37,11 +38,14 @@ function singleFillsStageTable(snapshot: ControlSnapshot): boolean {
 function DpiStageEditor({
   snapshot,
   editorView,
+  xySplit,
 }: {
   snapshot: ControlSnapshot;
   editorView?: "stage" | "single";
+  xySplit: boolean;
 }): ReactNode {
   const status = snapshot.status;
+  const stored = storedDpiStages(status);
   const locale = snapshot.preferences.locale;
   const options = dpiOptionsForStage(snapshot.dpiOptions, status);
 
@@ -63,12 +67,15 @@ function DpiStageEditor({
   const stageAxesEditable = mode === "stage"
     && snapshot.capabilities?.dpiStageAxesWritable === true
     && Array.isArray(status?.dpiStagesY);
+  const hasXyToggle = stageAxesEditable && status?.brand === "Attack Shark";
   const slotAxesEditable = mode === "logitech" && status?.supportsSeparateDpiAxes === true;
   const hostAxesEditable = mode === "generic" && snapshot.traits.logitech && status?.supportsSeparateDpiAxes === true;
-  const axesLinkable = slotAxesEditable || hostAxesEditable;
-  const showAxes = stageAxesEditable || slotAxesEditable || hostAxesEditable;
+  const showAxes = hasXyToggle ? xySplit : (stageAxesEditable || slotAxesEditable || hostAxesEditable);
+  const stageAxesLinkable = stageAxesEditable && (status?.ui?.family === "mchose" || (status?.brand === "Attack Shark" && showAxes));
+  const axesLinkable = stageAxesLinkable || slotAxesEditable || hostAxesEditable;
   const genericRows = hostAxesEditable ? MAX_HOST_ROWS : MAX_EDITOR_ROWS;
-  const stageColors = mode === "stage"
+  const isRedragonImpactElite = status?.name === "Redragon Impact Elite";
+  const stageColors = mode === "stage" && !isRedragonImpactElite
     ? status?.dpiStageColors ?? (isNoirKsnakeStatus(status) ? NOIR_DPI_STAGE_COLORS : null)
     : null;
   const showStageColors = mode === "stage"
@@ -102,8 +109,14 @@ function DpiStageEditor({
         value: String(value),
         valueY: String(stagesY?.[index] ?? value),
         lod: DEFAULT_LOD,
+        linked: (stagesY?.[index] ?? value) === value,
       }));
-      while (rows.length < rowCap) rows.push({ enabled: false, value: String(last), valueY: String(last), lod: DEFAULT_LOD });
+      while (rows.length < rowCap) {
+        const index = rows.length;
+        const x = stored.x?.[index] ?? last;
+        const y = stored.y?.[index] ?? x;
+        rows.push({ enabled: false, value: String(x), valueY: String(y), lod: DEFAULT_LOD, linked: x === y });
+      }
       return rows;
     }
     const savedSlots = hostAxesEditable ? control.loadHostDpiSlots() : null;
@@ -289,16 +302,22 @@ function DpiStageEditor({
       enabled.forEach((row, position) => {
         const value = parseRow(row.value);
         const valueY = parseRow(row.valueY);
+        const storedX = current[position] ?? stored.x?.[position];
+        const storedY = currentY[position] ?? stored.y?.[position];
         if (stageAxesEditable) {
+          if ((hasXyToggle && !xySplit) || (stageAxesLinkable && row.linked !== false)) {
+            if (value !== null && (storedX !== value || storedY !== value)) control.applyDpiStageAxes(position, { x: value, y: value });
+            return;
+          }
           // Send only the axes the user actually moved, so the untouched one
           // stays whatever the mouse holds.
           const edit: { x?: number; y?: number } = {};
-          if (value !== null && current[position] !== value) edit.x = value;
-          if (valueY !== null && currentY[position] !== valueY) edit.y = valueY;
+          if (value !== null && storedX !== value) edit.x = value;
+          if (valueY !== null && storedY !== valueY) edit.y = valueY;
           if (edit.x !== undefined || edit.y !== undefined) control.applyDpiStageAxes(position, edit);
           return;
         }
-        if (value === null || current[position] === value) return;
+        if (value === null || storedX === value) return;
         control.applyDpiStageValue(position, value);
       });
       return;
@@ -450,21 +469,23 @@ function DpiStageEditor({
     setEnabled(index, !rows[index].enabled);
   };
 
-  const sliderFor = (row: StageRow, index: number): { min: number; max: number; step: number; pos: number } => {
+  const sliderPosFor = (rawValue: string, index: number): { min: number; max: number; step: number; pos: number } => {
     if (mode === "logitech" && limits) {
-      const value = Math.min(limits.maxDpi, Math.max(limits.minDpi, parseRow(row.value) ?? limits.minDpi));
+      const value = Math.min(limits.maxDpi, Math.max(limits.minDpi, parseRow(rawValue) ?? limits.minDpi));
       return { min: limits.minDpi, max: limits.maxDpi, step: limits.stepDpi, pos: value };
     }
     if (mode === "stage" && stageEditor) {
       const { minDpi, maxDpi, stepDpi } = stageEditor.stageLimits?.[index] ?? stageEditor;
-      const value = Math.min(maxDpi, Math.max(minDpi, parseRow(row.value) ?? minDpi));
+      const value = Math.min(maxDpi, Math.max(minDpi, parseRow(rawValue) ?? minDpi));
       return { min: minDpi, max: maxDpi, step: stepDpi, pos: value };
     }
-    const target = parseRow(row.value) ?? status?.dpi ?? 0;
+    const target = parseRow(rawValue) ?? status?.dpi ?? 0;
     const pos = options.length > 0 ? closestDpiOption(options, target) ?? 0 : 0;
     const idx = Math.max(0, options.indexOf(pos));
     return { min: 0, max: Math.max(0, options.length - 1), step: 1, pos: idx };
   };
+
+  const sliderFor = (row: StageRow, index: number) => sliderPosFor(row.value, index);
 
   const sliderCommit = (index: number, numeric: number): void => {
     if (mode === "generic") {
@@ -493,8 +514,12 @@ function DpiStageEditor({
 
   const enabledCount = rows.filter((row) => row.enabled).length;
 
+  const sliderCommitY = (index: number, numeric: number): void => {
+    setValueY(index, String(numeric));
+  };
+
   return (
-    <div id="dpi-stage-editor" className={`dpi-editor mode-${mode}${axesLinkable ? " has-slot-axes" : ""}${showStageColors ? " has-m2nex-stage-colors" : ""}${stageColorsEditable ? " has-stage-color-edit" : ""}${showAxes ? " has-stage-axes" : ""}`}>
+    <div id="dpi-stage-editor" className={`dpi-editor mode-${mode}${axesLinkable ? " has-slot-axes" : ""}${showStageColors ? " has-m2nex-stage-colors" : ""}${stageColorsEditable ? " has-stage-color-edit" : ""}${showAxes ? " has-stage-axes" : ""}${showAxes && hasXyToggle ? " has-xy-sliders" : ""}`}>
       <div className="dpi-editor-bar">
         <span className="dpi-editor-bar-label">
           {t(locale, mode === "logitech" ? "dpi.slotsInUse" : mode === "stage" ? "dpi.stagesInUse" : "dpi.presetsInUse")}
@@ -502,7 +527,7 @@ function DpiStageEditor({
         <span className="dpi-editor-bar-count">{enabledCount} / {rows.length}</span>
       </div>
       <div className="dpi-slot-rule" />
-      {showAxes ? (
+      {showAxes && !hasXyToggle ? (
         <div className="dpi-editor-axes-head" aria-hidden="true">
           <span>{t(locale, "dpi.axisX")}</span>
           <span>{t(locale, "dpi.axisY")}</span>
@@ -511,6 +536,7 @@ function DpiStageEditor({
       <div id="dpi-editor-list" className="dpi-editor-list">
         {rows.map((row, index) => {
           const slider = sliderFor(row, index);
+          const sliderY = showAxes && hasXyToggle ? sliderPosFor(row.valueY, index) : slider;
           const isActive = mode === "stage" ? compactIndex(index) === (status?.activeDpiStage ?? 0) : null;
           const isStarting = mode === "logitech" && snapshot.dpiSlotPlan
             ? compactIndex(index) === snapshot.dpiSlotPlan.defaultIndex
@@ -573,6 +599,9 @@ function DpiStageEditor({
                   <span>{index + 1}</span>
                 </button>
               )}
+              {showAxes && hasXyToggle ? (
+                <span className="dpi-axis-tag dpi-axis-tag-x" aria-hidden="true">{"X"}</span>
+              ) : null}
               <input
                 type="number"
                 className="dpi-editor-value"
@@ -581,7 +610,7 @@ function DpiStageEditor({
                 max={slider.max}
                 step={slider.step}
                 value={row.value}
-                disabled={locked || (mode === "stage" && !stagesWritable)}
+                disabled={locked || (mode === "stage" && (!stagesWritable || !row.enabled))}
                 onChange={(event) => {
                   const edit = inputEdit(event, row.value);
                   setValue(index, edit.raw, edit.delay);
@@ -603,15 +632,19 @@ function DpiStageEditor({
                 </button>
               ) : null}
               {showAxes ? (
-                <input
-                  type="number"
-                  className="dpi-editor-value dpi-editor-value-y"
+                <>
+                  {hasXyToggle ? (
+                    <span className="dpi-axis-tag dpi-axis-tag-y" aria-hidden="true">{"Y"}</span>
+                  ) : null}
+                  <input
+                    type="number"
+                    className="dpi-editor-value dpi-editor-value-y"
                   aria-label={tp(locale, "dpi.stageDpiY", { n: index + 1 })}
                   min={slider.min}
                   max={slider.max}
                   step={slider.step}
                   value={row.valueY}
-                  disabled={locked || (mode === "stage" && !stagesWritable) || (axesLinkable && row.linked !== false)}
+                  disabled={locked || (mode === "stage" && (!stagesWritable || !row.enabled)) || (axesLinkable && row.linked !== false)}
                   onChange={(event) => {
                     const edit = inputEdit(event, row.valueY);
                     setValueY(index, edit.raw, edit.delay);
@@ -619,6 +652,7 @@ function DpiStageEditor({
                   onBlur={flushEdit}
                   onKeyDown={(event) => { if (event.key === "Enter") flushEdit(); }}
                 />
+                </>
               ) : null}
               <input
                 type="range"
@@ -628,10 +662,24 @@ function DpiStageEditor({
                 max={slider.max}
                 step={slider.step}
                 value={slider.pos}
-                disabled={locked || (mode === "stage" && !stagesWritable)}
+                disabled={locked || (mode === "stage" && (!stagesWritable || !row.enabled))}
                 style={{ "--fill": `${((slider.pos - slider.min) / Math.max(1, slider.max - slider.min)) * 100}%` } as CSSProperties}
                 onChange={(event) => sliderCommit(index, Number(event.currentTarget.value))}
               />
+              {showAxes && hasXyToggle ? (
+                <input
+                  type="range"
+                  className="dpi-editor-slider dpi-editor-slider-y"
+                  aria-label={tp(locale, "dpi.stageDpiY", { n: index + 1 })}
+                  min={sliderY.min}
+                  max={sliderY.max}
+                  step={sliderY.step}
+                  value={sliderY.pos}
+                  disabled={locked || (mode === "stage" && (!stagesWritable || !row.enabled)) || (axesLinkable && row.linked !== false)}
+                  style={{ "--fill": `${((sliderY.pos - sliderY.min) / Math.max(1, sliderY.max - sliderY.min)) * 100}%` } as CSSProperties}
+                  onChange={(event) => sliderCommitY(index, Number(event.currentTarget.value))}
+                />
+              ) : null}
             </div>
           );
         })}
@@ -723,15 +771,34 @@ export function SlotLiftOffPanel({ snapshot }: { snapshot: ControlSnapshot }): R
   );
 }
 
-export function DpiCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNode {
+export function DpiCard({
+  snapshot,
+  pageReset,
+}: {
+  snapshot: ControlSnapshot;
+  /** The whole page's factory reset; the card only offers it when supplied. */
+  pageReset?: () => void;
+}): ReactNode {
   // A table with one value in every stage is what Single saved, so reopen in that view.
   const [editorView, setEditorView] = useState<"stage" | "single">(() => (
     singleFillsStageTable(snapshot) && isUniform(snapshot.deviceStatus?.dpiStages) ? "single" : "stage"
   ));
+  const [confirmReset, setConfirmReset] = useState(false);
   const status = snapshot.status;
   const deviceStatus = snapshot.deviceStatus;
   const locale = snapshot.preferences.locale;
+  const hasSeparateAxesValues = Boolean(
+    status?.dpiStages?.some((x, i) => (status.dpiStagesY?.[i] ?? x) !== x),
+  );
+  const [xySplit, setXySplit] = useState<boolean>(hasSeparateAxesValues);
+  useEffect(() => {
+    if (hasSeparateAxesValues) setXySplit(true);
+  }, [hasSeparateAxesValues]);
   if (!status || !deviceStatus) return null;
+  const showXyToggle = editorView === "stage"
+    && snapshot.capabilities?.dpiStageAxesWritable === true
+    && Array.isArray(status.dpiStagesY)
+    && status.brand === "Attack Shark";
   const staged = snapshot.pending.keys.includes("dpi")
     || snapshot.pending.keys.includes("dpi-stage-count")
     || snapshot.pending.keys.includes("dpi-active-stage")
@@ -741,6 +808,12 @@ export function DpiCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNode 
   const slotsAvailable = snapshot.profile.slotsAvailable;
   const slotLods = snapshot.profileFormat ? capabilitiesForFormat(snapshot.profileFormat.id).supportedLods : [];
   const showLiftOff = slotsAvailable ? slotLods.length > 0 : hasLiftOff(snapshot);
+  // The LOD panel is hidden under surface calibration even though the model
+  // supports it; keep the two-column class in sync so the card does not leave
+  // an empty 260px column on ASUS models.
+  const liftPanelVisible = showLiftOff
+    && snapshot.status?.ui?.surfaceCalibration !== true
+    && snapshot.status?.brand !== "Attack Shark";
   // Mice whose DPI card holds multiple values get the Slots/Single or
   // Stages/Single pill so they can collapse down to a plain single-DPI editor.
   // Logitech slot mice write the live DPI via the extended DPI feature in
@@ -755,12 +828,20 @@ export function DpiCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNode 
   // the Stages/Single pill and the custom-value box have nothing to edit.
   const hideSingleDpi = status.ui?.hideSingleDpi === true;
   const singleDpiAvailable = !hideSingleDpi && !isNoirS1Status(status) && !isNoirE1Status(status);
+  const canResetPage = pageReset !== undefined;
+
+  // The page reset itself lives at the call site; the card only owns the
+  // confirm step, the same way every other reset row does.
+  const resetPerformancePage = (): void => {
+    pageReset?.();
+    setConfirmReset(false);
+  };
 
   const label = (source: typeof status): string => `${source.dpi.toLocaleString()} DPI`;
 
   return (
     <article
-      className={`setting-card dpi-card${staged ? " is-staged" : ""}${showLiftOff ? " has-lift-off" : ""}`}
+      className={`setting-card dpi-card${staged ? " is-staged" : ""}${liftPanelVisible ? " has-lift-off" : ""}`}
       data-pending-key="dpi dpi-stage-count dpi-active-stage logitech-dpi-slots lift-off-distance"
     >
       <div className="dpi-card-main">
@@ -798,6 +879,23 @@ export function DpiCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNode 
                 </button>
               </div>
             ) : null}
+            {showXyToggle ? (
+              <div
+                className="dpi-view-toggle"
+                role="group"
+                aria-label={t(locale, "dpi.axisMode")}
+              >
+                <button
+                  type="button"
+                  id="dpi-xy-toggle"
+                  className={xySplit ? "is-on" : ""}
+                  aria-pressed={xySplit}
+                  onClick={() => setXySplit((prev) => !prev)}
+                >
+                  {"X / Y"}
+                </button>
+              </div>
+            ) : null}
           </div>
           <div className="dpi-header-actions">
             <input
@@ -832,14 +930,34 @@ export function DpiCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNode 
             >
               {displayText(locale, snapshot.customDpiEditing ? t(locale, "common.apply") : t(locale, "common.custom"))}
             </button>
+            {canResetPage ? (
+              <ResetButton
+                locale={locale}
+                disabled={snapshot.settingsPending}
+                expanded={confirmReset}
+                controls="dpi-reset-confirm"
+                onClick={() => setConfirmReset(true)}
+              />
+            ) : null}
           </div>
         </div>
+
+        {confirmReset ? (
+          <ResetConfirm
+            locale={locale}
+            id="dpi-reset-confirm"
+            disabled={snapshot.settingsPending}
+            onConfirm={resetPerformancePage}
+            onCancel={() => setConfirmReset(false)}
+          />
+        ) : null}
 
         <DpiStageEditor
           // Remount per device and profile so rows and their link state never carry over.
           key={control.dpiUnlinkKey() ?? "dpi"}
           snapshot={snapshot}
           editorView={stageCapable && singleDpiAvailable ? editorView : stageCapable ? "stage" : undefined}
+          xySplit={xySplit}
         />
 
         <div className="setting-action">
@@ -849,7 +967,7 @@ export function DpiCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNode 
         </div>
       </div>
 
-      {showLiftOff ? (
+      {liftPanelVisible ? (
         <div className="dpi-card-lift">
           {slotsAvailable ? <SlotLiftOffPanel snapshot={snapshot} /> : <LiftOffDistance snapshot={snapshot} />}
         </div>

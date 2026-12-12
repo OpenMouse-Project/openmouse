@@ -6,7 +6,7 @@ import { BRIDGE_RELEASES_URL } from "./BridgeStatus";
 import { manualInstallFor, needsManualBridgeUpdate } from "./manual-update";
 import { t } from "../../i18n/index";
 import type { InterfaceLocale } from "../settings/interface-preferences";
-import { useBridgeActive } from "../games/GamesPage";
+import { useBridgeActive } from "./useBridgeActive";
 
 const STEP_KEY = {
   macos: "bridge.manualMac",

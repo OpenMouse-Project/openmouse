@@ -55,6 +55,19 @@ test("HID diagnostics include device IDs and report collections", () => {
   );
 });
 
+test("the M484 command collection is routed to a keyboard candidate without assuming a retail model", async () => {
+  const report = { reportId: 1, items: [{ reportCount: 63, reportSize: 8 }] };
+  const collection = { usagePage: 0xff1b, usage: 0x91, inputReports: [report], outputReports: [report], featureReports: [], children: [] };
+  const device = {
+    vendorId: 0x0416, productId: 0x7372, productName: "Gaming keyboard", opened: false, collections: [collection],
+  } as unknown as HIDDevice;
+  assert.equal(createKeyboardClient(device)?.family, "redragon");
+  assert.equal(createKeyboardClient(device)?.name, "Redragon keyboard");
+  assert.equal(await createSupportedClient(device), null);
+  const ordinaryInterface = { ...device, collections: [{ ...collection, usagePage: 1, usage: 6 }] };
+  assert.equal(createKeyboardClient(ordinaryInterface), null);
+});
+
 test("native Bridge exposes Razer transports without widening WebHID", async () => {
   const products = [
     { productName: "Razer Viper Ultimate", productId: 0x007b },
@@ -172,6 +185,29 @@ test("automatic selection leaves specialized Razer and WebHID clients on their e
     assert.ok(client);
     assert.equal(await prepareAutoConnectClient(client), client);
   }
+});
+
+test("automatic selection keeps the Naga's own client over Bridge", async (t) => {
+  // The shared probe rebuilds a plain RazerHidClient, which has no Naga buttons.
+  Object.defineProperty(globalThis, "window", { configurable: true, value: { setTimeout } });
+  t.after(() => Reflect.deleteProperty(globalThis, "window"));
+  const firmwareReply = new Uint8Array(90);
+  firmwareReply.set([0x02, 0x1f, 0x00, 0x00, 0x00, 0x02, 0x00, 0x81, 0x01, 0x01]);
+  firmwareReply[88] = firmwareReply.slice(2, 88).reduce((sum, byte) => sum ^ byte, 0);
+  const device = {
+    ...bridgeDevice("naga", "Razer Naga V2 HyperSpeed"),
+    productId: 0x00b4,
+    collections: [{ usagePage: 0x01, usage: 0x02, inputReports: [], outputReports: [], featureReports: [], children: [] }],
+    opened: true,
+    open: async () => {},
+    close: async () => {},
+    sendFeatureReport: async () => {},
+    receiveFeatureReport: async () => new DataView(firmwareReply.buffer.slice(0)),
+  } as unknown as HIDDevice;
+  const client = await createSupportedClient(device);
+  const { RazerNagaHidClient } = await import("@openmouse/protocol/drivers/razer/naga-hid");
+  assert.ok(client instanceof RazerNagaHidClient);
+  assert.equal(await prepareAutoConnectClient(client), client);
 });
 
 test("a shared Logitech receiver routes keyboard-first with the mouse registry intact", async () => {

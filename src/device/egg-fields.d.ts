@@ -1,4 +1,5 @@
 import type {} from "@openmouse/protocol/drivers/mouse-types";
+import type { EggCpiDownshift, EggSmoothingTuning } from "@openmouse/protocol/endgame-gear-op1";
 
 /**
  * Endgame Gear OP1-8K status fields the control panel reads. The protocol
@@ -28,6 +29,10 @@ declare module "@openmouse/protocol/drivers/mouse-types" {
     eggForceMaxFps?: boolean;
     /** v2 mice only. */
     eggLedLiftOffDisabled?: boolean;
+    /** EL1: 4-way CPI downshift timer preset packed in report[27] bits 2..3. */
+    eggCpiDownshift?: EggCpiDownshift;
+    /** EL1: 3-way smoothing / ripple preset packed in report[27] bits 0..1. */
+    eggSmoothingTuning?: EggSmoothingTuning;
     eggSupportsV2SensorControls?: boolean;
     /** True when the buttons are swapped for left-hand use. */
     eggLeftHanded?: boolean;
