@@ -8643,97 +8643,101 @@ function requireSlxWrite(
   return requireClientMethod(method, label) as unknown as SlxWriteClient;
 }
 
-/**
- * Starlight X click mode per switch (0 mechanical, 1 TMR analog). The
- * command always carries both switches, so the untouched half is filled
- * from the current status.
- */
-export function applyFinalmouseClickMode(side: "left" | "right", mode: number): void {
-  const status = slxStatus();
-  if (!status) return;
-  const modeL = side === "left" ? mode : (status.finalmouseClickModeL ?? 0);
-  const modeR = side === "right" ? mode : (status.finalmouseClickModeR ?? 0);
-  const relL = status.finalmouseClickReleaseL ?? undefined;
-  const relR = status.finalmouseClickReleaseR ?? undefined;
-  const intL = status.finalmouseClickIntentL ?? undefined;
-  const intR = status.finalmouseClickIntentR ?? undefined;
-  const bothKnown = relL !== undefined && relR !== undefined;
-  const intentKnown = bothKnown && intL !== undefined && intR !== undefined;
+type SlxClickState = {
+  modeL: number;
+  modeR: number;
+  relL: number | null | undefined;
+  relR: number | null | undefined;
+  intL: number | null | undefined;
+  intR: number | null | undefined;
+};
+
+function slxClickState(status: SlxStatus): SlxClickState {
+  return {
+    modeL: status.finalmouseClickModeL ?? 0,
+    modeR: status.finalmouseClickModeR ?? 0,
+    relL: status.finalmouseClickReleaseL,
+    relR: status.finalmouseClickReleaseR,
+    intL: status.finalmouseClickIntentL,
+    intR: status.finalmouseClickIntentR,
+  };
+}
+
+function stageFinalmouseClick(
+  state: SlxClickState,
+  text: { label: string; command: string; progress: string; what: string },
+): void {
+  const { modeL, modeR, relL, relR, intL, intR } = state;
+  const relKnown = relL != null && relR != null;
+  const intentKnown = relKnown && intL != null && intR != null;
   stageChange({
     key: "finalmouse-click-mode",
-    label: `Finalmouse ${side} click ${mode === 1 ? "TMR analog" : "mechanical"}`,
-    command: `Change Finalmouse ${side} click mode`,
-    progress: `Changing Finalmouse ${side} click mode…`,
+    label: text.label,
+    command: text.command,
+    progress: text.progress,
     preview: (next) => {
-      (next as unknown as Record<string, unknown>).finalmouseClickModeL = modeL;
-      (next as unknown as Record<string, unknown>).finalmouseClickModeR = modeR;
+      const fields = next as unknown as Record<string, unknown>;
+      fields.finalmouseClickModeL = modeL;
+      fields.finalmouseClickModeR = modeR;
+      if (relL != null) fields.finalmouseClickReleaseL = relL;
+      if (relR != null) fields.finalmouseClickReleaseR = relR;
+      if (intL != null) fields.finalmouseClickIntentL = intL;
+      if (intR != null) fields.finalmouseClickIntentR = intR;
     },
     apply: async () => {
-      await requireSlxWrite("setClickMode", "click mode").setClickMode(
+      await requireSlxWrite("setClickMode", text.what).setClickMode(
         modeL, modeR,
-        bothKnown ? relL : undefined, bothKnown ? relR : undefined,
+        relKnown ? relL : undefined, relKnown ? relR : undefined,
         intentKnown ? intL : undefined, intentKnown ? intR : undefined,
       );
     },
   });
 }
 
-/**
- * Starlight X release point per switch (0 normal, 1 early, 2 late). Like
- * the mode, it rides with both switches in one command.
- */
+export function applyFinalmouseClickMode(side: "left" | "right", mode: number): void {
+  const status = slxStatus();
+  if (!status) return;
+  const state = slxClickState(status);
+  stageFinalmouseClick({ ...state, [side === "left" ? "modeL" : "modeR"]: mode }, {
+    label: `Finalmouse ${side} click ${mode === 1 ? "TMR analog" : "mechanical"}`,
+    command: `Change Finalmouse ${side} click mode`,
+    progress: `Changing Finalmouse ${side} click mode…`,
+    what: "click mode",
+  });
+}
+
+const SLX_RELEASE_NAMES = ["normal", "early", "late"] as const;
+
 export function applyFinalmouseRelease(side: "left" | "right", rel: number): void {
   const status = slxStatus();
   if (!status) return;
-  const modeL = status.finalmouseClickModeL ?? 0;
-  const modeR = status.finalmouseClickModeR ?? 0;
-  const relL = side === "left" ? rel : (status.finalmouseClickReleaseL ?? 0);
-  const relR = side === "right" ? rel : (status.finalmouseClickReleaseR ?? 0);
-  const intL = status.finalmouseClickIntentL ?? undefined;
-  const intR = status.finalmouseClickIntentR ?? undefined;
-  const intentKnown = intL !== undefined && intR !== undefined;
-  const names = ["normal", "early", "late"] as const;
-  stageChange({
-    key: "finalmouse-click-mode",
-    label: `Finalmouse ${side} release ${names[rel] ?? rel}`,
+  const state = slxClickState(status);
+  stageFinalmouseClick({
+    ...state,
+    relL: side === "left" ? rel : (state.relL ?? 0),
+    relR: side === "right" ? rel : (state.relR ?? 0),
+  }, {
+    label: `Finalmouse ${side} release ${SLX_RELEASE_NAMES[rel] ?? rel}`,
     command: `Change Finalmouse ${side} release point`,
     progress: `Changing Finalmouse ${side} release point…`,
-    preview: (next) => {
-      (next as unknown as Record<string, unknown>).finalmouseClickReleaseL = relL;
-      (next as unknown as Record<string, unknown>).finalmouseClickReleaseR = relR;
-    },
-    apply: async () => {
-      await requireSlxWrite("setClickMode", "release point").setClickMode(
-        modeL, modeR, relL, relR, intentKnown ? intL : undefined, intentKnown ? intR : undefined,
-      );
-    },
+    what: "release point",
   });
 }
 
 function stageFinalmouseIntent(scope: "left" | "right" | "both", enabled: boolean): void {
   const status = slxStatus();
   if (!status) return;
+  const state = slxClickState(status);
   const next = enabled ? SLX_CLICK_INTENT_ON : SLX_CLICK_INTENT_OFF;
-  const intL = scope === "right" ? status.finalmouseClickIntentL : next;
-  const intR = scope === "left" ? status.finalmouseClickIntentR : next;
-  const relL = status.finalmouseClickReleaseL;
-  const relR = status.finalmouseClickReleaseR;
-  if (intL == null || intR == null || relL == null || relR == null) return;
-  const modeL = status.finalmouseClickModeL ?? 0;
-  const modeR = status.finalmouseClickModeR ?? 0;
+  const intL = scope === "right" ? state.intL : next;
+  const intR = scope === "left" ? state.intR : next;
+  if (intL == null || intR == null || state.relL == null || state.relR == null) return;
   const name = scope === "both" ? "both clicks" : scope;
-  stageChange({
-    key: "finalmouse-click-mode",
+  stageFinalmouseClick({ ...state, intL, intR }, {
     label: `Finalmouse ${name} Intent Trigger ${enabled ? "on" : "off"}`,
     command: `Change Finalmouse ${name} Intent Trigger`,
     progress: `Changing Finalmouse ${name} Intent Trigger…`,
-    preview: (preview) => {
-      (preview as unknown as Record<string, unknown>).finalmouseClickIntentL = intL;
-      (preview as unknown as Record<string, unknown>).finalmouseClickIntentR = intR;
-    },
-    apply: async () => {
-      await requireSlxWrite("setClickMode", "Intent Trigger").setClickMode(modeL, modeR, relL, relR, intL, intR);
-    },
+    what: "Intent Trigger",
   });
 }
 
@@ -8745,7 +8749,6 @@ export function applyFinalmouseIntentBoth(enabled: boolean): void {
   stageFinalmouseIntent("both", enabled);
 }
 
-/** Starlight X indicator custom RGB colour (command 54). */
 export function applyFinalmouseIndicatorColor(r: number, g: number, b: number): void {
   if (!finalmouseClient()) return;
   stageChange({
@@ -8820,28 +8823,11 @@ export function applyFinalmouseRtSensitivity(side: "left" | "right", um: number)
 export function applyFinalmouseClickModeBoth(mode: number): void {
   const status = slxStatus();
   if (!status) return;
-  const relL = status.finalmouseClickReleaseL ?? undefined;
-  const relR = status.finalmouseClickReleaseR ?? undefined;
-  const intL = status.finalmouseClickIntentL ?? undefined;
-  const intR = status.finalmouseClickIntentR ?? undefined;
-  const bothKnown = relL !== undefined && relR !== undefined;
-  const intentKnown = bothKnown && intL !== undefined && intR !== undefined;
-  stageChange({
-    key: "finalmouse-click-mode",
+  stageFinalmouseClick({ ...slxClickState(status), modeL: mode, modeR: mode }, {
     label: `Finalmouse both clicks ${mode === 1 ? "TMR analog" : "mechanical"}`,
     command: "Change Finalmouse click mode for both switches",
     progress: "Changing Finalmouse click mode…",
-    preview: (next) => {
-      (next as unknown as Record<string, unknown>).finalmouseClickModeL = mode;
-      (next as unknown as Record<string, unknown>).finalmouseClickModeR = mode;
-    },
-    apply: async () => {
-      await requireSlxWrite("setClickMode", "click mode").setClickMode(
-        mode, mode,
-        bothKnown ? relL : undefined, bothKnown ? relR : undefined,
-        intentKnown ? intL : undefined, intentKnown ? intR : undefined,
-      );
-    },
+    what: "click mode",
   });
 }
 
@@ -8849,26 +8835,11 @@ export function applyFinalmouseClickModeBoth(mode: number): void {
 export function applyFinalmouseReleaseBoth(rel: number): void {
   const status = slxStatus();
   if (!status) return;
-  const modeL = status.finalmouseClickModeL ?? 0;
-  const modeR = status.finalmouseClickModeR ?? 0;
-  const intL = status.finalmouseClickIntentL ?? undefined;
-  const intR = status.finalmouseClickIntentR ?? undefined;
-  const intentKnown = intL !== undefined && intR !== undefined;
-  const names = ["normal", "early", "late"] as const;
-  stageChange({
-    key: "finalmouse-click-mode",
-    label: `Finalmouse both clicks release ${names[rel] ?? rel}`,
+  stageFinalmouseClick({ ...slxClickState(status), relL: rel, relR: rel }, {
+    label: `Finalmouse both clicks release ${SLX_RELEASE_NAMES[rel] ?? rel}`,
     command: "Change Finalmouse release point for both switches",
     progress: "Changing Finalmouse release point…",
-    preview: (next) => {
-      (next as unknown as Record<string, unknown>).finalmouseClickReleaseL = rel;
-      (next as unknown as Record<string, unknown>).finalmouseClickReleaseR = rel;
-    },
-    apply: async () => {
-      await requireSlxWrite("setClickMode", "release point").setClickMode(
-        modeL, modeR, rel, rel, intentKnown ? intL : undefined, intentKnown ? intR : undefined,
-      );
-    },
+    what: "release point",
   });
 }
 

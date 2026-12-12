@@ -25,6 +25,7 @@ function finalmouseHarness(status: Record<string, unknown>) {
   const mocks = new Map();
   const source = readFileSync(new URL("./controller.ts", import.meta.url), "utf8").replaceAll("import.meta.env", "({ DEV: false })") + `
 export function testSelectFinalmouse(client, status) { clearActiveClients(); clearPendingChanges(); active = client; activeDevice = client.device; latestDeviceStatus = status; }
+export function testStatus() { return latestDeviceStatus; }
 `;
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const localStorage = { getItem: () => null };
@@ -44,6 +45,7 @@ export function testSelectFinalmouse(client, status) { clearActiveClients(); cle
   exports.testSelectFinalmouse(new FakeFinalmouseClient(), { name: "Finalmouse Starlight X", ...status });
   return {
     control: exports,
+    preview: () => pending.withPendingChanges(exports.testStatus()) as Record<string, unknown>,
     staged: () => pending.pendingChanges().map((change) => change.key).sort(),
     async flash(): Promise<Call[]> {
       for (const change of pending.pendingChanges()) await change.apply();
@@ -69,6 +71,20 @@ test("an Intent toggle keeps a staged switch to analog in the same click-mode wr
   h.control.applyFinalmouseIntent("left", true);
   assert.deepEqual(h.staged(), ["finalmouse-click-mode"]);
   assert.deepEqual(await h.flash(), [["setClickMode", 1, 0, 1, 2, 0, 1]]);
+});
+
+test("chained mode, Intent and release edits preview and write the combined click state", async () => {
+  const h = finalmouseHarness(slxStatus);
+  h.control.applyFinalmouseClickMode("left", 1);
+  h.control.applyFinalmouseIntent("right", true);
+  h.control.applyFinalmouseRelease("left", 0);
+  assert.deepEqual(h.staged(), ["finalmouse-click-mode"]);
+  const preview = h.preview();
+  assert.deepEqual(
+    [preview.finalmouseClickModeL, preview.finalmouseClickModeR, preview.finalmouseClickReleaseL, preview.finalmouseClickReleaseR, preview.finalmouseClickIntentL, preview.finalmouseClickIntentR],
+    [1, 0, 0, 2, 1, 0],
+  );
+  assert.deepEqual(await h.flash(), [["setClickMode", 1, 0, 0, 2, 1, 0]]);
 });
 
 test("both-switch Intent sets both sides and carries the current release points", async () => {
