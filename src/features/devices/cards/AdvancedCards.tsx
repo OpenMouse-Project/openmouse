@@ -67,6 +67,7 @@ import {
 } from "../../../device/finalmouse-slx.ts";
 import { lunafurySettingLabel, lunafuryTrackingVisible } from "../../../device/lunafury-labels.ts";
 import * as control from "../../../device/controller";
+import { StageColorPicker } from "./DpiCard";
 import { loadRedragonMacroStore, onRedragonMacroStoreChange, saveRedragonMacroStore, syncRedragonStoreWithHardware, toHardwareEvents, toHardwareMacro, REDRAGON_MACRO_MAX_EVENTS, redragonAssignedMacroId, redragonAssignmentKey, pendingRedragonAssignments } from "../../../device/redragon-macros";
 import {
   LEOBOG_MACRO_DOM_BUTTON,
@@ -1017,7 +1018,7 @@ export function FinalmouseCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
   if (!status) return null;
   const locale = snapshot.preferences.locale;
   const slx = isSlxStatus(status);
-  const slxColor = (status as { finalmouseIndicatorColor?: { r: number; g: number; b: number } | null }).finalmouseIndicatorColor ?? null;
+  const slxColor = status.finalmouseIndicatorColor ?? null;
   const colorHex = slxColor
     ? `#${[slxColor.r, slxColor.g, slxColor.b].map((c) => c.toString(16).padStart(2, "0")).join("")}`
     : "#ffffff";
@@ -1026,7 +1027,7 @@ export function FinalmouseCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
     ? [
       { value: 0, label: t(locale, "adv.ledOff") },
       { value: 1, label: t(locale, "adv.batteryIndicator") },
-      { value: 2, label: "Custom Color" },
+      { value: 2, label: t(locale, "adv.customColor") },
       { value: SLX_INDICATOR_TMR_DS, label: "TMR-DS" },
     ]
     : [
@@ -1053,15 +1054,13 @@ export function FinalmouseCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
       </div>
       {slx && status.finalmouseDongleLedMode === 2 ? (
         <div className="field-label spaced">
-          <span>Custom Color</span>
-          <input
-            id="finalmouse-indicator-color"
-            type="color"
-            aria-label="Custom Color"
-            value={colorHex}
+          <span>{t(locale, "adv.customColor")}</span>
+          <StageColorPicker
+            color={colorHex}
+            label={t(locale, "adv.customColor")}
             disabled={snapshot.settingInProgress}
-            onChange={(event) => {
-              const hex = event.target.value.replace("#", "");
+            onCommit={(value) => {
+              const hex = value.replace("#", "");
               if (hex.length === 6) {
                 control.applyFinalmouseIndicatorColor(
                   Number.parseInt(hex.slice(0, 2), 16),
@@ -1207,7 +1206,7 @@ function TmrSideControl({ snapshot, side, both }: {
       {intent !== null ? (
         <SwitchRow
           id={`finalmouse-intent-${suffix}`}
-          label="Intent Trigger"
+          label={t(locale, "tmr.intentTrigger")}
           value={intent === SLX_CLICK_INTENT_ON}
           disabled={!analog || snapshot.settingInProgress}
           onChange={(enabled) => applyIntent(enabled)}

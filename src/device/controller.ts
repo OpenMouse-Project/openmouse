@@ -202,7 +202,7 @@ import { RAZER_PRODUCTS } from "@openmouse/protocol/razer-devices";
 import { parsePreviewMode, previewsEnabled, type FixturePreviewMode, type KeyboardPreviewMode, type PreviewMode } from "./preview/preview-modes";
 import { sleepLabel } from "./options";
 import { traitsFor, verifiedDeviceSettings } from "./traits";
-import type { SlxStatus } from "./finalmouse-slx.ts";
+import { SLX_CLICK_INTENT_OFF, SLX_CLICK_INTENT_ON, type SlxStatus } from "./finalmouse-slx.ts";
 import type {
   AnalogTuning,
   AnalogTuningState,
@@ -8624,21 +8624,20 @@ export function applyFinalmouseSetting(
 
 type SlxWriteClient = {
   setClickMode(modeL: number, modeR: number, relL?: number, relR?: number, intL?: number, intR?: number): Promise<unknown>;
-  setTmrActuation(actuationMmL: number, actuationMmR: number, rtUmL?: number, rtUmR?: number, relUmL?: number, relUmR?: number): Promise<unknown>;
+  setTmrActuation(actuationMmL: number, actuationMmR: number, rtUmL?: number, rtUmR?: number): Promise<unknown>;
   setActiveProfile(index: number): Promise<unknown>;
   setProfileName(index: number, name: string): Promise<unknown>;
   setProfileEnabled(index: number, enabled: boolean): Promise<unknown>;
   setIndicatorColor(r: number, g: number, b: number): Promise<unknown>;
-  setLedBrightness(brightness: number): Promise<unknown>;
 };
 
 function slxStatus(): SlxStatus | null {
   if (!finalmouseClient() || !latestDeviceStatus) return null;
-  return latestDeviceStatus as SlxStatus;
+  return withPendingChanges(latestDeviceStatus) as SlxStatus;
 }
 
 function requireSlxWrite(
-  method: "setClickMode" | "setTmrActuation" | "setActiveProfile" | "setProfileName" | "setProfileEnabled" | "setIndicatorColor" | "setLedBrightness",
+  method: "setClickMode" | "setTmrActuation" | "setActiveProfile" | "setProfileName" | "setProfileEnabled" | "setIndicatorColor",
   label: string,
 ): SlxWriteClient {
   return requireClientMethod(method, label) as unknown as SlxWriteClient;
@@ -8711,25 +8710,26 @@ export function applyFinalmouseRelease(side: "left" | "right", rel: number): voi
   });
 }
 
-/** Starlight X Intent Trigger per switch (true = on / 0, false = off / 1). */
-export function applyFinalmouseIntent(side: "left" | "right", enabled: boolean): void {
+function stageFinalmouseIntent(scope: "left" | "right" | "both", enabled: boolean): void {
   const status = slxStatus();
   if (!status) return;
+  const next = enabled ? SLX_CLICK_INTENT_ON : SLX_CLICK_INTENT_OFF;
+  const intL = scope === "right" ? status.finalmouseClickIntentL : next;
+  const intR = scope === "left" ? status.finalmouseClickIntentR : next;
+  const relL = status.finalmouseClickReleaseL;
+  const relR = status.finalmouseClickReleaseR;
+  if (intL == null || intR == null || relL == null || relR == null) return;
   const modeL = status.finalmouseClickModeL ?? 0;
   const modeR = status.finalmouseClickModeR ?? 0;
-  const relL = status.finalmouseClickReleaseL ?? 0;
-  const relR = status.finalmouseClickReleaseR ?? 0;
-  const nextIntent = enabled ? 0 : 1;
-  const intL = side === "left" ? nextIntent : (status.finalmouseClickIntentL ?? 0);
-  const intR = side === "right" ? nextIntent : (status.finalmouseClickIntentR ?? 0);
+  const name = scope === "both" ? "both clicks" : scope;
   stageChange({
     key: "finalmouse-click-mode",
-    label: `Finalmouse ${side} Intent Trigger ${enabled ? "on" : "off"}`,
-    command: `Change Finalmouse ${side} Intent Trigger`,
-    progress: `Changing Finalmouse ${side} Intent Trigger…`,
-    preview: (next) => {
-      (next as unknown as Record<string, unknown>).finalmouseClickIntentL = intL;
-      (next as unknown as Record<string, unknown>).finalmouseClickIntentR = intR;
+    label: `Finalmouse ${name} Intent Trigger ${enabled ? "on" : "off"}`,
+    command: `Change Finalmouse ${name} Intent Trigger`,
+    progress: `Changing Finalmouse ${name} Intent Trigger…`,
+    preview: (preview) => {
+      (preview as unknown as Record<string, unknown>).finalmouseClickIntentL = intL;
+      (preview as unknown as Record<string, unknown>).finalmouseClickIntentR = intR;
     },
     apply: async () => {
       await requireSlxWrite("setClickMode", "Intent Trigger").setClickMode(modeL, modeR, relL, relR, intL, intR);
@@ -8737,35 +8737,19 @@ export function applyFinalmouseIntent(side: "left" | "right", enabled: boolean):
   });
 }
 
-/** Starlight X Intent Trigger for both switches together. */
+export function applyFinalmouseIntent(side: "left" | "right", enabled: boolean): void {
+  stageFinalmouseIntent(side, enabled);
+}
+
 export function applyFinalmouseIntentBoth(enabled: boolean): void {
-  const status = slxStatus();
-  if (!status) return;
-  const modeL = status.finalmouseClickModeL ?? 0;
-  const modeR = status.finalmouseClickModeR ?? 0;
-  const relL = status.finalmouseClickReleaseL ?? 0;
-  const relR = status.finalmouseClickReleaseR ?? 0;
-  const nextIntent = enabled ? 0 : 1;
-  stageChange({
-    key: "finalmouse-click-mode",
-    label: `Finalmouse both clicks Intent Trigger ${enabled ? "on" : "off"}`,
-    command: "Change Finalmouse Intent Trigger for both switches",
-    progress: "Changing Finalmouse Intent Trigger…",
-    preview: (next) => {
-      (next as unknown as Record<string, unknown>).finalmouseClickIntentL = nextIntent;
-      (next as unknown as Record<string, unknown>).finalmouseClickIntentR = nextIntent;
-    },
-    apply: async () => {
-      await requireSlxWrite("setClickMode", "Intent Trigger").setClickMode(modeL, modeR, relL, relR, nextIntent, nextIntent);
-    },
-  });
+  stageFinalmouseIntent("both", enabled);
 }
 
 /** Starlight X indicator custom RGB colour (command 54). */
 export function applyFinalmouseIndicatorColor(r: number, g: number, b: number): void {
   if (!finalmouseClient()) return;
   stageChange({
-    key: "finalmouse-dongle-led",
+    key: "finalmouse-indicator-color",
     label: `Finalmouse indicator colour rgb(${r}, ${g}, ${b})`,
     command: "Change Finalmouse indicator colour",
     progress: "Changing Finalmouse indicator colour…",
