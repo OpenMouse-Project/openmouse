@@ -42,6 +42,7 @@ import {
 } from "@openmouse/protocol/leobog";
 import { isPulsarProProtocol } from "../../../device/traits";
 import { isNoirKsnakeStatus } from "../../../device/noir.ts";
+import { atkDebounceMinMs } from "./atk-capabilities";
 import {
   RIVAL650_ACTION_LABELS,
   RIVAL650_BUTTON_LABELS,
@@ -53,7 +54,9 @@ import {
 import type { Rival650ButtonName } from "@openmouse/protocol/steelseries";
 import {
   SLX_CLICK_ANALOG,
+  SLX_CLICK_INTENT_ON,
   SLX_CLICK_MECHANICAL,
+  SLX_INDICATOR_TMR_DS,
   SLX_RELEASE_EARLY,
   SLX_RELEASE_LATE,
   SLX_RELEASE_NORMAL,
@@ -65,6 +68,7 @@ import {
 } from "../../../device/finalmouse-slx.ts";
 import { lunafurySettingLabel, lunafuryTrackingVisible } from "../../../device/lunafury-labels.ts";
 import * as control from "../../../device/controller";
+import { StageColorPicker } from "./DpiCard";
 import { loadRedragonMacroStore, onRedragonMacroStoreChange, saveRedragonMacroStore, syncRedragonStoreWithHardware, toHardwareEvents, toHardwareMacro, REDRAGON_MACRO_MAX_EVENTS, redragonAssignedMacroId, redragonAssignmentKey, pendingRedragonAssignments } from "../../../device/redragon-macros";
 import {
   LEOBOG_MACRO_DOM_BUTTON,
@@ -219,6 +223,7 @@ export function DebounceCard({ snapshot }: { snapshot: ControlSnapshot }): React
   // read-back rejects anything the firmware refuses.
   if (status.atkSensorMode != null && status.debounceMs != null) {
     const ms = status.debounceMs;
+    const minMs = atkDebounceMinMs(status.atkCatalogFeatures);
     const staged = snapshot.pending.keys.includes("debounce");
     return (
       <article id="debounce-settings" className={`setting-card${staged ? " is-staged" : ""}`}>
@@ -226,7 +231,7 @@ export function DebounceCard({ snapshot }: { snapshot: ControlSnapshot }): React
         <StepperSlider
           id="atk-debounce-slider"
           label={t(locale, "adv.debounceDelay")}
-          toggle={
+          toggle={minMs === 0 ? (
             <SwitchRow
               id="atk-debounce-toggle"
               label={t(locale, "adv.keyDebounce")}
@@ -234,12 +239,12 @@ export function DebounceCard({ snapshot }: { snapshot: ControlSnapshot }): React
               disabled={snapshot.settingInProgress || snapshot.settingsPending}
               onChange={(next) => control.applyPulsarValue("debounce", next ? 1 : 0)}
             />
-          }
+          ) : undefined}
           value={ms}
-          min={0}
+          min={minMs}
           max={20}
           step={1}
-          scale={["0 ms", "10 ms", "20 ms"]}
+          scale={[`${minMs} ms`, "10 ms", "20 ms"]}
           formatValue={(shown) => `${shown} ms`}
           disabled={snapshot.settingInProgress || snapshot.settingsPending}
           pendingKey="debounce"
@@ -1014,7 +1019,24 @@ export function FinalmouseCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
   const status = snapshot.status;
   if (!status) return null;
   const locale = snapshot.preferences.locale;
+  const slx = isSlxStatus(status);
+  const slxColor = status.finalmouseIndicatorColor ?? null;
+  const colorHex = slxColor
+    ? `#${[slxColor.r, slxColor.g, slxColor.b].map((c) => c.toString(16).padStart(2, "0")).join("")}`
+    : "#ffffff";
   const staged = snapshot.pending.keys.some((key) => key.startsWith("finalmouse-"));
+  const ledOptions = slx
+    ? [
+      { value: 0, label: t(locale, "adv.ledOff") },
+      { value: 1, label: t(locale, "adv.batteryIndicator") },
+      { value: 2, label: t(locale, "adv.customColor") },
+      { value: SLX_INDICATOR_TMR_DS, label: "TMR-DS" },
+    ]
+    : [
+      { value: 0, label: t(locale, "adv.ledOff") },
+      { value: 1, label: t(locale, "adv.batteryIndicator") },
+      { value: 2, label: t(locale, "adv.solidWhite") },
+    ];
   return (
     <article
       id="finalmouse-settings"
@@ -1027,15 +1049,31 @@ export function FinalmouseCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
         <OptionMenu
           id="finalmouse-dongle-led"
           ariaLabel={t(locale, "adv.dongleLed")}
-          options={[
-            { value: 0, label: t(locale, "adv.ledOff") },
-            { value: 1, label: t(locale, "adv.batteryIndicator") },
-            { value: 2, label: t(locale, "adv.solidWhite") },
-          ]}
+          options={ledOptions}
           value={status.finalmouseDongleLedMode ?? 0}
           onChange={(next) => control.applyFinalmouseSetting("dongleLed", next)}
         />
       </div>
+      {slx && status.finalmouseDongleLedMode === 2 ? (
+        <div className="field-label spaced">
+          <span>{t(locale, "adv.customColor")}</span>
+          <StageColorPicker
+            color={colorHex}
+            label={t(locale, "adv.customColor")}
+            disabled={snapshot.settingInProgress}
+            onCommit={(value) => {
+              const hex = value.replace("#", "");
+              if (hex.length === 6) {
+                control.applyFinalmouseIndicatorColor(
+                  Number.parseInt(hex.slice(0, 2), 16),
+                  Number.parseInt(hex.slice(2, 4), 16),
+                  Number.parseInt(hex.slice(4, 6), 16),
+                );
+              }
+            }}
+          />
+        </div>
+      ) : null}
       <div className="field-label spaced">
         <span>{t(locale, "adv.tournamentScroll")}</span>
         <OptionMenu
@@ -1073,6 +1111,7 @@ export function FinalmouseCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
 function tmrSidesDiffer(tmr: NonNullable<ReturnType<typeof slxTmr>>): boolean {
   return tmr.modeL !== tmr.modeR
     || tmr.relL !== tmr.relR
+    || tmr.intL !== tmr.intR
     || tmr.thrL !== tmr.thrR
     || tmr.hystL !== tmr.hystR;
 }
@@ -1089,6 +1128,7 @@ function TmrSideControl({ snapshot, side, both }: {
   const src = both ? "left" : side;
   const mode = src === "left" ? tmr.modeL : tmr.modeR;
   const rel = src === "left" ? tmr.relL : tmr.relR;
+  const intent = src === "left" ? tmr.intL : tmr.intR;
   const thr = src === "left" ? tmr.thrL : tmr.thrR;
   const hyst = src === "left" ? tmr.hystL : tmr.hystR;
   const uncalibrated = both ? tmr.thrL === 0 || tmr.thrR === 0 : thr === 0;
@@ -1099,6 +1139,7 @@ function TmrSideControl({ snapshot, side, both }: {
   const suffix = both ? "both" : side;
   const applyMode = both ? control.applyFinalmouseClickModeBoth : (value: number) => control.applyFinalmouseClickMode(side, value);
   const applyRelease = both ? control.applyFinalmouseReleaseBoth : (value: number) => control.applyFinalmouseRelease(side, value);
+  const applyIntent = both ? control.applyFinalmouseIntentBoth : (enabled: boolean) => control.applyFinalmouseIntent(side, enabled);
   const applyActuation = both ? control.applyFinalmouseTmrActuationBoth : (value: number) => control.applyFinalmouseTmrActuation(side, value);
   const applyRt = both ? control.applyFinalmouseRtSensitivityBoth : (value: number) => control.applyFinalmouseRtSensitivity(side, value);
   return (
@@ -1164,6 +1205,15 @@ function TmrSideControl({ snapshot, side, both }: {
         <span>{t(locale, "tmr.smartRt")}</span>
         <output id={`finalmouse-srt-${suffix}`}>{displayText(locale, analog ? t(locale, "tmr.enabled") : t(locale, "tmr.disabled"))}</output>
       </div>
+      {intent !== null ? (
+        <SwitchRow
+          id={`finalmouse-intent-${suffix}`}
+          label={t(locale, "tmr.intentTrigger")}
+          value={intent === SLX_CLICK_INTENT_ON}
+          disabled={!analog || snapshot.settingInProgress}
+          onChange={(enabled) => applyIntent(enabled)}
+        />
+      ) : null}
       {uncalibrated ? (
         <small className="setting-note">{t(locale, "tmr.uncalibrated")}</small>
       ) : null}

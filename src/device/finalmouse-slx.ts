@@ -20,6 +20,11 @@ export const SLX_RELEASE_NORMAL = 0;
 export const SLX_RELEASE_EARLY = 1;
 export const SLX_RELEASE_LATE = 2;
 
+export const SLX_CLICK_INTENT_ON = 0;
+export const SLX_CLICK_INTENT_OFF = 1;
+
+export const SLX_INDICATOR_TMR_DS = 4;
+
 /** Actuation range in 0.01 mm steps, and rapid-trigger range in µm. */
 export const SLX_TMR = {
   actuationMinSteps: 1,
@@ -36,6 +41,8 @@ export interface SlxStatusFields {
   finalmouseClickModeR?: number | null;
   finalmouseClickReleaseL?: number | null;
   finalmouseClickReleaseR?: number | null;
+  finalmouseClickIntentL?: number | null;
+  finalmouseClickIntentR?: number | null;
   finalmouseTmrThrL?: number | null;
   finalmouseTmrThrR?: number | null;
   finalmouseTmrHystL?: number | null;
@@ -48,6 +55,7 @@ export interface SlxStatusFields {
   finalmouseProfileActive?: number | null;
   finalmouseProfileEnabledMask?: number | null;
   finalmouseProfileNames?: Record<number, string> | null;
+  finalmouseIndicatorColor?: { r: number; g: number; b: number } | null;
 }
 
 export type SlxStatus = MouseStatus & SlxStatusFields;
@@ -65,6 +73,8 @@ export function slxTmr(status: MouseStatus | null | undefined): {
   modeR: number;
   relL: number | null;
   relR: number | null;
+  intL: number | null;
+  intR: number | null;
   thrL: number | null;
   thrR: number | null;
   hystL: number | null;
@@ -79,6 +89,8 @@ export function slxTmr(status: MouseStatus | null | undefined): {
     modeR: f.finalmouseClickModeR,
     relL: f.finalmouseClickReleaseL ?? null,
     relR: f.finalmouseClickReleaseR ?? null,
+    intL: f.finalmouseClickIntentL ?? null,
+    intR: f.finalmouseClickIntentR ?? null,
     thrL: f.finalmouseTmrThrL ?? null,
     thrR: f.finalmouseTmrThrR ?? null,
     hystL: f.finalmouseTmrHystL ?? null,
@@ -105,12 +117,13 @@ export function slxProfiles(status: MouseStatus | null | undefined): {
 }
 
 export interface SlxClient {
-  setClickMode?(modeL: number, modeR: number, relL?: number, relR?: number): Promise<unknown>;
+  setClickMode?(modeL: number, modeR: number, relL?: number, relR?: number, intL?: number, intR?: number): Promise<unknown>;
   setTmrActuation?(actuationMmL: number, actuationMmR: number, rtUmL?: number, rtUmR?: number): Promise<unknown>;
   setPawLodMm?(mm: number): Promise<number>;
   setActiveProfile?(index: number): Promise<number>;
   setProfileName?(index: number, name: string): Promise<string>;
   setProfileEnabled?(index: number, enabled: boolean): Promise<boolean>;
+  setIndicatorColor?(r: number, g: number, b: number): Promise<unknown>;
 }
 
 export function slxClientOf(client: unknown): SlxClient | null {
