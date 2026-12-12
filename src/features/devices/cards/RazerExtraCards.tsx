@@ -1,7 +1,7 @@
 import { Gauge, ScrollText } from "lucide-react";
 import type { ReactNode } from "react";
 import * as control from "../../../device/controller";
-import type { RazerScrollMode } from "../../../device/logitech-razer-fields";
+import type { RazerScrollMode } from "@openmouse/protocol/razer";
 import type { ControlSnapshot } from "../../../device/types";
 import { displayText, t } from "../../../i18n/index";
 import { OptionMenu, Segmented, SwitchRow } from "../../../shared/ui";
@@ -26,9 +26,9 @@ export function RazerLayoutButtonsCard({ snapshot }: { snapshot: ControlSnapshot
       <div className="button-remap-list">
         {entries.map((entry) => {
           const locked = entry.control.id === 0x01;
-          const current = snapshot.stagedRazerLayoutButtons[entry.control.id]
-            ?? encodeRazerLayoutAction(entry.action, entry.label);
-          const options = optionsWithCustom(RAZER_LAYOUT_ACTION_OPTIONS, current, entry.label);
+          const stored = encodeRazerLayoutAction(entry.action, entry.label);
+          const current = snapshot.stagedRazerLayoutButtons[entry.control.id] ?? stored;
+          const options = optionsWithCustom(RAZER_LAYOUT_ACTION_OPTIONS, stored, entry.label);
           const staged = snapshot.pending.keys.includes(`razer-layout-${entry.control.id}`);
           return (
             <div
@@ -73,9 +73,9 @@ export function RazerHyperScrollCard({ snapshot }: { snapshot: ControlSnapshot }
     key === "razer-scroll-mode" || key === "razer-scroll-accel" || key === "razer-scroll-smart-reel",
   );
   const modeLabel = (mode: RazerScrollMode): string => (
-    mode === "freespin"
+    mode === "Free-spin"
       ? t(locale, "mx.freespin")
-      : mode === "precisionTactile"
+      : mode === "Precision tactile"
         ? t(locale, "razer.precisionTactile")
         : t(locale, "razer.tactile")
   );
@@ -88,12 +88,12 @@ export function RazerHyperScrollCard({ snapshot }: { snapshot: ControlSnapshot }
       {hasMode ? (
         <Segmented<RazerScrollMode>
           ariaLabel={t(locale, "razer.hyperScrollMode")}
-          value={status.razerScrollMode}
+          value={status.razerScrollMode ?? undefined}
           disabled={snapshot.settingInProgress}
           options={[
-            { value: "tactile", label: t(locale, "razer.tactile") },
-            { value: "freespin", label: t(locale, "mx.freespin") },
-            { value: "precisionTactile", label: t(locale, "razer.precisionTactile") },
+            { value: "Tactile", label: t(locale, "razer.tactile") },
+            { value: "Free-spin", label: t(locale, "mx.freespin") },
+            { value: "Precision tactile", label: t(locale, "razer.precisionTactile") },
           ]}
           onChange={control.applyRazerScrollMode}
         />

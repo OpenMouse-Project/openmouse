@@ -157,9 +157,10 @@ export function MxMasterButtonsCard({ snapshot }: { snapshot: ControlSnapshot })
   const persistentCids = new Set(
     (snapshot.logitechPersistentButtons ?? []).map((entry) => entry.controlId),
   );
-  const controls = all.filter((button) => !button.virtual && !persistentCids.has(button.controlId));
-  if (controls.length === 0) return null;
-  const diverted = controls.filter((button) => button.diverted);
+  const physical = all.filter((button) => !button.virtual);
+  const controls = physical.filter((button) => !persistentCids.has(button.controlId));
+  const diverted = physical.filter((button) => button.diverted);
+  if (controls.length === 0 && diverted.length === 0) return null;
   const firmwareLocked = controls.filter((button) => !button.reprogrammable);
   const busy = snapshot.settingInProgress;
   const nameOf = (controlId: number): string =>
@@ -326,9 +327,9 @@ export function MxPersistentButtonsCard({ snapshot }: { snapshot: ControlSnapsho
       </div>
       <div className="button-remap-list">
         {entries.map((entry) => {
-          const current = snapshot.stagedLogitechPersistentButtons[entry.controlId]
-            ?? encodeLogitechPersistentAction(entry);
-          const options = optionsWithCustom(LOGITECH_PERSISTENT_OPTIONS, current, entry.label);
+          const stored = encodeLogitechPersistentAction(entry);
+          const current = snapshot.stagedLogitechPersistentButtons[entry.controlId] ?? stored;
+          const options = optionsWithCustom(LOGITECH_PERSISTENT_OPTIONS, stored, entry.label);
           const staged = snapshot.pending.keys.includes(`logi-persist-${entry.controlId}`);
           return (
             <div

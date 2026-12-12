@@ -1,8 +1,5 @@
-import type {
-  LogitechPersistentAction,
-  LogitechPersistentButtonEntry,
-  RazerStructuredButtonAction,
-} from "../../device/logitech-razer-fields";
+import type { LogitechPersistentAction, LogitechPersistentRemapEntry } from "@openmouse/protocol/logitech";
+import type { RazerButtonAction } from "@openmouse/protocol/razer";
 
 export interface RemapPresetOption {
   value: string;
@@ -32,16 +29,16 @@ export const LOGITECH_PERSISTENT_OPTIONS: readonly RemapPresetOption[] = [
   { value: "key:1:27", label: "Cut (Ctrl+X)" },
   { value: "key:1:29", label: "Undo (Ctrl+Z)" },
   { value: "key:1:28", label: "Redo (Ctrl+Y)" },
-  { value: "key:0:40", label: "Key Enter" },
-  { value: "key:0:41", label: "Key Escape" },
-  { value: "key:0:44", label: "Key Space" },
-  { value: "key:0:43", label: "Key Tab" },
-  ...[13, 14, 15, 16].map((n) => ({ value: `key:0:${0x68 + n - 13}`, label: `Key F${n}` })),
+  { value: "key:0:40", label: "Enter" },
+  { value: "key:0:41", label: "Esc" },
+  { value: "key:0:44", label: "Space" },
+  { value: "key:0:43", label: "Tab" },
+  ...[13, 14, 15, 16].map((n) => ({ value: `key:0:${0x68 + n - 13}`, label: `F${n}` })),
   ...MEDIA_PRESETS.map(([label, code]) => ({ value: `consumer:${code}`, label })),
   { value: "empty", label: "Disabled" },
 ];
 
-export function encodeLogitechPersistentAction(entry: Pick<LogitechPersistentButtonEntry, "remapped" | "action" | "label">): string {
+export function encodeLogitechPersistentAction(entry: Pick<LogitechPersistentRemapEntry, "remapped" | "action" | "label">): string {
   if (!entry.remapped) return "reset";
   const action = entry.action;
   if (action.kind === "empty") return "empty";
@@ -75,7 +72,7 @@ export const RAZER_LAYOUT_ACTION_OPTIONS: readonly RemapPresetOption[] = [
   { value: "mouse:10", label: "Scroll down" },
   { value: "mouse:104", label: "Tilt left" },
   { value: "mouse:105", label: "Tilt right" },
-  { value: "mouseDoubleClick:1", label: "Double-click" },
+  { value: "mouseDoubleClick:1", label: "Double click" },
   { value: "dpiStep:up", label: "DPI up" },
   { value: "dpiStep:down", label: "DPI down" },
   { value: "dpiStep:cycleUp", label: "Cycle DPI up" },
@@ -88,16 +85,16 @@ export const RAZER_LAYOUT_ACTION_OPTIONS: readonly RemapPresetOption[] = [
   { value: "keyboard:1:25", label: "Paste (Ctrl+V)" },
   { value: "keyboard:1:27", label: "Cut (Ctrl+X)" },
   { value: "keyboard:1:29", label: "Undo (Ctrl+Z)" },
-  { value: "keyboard:0:40", label: "Key Enter" },
-  { value: "keyboard:0:41", label: "Key Escape" },
-  { value: "keyboard:0:44", label: "Key Space" },
-  { value: "keyboard:0:43", label: "Key Tab" },
-  ...[13, 14, 15, 16].map((n) => ({ value: `keyboard:0:${0x68 + n - 13}`, label: `Key F${n}` })),
+  { value: "keyboard:0:40", label: "Enter" },
+  { value: "keyboard:0:41", label: "Esc" },
+  { value: "keyboard:0:44", label: "Space" },
+  { value: "keyboard:0:43", label: "Tab" },
+  ...[13, 14, 15, 16].map((n) => ({ value: `keyboard:0:${0x68 + n - 13}`, label: `F${n}` })),
   ...MEDIA_PRESETS.map(([label, code]) => ({ value: `consumer:${code}`, label })),
   { value: "disabled", label: "Disabled" },
 ];
 
-export function encodeRazerLayoutAction(action: RazerStructuredButtonAction, label: string): string {
+export function encodeRazerLayoutAction(action: RazerButtonAction, label: string): string {
   switch (action.kind) {
     case "disabled": return "disabled";
     case "mouse": return `mouse:${action.button}`;
@@ -105,7 +102,7 @@ export function encodeRazerLayoutAction(action: RazerStructuredButtonAction, lab
     case "keyboard": return `keyboard:${action.mods ?? 0}:${action.usage}`;
     case "consumer": return `consumer:${action.usage}`;
     case "dpiStep": return `dpiStep:${action.op}`;
-    case "dpiClutch": return `dpiClutch:${action.x}`;
+    case "dpiClutch": return action.x === action.y ? `dpiClutch:${action.x}` : `dpiClutch:${action.x}:${action.y}`;
     case "profileStep": return `profileStep:${action.op}`;
     case "hypershift": return "hypershift";
     case "scrollModeSwitch": return "scrollModeSwitch";
@@ -113,7 +110,7 @@ export function encodeRazerLayoutAction(action: RazerStructuredButtonAction, lab
   }
 }
 
-export function decodeRazerLayoutAction(value: string): RazerStructuredButtonAction | null {
+export function decodeRazerLayoutAction(value: string): RazerButtonAction | null {
   if (value.startsWith("custom:")) return null;
   if (value === "disabled") return { kind: "disabled" };
   if (value === "hypershift") return { kind: "hypershift" };
@@ -127,8 +124,8 @@ export function decodeRazerLayoutAction(value: string): RazerStructuredButtonAct
     return { kind: "dpiStep", op: a as "up" | "down" | "cycleUp" | "cycleDown" };
   }
   if (kind === "dpiClutch") {
-    const dpi = Number(a) || 400;
-    return { kind: "dpiClutch", x: dpi, y: dpi };
+    const x = Number(a) || 400;
+    return { kind: "dpiClutch", x, y: Number(b) || x };
   }
   if (kind === "profileStep") {
     return { kind: "profileStep", op: a as "next" | "previous" | "cycleNext" | "cyclePrevious" };

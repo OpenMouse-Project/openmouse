@@ -43,6 +43,8 @@ test("Razer class 0x02 structured actions round-trip through preset values", () 
 
   assert.equal(encodeRazerLayoutAction({ kind: "dpiClutch", x: 400, y: 400 }, "DPI clutch"), "dpiClutch:400");
   assert.deepEqual(decodeRazerLayoutAction("dpiClutch:400"), { kind: "dpiClutch", x: 400, y: 400 });
+  assert.equal(encodeRazerLayoutAction({ kind: "dpiClutch", x: 400, y: 800 }, "DPI clutch"), "dpiClutch:400:800");
+  assert.deepEqual(decodeRazerLayoutAction("dpiClutch:400:800"), { kind: "dpiClutch", x: 400, y: 800 });
 
   assert.equal(encodeRazerLayoutAction({ kind: "hypershift" }, "Hypershift"), "hypershift");
   assert.deepEqual(decodeRazerLayoutAction("hypershift"), { kind: "hypershift" });

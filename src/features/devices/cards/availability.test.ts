@@ -993,7 +993,7 @@ test("Logitech Options+ and Razer structured button / HyperScroll cards follow r
     status: {
       brand: "Razer",
       name: "Razer Basilisk V3 Pro",
-      razerScrollMode: "freespin",
+      razerScrollMode: "Free-spin",
       razerScrollAcceleration: true,
       razerScrollSmartReel: false,
     },
@@ -1006,7 +1006,6 @@ test("Logitech Options+ and Razer structured button / HyperScroll cards follow r
   assert.equal(razer.razerLayoutButtons, true);
   assert.equal(razer.razerHyperScroll, true);
 
-  // Legacy Razer mice using `razerButtonMappings` stay on RazerButtonCard instead of duplicating.
   const legacyRazer = cardAvailability(snapshot({
     status: { brand: "Razer", razerButtonMappings: { leftClick: "Left Click" } as MouseStatus["razerButtonMappings"] },
     razerLayoutButtons: [{
