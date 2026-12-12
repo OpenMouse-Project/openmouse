@@ -4,7 +4,7 @@ import { capabilitiesForFormat } from "@openmouse/protocol/drivers/logitech/onbo
 import { LOGITECH_BUTTON_ACTIONS, type LogitechButtonAction } from "@openmouse/protocol/drivers/logitech/onboard-profiles";
 import * as control from "../../device/controller";
 import type { ControlSnapshot } from "../../device/types";
-import { engravedButtonNumberForProfileSlot } from "../buttons/logitech-button-map";
+import { engravedButtonNameForProfileSlot, engravedButtonNumberForProfileSlot } from "../buttons/logitech-button-map";
 import { hidKeyForCode, shortcutLabel } from "./hid-keys";
 import { t, tp } from "../../i18n/index";
 import { Circle, CircleDot, Eye, EyeOff, Pencil, RefreshCw, Share2, Trash2 } from "lucide-react";
@@ -279,8 +279,12 @@ export function Profiles({
                   .sort((a, b) => engravedButtonNumber(a.button) - engravedButtonNumber(b.button))
                   .map((assignment) => {
                   const engravedNumber = engravedButtonNumber(assignment.button);
-                  const buttonNames = ["Left click", "Right click", "Wheel click", "Back", "Forward", "DPI Shift", "DPI up", "DPI down"];
-                  const buttonName = buttonNames[engravedNumber - 1] ?? tp(locale, "lgm.button", { n: engravedNumber });
+                  const buttonName = engravedButtonNameForProfileSlot(
+                    assignment.button,
+                    activeMouse?.vendorId,
+                    activeMouse?.productId,
+                    snapshot.profileDeviceName ?? snapshot.status?.name,
+                  ) ?? tp(locale, "lgm.button", { n: engravedNumber });
                   const stagedAssignment = snapshot.stagedProfileButtonAssignments.find(
                     (staged) => staged.layer === assignmentLayer && staged.button === assignment.button,
                   );

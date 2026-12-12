@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   buttonMapLayoutFor,
+  engravedButtonNameForProfileSlot,
   engravedButtonNumberForProfileSlot,
   listSpots,
   pictureFor,
@@ -22,10 +23,19 @@ test("G502 X paired behind a shared receiver is recognized by its model name", (
   assert.equal(engravedButtonNumberForProfileSlot(10, 0x046d, 0xc547, "G502 X PLUS"), 7);
 });
 
+test("G502 X engraved DPI labels match Logitech's G7/G8 functions", () => {
+  assert.equal(engravedButtonNameForProfileSlot(10, 0x046d, 0xc099), "DPI down");
+  assert.equal(engravedButtonNameForProfileSlot(9, 0x046d, 0xc099), "DPI up");
+  assert.equal(engravedButtonNameForProfileSlot(6, 0x046d, 0xc099), "Horizontal scroll left");
+  assert.equal(engravedButtonNameForProfileSlot(7, 0x046d, 0xc099), "Horizontal scroll right");
+});
+
 test("other devices keep their one-based onboard slot numbers", () => {
   const numbers = Array.from({ length: 11 }, (_, slot) => engravedButtonNumberForProfileSlot(slot, 0x046d, 0xc094));
   assert.deepEqual(numbers, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
   assert.equal(engravedButtonNumberForProfileSlot(6, 0x1234, 0xc099, "G502 X"), 7);
+  assert.equal(engravedButtonNameForProfileSlot(6, 0x046d, 0xc094), "DPI up");
+  assert.equal(engravedButtonNameForProfileSlot(7, 0x046d, 0xc094), "DPI down");
 });
 
 test("the Superstrike mice have a layout, whatever the spacing or case of the name", () => {
