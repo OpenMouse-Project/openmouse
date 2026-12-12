@@ -53,6 +53,50 @@ test("the selected TurboLink keeps its receiver tab available when optional read
   assert.equal(cardAvailability(snapshot({ status: { ...status, ui: { ...status.ui, receiverControls: true } } })).keychronReceiver, true);
 });
 
+const WLMOUSE = {
+  lodMode: null, lodMm: null, bhopWheel: null, sensorPosition: null,
+  dynamicDpi: null, dongleScreen: null, macroSlots: 0,
+} satisfies NonNullable<MouseStatus["wlmouse"]>;
+
+test("WLMouse receiver controls open the WLMouse receiver tab, not the Keychron one", () => {
+  const dongleScreen = { enabled: true, defaultScreen: "mouse-stats" as const, doubleTapEnabled: false,
+    width: 320, height: 170, hasHighSpeedChannel: true };
+  const has = cardAvailability(snapshot({ status: {
+    brand: "WLMouse", ui: { receiverControls: true }, wlmouse: { ...WLMOUSE, dongleScreen },
+  } }));
+  assert.equal(has.wlmouseReceiver, true);
+  assert.equal(has.keychronReceiver, false);
+  const wired = cardAvailability(snapshot({ status: { brand: "WLMouse", wlmouse: WLMOUSE } }));
+  assert.equal(wired.wlmouseReceiver, false);
+  assert.equal(wired.keychronReceiver, false);
+});
+
+test("receiverControls opens the Keychron receiver tab only for Keychron mice", () => {
+  const ui = { receiverControls: true };
+  assert.equal(cardAvailability(snapshot({ status: { brand: "Keychron", ui } })).keychronReceiver, true);
+  assert.equal(cardAvailability(snapshot({ status: { brand: "Logitech", ui } })).keychronReceiver, false);
+});
+
+test("WLMouse cards follow the controls the mouse reported", () => {
+  const none = cardAvailability(snapshot({ status: { brand: "WLMouse", wlmouse: WLMOUSE } }));
+  assert.equal(none.wlmouseSensor, false);
+  assert.equal(none.wlmouseDynamicDpi, false);
+  assert.equal(none.wlmouseMacros, false);
+  assert.equal(none.wlmouseReset, true);
+  const full = cardAvailability(snapshot({ status: { brand: "WLMouse", wlmouse: {
+    ...WLMOUSE,
+    lodMode: "standard", lodMm: 1,
+    dynamicDpi: { enabled: false, points: [{ speed: 10, ratio: 1 }] },
+    macroSlots: 4,
+  } } }));
+  assert.equal(full.wlmouseSensor, true);
+  assert.equal(full.wlmouseDynamicDpi, true);
+  assert.equal(full.wlmouseMacros, true);
+  const other = cardAvailability(snapshot({ status: {} }));
+  assert.equal(other.wlmouseReset, false);
+  assert.equal(other.wlmouseSensor, false);
+});
+
 test("LunaFury exposes only successfully read controls and replaces global debounce", () => {
   const has = cardAvailability(snapshot({ status: {
     brand: "LunaFury", ui: { family: "lunafury" }, debounceMs: 4, angleTuning: -12,

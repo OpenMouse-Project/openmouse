@@ -134,6 +134,7 @@ import {
   decodeProfileKey, encodeProfileKey, profileKeyMatchesDevice, type ProfileKeyPayload,
 } from "./profile-key";
 import { hasCapturedFactoryProfiles } from "./logitech-factory";
+import { runWLMouseDirect, wlmouseStandardLodMm } from "./wlmouse.ts";
 import { ensureDriverModules, driverModules, type DriverModules } from "./driver-classes";
 import type {
   AsusButtonAction,
@@ -191,6 +192,7 @@ import type {
   KeychronNapeLayerKeymap,
 } from "@openmouse/protocol/keychron";
 import type { WLMouseHidClient } from "@openmouse/protocol/drivers/wlmouse/hid";
+import type { WLMouseDongleImage, WLMouseMacro, WLMouseMacroEvent } from "@openmouse/protocol/wlmouse";
 import type { WLMouseBeastX4kHidClient } from "@openmouse/protocol/drivers/wlmouse/beast-x-4k-hid";
 import type { DareuHidClient } from "@openmouse/protocol/drivers/dareu/hid";
 import type { IncottHidClient } from "@openmouse/protocol/drivers/incott/hid";
@@ -9121,7 +9123,7 @@ export function applyLunaFuryWheelGuard(guard: { enabled: boolean; windowMs: num
 export function applyWLMouseLodMode(mode: "standard" | "precise"): void {
   const wl = latestDeviceStatus?.wlmouse;
   if (!wl || wl.lodMm == null) return;
-  const mm = mode === "standard" && ![0.7, 1, 2].includes(wl.lodMm) ? 1 : wl.lodMm;
+  const mm = wlmouseStandardLodMm(mode, wl.lodMm);
   stageChange({
     key: "wlmouse-lod-mode",
     label: `LOD ${mode} (${mm} mm)`,
@@ -9213,36 +9215,61 @@ export function applyWLMouseDongleDoubleTap(enabled: boolean): void {
   });
 }
 
+const wlmouseDirectLock = {
+  busy: () => refreshInProgress || settingInProgress,
+  hold: (label: string) => {
+    settingInProgress = true;
+    recordDiagnosticCommand(label);
+    setReadStatus(`${label}…`);
+    emit();
+  },
+  release: () => {
+    settingInProgress = false;
+    emit();
+  },
+};
+
+function wlmouseDirect<T>(label: string, work: () => Promise<T>, refresh = true): Promise<T> {
+  const client = activeSettingsClient();
+  const device = activeDevice;
+  return runWLMouseDirect(wlmouseDirectLock, st("ctl.waitFlash"), label, work, refresh && client ? async () => {
+    if (active !== client || activeDevice !== device) return;
+    try {
+      const status = await statusAfterWrite(client);
+      if (active === client && activeDevice === device) applyStatus(status);
+      setReadStatus(`${label} done`);
+    } catch (error) {
+      recordDiagnosticError(error, `Unable to read the mouse after: ${label}`, false);
+    }
+  } : undefined);
+}
+
 export async function uploadWLMouseDongleImages(
-  images: Array<{ width: number; height: number; format: "gif" | "jpeg" | "png" | "rgb565"; data: Uint8Array }>,
+  images: readonly WLMouseDongleImage[],
+  onProgress?: (progress: number) => void,
 ): Promise<void> {
-  await callClientMethod("uploadDongleImages", "dongle screen images", images);
+  const client = requireClientMethod("uploadDongleImages", "dongle screen images");
+  await wlmouseDirect("Upload dongle screen images", () => client.uploadDongleImages(images, onProgress));
 }
 
 export async function deleteWLMouseDongleImages(): Promise<void> {
-  const client = activeSettingsClient() as { deleteDongleImages?: () => Promise<void> } | null;
-  if (typeof client?.deleteDongleImages !== "function") throw new Error("This receiver does not support dongle screen images.");
-  await client.deleteDongleImages();
+  const client = requireClientMethod("deleteDongleImages", "dongle screen images");
+  await wlmouseDirect("Delete dongle screen images", () => client.deleteDongleImages());
 }
 
-export async function loadWLMouseMacros(): Promise<Array<{ slot: number; name: string; events: Array<Record<string, unknown>> } | null>> {
-  const client = activeSettingsClient() as { readMacros?: () => Promise<Array<{ slot: number; name: string; events: Array<Record<string, unknown>> } | null>> } | null;
-  if (typeof client?.readMacros !== "function") return [];
-  return await client.readMacros();
+export async function loadWLMouseMacros(): Promise<Array<WLMouseMacro | null>> {
+  const client = requireClientMethod("readMacros", "onboard macros");
+  return await wlmouseDirect("Read onboard macros", () => client.readMacros(), false);
 }
 
-export async function saveWLMouseMacro(
-  slot: number,
-  name: string,
-  events: Array<Record<string, unknown>>,
-): Promise<void> {
-  const client = activeSettingsClient() as { saveMacro?: (slot: number, name: string, events: Array<Record<string, unknown>>) => Promise<unknown> } | null;
-  if (typeof client?.saveMacro !== "function") throw new Error("This mouse does not support onboard macros.");
-  await client.saveMacro(slot, name, events);
+export async function saveWLMouseMacro(slot: number, name: string, events: readonly WLMouseMacroEvent[]): Promise<void> {
+  const client = requireClientMethod("saveMacro", "onboard macros");
+  await wlmouseDirect(`Save onboard macro ${slot}`, () => client.saveMacro(slot, name, events));
 }
 
 export async function deleteWLMouseMacro(slot: number): Promise<void> {
-  await callClientMethod("deleteMacro", "onboard macro", slot);
+  const client = requireClientMethod("deleteMacro", "onboard macros");
+  await wlmouseDirect(`Delete onboard macro ${slot}`, () => client.deleteMacro(slot));
 }
 
 export function stageWLMouseResetProfile(): void {
@@ -9263,6 +9290,7 @@ export function stageWLMouseResetProfile(): void {
 
 export function stageWLMouseFactoryReset(): void {
   if (!latestDeviceStatus?.wlmouse) return;
+  if (!window.confirm(t(interfacePreferences.locale, "wl.factoryConfirm"))) return;
   stageChange({
     key: "wlmouse-factory-reset",
     label: "Factory reset",

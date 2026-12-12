@@ -3,6 +3,10 @@ import type { LogitechKeyboardState } from "@openmouse/keyboard-protocol/logitec
 import { WORKSPACE_TAB_ORDER, type WorkspaceTab } from "../../device/types.ts";
 import type { CardAvailability } from "./cards/availability.ts";
 
+export function receiverPanel(has: CardAvailability): "wlmouse" | "keychron" | null {
+  return has.wlmouseReceiver ? "wlmouse" : has.keychronReceiver ? "keychron" : null;
+}
+
 export function availableWorkspaceTabs(
   connected: boolean,
   has: CardAvailability,
@@ -16,7 +20,7 @@ export function availableWorkspaceTabs(
   const hasProfiles = has.profiles || has.keychronNapeLayers || has.atkProfile
     || has.onboardProfiles || has.pulsarPro;
   return WORKSPACE_TAB_ORDER.filter((tab) => {
-    if (tab === "receiver") return has.keychronReceiver || has.wlmouseReceiver;
+    if (tab === "receiver") return receiverPanel(has) !== null;
     if (tab === "lighting") return !options.hideLighting && (has.lighting || has.teevolutionDpiLighting);
     if (tab === "buttons") return hasButtons;
     if (tab === "macro") return has.ksnakeMacros || has.wallhackMacros || has.incottMacros || has.xiaomiMacros

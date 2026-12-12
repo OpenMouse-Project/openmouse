@@ -88,7 +88,7 @@ import { SHARED_FAMILY_MODELS } from "../../device/shared-models";
 import { BatteryIcon, OptionMenu } from "../../shared/ui";
 import { BatteryHistoryPanel, CurrentSetupPanel, DeviceHero } from "./DeviceHero";
 import { DevicesHome } from "./DevicesHome";
-import { availableKeyboardWorkspaceTabs, availableWorkspaceTab, availableWorkspaceTabs } from "./workspace-tabs";
+import { availableKeyboardWorkspaceTabs, availableWorkspaceTab, availableWorkspaceTabs, receiverPanel } from "./workspace-tabs";
 
 const IncottMacroCard = lazy(() => import("./cards/IncottMacroCard").then(({ IncottMacroCard }) => ({ default: IncottMacroCard })));
 const RedragonMacroCard = lazy(() => import("./cards/RedragonMacroCard").then(({ RedragonMacroCard }) => ({ default: RedragonMacroCard })));
@@ -506,7 +506,7 @@ export function Workspace({
     show(has.xiaomiMacros, ["macro"]) ? <XiaomiMacroCard key="xiaomi-macros" snapshot={snapshot} /> : null,
     show(has.leobogMacros, ["macro"]) ? <LeobogMacroCard key="leobog-macros" snapshot={snapshot} /> : null,
     show(has.atkMacros, ["macro"]) ? <AtkMacroCard key="atk-macros" snapshot={snapshot} /> : null,
-    show(has.wlmouseMacros, ["macro"]) ? <WLMouseMacroCard key="wlmouse-macros" snapshot={snapshot} /> : null,
+    show(has.wlmouseMacros, ["macro"]) ? <WLMouseMacroCard key={`wlmouse-macros-${snapshot.activeDeviceRecordKey ?? snapshot.activeDeviceKey ?? ""}-${status.activeProfile ?? ""}`} snapshot={snapshot} /> : null,
   ].filter((node) => node !== null);
 
   const advanced = [
@@ -571,7 +571,8 @@ export function Workspace({
     && (status.hapticIntensity != null || status.wheelMode != null || status.friendlyName != null || status.hostCount != null);
   const showDiagnostics = device && on(tab, ["advanced"]);
   const showOverview = on(tab, ["overview"]);
-  const showReceiver = device && show(has.keychronReceiver || has.wlmouseReceiver, ["receiver"]);
+  const receiver = receiverPanel(has);
+  const showReceiver = device && show(receiver !== null, ["receiver"]);
   const showButtonMarkers = on(tab, ["buttons"]) && isNoirKsnakeStatus(status) && status.buttonMappings != null;
 
   const anyPanel = performance.length > 0 || macro.length > 0 || advanced.length > 0 || lighting.length > 0
@@ -603,7 +604,7 @@ export function Workspace({
       {showTeevolutionProfiles ? <TeevolutionProfileCard snapshot={snapshot} /> : null}
       {showNapeLayers ? <Suspense fallback={null}><KeychronNapeLayers snapshot={snapshot} /></Suspense> : null}
       {showReceiver ? <section className="settings-grid receiver-settings device-data" role="tabpanel" aria-labelledby="workspace-tab-receiver">
-        {has.wlmouseReceiver ? slotCards([
+        {receiver === "wlmouse" ? slotCards([
           <WLMouseDongleScreenCard key="wlmouse-dongle-screen" snapshot={snapshot} />,
         ]) : (
           <>

@@ -1,17 +1,24 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
 import {
   WLMOUSE_BEAST_X_V2_SCREEN,
   wlmouseDetectImageFormat,
   type WLMouseBhopDirection,
   type WLMouseDongleDefaultScreen,
+  type WLMouseDongleImage,
   type WLMouseDynamicDpi,
   type WLMouseLodMode,
   type WLMouseMacro,
   type WLMouseMacroEvent,
+  type WLMouseMacroMouseButton,
 } from "@openmouse/protocol/wlmouse";
 import * as control from "../../../device/controller";
 import type { ControlSnapshot } from "../../../device/types";
-import { t } from "../../../i18n/index";
+import { keyNameForUsage } from "../../../device/redragon-macros";
+import { wlmouseCoverCrop, wlmouseGifSize, wlmouseMoveStep } from "../../../device/wlmouse";
+import { t, tp, type I18nKey } from "../../../i18n/index";
+import type { InterfaceLocale } from "../../settings/interface-preferences";
+import { hidKeyUsage, isModifierCode } from "../../../shared/hid-keys";
 import { OptionMenu, Segmented, StepperSlider, SwitchRow } from "../../../shared/ui";
 
 export function WLMouseSensorCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNode {
@@ -236,9 +243,35 @@ export function WLMouseDynamicDpiCard({ snapshot }: { snapshot: ControlSnapshot 
   );
 }
 
+async function prepareDongleImage(file: File, locale: InterfaceLocale): Promise<WLMouseDongleImage> {
+  const { width, height } = WLMOUSE_BEAST_X_V2_SCREEN;
+  const data = new Uint8Array(await file.arrayBuffer());
+  const format = wlmouseDetectImageFormat(data, file.type);
+  if (format === "gif") {
+    const size = wlmouseGifSize(data);
+    if (size?.width !== width || size.height !== height) {
+      throw new Error(tp(locale, "wl.gifSize", { name: file.name, width, height }));
+    }
+    return { width, height, format, data };
+  }
+  const bitmap = await createImageBitmap(file).catch(() => null);
+  if (!bitmap) throw new Error(tp(locale, "wl.imageUnreadable", { name: file.name }));
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const crop = wlmouseCoverCrop(bitmap.width, bitmap.height, width, height);
+  canvas.getContext("2d")?.drawImage(bitmap, crop.x, crop.y, crop.width, crop.height, 0, 0, width, height);
+  bitmap.close();
+  const type = format === "jpeg" ? "image/jpeg" : "image/png";
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.92));
+  if (!blob) throw new Error(tp(locale, "wl.imageUnreadable", { name: file.name }));
+  return { width, height, format: format === "jpeg" ? "jpeg" : "png", data: new Uint8Array(await blob.arrayBuffer()) };
+}
+
 export function WLMouseDongleScreenCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNode {
   const screen = snapshot.status?.wlmouse?.dongleScreen;
   const [transferBusy, setTransferBusy] = useState(false);
+  const [progress, setProgress] = useState<number | null>(null);
   const [transferError, setTransferError] = useState<string | null>(null);
   if (!screen) return null;
 
@@ -248,23 +281,20 @@ export function WLMouseDongleScreenCard({ snapshot }: { snapshot: ControlSnapsho
 
   async function handleFiles(fileList: FileList | null): Promise<void> {
     if (!fileList || fileList.length === 0) return;
-    setTransferBusy(true);
     setTransferError(null);
+    if (fileList.length > WLMOUSE_BEAST_X_V2_SCREEN.maxSlots) {
+      setTransferError(tp(locale, "wl.uploadTooMany", { n: WLMOUSE_BEAST_X_V2_SCREEN.maxSlots }));
+      return;
+    }
+    setTransferBusy(true);
     try {
-      const files = Array.from(fileList).slice(0, WLMOUSE_BEAST_X_V2_SCREEN.maxSlots);
-      const images = await Promise.all(files.map(async (file) => {
-        const data = new Uint8Array(await file.arrayBuffer());
-        return {
-          width: screen!.width,
-          height: screen!.height,
-          format: wlmouseDetectImageFormat(data, file.type),
-          data,
-        };
-      }));
-      await control.uploadWLMouseDongleImages(images);
+      const images = await Promise.all(Array.from(fileList, (file) => prepareDongleImage(file, locale)));
+      setProgress(0);
+      await control.uploadWLMouseDongleImages(images, setProgress);
     } catch (error) {
       setTransferError(error instanceof Error ? error.message : String(error));
     } finally {
+      setProgress(null);
       setTransferBusy(false);
     }
   }
@@ -327,7 +357,7 @@ export function WLMouseDongleScreenCard({ snapshot }: { snapshot: ControlSnapsho
           {t(locale, "wl.uploadImages")}
           <input
             type="file"
-            accept="image/gif,image/jpeg,image/png"
+            accept="image/*"
             multiple
             hidden
             disabled={busy}
@@ -337,7 +367,19 @@ export function WLMouseDongleScreenCard({ snapshot }: { snapshot: ControlSnapsho
             }}
           />
         </label>
-        <small className="setting-note">{t(locale, "wl.uploadNote")}</small>
+        <small className="setting-note">
+          {tp(locale, "wl.uploadNote", {
+            n: WLMOUSE_BEAST_X_V2_SCREEN.maxSlots,
+            width: WLMOUSE_BEAST_X_V2_SCREEN.width,
+            height: WLMOUSE_BEAST_X_V2_SCREEN.height,
+          })}
+        </small>
+        {progress !== null ? (
+          <>
+            <progress max={1} value={progress} aria-label={t(locale, "wl.uploadImages")} />
+            <small className="setting-note">{tp(locale, "wl.uploadProgress", { n: Math.round(progress * 100) })}</small>
+          </>
+        ) : null}
         <button
           type="button"
           className="om-btn is-danger"
@@ -352,33 +394,74 @@ export function WLMouseDongleScreenCard({ snapshot }: { snapshot: ControlSnapsho
   );
 }
 
+const WL_MACRO_BUTTONS: readonly WLMouseMacroMouseButton[] = ["Left", "Right", "Middle", "Back", "Forward"];
+const WL_BUTTON_LABEL: Record<WLMouseMacroMouseButton, I18nKey> = {
+  Left: "wl.btnLeft",
+  Right: "wl.btnRight",
+  Middle: "wl.btnMiddle",
+  Back: "wl.btnBack",
+  Forward: "wl.btnForward",
+};
+const WL_STEP_LABEL: Record<WLMouseMacroEvent["type"], I18nKey> = {
+  keyDown: "wl.stepKeyDown",
+  keyUp: "wl.stepKeyUp",
+  mouseDown: "wl.stepMouseDown",
+  mouseUp: "wl.stepMouseUp",
+  scroll: "wl.stepScroll",
+  delay: "wl.stepDelay",
+};
+
 export function WLMouseMacroCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNode {
   const macroSlots = snapshot.status?.wlmouse?.macroSlots ?? 0;
   const [slot, setSlot] = useState(1);
-  const [macros, setMacros] = useState<Array<WLMouseMacro | null>>([]);
+  const [macros, setMacros] = useState<Array<WLMouseMacro | null> | null>(null);
   const [name, setName] = useState("Macro1");
   const [events, setEvents] = useState<WLMouseMacroEvent[]>([]);
+  const [capturing, setCapturing] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (capturing === null) return;
+    const onKeyDown = (event: KeyboardEvent): void => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.code === "Escape") {
+        setCapturing(null);
+        return;
+      }
+      const keyCode = isModifierCode(event.code) ? null : hidKeyUsage(event.code);
+      if (keyCode === null) return;
+      setEvents((current) => current.map((step, index) =>
+        index === capturing && (step.type === "keyDown" || step.type === "keyUp") ? { type: step.type, keyCode } : step));
+      setCapturing(null);
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [capturing]);
 
   if (macroSlots < 1) return null;
   const locale = snapshot.preferences.locale;
   const disabled = busy || snapshot.settingInProgress || snapshot.settingsPending;
+  const stored = macros?.[slot - 1] ?? null;
 
-  function selectSlot(nextSlot: number, source: Array<WLMouseMacro | null> = macros): void {
+  function selectSlot(nextSlot: number, source: Array<WLMouseMacro | null> | null = macros): void {
     setSlot(nextSlot);
-    const existing = source[nextSlot - 1];
+    setCapturing(null);
+    const existing = source?.[nextSlot - 1];
     setName(existing?.name ?? `Macro${nextSlot}`);
     setEvents(existing ? [...existing.events] : []);
   }
 
-  async function handleLoad(): Promise<void> {
+  function updateStep(index: number, next: WLMouseMacroEvent): void {
+    setEvents(events.map((step, at) => (at === index ? next : step)));
+  }
+
+  async function run(work: () => Promise<void>): Promise<void> {
     setBusy(true);
     setError(null);
     try {
-      const loaded = await control.loadWLMouseMacros() as Array<WLMouseMacro | null>;
-      setMacros(loaded);
-      selectSlot(slot, loaded);
+      await work();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -386,37 +469,31 @@ export function WLMouseMacroCard({ snapshot }: { snapshot: ControlSnapshot }): R
     }
   }
 
-  async function handleSave(): Promise<void> {
-    setBusy(true);
-    setError(null);
-    try {
-      await control.saveWLMouseMacro(slot, name, events as unknown as Array<Record<string, unknown>>);
-      const next = [...macros];
-      next[slot - 1] = { slot, name, events: [...events] };
-      setMacros(next);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
-    }
-  }
+  const handleLoad = () => run(async () => {
+    const loaded = await control.loadWLMouseMacros();
+    setMacros(loaded);
+    selectSlot(slot, loaded);
+  });
 
-  async function handleDelete(): Promise<void> {
-    setBusy(true);
-    setError(null);
-    try {
-      await control.deleteWLMouseMacro(slot);
-      const next = [...macros];
-      next[slot - 1] = null;
-      setMacros(next);
-      setEvents([]);
-      setName(`Macro${slot}`);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
-    }
-  }
+  const handleSave = () => run(async () => {
+    if (!macros) return;
+    if (stored && !window.confirm(tp(locale, "wl.macroOverwrite", { n: slot }))) return;
+    await control.saveWLMouseMacro(slot, name, events);
+    const next = [...macros];
+    next[slot - 1] = { slot, name, events: [...events] };
+    setMacros(next);
+  });
+
+  const handleDelete = () => run(async () => {
+    if (!macros || !stored) return;
+    if (!window.confirm(tp(locale, "wl.macroDeleteConfirm", { n: slot }))) return;
+    await control.deleteWLMouseMacro(slot);
+    const next = [...macros];
+    next[slot - 1] = null;
+    setMacros(next);
+    setEvents([]);
+    setName(`Macro${slot}`);
+  });
 
   return (
     <article id="wlmouse-macros" className="setting-card">
@@ -426,6 +503,7 @@ export function WLMouseMacroCard({ snapshot }: { snapshot: ControlSnapshot }): R
           {t(locale, "wl.loadMacros")}
         </button>
       </div>
+      {macros === null ? <small className="setting-note">{t(locale, "wl.macroLoadFirst")}</small> : null}
       <div className="field-label spaced">
         <span>{t(locale, "wl.macroSlot")}</span>
         <Segmented
@@ -477,25 +555,121 @@ export function WLMouseMacroCard({ snapshot }: { snapshot: ControlSnapshot }): R
       {events.length === 0 ? (
         <small className="setting-note">{t(locale, "wl.macroEmpty")}</small>
       ) : (
-        <ul className="setting-note">
+        <div className="macro-steps">
           {events.map((step, index) => (
-            <li key={index}>
-              {step.type === "delay"
-                ? `${step.ms} ms`
-                : step.type === "scroll"
-                  ? `${step.type} ${step.direction}`
-                  : "button" in step
-                    ? `${step.type} ${step.button}`
-                    : `${step.type} 0x${step.keyCode.toString(16)}`}
-            </li>
+            <div className="macro-step" key={`${slot}-${index}`}>
+              <span className="macro-step-index">{index + 1}</span>
+              <span>{t(locale, WL_STEP_LABEL[step.type])}</span>
+              {step.type === "keyDown" || step.type === "keyUp" ? (
+                <button
+                  type="button"
+                  className="om-btn"
+                  disabled={disabled}
+                  aria-label={t(locale, "wl.macroKey")}
+                  onClick={() => setCapturing(capturing === index ? null : index)}
+                >
+                  {capturing === index ? t(locale, "adv.pressKey") : keyNameForUsage(step.keyCode)}
+                </button>
+              ) : null}
+              {step.type === "mouseDown" || step.type === "mouseUp" ? (
+                <select
+                  aria-label={t(locale, "wl.macroButton")}
+                  value={step.button}
+                  disabled={disabled}
+                  onChange={(event) => updateStep(index, {
+                    type: step.type,
+                    button: event.currentTarget.value as WLMouseMacroMouseButton,
+                  })}
+                >
+                  {WL_MACRO_BUTTONS.map((button) => (
+                    <option key={button} value={button}>{t(locale, WL_BUTTON_LABEL[button])}</option>
+                  ))}
+                </select>
+              ) : null}
+              {step.type === "scroll" ? (
+                <select
+                  aria-label={t(locale, "wl.stepScroll")}
+                  value={step.direction}
+                  disabled={disabled}
+                  onChange={(event) => updateStep(index, {
+                    type: "scroll",
+                    direction: event.currentTarget.value as "up" | "down",
+                  })}
+                >
+                  <option value="up">{t(locale, "wl.bhopUp")}</option>
+                  <option value="down">{t(locale, "wl.bhopDown")}</option>
+                </select>
+              ) : null}
+              {step.type === "delay" ? (
+                <label>
+                  <input
+                    type="number"
+                    aria-label={t(locale, "wl.stepDelay")}
+                    min={0}
+                    max={65535}
+                    step={1}
+                    value={step.ms}
+                    disabled={disabled}
+                    onChange={(event) => updateStep(index, {
+                      type: "delay",
+                      ms: Math.min(65535, Math.max(0, Math.round(Number(event.currentTarget.value) || 0))),
+                    })}
+                  />
+                  {" ms"}
+                </label>
+              ) : null}
+              <button
+                type="button"
+                className="ksnake-macro-delete incott-macro-move"
+                disabled={disabled || index === 0}
+                onClick={() => setEvents(wlmouseMoveStep(events, index, -1))}
+                aria-label={tp(locale, "macro.incottMoveUp", { n: index + 1 })}
+                title={tp(locale, "macro.incottMoveUp", { n: index + 1 })}
+              >
+                <ArrowUp size={16} strokeWidth={2} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="ksnake-macro-delete incott-macro-move"
+                disabled={disabled || index === events.length - 1}
+                onClick={() => setEvents(wlmouseMoveStep(events, index, 1))}
+                aria-label={tp(locale, "macro.incottMoveDown", { n: index + 1 })}
+                title={tp(locale, "macro.incottMoveDown", { n: index + 1 })}
+              >
+                <ArrowDown size={16} strokeWidth={2} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="ksnake-macro-delete"
+                disabled={disabled}
+                onClick={() => {
+                  setCapturing(null);
+                  setEvents(events.filter((_, at) => at !== index));
+                }}
+                aria-label={tp(locale, "wl.macroRemoveStep", { n: index + 1 })}
+                title={tp(locale, "wl.macroRemoveStep", { n: index + 1 })}
+              >
+                <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
+              </button>
+            </div>
           ))}
-        </ul>
+        </div>
       )}
       <div className="field-label spaced">
-        <button type="button" className="om-btn" disabled={disabled || events.length === 0} onClick={() => void handleSave()}>
+        <button
+          type="button"
+          className="om-btn"
+          disabled={disabled || macros === null || events.length === 0}
+          onClick={() => void handleSave()}
+        >
           {t(locale, "wl.macroSave")}
         </button>
-        <button type="button" className="om-btn is-danger" disabled={disabled} onClick={() => void handleDelete()}>
+        <button
+          type="button"
+          className="om-btn is-danger"
+          disabled={disabled || stored === null}
+          onClick={() => void handleDelete()}
+        >
           {t(locale, "wl.macroDelete")}
         </button>
       </div>

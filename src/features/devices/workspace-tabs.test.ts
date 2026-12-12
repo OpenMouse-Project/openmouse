@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import type { CardAvailability } from "./cards/availability.ts";
-import { availableKeyboardWorkspaceTabs, availableWorkspaceTab, availableWorkspaceTabs } from "./workspace-tabs.ts";
+import { availableKeyboardWorkspaceTabs, availableWorkspaceTab, availableWorkspaceTabs, receiverPanel } from "./workspace-tabs.ts";
 
 test("HB68 exposes only system mode; Wooting exposes key tuning and global settings", () => {
   assert.deepEqual(availableKeyboardWorkspaceTabs("kochi"), ["overview"]);
@@ -180,4 +180,17 @@ test("a Logitech mouse with writable onboard profiles gets Buttons, but not in a
   const has = availability({ logitechButtons: true });
   assert.equal(availableWorkspaceTabs(true, has).includes("buttons"), true);
   assert.equal(availableWorkspaceTabs(true, has, { gameProfile: true }).includes("buttons"), false);
+});
+
+test("the receiver tab shows the WLMouse dongle panel ahead of the Keychron one", () => {
+  assert.equal(receiverPanel(availability({ wlmouseReceiver: true })), "wlmouse");
+  assert.equal(receiverPanel(availability({ wlmouseReceiver: true, keychronReceiver: true })), "wlmouse");
+  assert.equal(receiverPanel(availability({ keychronReceiver: true })), "keychron");
+  assert.equal(receiverPanel(availability({})), null);
+  assert.ok(availableWorkspaceTabs(true, availability({ wlmouseReceiver: true })).includes("receiver"));
+});
+
+test("WLMouse onboard macros open the Macro tab", () => {
+  assert.ok(availableWorkspaceTabs(true, availability({ wlmouseMacros: true })).includes("macro"));
+  assert.ok(!availableWorkspaceTabs(true, availability({})).includes("macro"));
 });
