@@ -23,6 +23,18 @@ const NEWS_FALLBACK_URL = "/news.json";
 
 const LEVELS: NewsLevel[] = ["info", "warning", "critical"];
 
+function safeHttpsUrl(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:" ? parsed.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 async function fetchNewsFrom(url: string, signal?: AbortSignal): Promise<NewsItem | null> {
   const response = await fetch(url, { signal, cache: "no-store" });
   if (!response.ok) throw new Error(`News endpoint returned HTTP ${response.status}.`);
@@ -31,7 +43,7 @@ async function fetchNewsFrom(url: string, signal?: AbortSignal): Promise<NewsIte
   const message = typeof body.message === "string" ? body.message.trim() : "";
   if (!id || !message) return null;
   const level: NewsLevel = LEVELS.includes(body.level as NewsLevel) ? (body.level as NewsLevel) : "info";
-  const link = typeof body.url === "string" && body.url.trim() ? body.url.trim() : undefined;
+  const link = safeHttpsUrl(body.url);
   return { id, level, message, url: link };
 }
 

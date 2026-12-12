@@ -365,7 +365,7 @@ export const ko: Record<I18nKey, string> = {
   "set.instantFlash": "즉시 기록",
   "set.instantFlashBody": "변경 사항을 기록 대기열에 두지 않고, 변경할 때마다 바로 마우스에 기록합니다.",
   "set.analytics": "익명 진단 정보 공유",
-  "set.analyticsBody": "지원 기기를 더 빨리 개선할 수 있도록 익명의 사용 및 기기 오류 보고서를 보냅니다. IP 주소, 일련번호, 개인 정보는 전송되지 않습니다.",
+  "set.analyticsBody": "PostHog에 익명 사용량 및 오류 보고서를 보냅니다: localStorage에 저장된 무작위 브라우저 ID, 기본 브라우저/OS 정보, 연결된 기기의 제조사/제품 ID 및 브랜드, 기능 사용 횟수(적용된 설정, 하드웨어 테스트 결과, 진단 다운로드 및 프로필 키 작업), 민감 정보가 제거된 충돌 또는 기기 오류 메시지. 어떤 기기와 기능이 사용되는지 파악하고 연결 또는 드라이버 오류를 찾아 버그를 더 빨리 수정하는 데에만 사용됩니다. IP 주소, 일련번호, 사용자 지정 기기 이름, 개인 정보는 절대 전송되지 않습니다.",
   "set.flashImmediately": "즉시 기록",
   "set.sections": "섹션",
   "set.advancedEditors": "고급 편집기",
