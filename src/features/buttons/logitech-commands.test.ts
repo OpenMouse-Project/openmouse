@@ -47,6 +47,18 @@ test("F13-F24 map to the HID usages at the end of the keyboard table", () => {
   assert.deepEqual(binding, { kind: "keyboard", key: 0x68, modifiers: 0 });
 });
 
+test("a modifier pressed alone records as that modifier with no key", () => {
+  const press = (code: string, mods: Partial<Record<"ctrlKey" | "shiftKey" | "altKey" | "metaKey", boolean>>) =>
+    bindingFromKeyEvent({ code, ctrlKey: false, shiftKey: false, altKey: false, metaKey: false, ...mods });
+  assert.deepEqual(press("ShiftLeft", { shiftKey: true }), { kind: "keyboard", key: 0, modifiers: SHIFT });
+  assert.deepEqual(press("AltRight", { ctrlKey: true, altKey: true }), { kind: "keyboard", key: 0, modifiers: CTRL | ALT });
+  assert.deepEqual(press("MetaLeft", { metaKey: true }), { kind: "keyboard", key: 0, modifiers: META });
+  assert.equal(press("ShiftLeft", {}), null);
+  assert.equal(shortcutText(0, SHIFT), "Shift");
+  assert.equal(shortcutText(0, CTRL | ALT), "Ctrl + Alt");
+  assert.equal(describeAssignment("Custom", [0x80, 0x02, META, 0x00]), "Win");
+});
+
 test("the virtual keyboard offers keys without needing a keypress", () => {
   const keys = COMMAND_SECTIONS.find((section) => section.id === "keys");
   assert.ok(keys);
@@ -97,7 +109,6 @@ test("a recorded key press becomes the HID key and modifiers the profile stores"
   assert.deepEqual(press("Digit0"), { kind: "keyboard", key: 0x27, modifiers: 0 });
   assert.deepEqual(press("F5"), { kind: "keyboard", key: 0x3e, modifiers: 0 });
   assert.deepEqual(press("Tab", { ctrlKey: true, shiftKey: true }), { kind: "keyboard", key: 0x2b, modifiers: CTRL | SHIFT });
-  assert.equal(press("ShiftLeft", { shiftKey: true }), null);
   // Every usage we can record is named the way the card shows it back.
   for (const code of ["KeyA", "KeyZ", "Digit1", "Digit9", "F1", "F12", "ArrowUp", "Delete", "Space"]) {
     assert.ok(!keyName(usageForCode(code)!).startsWith("Key 0x"), code);
