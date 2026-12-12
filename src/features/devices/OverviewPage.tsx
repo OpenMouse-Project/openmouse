@@ -1,5 +1,5 @@
 import { KeychronDynamicDpiCard, KeychronPairingCard, KeychronResetCard } from "./cards/KeychronMouseCards";
-import { ExtraProtocolAdvancedCard, ExtraProtocolButtonsCard, ExtraProtocolPerformanceCard } from "./cards/ExtraProtocolCards";
+import { ExtraProtocolAdvancedCard, ExtraProtocolButtonsCard, ExtraProtocolPerformanceCard, extraAdvancedAvailable, extraButtonsAvailable } from "./cards/ExtraProtocolCards";
 import { KeychronReceiverButtonsCard, KeychronReceiverLightingCard } from "./cards/KeychronReceiverCards";
 import { slotCards } from "../../shared/CardSlot";
 import { displayText } from "../../i18n/index";
@@ -481,8 +481,8 @@ export function Workspace({
     show(has.lunafuryWheelGuard, ["buttons"]) ? <LunaFuryWheelCard key="lunafury-wheel" snapshot={snapshot} /> : null,
     device && show(has.lunafuryBottomButton, ["buttons"]) ? <LunaFuryBottomButtonCard key="lunafury-bottom-button" snapshot={snapshot} /> : null,
     show(status.keychronMouse?.dynamicDpi != null, ["performance"]) ? <KeychronDynamicDpiCard key="keychron-dynamic" snapshot={snapshot} /> : null,
-    on(tab, ["buttons"]) ? <ExtraProtocolButtonsCard key="extra-protocol-buttons" snapshot={snapshot} /> : null,
-    on(tab, ["performance"]) ? <ExtraProtocolPerformanceCard key="extra-protocol-perf" snapshot={snapshot} /> : null,
+    show(extraButtonsAvailable(status), ["buttons"]) ? <ExtraProtocolButtonsCard key="extra-protocol-buttons" snapshot={snapshot} /> : null,
+    show(status.usbSpeed != null, ["performance"]) ? <ExtraProtocolPerformanceCard key="extra-protocol-perf" snapshot={snapshot} /> : null,
   ].filter((node) => node !== null);
 
   const macro = [
@@ -538,7 +538,7 @@ export function Workspace({
         {snapshot.asus?.profileOperations && <ProfileOperationsSection snapshot={snapshot} />}
       </OnboardProfileCard> : null,
     show(has.pulsarPro, ["profiles"]) ? <PulsarProCard key="pulsarpro" snapshot={snapshot} /> : null,
-    device && on(tab, ["advanced"]) ? <ExtraProtocolAdvancedCard key="extra-protocol-adv" snapshot={snapshot} /> : null,
+    device && show(extraAdvancedAvailable(status), ["advanced"]) ? <ExtraProtocolAdvancedCard key="extra-protocol-adv" snapshot={snapshot} /> : null,
   ].filter((node) => node !== null);
 
   const allLightingZones = status.lightingZones?.length ? status.lightingZones : status.lighting ? [status.lighting] : [];

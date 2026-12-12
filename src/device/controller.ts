@@ -165,6 +165,7 @@ import type {
   LogitechReprogrammableControl,
 } from "@openmouse/protocol/logitech";
 import type { OrbitalHidClient } from "@openmouse/protocol/drivers/orbital/hid";
+import type { HitscanXviHidClient } from "@openmouse/protocol/drivers/hitscan/xvi-hid";
 import type { RazerHidClient } from "@openmouse/protocol/drivers/razer/hid";
 import type {
   RazerButtonControl,
@@ -340,6 +341,7 @@ const dmClient = (): WLMouseHidClient | LamzuHidClient | LamzuAtlantisHidClient 
 const razerClient = (): RazerHidClient | RazerViperMiniHidClient | RazerViperHidClient | RazerCobraHidClient | null =>
   activeAs<RazerHidClient | RazerViperMiniHidClient | RazerViperHidClient | RazerCobraHidClient>(...razerClasses());
 const viperClient = (): RazerViperV4ProHidClient | null => activeAs(CM()?.RazerViperV4ProHidClient);
+const hitscanXviClient = (): HitscanXviHidClient | null => activeAs(CM()?.HitscanXviHidClient);
 
 const teevolutionClient = (): TeevolutionHidClient | null => activeAs(CM()?.TeevolutionHidClient);
 const dpiLightingClient = (): TeevolutionHidClient | AtkHidClient | DareuHidClient | null =>
@@ -1012,35 +1014,16 @@ function requireClientMethod<K extends string>(
 }
 
 /** Whether the connected client exposes a given method, for capabilities that are read-only on some firmware. */
-export function hasClientMethod(method: string): boolean {
+function clientHasMethod(method: string): boolean {
   const client = active as unknown as Record<string, unknown> | null;
   return typeof client?.[method] === "function";
 }
 
-function clientHasMethod(method: string): boolean {
-  return hasClientMethod(method);
-}
+type ClientMethod = SupportedClient extends infer C ? C extends unknown ? keyof C & string : never : never;
 
-/** Generic staged write for protocol-specific controls that map directly to a client method. */
-export function applyClientSetting(
-  key: string,
-  label: string,
-  method: string,
-  args: readonly unknown[],
-  preview?: (status: MouseStatus) => void,
-): void {
-  if (!hasActiveClient() || !hasClientMethod(method)) return;
-  stageChange({
-    key,
-    label,
-    command: `Change ${label}`,
-    progress: `Applying ${label}…`,
-    preview: preview ?? (() => {}),
-    apply: async () => {
-      const client = requireClientMethod(method, label) as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>;
-      await client[method](...args);
-    },
-  });
+function clientWithMethod<K extends ClientMethod>(method: K): Extract<SupportedClient, Record<K, unknown>> | null {
+  const client = activeSettingsClient();
+  return client !== null && method in client ? client as Extract<SupportedClient, Record<K, unknown>> : null;
 }
 
 /**
@@ -7614,6 +7597,86 @@ export function stageKeychronReset(): void {
     command: "Reset Keychron mouse", progress: "Resetting Keychron mouse...",
     apply: async () => { await requireClientMethod("resetKeychronMouse", "factory reset").resetKeychronMouse(); },
   });
+}
+
+function stageExtraSetting(key: string, label: string, apply: () => Promise<unknown>, preview?: (status: MouseStatus) => void): void {
+  stageChange({ key, label, command: `Change ${label}`, progress: st("extra.progress", { label }), preview, apply: async () => { await apply(); } });
+}
+
+export function applyUsbSpeed(speed: NonNullable<MouseStatus["usbSpeed"]>): void {
+  if (latestDeviceStatus?.usbSpeed == null || !clientWithMethod("setUsbSpeed")) return;
+  stageExtraSetting("usb-speed", st("extra.usbSpeed"), () => requireClientMethod("setUsbSpeed", "USB speed").setUsbSpeed(speed),
+    (status) => { status.usbSpeed = speed; });
+}
+
+export function applyPrimaryButton(button: NonNullable<MouseStatus["primaryButton"]>): void {
+  if (latestDeviceStatus?.primaryButton == null || !clientWithMethod("setPrimaryButton")) return;
+  stageExtraSetting("primary-button", st("extra.primaryButton"), () => requireClientMethod("setPrimaryButton", "primary button").setPrimaryButton(button),
+    (status) => { status.primaryButton = button; });
+}
+
+export function applyRemoteLedMode(channel: 0 | 1, mode: number): void {
+  if (!clientWithMethod("setRemoteLedMode")) return;
+  const field = channel === 0 ? "remoteLedMode1" : "remoteLedMode2";
+  if (latestDeviceStatus?.[field] == null) return;
+  stageExtraSetting(`remote-led-${channel}`, st("extra.remoteLed", { n: channel + 1 }),
+    () => requireClientMethod("setRemoteLedMode", "remote LED").setRemoteLedMode(channel, mode),
+    (status) => { status[field] = mode; });
+}
+
+export function supportsBacklightLevel(): boolean {
+  return clientWithMethod("setBacklight") !== null;
+}
+
+export function applyBacklightLevel(level: number): void {
+  if (!supportsBacklightLevel()) return;
+  stageExtraSetting("backlight-level", st("extra.backlight"), () => requireClientMethod("setBacklight", "backlight").setBacklight(level));
+}
+
+export function supportsOmniPairing(): boolean {
+  return clientWithMethod("setOmniPairingMode")?.isOmni === true;
+}
+
+export function startOmniPairing(): void {
+  if (!supportsOmniPairing()) return;
+  stageExtraSetting("omni-pairing", st("extra.omniPairing"), () => requireClientMethod("setOmniPairingMode", "receiver pairing").setOmniPairingMode(true));
+}
+
+export function applyHitscanSpdt(left: boolean, right: boolean): void {
+  if (latestDeviceStatus?.hitscanSpdt == null || !hitscanXviClient()) return;
+  stageExtraSetting("hitscan-spdt", st("extra.spdt"), async () => {
+    const client = hitscanXviClient();
+    if (!client) throw new Error(st("ctl.gone"));
+    await client.setSpdt(left, right);
+  }, (status) => { status.hitscanSpdt = { left, right }; });
+}
+
+export function applyHitscanTournamentScroll(enabled: boolean): void {
+  if (latestDeviceStatus?.hitscanTournamentScroll == null || !hitscanXviClient()) return;
+  stageExtraSetting("hitscan-tournament-scroll", st("extra.tournamentScroll"), async () => {
+    const client = hitscanXviClient();
+    if (!client) throw new Error(st("ctl.gone"));
+    await client.setScrollHighPerformance(enabled);
+  }, (status) => { status.hitscanTournamentScroll = enabled; });
+}
+
+const MAINTENANCE = {
+  resetProfile: () => requireClientMethod("resetProfile", "profile reset").resetProfile(),
+  clearPairing: () => requireClientMethod("clearPairing", "receiver pairing").clearPairing(),
+  resetButtonMap: () => requireClientMethod("resetButtonMap", "button map").resetButtonMap(),
+  resetFirmware: () => requireClientMethod("resetFirmware", "firmware reset").resetFirmware(),
+} satisfies Partial<Record<ClientMethod, () => Promise<void>>>;
+
+export type MaintenanceAction = keyof typeof MAINTENANCE;
+
+export function maintenanceActions(): MaintenanceAction[] {
+  return (Object.keys(MAINTENANCE) as MaintenanceAction[]).filter((action) => clientWithMethod(action) !== null);
+}
+
+export function stageMaintenanceAction(action: MaintenanceAction): void {
+  if (!clientWithMethod(action)) return;
+  if (!window.confirm(st(`extra.${action}Confirm`))) return;
+  stageExtraSetting(`maintenance-${action}`, st(`extra.${action}`), MAINTENANCE[action]);
 }
 
 export function applyKsnakeScrollDirection(
