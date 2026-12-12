@@ -140,6 +140,7 @@ import {
   decodeProfileKey, encodeProfileKey, profileKeyMatchesDevice, type ProfileKeyPayload,
 } from "./profile-key";
 import { hasCapturedFactoryProfiles } from "./logitech-factory";
+import { runWLMouseDirect, wlmouseStandardLodMm } from "./wlmouse.ts";
 import { ensureDriverModules, driverModules, type DriverModules } from "./driver-classes";
 import type {
   AsusButtonAction,
@@ -200,6 +201,7 @@ import type {
   KeychronNapeLayerKeymap,
 } from "@openmouse/protocol/keychron";
 import type { WLMouseHidClient } from "@openmouse/protocol/drivers/wlmouse/hid";
+import type { WLMouseDongleImage, WLMouseMacro, WLMouseMacroEvent } from "@openmouse/protocol/wlmouse";
 import type { WLMouseBeastX4kHidClient } from "@openmouse/protocol/drivers/wlmouse/beast-x-4k-hid";
 import type { DareuHidClient } from "@openmouse/protocol/drivers/dareu/hid";
 import type { IncottHidClient } from "@openmouse/protocol/drivers/incott/hid";
@@ -9512,6 +9514,191 @@ export function applyLunaFuryWheelGuard(guard: { enabled: boolean; windowMs: num
     progress: "Changing wheel anti-mistouch settings…",
     preview: (status) => { if (status.lunafury) status.lunafury.wheelGuard = { ...guard }; },
     apply: () => callClientMethod("setLunaFuryWheelGuard", "wheel anti-mistouch", guard),
+  });
+}
+
+export function applyWLMouseLodMode(mode: "standard" | "precise"): void {
+  const wl = latestDeviceStatus?.wlmouse;
+  if (!wl || wl.lodMm == null) return;
+  const mm = wlmouseStandardLodMm(mode, wl.lodMm);
+  stageChange({
+    key: "wlmouse-lod-mode",
+    label: `LOD ${mode} (${mm} mm)`,
+    command: "Change lift-off precision mode",
+    progress: "Changing lift-off precision mode…",
+    preview: (status) => { if (status.wlmouse) { status.wlmouse.lodMode = mode; status.wlmouse.lodMm = mm; } },
+    apply: async () => {
+      const client = activeSettingsClient() as { setLiftOffHeight?: (mm: number, mode: "standard" | "precise") => Promise<unknown> } | null;
+      if (typeof client?.setLiftOffHeight !== "function") throw new Error("This mouse does not support lift-off precision mode.");
+      await client.setLiftOffHeight(mm, mode);
+    },
+  });
+}
+
+export function applyWLMouseBhopWheel(settings: { enabled: boolean; direction: "both" | "up" | "down"; windowMs: number }): void {
+  if (!latestDeviceStatus?.wlmouse?.bhopWheel) return;
+  stageChange({
+    key: "wlmouse-bhop-wheel",
+    label: `BHop wheel ${settings.enabled ? `${settings.direction} ${settings.windowMs} ms` : "off"}`,
+    command: "Change BHop wheel settings",
+    progress: "Changing BHop wheel settings…",
+    preview: (status) => { if (status.wlmouse) status.wlmouse.bhopWheel = { ...settings }; },
+    apply: () => callClientMethod("setBhopWheel", "BHop wheel", settings),
+  });
+}
+
+export function applyWLMouseSensorPosition(position: { x: number; y: number }): void {
+  if (!latestDeviceStatus?.wlmouse?.sensorPosition) return;
+  stageChange({
+    key: "wlmouse-sensor-position",
+    label: `Sensor position (${position.x}, ${position.y})`,
+    command: "Change sensor position",
+    progress: "Changing sensor position…",
+    preview: (status) => { if (status.wlmouse) status.wlmouse.sensorPosition = { ...position }; },
+    apply: async () => {
+      const client = activeSettingsClient() as { setSensorPosition?: (x: number, y: number) => Promise<unknown> } | null;
+      if (typeof client?.setSensorPosition !== "function") throw new Error("This mouse does not support sensor position.");
+      await client.setSensorPosition(position.x, position.y);
+    },
+  });
+}
+
+export function applyWLMouseDynamicDpi(settings: { enabled: boolean; points: Array<{ speed: number; ratio: number }> }): void {
+  if (!latestDeviceStatus?.wlmouse?.dynamicDpi) return;
+  const next = { enabled: settings.enabled, points: settings.points.map((point) => ({ ...point })) };
+  stageChange({
+    key: "wlmouse-dynamic-dpi",
+    label: `Dynamic DPI ${next.enabled ? "on" : "off"}`,
+    command: "Change Dynamic DPI curve",
+    progress: "Changing Dynamic DPI curve…",
+    preview: (status) => { if (status.wlmouse) status.wlmouse.dynamicDpi = structuredClone(next); },
+    apply: () => callClientMethod("setDynamicDpi", "Dynamic DPI", next),
+  });
+}
+
+export function applyWLMouseDongleScreenEnabled(enabled: boolean): void {
+  if (!latestDeviceStatus?.wlmouse?.dongleScreen) return;
+  stageChange({
+    key: "wlmouse-dongle-screen-enabled",
+    label: `Dongle screen ${enabled ? "on" : "off"}`,
+    command: "Toggle dongle screen",
+    progress: "Updating dongle screen…",
+    preview: (status) => { if (status.wlmouse?.dongleScreen) status.wlmouse.dongleScreen.enabled = enabled; },
+    apply: () => callClientMethod("setDongleScreenEnabled", "dongle screen", enabled),
+  });
+}
+
+export function applyWLMouseDongleDefaultScreen(screen: "mouse-stats" | "usb-monitor" | "media"): void {
+  if (!latestDeviceStatus?.wlmouse?.dongleScreen) return;
+  stageChange({
+    key: "wlmouse-dongle-default-screen",
+    label: `Default screen ${screen}`,
+    command: "Change dongle default screen",
+    progress: "Updating dongle default screen…",
+    preview: (status) => { if (status.wlmouse?.dongleScreen) status.wlmouse.dongleScreen.defaultScreen = screen; },
+    apply: () => callClientMethod("setDongleDefaultScreen", "dongle default screen", screen),
+  });
+}
+
+export function applyWLMouseDongleDoubleTap(enabled: boolean): void {
+  if (!latestDeviceStatus?.wlmouse?.dongleScreen) return;
+  stageChange({
+    key: "wlmouse-dongle-double-tap",
+    label: `Dongle double-tap ${enabled ? "on" : "off"}`,
+    command: "Toggle dongle touchscreen double-tap",
+    progress: "Updating dongle double-tap…",
+    preview: (status) => { if (status.wlmouse?.dongleScreen) status.wlmouse.dongleScreen.doubleTapEnabled = enabled; },
+    apply: () => callClientMethod("setDongleDoubleTap", "dongle double-tap", enabled),
+  });
+}
+
+const wlmouseDirectLock = {
+  busy: () => refreshInProgress || settingInProgress,
+  hold: (label: string) => {
+    settingInProgress = true;
+    recordDiagnosticCommand(label);
+    setReadStatus(`${label}…`);
+    emit();
+  },
+  release: () => {
+    settingInProgress = false;
+    emit();
+  },
+};
+
+function wlmouseDirect<T>(label: string, work: () => Promise<T>, refresh = true): Promise<T> {
+  const client = activeSettingsClient();
+  const device = activeDevice;
+  return runWLMouseDirect(wlmouseDirectLock, st("ctl.waitFlash"), label, work, refresh && client ? async () => {
+    if (active !== client || activeDevice !== device) return;
+    try {
+      const status = await statusAfterWrite(client);
+      if (active === client && activeDevice === device) applyStatus(status);
+      setReadStatus(`${label} done`);
+    } catch (error) {
+      recordDiagnosticError(error, `Unable to read the mouse after: ${label}`, false);
+    }
+  } : undefined);
+}
+
+export async function uploadWLMouseDongleImages(
+  images: readonly WLMouseDongleImage[],
+  onProgress?: (progress: number) => void,
+): Promise<void> {
+  const client = requireClientMethod("uploadDongleImages", "dongle screen images");
+  await wlmouseDirect("Upload dongle screen images", () => client.uploadDongleImages(images, onProgress));
+}
+
+export async function deleteWLMouseDongleImages(): Promise<void> {
+  const client = requireClientMethod("deleteDongleImages", "dongle screen images");
+  await wlmouseDirect("Delete dongle screen images", () => client.deleteDongleImages());
+}
+
+export async function loadWLMouseMacros(): Promise<Array<WLMouseMacro | null>> {
+  const client = requireClientMethod("readMacros", "onboard macros");
+  return await wlmouseDirect("Read onboard macros", () => client.readMacros(), false);
+}
+
+export async function saveWLMouseMacro(slot: number, name: string, events: readonly WLMouseMacroEvent[]): Promise<void> {
+  const client = requireClientMethod("saveMacro", "onboard macros");
+  await wlmouseDirect(`Save onboard macro ${slot}`, () => client.saveMacro(slot, name, events));
+}
+
+export async function deleteWLMouseMacro(slot: number): Promise<void> {
+  const client = requireClientMethod("deleteMacro", "onboard macros");
+  await wlmouseDirect(`Delete onboard macro ${slot}`, () => client.deleteMacro(slot));
+}
+
+export function stageWLMouseResetProfile(): void {
+  if (!latestDeviceStatus?.wlmouse) return;
+  stageChange({
+    key: "wlmouse-reset-profile",
+    label: "Reset active profile",
+    command: "Reset active profile",
+    progress: "Resetting active profile…",
+    preview: () => {},
+    apply: async () => {
+      const client = activeSettingsClient() as { resetProfile?: () => Promise<void> } | null;
+      if (typeof client?.resetProfile !== "function") throw new Error("This mouse does not support profile reset.");
+      await client.resetProfile();
+    },
+  });
+}
+
+export function stageWLMouseFactoryReset(): void {
+  if (!latestDeviceStatus?.wlmouse) return;
+  if (!window.confirm(t(interfacePreferences.locale, "wl.factoryConfirm"))) return;
+  stageChange({
+    key: "wlmouse-factory-reset",
+    label: "Factory reset",
+    command: "Factory reset",
+    progress: "Resetting device…",
+    preview: () => {},
+    apply: async () => {
+      const client = activeSettingsClient() as { factoryReset?: () => Promise<void> } | null;
+      if (typeof client?.factoryReset !== "function") throw new Error("This mouse does not support factory reset.");
+      await client.factoryReset();
+    },
   });
 }
 

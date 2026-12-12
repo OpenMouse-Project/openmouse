@@ -129,7 +129,9 @@ export const BUDGET_BYTES: Record<string, number> = {
   // 2026-12-12: @openmouse/protocol 0.79.0 -> 0.81.0 (all ATK mice and
   // BITMOUSE receivers, Lamzu Aurora, Finalmouse SLX, Logitech remapping,
   // Razer button codecs) adds 79,065 bytes of JS (5,810,601 -> 5,889,666).
-  ".js": 5_980_000,
+  // 2026-12-12: WLMOUSE Beast X V2 controls and dongle screen (#1812) on top of
+  // #1971, #1995 and #2006 measured 6,012,323 bytes of JS.
+  ".js": 6_080_000,
 };
 
 // main-*.js measured 1,511,619 bytes right after the split (posthog ~377 kB
@@ -157,7 +159,8 @@ export const BUDGET_BYTES: Record<string, number> = {
 // bytes; 1.93 MB keeps a margin for the next bump.
 // 2026-12-12: protocol 0.81.0 drivers referenced from main grow it 49,660
 // bytes (1,980,387 -> 2,030,047).
-export const MAIN_CHUNK_BUDGET_BYTES = 2_080_000;
+// 2026-12-12: #1812 with #1971, #1995 and #2006 measured main at 2,093,156 bytes.
+export const MAIN_CHUNK_BUDGET_BYTES = 2_150_000;
 
 export const ASSETS = join("dist", "assets");
 
