@@ -141,6 +141,11 @@ const BY_FAMILY: Readonly<Record<string, Partial<DriverTraits>>> = {
   // The Iris stores an 8-32 ms button response in each onboard profile and
   // publishes that list; it has no sleep timer.
   thermaltake: { advancedSection: true, debounce: true },
+  // ROCCAT's own output channel reads and writes debounce and processing
+  // values (mouse-protocol #412). The advanced section is what hosts those
+  // cards: without this entry the Debounce and Processing cards never render,
+  // even though the driver exposes the setters and status fields.
+  roccat: { advancedSection: true, debounce: true },
   // VortexSeries IGNIX F3 Pro (0x1d57:0x211b wired, 0x1d57:0xfa60 model 0xbc
   // wireless) reads and writes sleep, deep sleep, and debounce via its 0x05
   // feature report with its own option lists.
