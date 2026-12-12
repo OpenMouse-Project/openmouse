@@ -1,3 +1,4 @@
+import { isModifierCode } from "../../shared/hid-keys.ts";
 import { LOGITECH_BUTTON_ACTIONS, type LogitechButtonAction } from "@openmouse/protocol/drivers/logitech/onboard-profiles";
 
 export type CommandTarget =
@@ -169,7 +170,7 @@ export function shortcutText(key: number, modifiers: number): string {
     modifiers & SHIFT ? "Shift" : null,
     modifiers & ALT ? "Alt" : null,
     modifiers & META ? "Win" : null,
-    keyName(key),
+    key === 0 && modifiers ? null : keyName(key),
   ].filter(Boolean).join(" + ");
 }
 
@@ -248,10 +249,11 @@ export function usageForCode(code: string): number | null {
   return CODE_USAGE[code] ?? null;
 }
 
-/** A recorded key press as a keyboard binding, or null while only modifiers are held. */
+/** A recorded key press as a keyboard binding, with key 0 while only modifiers are held, or null for an unstorable key. */
 export function bindingFromKeyEvent(event: { code: string; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; metaKey: boolean }): CommandTarget | null {
-  const key = usageForCode(event.code);
+  const key = usageForCode(event.code) ?? (isModifierCode(event.code) ? 0 : null);
   if (key === null) return null;
   const modifiers = (event.ctrlKey ? CTRL : 0) | (event.shiftKey ? SHIFT : 0) | (event.altKey ? ALT : 0) | (event.metaKey ? META : 0);
+  if (key === 0 && modifiers === 0) return null;
   return { kind: "keyboard", key, modifiers };
 }

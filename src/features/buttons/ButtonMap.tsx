@@ -9,6 +9,7 @@ import * as control from "../../device/controller";
 import type { LogitechButtonAction } from "@openmouse/protocol/drivers/logitech/onboard-profiles";
 import type { ControlSnapshot } from "../../device/types";
 import { buttonMapLayoutFor, listSpots, pictureFor, pictureSpots, type ButtonSpot } from "./logitech-button-map";
+import { isModifierCode } from "../../shared/hid-keys";
 import { COMMAND_SECTIONS, bindingFromKeyEvent, conflictHints, describeAssignment, isAssigned, shortcutText, type CommandEntry } from "./logitech-commands";
 import { SetupCodeDialog } from "./SetupCodeDialog";
 import { MacroEditor, MODE_KEYS } from "./MacroEditor";
@@ -218,6 +219,16 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
     && (host ? HOST_BUTTONS.includes(selected) : !(selected <= 1 && layer === "primary"));
   useEffect(() => {
     if (!recording || !recordable || selected === null) return;
+    let alone = 0;
+    const apply = (key: number, modifiers: number): void => {
+      if (host) {
+        setHostButtonRef.current(hostBit(selected), { key, modifiers });
+      } else {
+        void control.applyLogitechButtonAssignment(layer, selected, { kind: "keyboard", key, modifiers });
+        setPending((previous) => ({ ...previous, [`${layer}-${selected}`]: shortcutText(key, modifiers) }));
+      }
+      setRecording(false);
+    };
     const onKey = (event: KeyboardEvent): void => {
       event.preventDefault();
       if (event.code === "Escape" && !event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey) {
@@ -225,17 +236,35 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
         return;
       }
       const binding = bindingFromKeyEvent(event);
-      if (!binding || binding.kind !== "keyboard") return;
-      if (host) {
-        setHostButtonRef.current(hostBit(selected), { key: binding.key, modifiers: binding.modifiers });
-      } else {
-        void control.applyLogitechButtonAssignment(layer, selected, binding);
-        setPending((previous) => ({ ...previous, [`${layer}-${selected}`]: shortcutText(binding.key, binding.modifiers) }));
+      if (!binding || binding.kind !== "keyboard") {
+        alone = 0;
+        return;
       }
-      setRecording(false);
+      if (binding.key === 0) {
+        alone |= binding.modifiers;
+        return;
+      }
+      alone = 0;
+      apply(binding.key, binding.modifiers);
+    };
+    const onKeyUp = (event: KeyboardEvent): void => {
+      if (!alone || !isModifierCode(event.code)) return;
+      event.preventDefault();
+      const modifiers = alone;
+      alone = 0;
+      if (!host) apply(0, modifiers);
+    };
+    const onBlur = (): void => {
+      alone = 0;
     };
     window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
+    window.addEventListener("keyup", onKeyUp, true);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      window.removeEventListener("blur", onBlur);
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("keyup", onKeyUp, true);
+    };
   }, [recording, recordable, selected, layer, host]);
 
   const status = snapshot.status;
