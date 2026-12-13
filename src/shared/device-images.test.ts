@@ -589,3 +589,8 @@ test("VortexSeries IGNIX F3 Pro resolves by verified name across wired and wirel
   assert.equal(deviceImage(dev(0x1d57, 0xfa60), "Attack Shark mouse (2.4 GHz receiver)"), CDN + "unknown-device.png");
   assert.equal(isUnknownDevice(null, "VortexSeries IGNIX F3"), true);
 });
+
+test("AQIRYS Polaris resolves by name, without claiming the NYX", () => {
+  assert.equal(deviceImage(null, "AQIRYS Polaris"), CDN + "aqirys-polaris.png");
+  assert.notEqual(deviceImage(null, "AQIRYS NYX"), CDN + "aqirys-polaris.png");
+});

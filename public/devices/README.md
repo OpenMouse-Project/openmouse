@@ -463,3 +463,10 @@ Suggested source: VortexSeries's official IGNIX support page
 natively transparent 1600×2729 top-down WebP of the white IGNIX F3 Pro, trimmed
 and centered at 644 px tall on a transparent 700×700 canvas). Vendor product
 art: confirm redistribution terms before publishing it in R2.
+
+`aqirys-polaris.png` was supplied from the top-down gallery render on AQIRYS's
+official Polaris White page (`aqirys.com/product/polaris-white`), with the
+backdrop and cable removed, the lights softened and outlined, on a 700×700
+transparent canvas. **Needs a
+maintainer upload** — until then the mapping falls back to a missing image.
+Confirm redistribution terms before including it in a public release package.
