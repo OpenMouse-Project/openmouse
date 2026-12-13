@@ -79,6 +79,11 @@ function computeDeviceImageFilename(displayName: string): string {
   if (/^(?:attack\s*shark\s+)?v2\s*air$/i.test(displayName.trim())) return "attackshark-v2-air.png";
   if (/\bfloat\s*88\b/i.test(displayName)) return "ipi-float-88.png";
   if (/\batk\s*zero\b/i.test(displayName)) return "atk-zero.png";
+  // The A9 Plus 2.0+ (BITMOUSE: wired 0x373b:0x1263, Nano receiver 0x373b:0x1216)
+  // is named by the driver on both transports, so its render resolves by name.
+  // The plain A9 Plus and the other A9 variants are different revisions and
+  // keep the placeholder until their own renders are mapped.
+  if (/\batk\s*a9\s*plus\s*2(?:\.0)?\s*\+?\b/i.test(displayName)) return "atk-a9-plus-2-0.png";
   // R2 shares PID 0x402D with the Lingbao M5 Pro, so it can only be told apart
   // by the name the gearhub driver reads back from the device id.
   if (/\battack\s*shark\s*r2\b/i.test(displayName)) return "attackshark-r2.png";
@@ -306,6 +311,9 @@ const LOCAL_OVERRIDES: Readonly<Record<string, string>> = {
   "scyrox-v6.png": "/devices/scyrox-v6.png",
   "scyrox-v8.png": "/devices/scyrox-v8.png",
   "scyrox-v8s.png": "/devices/scyrox-v8s.png",
+  // Normalized from ATK's official store render (see public/devices/README.md);
+  // served locally until the R2 upload happens.
+  "atk-a9-plus-2-0.png": "/devices/atk-a9-plus-2-0.png",
 };
 
 export type DeviceImageKind = "mouse" | "keyboard";
