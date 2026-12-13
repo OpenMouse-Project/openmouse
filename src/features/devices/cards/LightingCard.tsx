@@ -1,5 +1,5 @@
 import { displayText } from "../../../i18n/index";
-import { lightingSyncCopy } from "../../../i18n/lighting";
+import { lightingSyncCopy, mouseLightingModeLabel } from "../../../i18n/lighting";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import type { MouseLighting } from "@openmouse/protocol/drivers/mouse-types";
 import * as control from "../../../device/controller";
@@ -288,7 +288,7 @@ export function LightingCard({
           ariaLabel={t(locale, "light.effect")}
           options={lighting.modes
             .filter((candidate) => !showPower || candidate !== "Off")
-            .map((candidate) => ({ value: candidate, label: candidate }))}
+            .map((candidate) => ({ value: candidate, label: mouseLightingModeLabel(locale, candidate) }))}
           value={showPower && off ? null : mode}
           disabled={effectDisabled || (showPower && off)}
           onChange={(next) => stageLighting({ mode: next as typeof mode })}
