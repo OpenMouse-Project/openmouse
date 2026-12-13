@@ -463,3 +463,10 @@ Suggested source: VortexSeries's official IGNIX support page
 natively transparent 1600×2729 top-down WebP of the white IGNIX F3 Pro, trimmed
 and centered at 644 px tall on a transparent 700×700 canvas). Vendor product
 art: confirm redistribution terms before publishing it in R2.
+
+`huawei-wireless-mouse-gt.png` is a drawing made for OpenMouse, not vendor art. Only
+its outline is traced from Huawei's top-down product image
+(`consumer.huawei.com/.../wireless-mouse-gt/imgs/pc/huawei-wireless-mouse-gt-high-performance-mouse.png`);
+shading, seams, wheel, DPI indicator and side light strips are drawn by hand, with no
+logo. Transparent 700×700 canvas. Served from the repo through `LOCAL_OVERRIDES` until
+it is uploaded to R2.

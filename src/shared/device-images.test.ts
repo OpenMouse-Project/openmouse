@@ -159,6 +159,11 @@ test("Xiaomi Mi Gaming Mouse resolves by name (wired and wireless PIDs)", () => 
   assert.equal(deviceImage(dev(0x2717, 0x500b), "Mi Gaming Mouse"), "/devices/xiaomi-mi-gaming-mouse.png");
 });
 
+test("HUAWEI Wireless Mouse GT resolves by name on the cable and over Bluetooth", () => {
+  assert.equal(deviceImage(dev(0x12d1, 0x10a8), "Wireless Mouse GT"), "/devices/huawei-wireless-mouse-gt.png");
+  assert.equal(deviceImage(dev(0, 0), "HUAWEI Wireless Mouse GT"), "/devices/huawei-wireless-mouse-gt.png");
+});
+
 test("Dareu A950 PRO Mg resolves by name", () => {
   assert.equal(deviceImage(null, "Dareu A950 PRO Mg"), CDN + "dareu-a950-pro-mg.png");
 });
