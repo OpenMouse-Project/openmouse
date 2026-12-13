@@ -304,6 +304,7 @@ const LOCAL_OVERRIDES: Readonly<Record<string, string>> = {
   "scyrox-v6.png": "/devices/scyrox-v6.png",
   "scyrox-v8.png": "/devices/scyrox-v8.png",
   "scyrox-v8s.png": "/devices/scyrox-v8s.png",
+  "roccat-kone-xp.png": "/devices/roccat-kone-xp.png",
 };
 
 export type DeviceImageKind = "mouse" | "keyboard";

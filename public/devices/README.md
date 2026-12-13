@@ -398,6 +398,14 @@ package:
   it in R2.
 
 
+`roccat-kone-xp.png` is the white ROCCAT Kone XP (wired `0x1e7d:0x2c8b`,
+matched by the name rule "Kone XP", not the Kone XP Air). It is the
+contributor's own image, not vendor product art; OpenMouse may use, modify and
+redistribute it. Transparent 700×700 canvas with the mouse about 600 px wide
+and centered, like the other mice. Committed at
+`public/devices/roccat-kone-xp.png` and served through `LOCAL_OVERRIDES` until
+a maintainer uploads it to the bucket.
+
 `unknown-keyboard.png` is the keyboard placeholder, the keyboard twin of
 `unknown-device.png`: a flat black silhouette with a white Arial Bold question
 mark, on a transparent 1428×716 canvas. Every device labelled a keyboard that
