@@ -12,6 +12,7 @@ export interface CardAvailability {
   wlmouseDynamicDpi: boolean;
   wlmouseMacros: boolean;
   wlmouseReset: boolean;
+  aqirysReset: boolean;
   dpi: boolean;
   polling: boolean;
   sensor: boolean;
@@ -87,6 +88,7 @@ const NOTHING: CardAvailability = {
   wlmouseDynamicDpi: false,
   wlmouseMacros: false,
   wlmouseReset: false,
+  aqirysReset: false,
   dpi: false,
   polling: false,
   sensor: false,
@@ -201,6 +203,9 @@ function computeCardAvailability(snapshot: ControlSnapshot): CardAvailability {
     wlmouseDynamicDpi: Boolean(status.wlmouse?.dynamicDpi),
     wlmouseMacros: Boolean(status.wlmouse && status.wlmouse.macroSlots > 0),
     wlmouseReset: Boolean(status.wlmouse),
+    // A protocol release reports the lift-off options and factoryReset() together,
+    // so an older pinned driver never shows a button it cannot serve.
+    aqirysReset: status.brand === "AQIRYS" && Boolean(status.supportedLiftOffDistances?.length),
     dpi: ready,
     // The Attack Shark X11's settings channel is native-only (settingsReady
     // stays false), but its polling rate is still controllable through

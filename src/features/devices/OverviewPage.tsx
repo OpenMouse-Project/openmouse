@@ -34,6 +34,7 @@ import { FirmwareCard } from "./cards/FirmwareCard";
 import { AngleTuningCard, DynamicSensitivityCard, LiftOffCard, LightforceCard, PollingCard, SensorCard, SensorScanningCard, hasLiftOff } from "./cards/PerformanceCards";
 import { LightingCard } from "./cards/LightingCard";
 import { LunaFuryBottomButtonCard, LunaFuryButtonsCard, LunaFuryReceiverLightCard, LunaFuryWheelCard } from "./cards/LunaFuryCards";
+import { AqirysResetCard } from "./cards/AqirysCards";
 import { WLMouseDongleScreenCard, WLMouseDynamicDpiCard, WLMouseMacroCard, WLMouseResetCard, WLMouseSensorCard } from "./cards/WLMouseCards";
 import {
   LogitechPointerSpeedCard,
@@ -536,6 +537,7 @@ export function Workspace({
       ? <LightingCard key="lighting" snapshot={snapshot} variant="advanced" {...asusLightingExtras(snapshot)} /> : null,
     device && show(status.keychronMouse?.factoryReset === true, ["advanced"]) ? <KeychronResetCard key="keychron-reset" snapshot={snapshot} /> : null,
     device && show(has.wlmouseReset, ["advanced"]) ? <WLMouseResetCard key="wlmouse-reset" snapshot={snapshot} /> : null,
+    device && show(has.aqirysReset, ["advanced"]) ? <AqirysResetCard key="aqirys-reset" snapshot={snapshot} /> : null,
     device && show(status.keychronMouse?.pairing != null, ["advanced"]) ? <KeychronPairingCard key="keychron-pairing" snapshot={snapshot} /> : null,
     show(has.lowPower, ["advanced"]) ? <LowPowerCard key="lowpower" snapshot={snapshot} /> : null,
     device && show(status.ui?.powerSettings != null, ["advanced"])
