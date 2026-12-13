@@ -298,7 +298,6 @@ const LOCAL_OVERRIDES: Readonly<Record<string, string>> = {
   // Rendered from the reference app's animation frames (black background
   // removed); served locally until the R2 upload happens.
   "xiaomi-mi-gaming-mouse.png": "/devices/xiaomi-mi-gaming-mouse.png",
-  "huawei-wireless-mouse-gt.png": "/devices/huawei-wireless-mouse-gt.png",
   "vxe-r1-se.png": "/devices/vxe-r1-se.png",
   "redragon-m991.png": "/devices/redragon-m991.png",
   "logitech-g915-x-tkl.png": "/devices/logitech-g915-x-tkl.png",

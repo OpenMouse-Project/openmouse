@@ -468,5 +468,5 @@ art: confirm redistribution terms before publishing it in R2.
 its outline is traced from Huawei's top-down product image
 (`consumer.huawei.com/.../wireless-mouse-gt/imgs/pc/huawei-wireless-mouse-gt-high-performance-mouse.png`);
 shading, seams, wheel, DPI indicator and side light strips are drawn by hand, with no
-logo. Transparent 700×700 canvas. Served from the repo through `LOCAL_OVERRIDES` until
-it is uploaded to R2.
+logo. Transparent 700×700 canvas. **Needs a maintainer upload** through an Artwork
+Request; until then the mapping falls back to a missing image.
