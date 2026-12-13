@@ -9715,6 +9715,23 @@ export function stageWLMouseFactoryReset(): void {
   });
 }
 
+export function stageAqirysFactoryReset(): void {
+  if (latestDeviceStatus?.brand !== "AQIRYS") return;
+  if (!window.confirm(t(interfacePreferences.locale, "magnetic.factoryHint"))) return;
+  stageChange({
+    key: "aqirys-factory-reset",
+    label: "Factory reset",
+    command: "Factory reset",
+    progress: "Resetting device…",
+    preview: () => {},
+    apply: async () => {
+      const client = activeSettingsClient() as { factoryReset?: () => Promise<void> } | null;
+      if (typeof client?.factoryReset !== "function") throw new Error("This mouse does not support factory reset.");
+      await client.factoryReset();
+    },
+  });
+}
+
 function startAutomaticRefresh(): void {
   if (refreshTimer !== null) window.clearInterval(refreshTimer);
   const client = activeSettingsClient();
