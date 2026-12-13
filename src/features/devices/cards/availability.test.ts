@@ -1102,3 +1102,10 @@ test("VortexSeries IGNIX F3 Pro exposes Performance, Advanced, and Buttons cards
     }
   }
 });
+
+test("the AQIRYS reset card waits for a driver that can reset", () => {
+  const brand = "AQIRYS" as const;
+  assert.equal(cardAvailability(snapshot({ status: { brand } })).aqirysReset, false);
+  assert.equal(cardAvailability(snapshot({ status: { brand, supportedLiftOffDistances: ["Medium", "High"] } })).aqirysReset, true);
+  assert.equal(cardAvailability(snapshot({ status: { supportedLiftOffDistances: ["Low", "High"] } })).aqirysReset, false);
+});
