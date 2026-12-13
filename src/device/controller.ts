@@ -9723,7 +9723,6 @@ export function stageAqirysFactoryReset(): void {
     label: "Factory reset",
     command: "Factory reset",
     progress: "Resetting device…",
-    preview: () => {},
     apply: async () => {
       const client = activeSettingsClient() as { factoryReset?: () => Promise<void> } | null;
       if (typeof client?.factoryReset !== "function") throw new Error("This mouse does not support factory reset.");
