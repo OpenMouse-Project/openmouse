@@ -470,3 +470,10 @@ backdrop and cable removed, the lights softened and outlined, on a 700×700
 transparent canvas. **Needs a
 maintainer upload** — until then the mapping falls back to a missing image.
 Confirm redistribution terms before including it in a public release package.
+
+`huawei-wireless-mouse-gt.png` is a drawing made for OpenMouse, not vendor art. Only
+its outline is traced from Huawei's top-down product image
+(`consumer.huawei.com/.../wireless-mouse-gt/imgs/pc/huawei-wireless-mouse-gt-high-performance-mouse.png`);
+shading, seams, wheel, DPI indicator and side light strips are drawn by hand, with no
+logo. Transparent 700×700 canvas. **Needs a maintainer upload** through an Artwork
+Request; until then the mapping falls back to a missing image.
