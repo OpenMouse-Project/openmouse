@@ -900,7 +900,7 @@ export function AtkReceiverCard({ snapshot }: { snapshot: ControlSnapshot }): Re
       </div>
       <div className="button-remap-list">
         <div className="button-remap-row"><span>{t(__uiLocale, "ctl.pairModel")}</span><output>{receiverName}</output></div>
-        <div className="button-remap-row"><span>{displayText(__uiLocale, "RF identifier")}</span><output>{receiver.rfId}</output></div>
+        {receiver.rfId ? <div className="button-remap-row"><span>{displayText(__uiLocale, "RF identifier")}</span><output>{receiver.rfId}</output></div> : null}
         <div className="button-remap-row"><span>{displayText(__uiLocale, "Pairing state")}</span><output>{displayText(__uiLocale, pairing)}</output></div>
       </div>
       {snapshot.atkR1SePlusPairingAvailable ? (
