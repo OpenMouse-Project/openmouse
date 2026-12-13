@@ -98,6 +98,7 @@ function computeDeviceImageFilename(displayName: string): string {
   if (/\bgladius\s*iii\b.*\baimpoint\b/i.test(displayName)) return "asus-rog-gladius-iii-wireless-aimpoint.png";
   if (/\bharpe\s*ace\s*aim\s*lab\b/i.test(displayName)) return "asus-rog-harpe-ace-aim-lab.png";
   if (/\bredragon\s*m991\b/i.test(displayName)) return "redragon-m991.png";
+  if (/\baqirys\s*polaris\b/i.test(displayName)) return "aqirys-polaris.png";
   if (/\bmx\s*master\s*3s\b/i.test(displayName)) return "logitech-mx-master-3s.png";
   if (/\bterra\s*pro\b/i.test(displayName)) return "teevolution-terra-pro.png";
   if (/\bm-001\b/i.test(displayName)) return "wallhack-m-001.png";
