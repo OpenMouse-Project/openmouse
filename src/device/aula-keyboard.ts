@@ -17,8 +17,7 @@ function mergeByKeyId<T extends { keyId: number }>(existing: readonly T[], updat
 }
 
 /**
- * Panel-side wrapper around the AULA Bytech V3 / Wireless8K HID driver
- * (AULA HERO 68 XS on the 372E:106C 8K wireless receiver).
+ * Panel-side wrapper around the AULA Bytech V3 driver for USB and the 8K receiver.
  * Every write is confirmed by the driver's independent read-back.
  */
 export class AulaKeyboardClient implements KeyboardClient {
@@ -197,6 +196,8 @@ export class AulaKeyboardClient implements KeyboardClient {
     return {
       product,
       state,
+      connectionType: status.connectionType,
+      connectionDetail: status.connectionDetail,
       activeProfile: status.activeProfile,
       profileCount: status.profileCount ?? 3,
       travel,

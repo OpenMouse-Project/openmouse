@@ -1,3 +1,4 @@
+import type { KeyboardStatus } from "@openmouse/keyboard-protocol/drivers";
 import type {
   AulaKeyDeadzoneEntry,
   AulaKeyRapidTriggerEntry,
@@ -11,10 +12,12 @@ import type {
   AulaSystemMode,
 } from "@openmouse/keyboard-protocol/aula";
 
-/** Everything the AULA Wireless8K panel shows, as the keyboard last confirmed it. */
+/** The AULA Bytech V3 workspace as the keyboard last confirmed it. */
 export interface AulaWorkspace {
   product: AulaProduct;
   state: AulaKeyboardState;
+  connectionType: KeyboardStatus["connectionType"];
+  connectionDetail: KeyboardStatus["connectionDetail"];
   activeProfile: number | null;
   profileCount: number;
   travel: readonly AulaKeyTravelEntry[];
