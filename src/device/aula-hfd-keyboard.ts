@@ -60,10 +60,16 @@ export class AulaHfdKeyboardClient implements KeyboardClient {
   async command(command: KeyboardCommand): Promise<Partial<KeyboardWorkspace>> {
     const product = this.product;
     if (!product) throw new Error("This is not a supported AULA HFD keyboard.");
+    if (command.kind === "refresh") {
+      return this.guard(async () => {
+        const aulaHfd = await this.readFullWorkspace(product, this.current?.keymapLayer ?? "main");
+        this.current = aulaHfd;
+        return { aulaHfd };
+      });
+    }
+    const prev = this.requireCurrent();
     return this.guard(async () => {
       switch (command.kind) {
-        case "refresh":
-          return { aulaHfd: await this.readFullWorkspace(product, this.current?.keymapLayer ?? "main") };
         case "aulaHfdPolling": {
           const hz = await this.client.setPollingRate(command.hz);
           return { aulaHfd: this.patchState({ gameMode: { ...this.requireCurrent().state.gameMode, pollingRateHz: hz } }) };
@@ -99,19 +105,43 @@ export class AulaHfdKeyboardClient implements KeyboardClient {
         }
         case "aulaHfdKeymapLayer": {
           const keymap = await this.client.readKeyMatrix(command.layer);
-          return { aulaHfd: this.patch({ keymapLayer: command.layer, keymap }) };
+          return {
+            aulaHfd: this.patch(
+              command.layer === "main"
+                ? { keymapLayer: "main", keymap, mainKeymap: keymap }
+                : { keymapLayer: "fn", keymap },
+            ),
+          };
         }
         case "aulaHfdKeymap": {
           const keymap = await this.client.setKeyMatrix(command.bindings, command.layer);
-          return { aulaHfd: this.patch({ keymapLayer: command.layer, keymap }) };
+          return {
+            aulaHfd: this.patch(
+              command.layer === "main"
+                ? { keymapLayer: "main", keymap, mainKeymap: keymap }
+                : { keymapLayer: "fn", keymap },
+            ),
+          };
         }
         case "aulaHfdSocdPair": {
-          const keymap = await this.client.setSocdPair(command.pair);
-          return { aulaHfd: this.patch({ keymapLayer: "main", keymap }) };
+          const mainKeymap = await this.client.setSocdPair(command.pair);
+          return {
+            aulaHfd: this.patch(
+              prev.keymapLayer === "main"
+                ? { keymap: mainKeymap, mainKeymap }
+                : { mainKeymap },
+            ),
+          };
         }
         case "aulaHfdClearSocd": {
-          const keymap = await this.client.clearSocd();
-          return { aulaHfd: this.patch({ keymapLayer: "main", keymap }) };
+          const mainKeymap = await this.client.clearSocd();
+          return {
+            aulaHfd: this.patch(
+              prev.keymapLayer === "main"
+                ? { keymap: mainKeymap, mainKeymap }
+                : { mainKeymap },
+            ),
+          };
         }
         default:
           throw new Error("This command is not available on AULA HFD keyboards.");
@@ -125,7 +155,8 @@ export class AulaHfdKeyboardClient implements KeyboardClient {
     const state = status.aulaHfd;
     if (!state) throw new Error("The keyboard returned no AULA HFD state.");
     const magneticRt = await this.client.readMagneticRt();
-    const keymap = await this.client.readKeyMatrix(layer);
+    const mainKeymap = await this.client.readKeyMatrix("main");
+    const keymap = layer === "main" ? mainKeymap : await this.client.readKeyMatrix("fn");
     const customLed = await this.client.readCustomLed();
     return {
       product,
@@ -135,6 +166,7 @@ export class AulaHfdKeyboardClient implements KeyboardClient {
       magneticRt,
       keymapLayer: layer,
       keymap,
+      mainKeymap,
       customLed,
     };
   }
@@ -159,11 +191,7 @@ export class AulaHfdKeyboardClient implements KeyboardClient {
 
   private async guard<T>(run: () => Promise<T>): Promise<T> {
     try {
-      const result = await run();
-      if (result && typeof result === "object" && "aulaHfd" in result && result.aulaHfd) {
-        this.current = result.aulaHfd as AulaHfdWorkspace;
-      }
-      return result;
+      return await run();
     } catch (error) {
       if (!(error instanceof RangeError)) this.faulted = true;
       throw error;

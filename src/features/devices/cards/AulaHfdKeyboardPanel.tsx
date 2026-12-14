@@ -301,7 +301,7 @@ function RemapAndSocdCards({
   const [socdSlot2, setSocdSlot2] = useState<number>(DEFAULT_PARTNER_SLOT);
   const [socdMode, setSocdMode] = useState<AulaHfdSocdModeCode>(AULA_HFD_SOCD_MODES.lastInputPriority);
 
-  const activeSocdLabels = useMemo(() => summarizeSocdPairs(aulaHfd.keymap), [aulaHfd.keymap]);
+  const activeSocdLabels = useMemo(() => summarizeSocdPairs(aulaHfd.mainKeymap), [aulaHfd.mainKeymap]);
 
   const applySelectedRemap = (code: number) => {
     const binding: AulaHfdKeyBinding = code === -1
@@ -804,7 +804,7 @@ export function AulaHfdKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }
                   scale={["0", "", "30"]}
                   formatValue={(v) => tp(locale, "kb.aulaHfdMinutes", { n: v })}
                   disabled={disabled}
-                  onCommit={(sleepMinutes) => void control.applyKeyboardCommand({ kind: "aulaHfdGameMode", patch: { sleepMinutes } })}
+                  onCommit={(sleepMinutes) => control.applyKeyboardCommand({ kind: "aulaHfdGameMode", patch: { sleepMinutes } })}
                 />
               </article>
 
@@ -864,7 +864,7 @@ export function AulaHfdKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }
                   scale={["0.00", "", "1.00"]}
                   formatValue={formatMm}
                   disabled={disabled}
-                  onCommit={(topDeadzoneMm) => void control.applyKeyboardCommand({ kind: "aulaHfdGameMode", patch: { topDeadzoneMm } })}
+                  onCommit={(topDeadzoneMm) => control.applyKeyboardCommand({ kind: "aulaHfdGameMode", patch: { topDeadzoneMm } })}
                 />
                 <StepperSlider
                   id="aula-hfd-bottom-dz"
@@ -876,7 +876,7 @@ export function AulaHfdKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }
                   scale={["0.00", "", "1.00"]}
                   formatValue={formatMm}
                   disabled={disabled}
-                  onCommit={(bottomDeadzoneMm) => void control.applyKeyboardCommand({ kind: "aulaHfdGameMode", patch: { bottomDeadzoneMm } })}
+                  onCommit={(bottomDeadzoneMm) => control.applyKeyboardCommand({ kind: "aulaHfdGameMode", patch: { bottomDeadzoneMm } })}
                 />
               </article>
             </>

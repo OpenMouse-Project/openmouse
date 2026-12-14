@@ -22,7 +22,9 @@ import { createKeyboardClient, createSupportedClient, isKeyboardClient, listLogi
 import { HID_FILTERS } from "./hid-filters.ts";
 import { availableKeyboardWorkspaceTabs } from "../features/devices/workspace-tabs.ts";
 
-function fakeHfdDevice(options: { transport: "usb" | "receiver"; failCmd?: number } = { transport: "usb" }) {
+function fakeHfdDevice(
+  options: { transport: "usb" | "receiver"; failCmd?: number; sentCmds?: number[] } = { transport: "usb" },
+) {
   const listeners = new Set<(event: HIDInputReportEvent) => void>();
   const isReceiver = options.transport === "receiver";
   const reportSize = isReceiver ? AULA_HFD_RECEIVER_REPORT_SIZE : AULA_HFD_USB_REPORT_SIZE;
@@ -109,6 +111,7 @@ function fakeHfdDevice(options: { transport: "usb" | "receiver"; failCmd?: numbe
         ? data
         : new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
       const cmd = tx[1]!;
+      options.sentCmds?.push(cmd);
       if (options.failCmd === cmd) {
         throw new Error(`Injected HID error for 0x${cmd.toString(16)}`);
       }
@@ -179,6 +182,7 @@ test("AulaHfdKeyboardClient reads workspace and applies verified commands", asyn
   assert.equal(initial.aulaHfd?.state.gameMode.pollingRateHz, 8000);
   assert.equal(initial.aulaHfd?.magneticRt.length, 128);
   assert.equal(initial.aulaHfd?.keymap.length, 128);
+  assert.equal(initial.aulaHfd?.mainKeymap.length, 128);
 
   const polled = await client.command({ kind: "aulaHfdPolling", hz: 4000 });
   assert.equal(polled.aulaHfd?.state.gameMode.pollingRateHz, 4000);
@@ -228,11 +232,49 @@ test("AulaHfdKeyboardClient reads workspace and applies verified commands", asyn
     kind: "aulaHfdSocdPair",
     pair: { slot1: 49, slot2: 51, hidKey1: 0x04, hidKey2: 0x07, mode: AULA_HFD_SOCD_MODES.lastInputPriority },
   });
-  assert.equal(withSocd.aulaHfd?.keymap[49]?.kind, "socd");
+  assert.equal(withSocd.aulaHfd?.keymapLayer, "fn");
+  assert.equal(withSocd.aulaHfd?.keymap[17]?.kind, "keyboard");
+  assert.equal(withSocd.aulaHfd?.mainKeymap[49]?.kind, "socd");
 
   const cleared = await client.command({ kind: "aulaHfdClearSocd" });
-  assert.equal(cleared.aulaHfd?.keymap[49]?.kind, "default");
+  assert.equal(cleared.aulaHfd?.keymapLayer, "fn");
+  assert.equal(cleared.aulaHfd?.mainKeymap[49]?.kind, "default");
 
+  const mainLayer = await client.command({ kind: "aulaHfdKeymapLayer", layer: "main" });
+  assert.equal(mainLayer.aulaHfd?.keymapLayer, "main");
+  const mainWithSocd = await client.command({
+    kind: "aulaHfdSocdPair",
+    pair: { slot1: 49, slot2: 51, hidKey1: 0x04, hidKey2: 0x07, mode: AULA_HFD_SOCD_MODES.lastInputPriority },
+  });
+  assert.equal(mainWithSocd.aulaHfd?.keymap[49]?.kind, "socd");
+  assert.equal(mainWithSocd.aulaHfd?.mainKeymap[49]?.kind, "socd");
+
+  const fnWhileSocd = await client.command({ kind: "aulaHfdKeymapLayer", layer: "fn" });
+  assert.equal(fnWhileSocd.aulaHfd?.keymapLayer, "fn");
+  assert.equal(fnWhileSocd.aulaHfd?.keymap[17]?.kind, "keyboard");
+  assert.equal(fnWhileSocd.aulaHfd?.mainKeymap[49]?.kind, "socd");
+
+  const clearedAgain = await client.command({ kind: "aulaHfdClearSocd" });
+  assert.equal(clearedAgain.aulaHfd?.mainKeymap[49]?.kind, "default");
+
+  await client.close();
+});
+
+test("AulaHfdKeyboardClient rejects non-refresh commands before initial refresh without sending HID writes or faulting", async () => {
+  const sentCmds: number[] = [];
+  const client = new AulaHfdKeyboardClient(fakeHfdDevice({ transport: "usb", sentCmds }));
+  await client.readIdentity();
+  sentCmds.length = 0;
+
+  await assert.rejects(
+    () => client.command({ kind: "aulaHfdLighting", patch: { brightness: 1 } }),
+    /Read the keyboard before changing it/,
+  );
+  assert.equal(client.faulted, false);
+  assert.deepEqual(sentCmds, []);
+
+  const refreshed = await client.command({ kind: "refresh" });
+  assert.equal(refreshed.aulaHfd?.state.lighting.brightness, 5);
   await client.close();
 });
 

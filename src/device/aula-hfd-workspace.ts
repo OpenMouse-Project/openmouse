@@ -19,6 +19,7 @@ export interface AulaHfdWorkspace {
   magneticRt: readonly AulaHfdMagneticRtEntry[];
   keymapLayer: "main" | "fn";
   keymap: readonly AulaHfdKeyBinding[];
+  mainKeymap: readonly AulaHfdKeyBinding[];
   customLed: readonly AulaHfdCustomLedEntry[];
 }
 
