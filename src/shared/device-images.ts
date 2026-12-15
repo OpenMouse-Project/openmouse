@@ -294,23 +294,9 @@ const DEVICE_IMAGE_BASE_URL = "https://img.openmouse.app/";
  * README note.
  */
 const LOCAL_OVERRIDES: Readonly<Record<string, string>> = {
-  "attackshark-r2.png": "/devices/attackshark-r2.png",
-  "delux-m800-mini.png": "/devices/delux-m800-mini.png",
-  "ipi-float-88.png": "/devices/ipi-float-88.png",
-  "asus-rog-harpe-ace-aim-lab.png": "/devices/asus-rog-harpe-ace-aim-lab.png",
   // The keyboard placeholder: a black keyboard silhouette with a question mark,
   // the keyboard twin of unknown-device.png. Served locally until it is in the bucket.
   "unknown-keyboard.png": "/devices/unknown-keyboard.png",
-  // Rendered from the reference app's animation frames (black background
-  // removed); served locally until the R2 upload happens.
-  "xiaomi-mi-gaming-mouse.png": "/devices/xiaomi-mi-gaming-mouse.png",
-  "vxe-r1-se.png": "/devices/vxe-r1-se.png",
-  "redragon-m991.png": "/devices/redragon-m991.png",
-  "logitech-g915-x-tkl.png": "/devices/logitech-g915-x-tkl.png",
-  "steelseries-aerox-3-wireless.png": "/devices/steelseries-aerox-3-wireless.png",
-  "scyrox-v6.png": "/devices/scyrox-v6.png",
-  "scyrox-v8.png": "/devices/scyrox-v8.png",
-  "scyrox-v8s.png": "/devices/scyrox-v8s.png",
 };
 
 export type DeviceImageKind = "mouse" | "keyboard";

@@ -148,30 +148,13 @@ product page (`igeekjo.com` Shopify CDN,
 2026), keyed out of its white backdrop and centered on a transparent 700×700
 canvas.
 
-**TEMPORARY checked-in copy.** To fix the overwritten artwork immediately,
-the normalized `attackshark-r2.png` is committed at
-`public/devices/attackshark-r2.png` and served from the repo via the
-`LOCAL_OVERRIDES` map in `src/ui/device-images.ts` (it returns
-`/devices/attackshark-r2.png` instead of the R2 URL). This is a stopgap, not
-the final home. Until this file is in the bucket, the panel shows the repo
-copy; an earlier unmoderated crowd upload overwrote the bucket entry with
-unrelated artwork (a dog photo), which is why the bucket file must not be
-trusted.
-
-**Maintainer TODO (do once, then remove the stopgap):**
-1. Upload the real render to the bucket:
-   ```bash
-   npx wrangler r2 object put openmouse-devices/attackshark-r2.png --file=public/devices/attackshark-r2.png --remote
-   ```
-2. Delete the leftover crowd objects (the dog picture lives under the `crowd/`
-   prefix): in the Cloudflare dashboard, R2 → `openmouse-devices` → `crowd/` →
-   select all → Delete, or delete each key with
-   `npx wrangler r2 object delete openmouse-devices/crowd/<key>`.
-3. Remove the stopgap: delete `LOCAL_OVERRIDES` from `src/ui/device-images.ts`,
-   delete `public/devices/attackshark-r2.png`, and flip
-   `device-images.test.ts` back to asserting `CDN + "attackshark-r2.png"`.
-4. Keep this note as provenance. Vendor product art — treat as a request
-   pending licensing review.
+**Needs a maintainer upload.** An earlier unmoderated crowd upload overwrote
+the bucket entry with unrelated artwork (a dog photo), so the bucket file must
+not be trusted. Delete the leftover crowd objects (the dog picture lives under
+the `crowd/` prefix): in the Cloudflare dashboard, R2 → `openmouse-devices` →
+`crowd/` → select all → Delete, or delete each key with
+`npx wrangler r2 object delete openmouse-devices/crowd/<key>`. Vendor product
+art: treat as a request pending licensing review.
 
 `noir-m2-nex.png` is reserved for the name-fallback mapping for Noir Gear's
 M2-NEX. A local render from the vendor configurator may be used for development
@@ -198,9 +181,8 @@ centered on a transparent 700×700 canvas.
 M991 (2022 listing, `25a7:fa07`), from Redragon's own Shopify product gallery
 (`cdn.shopify.com/s/files/1/0012/4957/4961/products/WirelessGamingMouse_2.png`,
 already transparent). Trimmed and centered at 644 px tall on a transparent
-700×700 canvas to match the other mice. It is committed at
-`public/devices/redragon-m991.png` and served through `LOCAL_OVERRIDES` until a
-maintainer uploads it to the bucket. Vendor product art: confirm redistribution
+700×700 canvas to match the other mice. **Needs a maintainer
+upload.** Vendor product art: confirm redistribution
 terms before including it in a public release package.
 
 `scyrox-v6.png`, `scyrox-v8.png` and `scyrox-v8s.png` are the top-down renders
@@ -212,8 +194,7 @@ had their white backdrop keyed out (the V8 render is already transparent).
 Each is trimmed and centered at 644 px tall on a transparent 700×700 canvas to
 match the other mice. They are matched by the name the driver reads from the
 mouse ("Scyrox V6", "Scyrox V8", "Scyrox V8S"), since the V6 shares the V8's
-product ids. Committed under `public/devices/` and served through
-`LOCAL_OVERRIDES` until a maintainer uploads them to the bucket. Vendor product
+product ids. **Needs a maintainer upload.** Vendor product
 art: confirm redistribution terms before including it in a public release
 package. An earlier mapping-only attempt was #1451.
 
@@ -411,16 +392,14 @@ maintainer uploads it to the bucket; then drop its `LOCAL_OVERRIDES` entry in
 
 
 `logitech-g915-x-tkl.png` is the [black G915 X LIGHTSPEED TKL product render](https://resource.logitechg.com/content/dam/gaming/en/products/g915-x-lightspeed-tkl/gallery/g915-x-tkl-wireless-keyboard-gallery-1-us.png)
-from Logitech G. The local preview uses the official CDN's transparent trim
-at 900 pixels wide. Use the existing artwork upload workflow when preparing
+from Logitech G. The render is the official CDN's transparent trim at 900
+pixels wide. **Needs a maintainer upload.** Use the existing artwork upload workflow when preparing
 the upstream contribution.
 
 `steelseries-aerox-3-wireless.png` is the SteelSeries Aerox 3 Wireless (wired `0x1038:0x183a`,
 2.4 GHz `0x1038:0x1838`; the CS2 Dragon Lore Edition, wired `0x1038:0x187a` and
 2.4 GHz `0x1038:0x1878`, and the Gen 2 match the same name rule). Normalized from
-the official product render on a transparent 700×700 canvas. Served from
-`public/devices/steelseries-aerox-3-wireless.png` via `LOCAL_OVERRIDES` until a
-maintainer uploads it to the bucket.
+the official product render on a transparent 700×700 canvas. **Needs a maintainer upload.**
 
 `xinmeng-m3.png` is the top-down render of the black forged-carbon Xinmeng M3
 (`0x3151:0x5043` wired, `0x3151:0x5045` 2.4 GHz, `0x3151:0x503C` Bluetooth;
