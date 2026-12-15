@@ -15,8 +15,8 @@ const KeychronKeyboardPanel = lazy(() => import("./KeychronKeyboardPanel").then(
 const RazerKeyboardPanel = lazy(() => import("./RazerKeyboardPanel").then(({ RazerKeyboardPanel }) => ({ default: RazerKeyboardPanel })));
 const MchoseKeyboardPanel = lazy(() => import("./MchoseKeyboardPanel").then(({ MchoseKeyboardPanel }) => ({ default: MchoseKeyboardPanel })));
 const AulaKeyboardPanel = lazy(() => import("./AulaKeyboardPanel").then(({ AulaKeyboardPanel }) => ({ default: AulaKeyboardPanel })));
-const AulaF99ProPanel = lazy(() => import("./AulaF99ProPanel").then(({ AulaF99ProPanel }) => ({ default: AulaF99ProPanel })));
-const AulaHfdKeyboardPanel = lazy(() => import("./AulaHfdKeyboardPanel").then(({ AulaHfdKeyboardPanel }) => ({ default: AulaHfdKeyboardPanel })));
+const AulaF99ProPanel = lazy(() => import("./AulaKeyboardPanel").then(({ AulaF99ProPanel }) => ({ default: AulaF99ProPanel })));
+const AulaHfdKeyboardPanel = lazy(() => import("./AulaKeyboardPanel").then(({ AulaHfdKeyboardPanel }) => ({ default: AulaHfdKeyboardPanel })));
 const ViaKeyboardPanel = lazy(() => import("./ViaKeyboardPanel").then(({ ViaKeyboardPanel }) => ({ default: ViaKeyboardPanel })));
 const GloriousKeyboardPanel = lazy(() => import("./GloriousKeyboardPanel").then(({ GloriousKeyboardPanel }) => ({ default: GloriousKeyboardPanel })));
 const HoltekKeyboardPanel = lazy(() => import("./HoltekKeyboardPanel").then(({ HoltekKeyboardPanel }) => ({ default: HoltekKeyboardPanel })));
