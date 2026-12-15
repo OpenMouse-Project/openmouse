@@ -1,9 +1,7 @@
 import type { ArbiterCommand, ArbiterWorkspace } from './arbiter-workspace.ts';
 import type { AttackSharkWorkspace } from './attackshark-workspace.ts';
-import type { AulaCommand, AulaWorkspace } from './aula-workspace.ts';
-import type { AulaHfdCommand, AulaHfdWorkspace } from './aula-hfd-workspace.ts';
-import type { AulaF99ProState } from '@openmouse/keyboard-protocol/aula-f99pro';
-import type { AulaF99ProKeyboardCommand } from './aula-f99pro-keyboard.ts';
+import type { AulaCommand, AulaF99ProKeyboardCommand, AulaHfdCommand, AulaHfdWorkspace, AulaWorkspace } from './aula-workspace.ts';
+import type { AulaF99ProState } from '@openmouse/keyboard-protocol/aula';
 import type { Yc500Lighting } from '@openmouse/keyboard-protocol/attackshark';
 import type { GloriousCommand, GloriousWorkspace } from './glorious-workspace.ts';
 import type { M484Command } from './redragon-keyboard.ts';

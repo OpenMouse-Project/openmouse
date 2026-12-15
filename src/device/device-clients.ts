@@ -1,8 +1,6 @@
 import { RedragonKeyboardClient } from "./redragon-keyboard.ts";
 import { ArbiterKeyboardClient } from "./arbiter-keyboard.ts";
-import { AulaKeyboardClient } from "./aula-keyboard.ts";
-import { AulaF99ProKeyboardClient } from "./aula-f99pro-keyboard.ts";
-import { AulaHfdKeyboardClient } from "./aula-hfd-keyboard.ts";
+import { AulaF99ProKeyboardClient, AulaHfdKeyboardClient, AulaKeyboardClient } from "./aula-keyboard.ts";
 import { AttackSharkKeyboardClient } from "./attackshark-keyboard.ts";
 import { GloriousKeyboardClient } from "./glorious-keyboard.ts";
 import { HoltekKeyboardClient } from "./holtek-keyboard.ts";
