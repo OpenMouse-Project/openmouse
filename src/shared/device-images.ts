@@ -311,9 +311,6 @@ const LOCAL_OVERRIDES: Readonly<Record<string, string>> = {
   "scyrox-v6.png": "/devices/scyrox-v6.png",
   "scyrox-v8.png": "/devices/scyrox-v8.png",
   "scyrox-v8s.png": "/devices/scyrox-v8s.png",
-  // Normalized from ATK's official store render (see public/devices/README.md);
-  // served locally until the R2 upload happens.
-  "atk-a9-plus-2-0.png": "/devices/atk-a9-plus-2-0.png",
 };
 
 export type DeviceImageKind = "mouse" | "keyboard";

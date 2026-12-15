@@ -152,12 +152,10 @@ test("ATK ZERO resolves by name", () => {
 });
 
 test("ATK A9 Plus 2.0+ resolves by name on wired and receiver", () => {
-  // TEMPORARY: served from the repo override (see LOCAL_OVERRIDES in
-  // device-images.ts) until the render is uploaded to R2.
-  assert.equal(deviceImage(null, "ATK A9 Plus 2.0+"), "/devices/atk-a9-plus-2-0.png");
-  assert.equal(deviceImage(dev(0x373b, 0x1263), "ATK A9 Plus 2.0+"), "/devices/atk-a9-plus-2-0.png");
-  assert.equal(deviceImage(dev(0x373b, 0x1216), "ATK A9 Plus 2.0+"), "/devices/atk-a9-plus-2-0.png");
-  assert.equal(deviceImage(null, "ATK A9 PLUS 2.0 NK"), "/devices/atk-a9-plus-2-0.png");
+  assert.equal(deviceImage(null, "ATK A9 Plus 2.0+"), CDN + "atk-a9-plus-2-0.png");
+  assert.equal(deviceImage(dev(0x373b, 0x1263), "ATK A9 Plus 2.0+"), CDN + "atk-a9-plus-2-0.png");
+  assert.equal(deviceImage(dev(0x373b, 0x1216), "ATK A9 Plus 2.0+"), CDN + "atk-a9-plus-2-0.png");
+  assert.equal(deviceImage(null, "ATK A9 PLUS 2.0 NK"), CDN + "atk-a9-plus-2-0.png");
   // Other A9 variants are different revisions and keep the placeholder.
   assert.equal(deviceImage(null, "ATK A9 Plus"), CDN + "unknown-device.png");
   assert.equal(deviceImage(null, "ATK A9 Ultra"), CDN + "unknown-device.png");

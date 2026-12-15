@@ -477,14 +477,3 @@ its outline is traced from Huawei's top-down product image
 shading, seams, wheel, DPI indicator and side light strips are drawn by hand, with no
 logo. Transparent 700×700 canvas. **Needs a maintainer upload** through an Artwork
 Request; until then the mapping falls back to a missing image.
-
-`atk-a9-plus-2-0.png` is the top-down render of the black ATK A9 Plus 2.0+ from
-ATK's official store gallery (`www.atk.store/cdn/shop/files/ATK_Dragonfly_A9_Black.jpg`),
-white backdrop keyed out, trimmed and centered at 644 px tall on a transparent
-700×700 canvas to match the other mice. It is committed at
-`public/devices/atk-a9-plus-2-0.png` and served through `LOCAL_OVERRIDES` until a
-maintainer uploads it to the bucket (then drop the override and point the test at
-`CDN + "atk-a9-plus-2-0.png"`). Only the 2.0+ name rule is mapped; the plain A9
-Plus and the other A9 variants keep the placeholder until their own renders are
-supplied. Vendor product art: confirm redistribution terms before including it in
-a public release package.
