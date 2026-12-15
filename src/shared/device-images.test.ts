@@ -59,9 +59,9 @@ test("Razer Naga V2 HyperSpeed resolves by name, and the V2 Pro does not take it
 
 test("Scyrox V6, V8 and V8S resolve by the name read from the mouse", () => {
   // The V6 and V8 share the 8K dongle's ids; only the reported name differs.
-  assert.equal(deviceImage(dev(0x3554, 0xf5f7), "Scyrox V6"), "/devices/scyrox-v6.png");
-  assert.equal(deviceImage(dev(0x3554, 0xf5f7), "Scyrox V8"), "/devices/scyrox-v8.png");
-  assert.equal(deviceImage(dev(0x3554, 0xf515), "Scyrox V8S"), "/devices/scyrox-v8s.png");
+  assert.equal(deviceImage(dev(0x3554, 0xf5f7), "Scyrox V6"), CDN + "scyrox-v6.png");
+  assert.equal(deviceImage(dev(0x3554, 0xf5f7), "Scyrox V8"), CDN + "scyrox-v8.png");
+  assert.equal(deviceImage(dev(0x3554, 0xf515), "Scyrox V8S"), CDN + "scyrox-v8s.png");
   // Before the handshake names the mouse, the receiver keeps the placeholder.
   assert.equal(deviceImage(dev(0x3554, 0xf5f7), "SCYROX 8K Dongle"), CDN + "unknown-device.png");
 });
@@ -131,11 +131,11 @@ test("MCHOSE Mix 87 III resolves to its own keyboard render", () => {
 test("VXE R1 family resolves by name across every generation", () => {
   // The series render was never uploaded to the bucket, so every R1
   // generation falls back to the locally committed R1 SE art until it is.
-  assert.equal(deviceImage(null, "VXE R1"), "/devices/vxe-r1-se.png");
-  assert.equal(deviceImage(null, "VXE R1 SE"), "/devices/vxe-r1-se.png");
-  assert.equal(deviceImage(null, "VXE R1 SE+"), "/devices/vxe-r1-se.png");
-  assert.equal(deviceImage(null, "VXE R1 Pro"), "/devices/vxe-r1-se.png");
-  assert.equal(deviceImage(null, "VXE R1 Pro Max"), "/devices/vxe-r1-se.png");
+  assert.equal(deviceImage(null, "VXE R1"), CDN + "vxe-r1-se.png");
+  assert.equal(deviceImage(null, "VXE R1 SE"), CDN + "vxe-r1-se.png");
+  assert.equal(deviceImage(null, "VXE R1 SE+"), CDN + "vxe-r1-se.png");
+  assert.equal(deviceImage(null, "VXE R1 Pro"), CDN + "vxe-r1-se.png");
+  assert.equal(deviceImage(null, "VXE R1 Pro Max"), CDN + "vxe-r1-se.png");
 });
 
 test("Attack Shark R5 Ultra resolves by name", () => {
@@ -143,8 +143,8 @@ test("Attack Shark R5 Ultra resolves by name", () => {
 });
 
 test("IPI Float 88 resolves by name", () => {
-  assert.equal(deviceImage(null, "IPI Float 88 (Wired)"), "/devices/ipi-float-88.png");
-  assert.equal(deviceImage(null, "IPI Float 88 (Wireless)"), "/devices/ipi-float-88.png");
+  assert.equal(deviceImage(null, "IPI Float 88 (Wired)"), CDN + "ipi-float-88.png");
+  assert.equal(deviceImage(null, "IPI Float 88 (Wireless)"), CDN + "ipi-float-88.png");
 });
 
 test("ATK ZERO resolves by name", () => {
@@ -162,11 +162,9 @@ test("ATK A9 Plus 2.0+ resolves by name on wired and receiver", () => {
 });
 
 test("Xiaomi Mi Gaming Mouse resolves by name (wired and wireless PIDs)", () => {
-  // TEMPORARY: served from the repo override (see LOCAL_OVERRIDES in
-  // device-images.ts) until the render is uploaded to R2.
-  assert.equal(deviceImage(null, "Mi Gaming Mouse"), "/devices/xiaomi-mi-gaming-mouse.png");
-  assert.equal(deviceImage(dev(0x2717, 0x5009), "Mi Gaming Mouse"), "/devices/xiaomi-mi-gaming-mouse.png");
-  assert.equal(deviceImage(dev(0x2717, 0x500b), "Mi Gaming Mouse"), "/devices/xiaomi-mi-gaming-mouse.png");
+  assert.equal(deviceImage(null, "Mi Gaming Mouse"), CDN + "xiaomi-mi-gaming-mouse.png");
+  assert.equal(deviceImage(dev(0x2717, 0x5009), "Mi Gaming Mouse"), CDN + "xiaomi-mi-gaming-mouse.png");
+  assert.equal(deviceImage(dev(0x2717, 0x500b), "Mi Gaming Mouse"), CDN + "xiaomi-mi-gaming-mouse.png");
 });
 
 test("HUAWEI Wireless Mouse GT resolves by name on the cable and over Bluetooth", () => {
@@ -188,14 +186,14 @@ test("Cooler Master MM711 resolves by name", () => {
 });
 
 test("Redragon M991 resolves by name to its checked-in render", () => {
-  assert.equal(deviceImage(null, "Redragon M991"), "/devices/redragon-m991.png");
-  assert.notEqual(deviceImage(null, "Redragon M719RGB-PRO"), "/devices/redragon-m991.png");
+  assert.equal(deviceImage(null, "Redragon M991"), CDN + "redragon-m991.png");
+  assert.notEqual(deviceImage(null, "Redragon M719RGB-PRO"), CDN + "redragon-m991.png");
 });
 
 test("Delux M800 Mini and M800 family resolve by name", () => {
-  assert.equal(deviceImage(null, "Delux M800 Mini"), "/devices/delux-m800-mini.png");
-  assert.equal(deviceImage(null, "Delux M800 Mini (Wireless)"), "/devices/delux-m800-mini.png");
-  assert.equal(deviceImage(null, "Delux M800 Pro"), "/devices/delux-m800-mini.png");
+  assert.equal(deviceImage(null, "Delux M800 Mini"), CDN + "delux-m800-mini.png");
+  assert.equal(deviceImage(null, "Delux M800 Mini (Wireless)"), CDN + "delux-m800-mini.png");
+  assert.equal(deviceImage(null, "Delux M800 Pro"), CDN + "delux-m800-mini.png");
 });
 
 test("INPHIC IN9 and AULA HERO 68 XS resolve by verified model name", () => {
@@ -203,13 +201,13 @@ test("INPHIC IN9 and AULA HERO 68 XS resolve by verified model name", () => {
   assert.equal(deviceImage(dev(0x248a, 0x5b2f), "INPHIC IN9"), CDN + "inphic-in9.png");
   assert.equal(deviceImage(dev(0x248a, 0x5b2f), "INPHIC IN9 Pro"), CDN + "unknown-device.png");
   assert.equal(deviceImage(dev(0x248a, 0x5b2f), "INPHIC IN9-Pro"), CDN + "unknown-device.png");
-  assert.equal(deviceImage(dev(0x248a, 0x5b2f), "Delux M800 Pro"), "/devices/delux-m800-mini.png");
+  assert.equal(deviceImage(dev(0x248a, 0x5b2f), "Delux M800 Pro"), CDN + "delux-m800-mini.png");
   assert.equal(deviceImage(dev(0x372e, 0x106c), "AULA HERO 68 XS"), CDN + "aula-hero-68-xs.png");
   assert.equal(deviceImage(dev(0x372e, 0x106c), "8K Wireless Receiver"), CDN + "unknown-device.png");
 });
 
 test("ROG Harpe Ace Aim Lab Edition resolves by name on every connection", () => {
-  assert.equal(deviceImage(null, "ROG Harpe Ace Aim Lab Edition"), "/devices/asus-rog-harpe-ace-aim-lab.png");
+  assert.equal(deviceImage(null, "ROG Harpe Ace Aim Lab Edition"), CDN + "asus-rog-harpe-ace-aim-lab.png");
   assert.equal(deviceImage(null, "ROG Omni receiver"), CDN + "unknown-device.png");
 });
 
@@ -219,10 +217,7 @@ test("ROG Gladius III Wireless AimPoint resolves by name, other Gladius III mode
 });
 
 test("Attack Shark R2 resolves by name (PID 0x402D is shared with the M5 Pro)", () => {
-  // TEMPORARY: served from the repo override (see LOCAL_OVERRIDES in
-  // device-images.ts / public/devices/README.md) until a maintainer uploads
-  // attackshark-r2.png to R2; then it returns CDN + "attackshark-r2.png" again.
-  assert.equal(deviceImage(null, "Attack Shark R2"), "/devices/attackshark-r2.png");
+  assert.equal(deviceImage(null, "Attack Shark R2"), CDN + "attackshark-r2.png");
   // The shared receiver PID must NOT resolve to the R2 render.
   assert.equal(
     deviceImage(dev(0x3151, 0x402d), "Lingbao M5 Pro"),
@@ -532,8 +527,8 @@ test("Rival 650 diagram does not replace the generic product artwork", () => {
 });
 
 test("the G915 X TKL has its own contained render, including behind a shared receiver", () => {
-  assert.equal(deviceImage(undefined, "G915 X LIGHTSPEED TKL", "keyboard"), "/devices/logitech-g915-x-tkl.png");
-  assert.notEqual(deviceImage(undefined, "G915 X LIGHTSPEED", "keyboard"), "/devices/logitech-g915-x-tkl.png");
+  assert.equal(deviceImage(undefined, "G915 X LIGHTSPEED TKL", "keyboard"), CDN + "logitech-g915-x-tkl.png");
+  assert.notEqual(deviceImage(undefined, "G915 X LIGHTSPEED", "keyboard"), CDN + "logitech-g915-x-tkl.png");
 });
 
 test("AULA SC380 Pro resolves its own artwork by name", () => {
@@ -553,10 +548,10 @@ test("ROCCAT Kone XP resolves its hosted artwork by name, the Kone XP Air does n
 });
 
 test("SteelSeries Aerox 3 Wireless resolves to its artwork", () => {
-  assert.equal(deviceImage(null, "SteelSeries Aerox 3 Wireless"), "/devices/steelseries-aerox-3-wireless.png");
-  assert.equal(deviceImage(null, "Aerox 3 Wireless (wired mode)"), "/devices/steelseries-aerox-3-wireless.png");
-  assert.equal(deviceImage(null, "Aerox 3 Wireless Gen 2"), "/devices/steelseries-aerox-3-wireless.png");
-  assert.equal(deviceImage(null, "Aerox 3 Wireless CS2 Dragon Lore Edition (wired mode)"), "/devices/steelseries-aerox-3-wireless.png");
+  assert.equal(deviceImage(null, "SteelSeries Aerox 3 Wireless"), CDN + "steelseries-aerox-3-wireless.png");
+  assert.equal(deviceImage(null, "Aerox 3 Wireless (wired mode)"), CDN + "steelseries-aerox-3-wireless.png");
+  assert.equal(deviceImage(null, "Aerox 3 Wireless Gen 2"), CDN + "steelseries-aerox-3-wireless.png");
+  assert.equal(deviceImage(null, "Aerox 3 Wireless CS2 Dragon Lore Edition (wired mode)"), CDN + "steelseries-aerox-3-wireless.png");
 });
 
 test("Xinmeng M3 resolves by name across USB, 2.4 GHz, and Bluetooth without claiming unrecognized RY6601 siblings", () => {
