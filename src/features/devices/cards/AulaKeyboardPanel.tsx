@@ -318,7 +318,7 @@ function MagneticDeckCard({
         max={3.4}
         step={stepMm}
         scale={["0.10", "", "3.40"]}
-        formatValue={(v) => formatMm(v)}
+        formatValue={(v) => formatMm(Math.round(v * 1000) / 1000)}
         disabled={disabled || noSelection}
         onCommit={setTravelMm}
       />
@@ -349,7 +349,7 @@ function MagneticDeckCard({
         max={2.0}
         step={stepMm}
         scale={["0.01", "", "2.00"]}
-        formatValue={(v) => formatMm(v)}
+        formatValue={(v) => formatMm(Math.round(v * 1000) / 1000)}
         disabled={disabled || noSelection || !rtEnabled}
         onCommit={setRtPressMm}
       />
@@ -361,7 +361,7 @@ function MagneticDeckCard({
         max={2.0}
         step={stepMm}
         scale={["0.01", "", "2.00"]}
-        formatValue={(v) => formatMm(v)}
+        formatValue={(v) => formatMm(Math.round(v * 1000) / 1000)}
         disabled={disabled || noSelection || !rtEnabled}
         onCommit={setRtReleaseMm}
       />
@@ -397,7 +397,7 @@ function MagneticDeckCard({
         max={1.0}
         step={0.01}
         scale={["0.00", "", "1.00"]}
-        formatValue={(v) => formatMm(v)}
+        formatValue={(v) => formatMm(Math.round(v * 1000) / 1000)}
         disabled={disabled || noSelection}
         onCommit={setDzTopMm}
       />
@@ -409,7 +409,7 @@ function MagneticDeckCard({
         max={1.0}
         step={0.01}
         scale={["0.00", "", "1.00"]}
-        formatValue={(v) => formatMm(v)}
+        formatValue={(v) => formatMm(Math.round(v * 1000) / 1000)}
         disabled={disabled || noSelection}
         onCommit={setDzBottomMm}
       />
