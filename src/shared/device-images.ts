@@ -248,6 +248,8 @@ function computeDeviceImageFilename(displayName: string): string {
   if (/\bintellimouse\s*classic\b/i.test(displayName)) return "microsoft-classic-intellimouse.png";
   if (/\bpro\s*intellimouse\b/i.test(displayName)) return "microsoft-pro-intellimouse.png";
   if (/\bintellimouse\b/i.test(displayName)) return "microsoft-classic-intellimouse.png";
+  // Pulsefire Haste 2 S has a solid magnesium shell distinct from the gen-1 honeycomb Haste.
+  if (/\bpulsefire\s*haste\s*2\s*s\b/i.test(displayName)) return "hyperx-pulsefire-haste-2-s.png";
   if (/\bpulsefire\s*haste\b/i.test(displayName)) return "hyperx-pulsefire-haste.png";
   // The X2A shell is its own render; the generic Pulsar fallback below still
   // covers the shared 4K receiver until a model name is known.

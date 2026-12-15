@@ -604,3 +604,9 @@ test("AQIRYS Polaris resolves by name, without claiming the NYX", () => {
   assert.equal(deviceImage(null, "AQIRYS Polaris"), CDN + "aqirys-polaris.png");
   assert.notEqual(deviceImage(null, "AQIRYS NYX"), CDN + "aqirys-polaris.png");
 });
+
+test("HyperX Pulsefire Haste 2 S resolves to its own render, distinct from gen-1 Haste", () => {
+  assert.equal(deviceImage(dev(0x03f0, 0x0bb8), "HyperX Pulsefire Haste 2 S"), CDN + "hyperx-pulsefire-haste-2-s.png");
+  assert.equal(deviceImage(dev(0x03f0, 0x0ab8), "HyperX Pulsefire Haste 2 S"), CDN + "hyperx-pulsefire-haste-2-s.png");
+  assert.equal(deviceImage(null, "HyperX Pulsefire Haste"), CDN + "hyperx-pulsefire-haste.png");
+});
