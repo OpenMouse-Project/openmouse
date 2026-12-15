@@ -727,8 +727,9 @@ export function AulaKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): 
               {aula?.connectionType ? (
                 <div>
                   <dt>{t(locale, "test.connection")}</dt>
-                  <dd title={aula.connectionDetail ? displayText(locale, aula.connectionDetail) : undefined}>
+                  <dd>
                     {connectionText(locale, aula.connectionType)}
+                    {aula.connectionDetail ? ` · ${displayText(locale, aula.connectionDetail)}` : null}
                   </dd>
                 </div>
               ) : null}
