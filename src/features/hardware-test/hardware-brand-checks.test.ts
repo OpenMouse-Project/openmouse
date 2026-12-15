@@ -48,6 +48,11 @@ test("ATK wireless requires healthy receiver telemetry", () => {
   const offline = brandChecks(infoFor({ brand: "ATK", receiverOnline: false, receiverRfId: "A0B1" }));
   assert.equal(offline.find((result) => result.key === "brandReceiverTelemetry")?.status, "fail");
 
+  const noRfId = brandChecks(infoFor({ brand: "VXE", receiverOnline: true, receiverRfId: null }));
+  const withoutRfId = noRfId.find((result) => result.key === "brandReceiverTelemetry");
+  assert.equal(withoutRfId?.status, "pass", "a receiver that reports no RF identifier still confirms the link");
+  assert.equal(withoutRfId?.detail, "mouse online on the receiver");
+
   const noTelemetry = brandChecks(infoFor({ brand: "VXE", receiverOnline: null, receiverRfId: null }));
   assert.equal(noTelemetry.find((result) => result.key === "brandReceiverTelemetry")?.status, "fail");
 

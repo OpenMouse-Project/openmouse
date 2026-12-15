@@ -36,6 +36,8 @@ const WIRELESS_BATTERY_BRANDS = new Set([
  * connection (`atkReceiver`). `atk-testing.md` describes the VXE R1 SE+ and ATK
  * receiver telemetry being read over the wireless link; an offline receiver
  * ("a sleeping wireless mouse may not answer") is not a settled connection.
+ * The online flag is what confirms the link: the BITMOUSE receivers report no
+ * RF identifier, so a missing one does not fail the check.
  */
 const RECEIVER_TELEMETRY_BRANDS = new Set(["ATK", "VXE", "VGN"]);
 
@@ -57,7 +59,7 @@ export function brandChecks(info: HardwareDeviceInfo): HardwareTestResult[] {
   if (RECEIVER_TELEMETRY_BRANDS.has(brand)) {
     if (!wireless) {
       results.push({ key: "brandReceiverTelemetry", label: `${brand} receiver telemetry`, status: "skip", detail: null });
-    } else if (info.receiverOnline === null || info.receiverRfId == null || info.receiverRfId === "") {
+    } else if (info.receiverOnline === null) {
       results.push({
         key: "brandReceiverTelemetry",
         label: `${brand} receiver telemetry`,
@@ -76,7 +78,7 @@ export function brandChecks(info: HardwareDeviceInfo): HardwareTestResult[] {
         key: "brandReceiverTelemetry",
         label: `${brand} receiver telemetry`,
         status: "pass",
-        detail: `mouse online on RF ${info.receiverRfId}`,
+        detail: info.receiverRfId ? `mouse online on RF ${info.receiverRfId}` : "mouse online on the receiver",
       });
     } else {
       results.push({
