@@ -14,14 +14,15 @@ function snapshotFor(key: FixturePreviewMode): ControlSnapshot {
   } as ControlSnapshot;
 }
 
-test("A9 Plus 2.0+ preview uses the PAW3395 Ultra DPI range and the 1K receiver", () => {
+test("A9 Plus 2.0+ preview uses the PAW3950 Ultra DPI range and the 1K receiver", () => {
   const { status, dpiOptions } = PREVIEW_FIXTURES["atk-a9-plus-2-0"];
   assert.equal(status.ui?.family, "atk-bitmouse");
   assert.deepEqual(status.dpiStages, [800]);
   assert.equal(status.activeDpiStage, 0);
   assert.ok(dpiOptions);
-  assert.equal(dpiOptions[0], 100);
-  assert.equal(dpiOptions.at(-1), 30_000);
+  assert.equal(dpiOptions[0], 10);
+  assert.equal(dpiOptions.at(-1), 42_000);
+  assert.ok(dpiOptions.includes(50));
   assert.ok(dpiOptions.includes(850));
   assert.deepEqual(status.supportedPollingRates, [125, 250, 500, 1000]);
   assert.equal(status.atkCatalogFeatures?.noAthleticsMax, true);

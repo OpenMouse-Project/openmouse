@@ -490,6 +490,10 @@ const ATK_F1: MouseStatus = {
   firmware: ["Mouse 3.03"],
 };
 
+/** The 2,13 BITMOUSE revision: PAW3950 Ultra (10-42,000 DPI). The same
+    model name is also sold at 2,4 with PAW3395 Ultra (100-30,000 in 50s);
+    the driver selects the range by PID + CID/MID, so only this fixture
+    carries the 3950 editor limits. */
 const ATK_A9_PLUS_2_0: MouseStatus = {
   brand: "ATK",
   atkCatalogFeatures: {
@@ -502,7 +506,7 @@ const ATK_A9_PLUS_2_0: MouseStatus = {
   name: "ATK A9 Plus 2.0+",
   ui: {
     family: "atk-bitmouse", hideUnsupportedPollingRates: true, forceShowBattery: true,
-    dpiStageEditor: { maxStages: 1, countEditable: false, minDpi: 100, maxDpi: 30000, stepDpi: 50 },
+    dpiStageEditor: { maxStages: 1, countEditable: false, minDpi: 10, maxDpi: 42000, stepDpi: 10 },
   },
   batteryPercent: 65,
   batteryState: "Discharging",
@@ -1321,7 +1325,7 @@ export const PREVIEW_FIXTURES: Record<FixturePreviewMode, PreviewFixture> = {
   "atk-a9-plus-2-0": {
     label: ATK_A9_PLUS_2_0.name,
     status: ATK_A9_PLUS_2_0,
-    dpiOptions: atkDpiOptionsForSensor("PAW3395Ultra"),
+    dpiOptions: atkDpiOptionsForSensor("PAW3950Ultra"),
   },
   orbital: { label: "Orbital One", status: ORBITAL },
   razer: { label: "Razer Viper V3 Pro", status: RAZER },
