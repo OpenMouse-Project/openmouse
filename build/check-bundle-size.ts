@@ -131,7 +131,10 @@ export const BUDGET_BYTES: Record<string, number> = {
   // Razer button codecs) adds 79,065 bytes of JS (5,810,601 -> 5,889,666).
   // 2026-12-12: WLMOUSE Beast X V2 controls and dongle screen (#1812) on top of
   // #1971, #1995 and #2006 measured 6,012,323 bytes of JS.
-  ".js": 6_080_000,
+  // 2026-12-13: @openmouse/keyboard-protocol 1.20.2 -> 1.21.0 and AULA MINI60HE
+  // MAX workspace, lazy panel (18.20 kB), and i18n keys add 49,216 bytes of JS
+  // (6,053,642 -> 6,102,858 bytes; main stays at 2,135,955 inside 2,150,000).
+  ".js": 6_150_000,
 };
 
 // main-*.js measured 1,511,619 bytes right after the split (posthog ~377 kB
