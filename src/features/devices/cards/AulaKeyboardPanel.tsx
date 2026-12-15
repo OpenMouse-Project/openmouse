@@ -27,7 +27,7 @@ import * as control from "../../../device/controller";
 import type { AulaHfdWorkspace, AulaWorkspace } from "../../../device/aula-workspace";
 import type { ControlSnapshot, KeyboardView } from "../../../device/types";
 import type { InterfaceLocale } from "../../settings/interface-preferences";
-import { type I18nKey, displayText, t, tp } from "../../../i18n/index";
+import { type I18nKey, connectionText, displayText, t, tp } from "../../../i18n/index";
 import { ColorPicker } from "../../../shared/ColorPicker";
 import { BatteryIcon, OptionMenu, RateSlider, Segmented, StepperSlider, SwitchRow } from "../../../shared/ui";
 import { hexToRgb, rgbToHex } from "../../../shared/color-math";
@@ -724,6 +724,15 @@ export function AulaKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): 
             <dl className="keyboard-identity">
               <div><dt>{t(locale, "kb.identityFirmware")}</dt><dd>{displayText(locale, keyboard.identity.firmwareVersion ?? notReported)}</dd></div>
               <div><dt>{t(locale, "kb.boardId")}</dt><dd>{displayText(locale, aula?.state.modelId ?? keyboard.identity.boardId ?? notReported)}</dd></div>
+              {aula?.connectionType ? (
+                <div>
+                  <dt>{t(locale, "test.connection")}</dt>
+                  <dd>
+                    {connectionText(locale, aula.connectionType)}
+                    {aula.connectionDetail ? ` · ${displayText(locale, aula.connectionDetail)}` : null}
+                  </dd>
+                </div>
+              ) : null}
               <div><dt>{t(locale, "kb.aulaBattery")}</dt><dd>{batteryText}</dd></div>
             </dl>
             <button

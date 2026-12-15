@@ -27,7 +27,9 @@ This branch is deployed as the public development control panel at
 ## Keyboard controls
 
 OpenMouse also detects supported Wooting, Wuque, Kochi, Razer, Logitech and
-SteelSeries keyboard command interfaces through WebHID. AULA F99 Pro is
+SteelSeries keyboard command interfaces through WebHID. The AULA HERO 68 XS
+uses the same settings panel over its 8K receiver and over USB with a
+keyboard-protocol release that supports `372E:103E`. AULA F99 Pro is
 supported through its 2.4 GHz receiver for battery status and global lighting
 controls; key remapping, macros and per-key RGB are not available over this
 wireless link. The Razer, Logitech

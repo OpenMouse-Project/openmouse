@@ -270,6 +270,8 @@ test("AulaKeyboardClient reads workspace and applies verified commands", async (
 
   const initial = await client.command({ kind: "refresh" });
   assert.equal(initial.aula?.state.modelId, "120000000010");
+  assert.equal(initial.aula?.connectionType, "Wireless");
+  assert.equal(initial.aula?.connectionDetail, "2.4 GHz 8K receiver");
   assert.equal(initial.aula?.state.pollingRateHz, 1000);
   assert.equal(initial.aula?.travel.length, 68);
 
