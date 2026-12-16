@@ -3475,8 +3475,10 @@ export async function flashHardwareTestSetting(owner: GameProfileOwner | null, l
     if (restore === temporary) dropPendingChange(temporary.key);
     return "restoreUnconfirmed";
   }
+  const statusBeforeRestore = latestDeviceStatus;
   const restored = await flashPendingChanges().catch(() => "failed" as const);
-  if (failure && !targetRead && restored === "failed" && isGameProfileOwner(owner)) {
+  if (failure && !targetRead && restored === "failed" && isGameProfileOwner(owner)
+    && latestDeviceStatus !== statusBeforeRestore && readVerified() === leg.currentRaw) {
     if (pendingChanges().includes(restore)) dropPendingChange(restore.key);
     return { writeFailed: failure };
   }

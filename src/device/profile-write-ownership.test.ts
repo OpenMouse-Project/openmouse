@@ -87,7 +87,11 @@ test("hardware test reports a refused write with the driver message and runs the
   const refused = "Persistent R1 EEPROM writes are available only over a verified wired transport.";
   const writes: (number | string)[] = [];
   Object.assign(h.a, {
-    setDpi: async (dpi: number) => { writes.push(dpi); throw new Error(refused); },
+    setDpi: async (dpi: number) => {
+      writes.push(dpi);
+      if (dpi === 800) h.control.testReport({ dpi });
+      throw new Error(refused);
+    },
     setPollingRate: async (hz: number) => { writes.push(`${hz} Hz`); h.control.testReport({ pollingRateHz: hz }); },
   });
   const dpi = h.control.flashHardwareTestSetting(h.control.getGameProfileOwner(), {
@@ -129,6 +133,26 @@ test("hardware test still reports the restore when a failed target write reached
   await h.drain();
   assert.equal(await running, "restoreUnconfirmed");
 });
+
+for (const [name, afterRestore] of [["reads back the target", 1600], ["cannot be read", null]] as const) {
+  test(`hardware test keeps the restore staged when a failed restore leaves a device that ${name}`, async () => {
+    const h = controllerHarness();
+    Object.assign(h.a, { setDpi: async (dpi: number) => {
+      if (dpi === 800 && afterRestore) h.control.testReport({ dpi: afterRestore });
+      throw new Error("Acknowledgment timed out");
+    } });
+    const running = h.control.flashHardwareTestSetting(h.control.getGameProfileOwner(), {
+      currentRaw: 800,
+      targetRaw: 1600,
+      stageTarget: () => h.control.applyDpiValue(1600),
+      stageRestore: () => h.control.applyDpiValue(800, { force: true }),
+      read: (status: { dpi: number } | null) => status?.dpi,
+    });
+    await h.drain();
+    assert.equal(await running, "restoreUnconfirmed");
+    assert.deepEqual(pending.pendingChanges().map((change) => change.key), ["dpi"]);
+  });
+}
 
 test("hardware test skips unverified defaults even when the settings panel is ready", async () => {
   const h = controllerHarness();
