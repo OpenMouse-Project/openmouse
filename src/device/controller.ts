@@ -3432,7 +3432,7 @@ export async function flashHardwareTestSetting(owner: GameProfileOwner | null, l
   stageRestore: () => void;
   read: (status: MouseStatus | null) => unknown;
   isCancelled?: () => boolean;
-}): Promise<"cancelled" | "changed" | "writeNotSent" | "writeUnconfirmed" | "restoreUnconfirmed" | "readbackMismatch" | "restored"> {
+}): Promise<"cancelled" | "changed" | "writeNotSent" | "writeUnconfirmed" | "restoreUnconfirmed" | "readbackMismatch" | "restored" | { writeFailed: string }> {
   if (leg.isCancelled?.()) return "cancelled";
   const readVerified = (): unknown => leg.read(verifiedDeviceSettings(latestDeviceStatus));
   const baselineMatches = (): boolean => {
@@ -3450,6 +3450,7 @@ export async function flashHardwareTestSetting(owner: GameProfileOwner | null, l
     targetDispatched = !leg.isCancelled?.() && baselineMatches();
     return targetDispatched;
   }).catch(() => "failed" as const);
+  const failure = written === "failed" ? pendingStatusText : null;
   if (!targetDispatched) {
     if (isGameProfileOwner(owner) && pendingChanges().includes(temporary)) dropPendingChange(temporary.key);
     if (leg.isCancelled?.()) {
@@ -3474,11 +3475,17 @@ export async function flashHardwareTestSetting(owner: GameProfileOwner | null, l
     if (restore === temporary) dropPendingChange(temporary.key);
     return "restoreUnconfirmed";
   }
+  const statusBeforeRestore = latestDeviceStatus;
   const restored = await flashPendingChanges().catch(() => "failed" as const);
+  if (failure && !targetRead && restored === "failed" && isGameProfileOwner(owner)
+    && latestDeviceStatus !== statusBeforeRestore && readVerified() === leg.currentRaw) {
+    if (pendingChanges().includes(restore)) dropPendingChange(restore.key);
+    return { writeFailed: failure };
+  }
   if (restored !== "written" || !isGameProfileOwner(owner) || readVerified() !== leg.currentRaw) {
     return "restoreUnconfirmed";
   }
-  if (written !== "written") return "writeUnconfirmed";
+  if (written !== "written") return failure ? { writeFailed: failure } : "writeUnconfirmed";
   return targetRead ? "restored" : "readbackMismatch";
 }
 

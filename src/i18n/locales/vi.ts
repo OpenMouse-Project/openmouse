@@ -1410,6 +1410,7 @@ export const vi: Record<I18nKey, string> = {
   "hw.flashUnconfirmed": "Không thể xác nhận thao tác ghi vào bộ nhớ flash.",
   "hw.restoreUnconfirmed": "Không thể xác nhận đã khôi phục về giá trị {value}.",
   "hw.flashReadbackMismatch": "Không thể đọc lại giá trị {value}. Đã khôi phục giá trị ban đầu.",
+  "hw.flashWriteFailed": "Ghi vào bộ nhớ flash thất bại: {msg}",
   "hw.noRestorableTarget": "Không thể ghi giá trị khác rồi khôi phục an toàn về giá trị ban đầu.",
   "hw.liveHertz": "{hz} Hz · {samples} mẫu",
   "hw.finishTime": "Hoàn tất trong {s} giây",

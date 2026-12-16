@@ -362,6 +362,7 @@ export const ru: Record<I18nKey, string> = {
   "hw.flashUnconfirmed": "Не удалось подтвердить запись во флеш-память.",
   "hw.restoreUnconfirmed": "Не удалось подтвердить восстановление значения {value}.",
   "hw.flashReadbackMismatch": "Не удалось повторно прочитать значение {value}. Исходное значение восстановлено.",
+  "hw.flashWriteFailed": "Не удалось выполнить запись во флеш-память: {msg}",
   "hw.noRestorableTarget": "Невозможно записать другое значение и безопасно вернуть исходное.",
   "hw.liveHertz": "{hz} Гц · выборок: {samples}",
   "hw.finishTime": "Завершено за {s} с",

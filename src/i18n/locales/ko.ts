@@ -362,6 +362,7 @@ export const ko: Record<I18nKey, string> = {
   "hw.flashUnconfirmed": "테스트에서 플래시 쓰기를 확인할 수 없습니다.",
   "hw.restoreUnconfirmed": "{value}(으)로 복원했는지 확인할 수 없습니다.",
   "hw.flashReadbackMismatch": "{value} 값을 다시 읽을 수 없습니다. 원래 값은 복원했습니다.",
+  "hw.flashWriteFailed": "플래시 쓰기에 실패했습니다: {msg}",
   "hw.noRestorableTarget": "다른 값을 쓴 뒤 원래 값으로 안전하게 되돌릴 수 없습니다.",
   "hw.liveHertz": "{hz} Hz · {samples}개 샘플",
   "hw.finishTime": "{s}초 만에 완료",

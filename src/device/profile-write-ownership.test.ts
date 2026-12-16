@@ -25,7 +25,7 @@ export function testReport(patch) { latestDeviceStatus = { ...latestDeviceStatus
 `;
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const localStorage = { getItem: () => null };
-  const context = { exports, structuredClone, Date: TestDate, __BUILD_CHANNEL__: "stable", __BUILD_ID__: "test", __APP_VERSION__: "test", localStorage, window: { localStorage, setTimeout: (callback: () => void) => { timers.push(callback); return 1; }, clearTimeout() {} }, setTimeout, clearTimeout, console, require: (name: string) => {
+  const context = { exports, structuredClone, Date: TestDate, Error, __BUILD_CHANNEL__: "stable", __BUILD_ID__: "test", __APP_VERSION__: "test", localStorage, window: { localStorage, setTimeout: (callback: () => void) => { timers.push(callback); return 1; }, clearTimeout() {} }, setTimeout, clearTimeout, console, require: (name: string) => {
     if (name.endsWith("pending-changes")) return pending;
     if (name.endsWith("game-profile-snapshot")) return snapshots;
     if (name.endsWith("dpi-presets")) return dpiPresets;
@@ -77,10 +77,82 @@ test("hardware test restores a target accepted before its acknowledgment failed"
     read: (status: { dpi: number } | null) => status?.dpi,
   });
   await h.drain();
-  assert.equal(await running, "writeUnconfirmed");
+  assert.equal((await running).writeFailed, "Acknowledgment timed out after applying DPI");
   assert.deepEqual(writes, [1600, 800]);
   assert.deepEqual(pending.pendingChanges(), []);
 });
+
+test("hardware test reports a refused write with the driver message and runs the next setting", async () => {
+  const h = controllerHarness();
+  const refused = "Persistent R1 EEPROM writes are available only over a verified wired transport.";
+  const writes: (number | string)[] = [];
+  Object.assign(h.a, {
+    setDpi: async (dpi: number) => {
+      writes.push(dpi);
+      if (dpi === 800) h.control.testReport({ dpi });
+      throw new Error(refused);
+    },
+    setPollingRate: async (hz: number) => { writes.push(`${hz} Hz`); h.control.testReport({ pollingRateHz: hz }); },
+  });
+  const dpi = h.control.flashHardwareTestSetting(h.control.getGameProfileOwner(), {
+    currentRaw: 800,
+    targetRaw: 1600,
+    stageTarget: () => h.control.applyDpiValue(1600),
+    stageRestore: () => h.control.applyDpiValue(800, { force: true }),
+    read: (status: { dpi: number } | null) => status?.dpi,
+  });
+  await h.drain();
+  assert.equal((await dpi).writeFailed, refused);
+  assert.deepEqual(pending.pendingChanges(), []);
+  const rate = h.control.flashHardwareTestSetting(h.control.getGameProfileOwner(), {
+    currentRaw: 1000,
+    targetRaw: 500,
+    stageTarget: () => h.control.applyPollingRate(500),
+    stageRestore: () => h.control.applyPollingRate(1000, { force: true }),
+    read: (status: { pollingRateHz: number } | null) => status?.pollingRateHz,
+  });
+  await h.drain();
+  assert.equal(await rate, "restored");
+  assert.deepEqual(writes, [1600, 800, "500 Hz", "1000 Hz"]);
+  assert.deepEqual(pending.pendingChanges(), []);
+});
+
+test("hardware test still reports the restore when a failed target write reached the device", async () => {
+  const h = controllerHarness();
+  Object.assign(h.a, { setDpi: async (dpi: number) => {
+    if (dpi === 1600) h.control.testReport({ dpi });
+    throw new Error("Acknowledgment timed out");
+  } });
+  const running = h.control.flashHardwareTestSetting(h.control.getGameProfileOwner(), {
+    currentRaw: 800,
+    targetRaw: 1600,
+    stageTarget: () => h.control.applyDpiValue(1600),
+    stageRestore: () => h.control.applyDpiValue(800, { force: true }),
+    read: (status: { dpi: number } | null) => status?.dpi,
+  });
+  await h.drain();
+  assert.equal(await running, "restoreUnconfirmed");
+});
+
+for (const [name, afterRestore] of [["reads back the target", 1600], ["cannot be read", null]] as const) {
+  test(`hardware test keeps the restore staged when a failed restore leaves a device that ${name}`, async () => {
+    const h = controllerHarness();
+    Object.assign(h.a, { setDpi: async (dpi: number) => {
+      if (dpi === 800 && afterRestore) h.control.testReport({ dpi: afterRestore });
+      throw new Error("Acknowledgment timed out");
+    } });
+    const running = h.control.flashHardwareTestSetting(h.control.getGameProfileOwner(), {
+      currentRaw: 800,
+      targetRaw: 1600,
+      stageTarget: () => h.control.applyDpiValue(1600),
+      stageRestore: () => h.control.applyDpiValue(800, { force: true }),
+      read: (status: { dpi: number } | null) => status?.dpi,
+    });
+    await h.drain();
+    assert.equal(await running, "restoreUnconfirmed");
+    assert.deepEqual(pending.pendingChanges().map((change) => change.key), ["dpi"]);
+  });
+}
 
 test("hardware test skips unverified defaults even when the settings panel is ready", async () => {
   const h = controllerHarness();

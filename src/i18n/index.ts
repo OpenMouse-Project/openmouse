@@ -426,6 +426,7 @@ const en = {
   "hw.flashUnconfirmed": "The test could not confirm the flash write.",
   "hw.restoreUnconfirmed": "Could not confirm the restore to {value}.",
   "hw.flashReadbackMismatch": "Could not read back {value}. The original value was restored.",
+  "hw.flashWriteFailed": "The flash write failed: {msg}",
   "hw.noRestorableTarget": "No alternate setting can be written and safely restored.",
   "hw.liveHertz": "{hz} Hz · {samples} samples",
   "hw.finishTime": "Finished in {s} s",
