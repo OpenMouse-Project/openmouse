@@ -16,6 +16,7 @@ import { keychronHallEffectEnabled } from "./keychron-flag.ts";
 import { ViaKeyboardClient } from "./via-keyboard.ts";
 import { mouseReceiverRole, receiverKey } from "./mouse-receivers.ts";
 import { expandSharedLightspeed, SharedLightspeedDevice } from "./shared-lightspeed.ts";
+import { isBridgeDeviceHidden } from "./hidden-bridge-devices.ts";
 import { MchoseKeyboardClient } from "./mchose-keyboard.ts";
 import { AttackSharkR82KeyboardClient } from "./attackshark-r82-keyboard.ts";
 import type { PulsarClient, SupportedClient } from "@openmouse/protocol/drivers/registry";
@@ -223,8 +224,9 @@ export async function logicalDeviceGroups(devices: HIDDevice[] = []): Promise<HI
         || createKeyboardClient(device) !== null,
     ),
   );
+  const visible = merged.filter(device => !isBridgeDeviceHidden(device));
   const byPhysicalDevice = new Map<string, HIDDevice[]>();
-  for (const device of merged) {
+  for (const device of visible) {
     const key = physicalDeviceKey(device);
     const group = byPhysicalDevice.get(key);
     if (group) group.push(device);

@@ -56,6 +56,7 @@ import {
   type Rival650ButtonDraft,
 } from "./rival650-buttons.ts";
 import { forgetMouseReceiver, persistableDeviceKey, receiverKey, rememberMouseReceiver } from "./mouse-receivers";
+import { hideBridgeDevices, isBridgeDeviceHidden, unhideBridgeDevice } from "./hidden-bridge-devices.ts";
 import { rememberDeviceName, rememberedDeviceName } from "./device-names";
 import { lunafurySettingLabel, lunafurySettingPriority } from "./lunafury-labels.ts";
 import {
@@ -4472,7 +4473,11 @@ export async function removeAuthorizedDevice(index: number): Promise<void> {
     } catch {
     }
   }
-  if (forgotten === 0) {
+  // Bridge keys are owned by the native helper, so there is no browser grant
+  // to revoke. Hidden Bridge keys keep dead tiles out of the list; stable keys
+  // survive a reload, while older session-numbered keys last for this session.
+  const bridgeHidden = hideBridgeDevices(group);
+  if (forgotten === 0 && bridgeHidden === 0) {
     pushToast("info", st("ctl.deviceForgetUnsupported"), name);
   } else {
     pushToast("info", st("ctl.deviceForgotten"), name);
@@ -5117,6 +5122,8 @@ async function activateClientNow(
       }
     }
 
+    // A successful connect through Add device restores a removed Bridge tile.
+    unhideBridgeDevice(client.device);
     await refreshSidebar();
     rememberActiveDevice(client.device);
     startAutomaticRefresh();
@@ -5229,6 +5236,7 @@ async function activateKeyboardClientNow(client: KeyboardClient, manualDeparture
     }
   });
   readStatus = keyboardIdentity.name;
+  unhideBridgeDevice(client.device);
   await refreshSidebar();
   rememberActiveDevice(client.device);
   setConnectionButtons(false, "Add device");
@@ -5534,9 +5542,10 @@ async function requestSupportedClient(
     score: await clientSupportScore(device),
     preferred: Number(device instanceof SharedLightspeedDevice && device.storageKey === preferred),
     keyboard: Number(device instanceof SharedLightspeedDevice && device.kind === "keyboard"),
+    hidden: Number(isBridgeDeviceHidden(device)),
   }))))
     .filter((entry) => entry.client !== null)
-    .sort((left, right) => right.preferred - left.preferred || right.score - left.score || left.keyboard - right.keyboard);
+    .sort((left, right) => left.hidden - right.hidden || right.preferred - left.preferred || right.score - left.score || left.keyboard - right.keyboard);
   const best = ranked[0];
   if (best?.client) {
     if (!isKeyboardClient(best.client) && C().isEggWeClient(best.client)) await C().eggWePrepare(best.client);
