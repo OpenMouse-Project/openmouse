@@ -362,6 +362,7 @@ export const de: Record<I18nKey, string> = {
   "hw.flashUnconfirmed": "Der Test konnte den Schreibvorgang im Flash-Speicher nicht bestätigen.",
   "hw.restoreUnconfirmed": "Die Wiederherstellung von {value} konnte nicht bestätigt werden.",
   "hw.flashReadbackMismatch": "{value} konnte nicht zurückgelesen werden. Der ursprüngliche Wert wurde wiederhergestellt.",
+  "hw.flashWriteFailed": "Der Schreibvorgang im Flash-Speicher ist fehlgeschlagen: {msg}",
   "hw.noRestorableTarget": "Es lässt sich kein anderer Wert schreiben und anschließend sicher zurücksetzen.",
   "hw.liveHertz": "{hz} Hz · {samples} Samples",
   "hw.finishTime": "Fertig in {s} s",

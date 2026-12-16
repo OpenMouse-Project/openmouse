@@ -361,6 +361,7 @@ export const ar: Record<I18nKey, string> = {
   "hw.flashUnconfirmed": "تعذر على الاختبار تأكيد الكتابة إلى ذاكرة الفلاش.",
   "hw.restoreUnconfirmed": "تعذر تأكيد استعادة القيمة {value}.",
   "hw.flashReadbackMismatch": "تعذرت قراءة القيمة {value} مرة أخرى. تمت استعادة القيمة الأصلية.",
+  "hw.flashWriteFailed": "فشلت الكتابة إلى ذاكرة الفلاش: {msg}",
   "hw.noRestorableTarget": "لا يمكن كتابة إعداد بديل ثم استعادته بأمان.",
   "hw.liveHertz": "{hz} هرتز · {samples} عينة",
   "hw.finishTime": "اكتمل خلال {s} ثوانٍ",

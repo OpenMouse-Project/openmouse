@@ -395,6 +395,7 @@ export const es: Record<I18nKey, string> = {
   "hw.flashUnconfirmed": "La prueba no pudo confirmar la escritura en la memoria flash.",
   "hw.restoreUnconfirmed": "No se pudo confirmar la restauración de {value}.",
   "hw.flashReadbackMismatch": "No se pudo volver a leer {value}. Se restauró el valor original.",
+  "hw.flashWriteFailed": "Falló la escritura en la memoria flash: {msg}",
   "hw.noRestorableTarget": "No se puede escribir un valor alternativo y volver al original de forma segura.",
   "hw.liveHertz": "{hz} Hz · {samples} muestras",
   "hw.finishTime": "Finalizado en {s} s",

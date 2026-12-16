@@ -362,6 +362,7 @@ export const pt: Record<I18nKey, string> = {
   "hw.flashUnconfirmed": "O teste não conseguiu confirmar a gravação na memória flash.",
   "hw.restoreUnconfirmed": "Não foi possível confirmar a restauração para {value}.",
   "hw.flashReadbackMismatch": "Não foi possível reler {value}. O valor original foi restaurado.",
+  "hw.flashWriteFailed": "A gravação na memória flash falhou: {msg}",
   "hw.noRestorableTarget": "Não é possível gravar outro valor e voltar ao original com segurança.",
   "hw.liveHertz": "{hz} Hz · {samples} amostras",
   "hw.finishTime": "Concluído em {s} s",

@@ -277,6 +277,9 @@ export function HardwareTestPage({ snapshot }: { snapshot: ControlSnapshot }): R
             return { setting: leg.setting, current: leg.current, target: leg.target, status: "skip", detail: stopped };
           }
           const result = await control.flashHardwareTestSetting(owner, { ...leg, isCancelled: () => cancelRef.current });
+          if (typeof result === "object") {
+            return { setting: leg.setting, current: leg.current, target: leg.target, status: "fail", detail: tp(locale, "hw.flashWriteFailed", { msg: result.writeFailed }) };
+          }
           if (result === "cancelled") {
             aborted = true;
             return { setting: leg.setting, current: leg.current, target: leg.target, status: "skip", detail: t(locale, "hw.stateStopped") };

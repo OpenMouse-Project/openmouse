@@ -362,6 +362,7 @@ export const zh: Record<I18nKey, string> = {
   "hw.flashUnconfirmed": "测试无法确认闪存写入成功。",
   "hw.restoreUnconfirmed": "无法确认已恢复为 {value}。",
   "hw.flashReadbackMismatch": "无法读回 {value}。原值已恢复。",
+  "hw.flashWriteFailed": "闪存写入失败：{msg}",
   "hw.noRestorableTarget": "无法写入其他值并安全恢复原值。",
   "hw.liveHertz": "{hz} 赫兹 · {samples} 个样本",
   "hw.finishTime": "用时 {s} 秒完成",

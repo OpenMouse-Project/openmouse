@@ -362,6 +362,7 @@ export const ja: Record<I18nKey, string> = {
   "hw.flashUnconfirmed": "テストでフラッシュへの書き込みを確認できませんでした。",
   "hw.restoreUnconfirmed": "{value}への復元を確認できませんでした。",
   "hw.flashReadbackMismatch": "{value}を読み戻せませんでした。元の値に戻しました。",
+  "hw.flashWriteFailed": "フラッシュへの書き込みに失敗しました：{msg}",
   "hw.noRestorableTarget": "別の値を書き込んでから元の値に安全に戻すことができません。",
   "hw.liveHertz": "{hz} Hz · {samples} サンプル",
   "hw.finishTime": "{s} 秒で完了",

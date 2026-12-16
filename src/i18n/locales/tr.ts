@@ -361,6 +361,7 @@ export const tr: Record<I18nKey, string> = {
   "hw.flashUnconfirmed": "Test, flash belleğe yazmayı doğrulayamadı.",
   "hw.restoreUnconfirmed": "{value} değerine geri dönüldüğü doğrulanamadı.",
   "hw.flashReadbackMismatch": "{value} değeri geri okunamadı. İlk değer geri yüklendi.",
+  "hw.flashWriteFailed": "Flash belleğe yazma başarısız oldu: {msg}",
   "hw.noRestorableTarget": "Başka bir değer yazıp ilk değere güvenle dönmek mümkün değil.",
   "hw.liveHertz": "{hz} Hz · {samples} örnek",
   "hw.finishTime": "{s} saniyede tamamlandı",
