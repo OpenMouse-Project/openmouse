@@ -1,4 +1,4 @@
-﻿import type { I18nKey } from "../index.ts";
+import type { I18nKey } from "../index.ts";
 import { WOOTING_UI_STRINGS } from "./wooting-ui.ts";
 import { VENDOR_KEYBOARD_UI_STRINGS } from "./vendor-keyboard-ui.ts";
 
@@ -665,6 +665,7 @@ export const tr: Record<I18nKey, string> = {
   "light.colourAria": "Aydınlatma rengi",
   "light.colour2Aria": "İkinci aydınlatma rengi",
   "light.speed": "Efekt hızı",
+  "light.offWhenMoving": "Hareket ederken ışığı kapat",
   "light.choose": "Efekt seçin",
   "light.writeOnlyNote": "Fare mevcut efektini bildiremediği için son yazılan değer gösterilir.",
   "light.zoneNote": "{zone} bölgesinin ışık efektini seçer.",

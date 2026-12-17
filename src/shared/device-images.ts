@@ -209,6 +209,9 @@ function computeDeviceImageFilename(displayName: string): string {
   // LEOBOG GM3: the driver reports "LEOBOG GM3" for both the wired and the
   // 2.4 GHz receiver connection, so the name is enough to pick the render.
   if (/\bleobog\s*gm3\b/i.test(displayName)) return "leobog-gm3.png";
+  // ARDOR GAMING Ulta shares CompX/Areson PIDs (25a7:fa7b/fa7c) and is
+  // identified by CID 0x08 / MID 0x07, so artwork resolves by reported name.
+  if (/\bardor(?:\s+gaming)?\s+ulta\b/i.test(displayName)) return "ardor-gaming-ulta.png";
   // Incott: six model families, each sold in a base and a Pro version with
   // a different shell finish, so all twelve get their own render. The driver
   // reads the model from the device and appends "Pro" when the PAW3950 is

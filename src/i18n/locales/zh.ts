@@ -1,4 +1,4 @@
-﻿import type { I18nKey } from "../index.ts";
+import type { I18nKey } from "../index.ts";
 import { WOOTING_UI_STRINGS } from "./wooting-ui.ts";
 import { VENDOR_KEYBOARD_UI_STRINGS } from "./vendor-keyboard-ui.ts";
 
@@ -677,6 +677,7 @@ export const zh: Record<I18nKey, string> = {
   "light.colourAria": "灯光颜色",
   "light.colour2Aria": "第二灯光颜色",
   "light.speed": "效果速度",
+  "light.offWhenMoving": "移动时关闭灯光",
   "light.choose": "选择一个效果",
   "light.writeOnlyNote": "鼠标无法回报当前效果，此处显示的是最后一次写入的值。",
   "light.zoneNote": "选择 {zone} 的灯光效果。",

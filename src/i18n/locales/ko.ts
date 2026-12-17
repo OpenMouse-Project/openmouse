@@ -1,4 +1,4 @@
-﻿import type { I18nKey } from "../index.ts";
+import type { I18nKey } from "../index.ts";
 import { WOOTING_UI_STRINGS } from "./wooting-ui.ts";
 import { VENDOR_KEYBOARD_UI_STRINGS } from "./vendor-keyboard-ui.ts";
 
@@ -677,6 +677,7 @@ export const ko: Record<I18nKey, string> = {
   "light.colourAria": "조명 색상",
   "light.colour2Aria": "두 번째 조명 색상",
   "light.speed": "효과 속도",
+  "light.offWhenMoving": "이동 시 조명 끄기",
   "light.choose": "효과를 선택하세요",
   "light.writeOnlyNote": "마우스가 현재 효과를 보고할 수 없어 마지막으로 기록된 값을 표시합니다.",
   "light.zoneNote": "{zone} 조명 효과를 선택합니다.",
