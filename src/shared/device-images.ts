@@ -209,6 +209,8 @@ function computeDeviceImageFilename(displayName: string): string {
   // LEOBOG GM3: the driver reports "LEOBOG GM3" for both the wired and the
   // 2.4 GHz receiver connection, so the name is enough to pick the render.
   if (/\bleobog\s*gm3\b/i.test(displayName)) return "leobog-gm3.png";
+  // AJAZZ AK820 Pro (wired 0c45:8009/800a and 2.4 GHz dongle 0c45:fdfd/fefe).
+  if (/\bajazz\b.*\bak820\s*pro\b/i.test(displayName)) return "ajazz-ak820-pro.png";
   // Incott: six model families, each sold in a base and a Pro version with
   // a different shell finish, so all twelve get their own render. The driver
   // reads the model from the device and appends "Pro" when the PAW3950 is

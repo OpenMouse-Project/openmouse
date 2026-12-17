@@ -20,6 +20,8 @@ import type { ViaKeyboardCommand, ViaWorkspace } from './via-keyboard.ts';
 import type { AttackSharkKeymapEntry } from '@openmouse/keyboard-protocol/attackshark';
 import type { HoltekKeyboardCommand } from './holtek-keyboard.ts';
 import type { HoltekKeyboardState } from '@openmouse/keyboard-protocol/holtek';
+import type { AjazzKeyboardCommand } from './ajazz-keyboard.ts';
+import type { AjazzAk820ProState } from '@openmouse/keyboard-protocol/ajazz';
 
 export interface WootingRgbView {
   core: WootingRgbCore | null;
@@ -66,6 +68,7 @@ export interface KeyboardWorkspace {
   glorious?: GloriousWorkspace | null;
   mchose?: MchoseWorkspace | null;
   holtek?: HoltekKeyboardState | null;
+  ajazz?: AjazzAk820ProState | null;
   aula?: AulaWorkspace | null;
   aulaF99Pro?: AulaF99ProState | null;
   aulaHfd?: AulaHfdWorkspace | null;
@@ -75,7 +78,7 @@ export const emptyKeyboardWorkspace = (): KeyboardWorkspace => ({ global: null, 
 export type KeyboardCommand =
   | AulaF99ProKeyboardCommand
   | AulaHfdCommand
-  | RazerKeyboardCommand | LogitechKeyboardCommand | SteelSeriesKeyboardCommand | KeychronKeyboardCommand | ViaKeyboardCommand | HoltekKeyboardCommand
+  | RazerKeyboardCommand | LogitechKeyboardCommand | SteelSeriesKeyboardCommand | KeychronKeyboardCommand | ViaKeyboardCommand | HoltekKeyboardCommand | AjazzKeyboardCommand
   | { kind: 'refresh' }
   | { kind: 'attackSharkReadKeymap' }
   | { kind: 'attackSharkReadRelease' }

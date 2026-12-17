@@ -610,3 +610,9 @@ test("HyperX Pulsefire Haste 2 S resolves to its own render, distinct from gen-1
   assert.equal(deviceImage(dev(0x03f0, 0x0ab8), "HyperX Pulsefire Haste 2 S"), CDN + "hyperx-pulsefire-haste-2-s.png");
   assert.equal(deviceImage(null, "HyperX Pulsefire Haste"), CDN + "hyperx-pulsefire-haste.png");
 });
+
+test("AJAZZ AK820 Pro resolves by reported name on wired and 2.4G without claiming non-Pro AK820", () => {
+  assert.equal(deviceImage(dev(0x0c45, 0x8009), "AJAZZ AK820 Pro", "keyboard"), CDN + "ajazz-ak820-pro.png");
+  assert.equal(deviceImage(dev(0x0c45, 0xfefe), "AJAZZ AK820 Pro (2.4G)", "keyboard"), CDN + "ajazz-ak820-pro.png");
+  assert.notEqual(deviceImage(dev(0x1a2c, 0x9605), "Ajazz AK820 (Wired)", "keyboard"), CDN + "ajazz-ak820-pro.png");
+});
