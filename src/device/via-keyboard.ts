@@ -7,6 +7,7 @@ import { type KeyboardStatus } from "@openmouse/keyboard-protocol/drivers";
 import { type KeyboardClient } from "./keyboard-client.ts";
 import { type KeyboardCommand, type KeyboardWorkspace } from "./keyboard-workspace.ts";
 import { type KeyboardIdentityView } from "./types.ts";
+import { capLegend } from "../shared/key-legends.ts";
 
 /** VIA stores a colour as hue and saturation, each 0 to 255; brightness is a separate setting, so value is 1 here. */
 export const viaColorToHex = (hue: number, saturation: number): string =>
@@ -299,7 +300,7 @@ export interface ViaLayoutMap { get(eventCode: string): string | undefined }
 export function viaOsLegend(keycode: number, layout: ViaLayoutMap | null): string | null {
   const eventCode = layout && keycode <= 0xff ? viaEventCodeFromKeycode(keycode) : null;
   const legend = eventCode ? layout?.get(eventCode) : undefined;
-  return legend && [...legend].length === 1 ? legend.toUpperCase() : null;
+  return legend && [...legend].length === 1 ? capLegend(legend) : null;
 }
 
 export type ViaKeyboardCommand =

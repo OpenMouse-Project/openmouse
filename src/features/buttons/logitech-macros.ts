@@ -1,5 +1,6 @@
 import type { LogitechMacroStep } from "@openmouse/protocol/drivers/logitech/onboard-profiles";
 import type { MouseStatus } from "@openmouse/protocol/drivers/mouse-types";
+import { typingKeyUsage } from "../../shared/key-legends.ts";
 import { keyName, usageForCode } from "./logitech-commands.ts";
 
 export type MacroMode = "once" | "hold" | "toggle" | "sequence";
@@ -36,7 +37,7 @@ const MODIFIER_CODES: Record<string, number> = {
 const MODIFIER_NAMES = ["Ctrl", "Shift", "Alt", "Win"];
 
 export function macroUsage(code: string): number | null {
-  return MODIFIER_CODES[code] ?? usageForCode(code);
+  return MODIFIER_CODES[code] ?? typingKeyUsage(code) ?? usageForCode(code);
 }
 
 const isModifier = (usage: number): boolean => usage >= 0xe0 && usage <= 0xe7;

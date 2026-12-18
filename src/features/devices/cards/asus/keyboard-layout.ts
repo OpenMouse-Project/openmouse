@@ -1,4 +1,5 @@
 import type { I18nKey } from "../../../../i18n/index";
+import { AZERTY, QWERTZ } from "../../../../shared/key-legends.ts";
 
 /**
  * One key on the US ANSI 104-key board Gear Link shows for the keyboard
@@ -159,22 +160,6 @@ export interface AsusKeyboardLayout {
   /** HID usage -> legend, for keys this layout prints differently. */
   legends?: Readonly<Record<number, string>>;
 }
-
-const QWERTZ: Readonly<Record<number, string>> = {
-  // Y and Z swap, and the punctuation keys carry German legends.
-  0x1c: "Z", 0x1d: "Y",
-  0x2d: "ß", 0x2e: "´", 0x2f: "ü", 0x30: "+", 0x31: "#",
-  0x33: "ö", 0x34: "ä", 0x35: "^", 0x38: "-",
-};
-
-const AZERTY: Readonly<Record<number, string>> = {
-  // Number row symbols and the rearranged letter block.
-  0x1e: "&", 0x1f: "é", 0x20: "\"", 0x21: "'", 0x22: "(", 0x23: "-",
-  0x24: "è", 0x25: "_", 0x26: "ç", 0x27: "à", 0x2d: ")", 0x2e: "=", 0x35: "²",
-  0x04: "Q", 0x14: "A", 0x1a: "Z", 0x1d: "W",
-  0x10: ",", 0x33: "M", 0x36: ";", 0x37: ":", 0x38: "!",
-  0x2f: "^", 0x30: "$", 0x31: "*",
-};
 
 /** Layouts the selector offers. US is the base; the others override their legends. */
 export const ASUS_KEYBOARD_LAYOUTS: readonly AsusKeyboardLayout[] = [

@@ -17,7 +17,8 @@ import {
   type ButtonSpot,
 } from "./logitech-button-map";
 import { isModifierCode } from "../../shared/hid-keys";
-import { COMMAND_SECTIONS, bindingFromKeyEvent, conflictHints, describeAssignment, isAssigned, shortcutText, type CommandEntry } from "./logitech-commands";
+import { watchKeyLegends } from "../../shared/key-legends";
+import { COMMAND_SECTIONS, bindingFromKeyEvent, commandForLayout, conflictHints, describeAssignment, isAssigned, shortcutText, type CommandEntry } from "./logitech-commands";
 import { SetupCodeDialog } from "./SetupCodeDialog";
 import { MacroEditor, MODE_KEYS } from "./MacroEditor";
 import { hostMacro, loadMacros, onboardMacro, saveMacros, triggerKeyFor, type HostButtonAction, type Macro } from "./logitech-macros";
@@ -142,6 +143,8 @@ function HostProfileNotice({ snapshot }: { snapshot: ControlSnapshot }): ReactNo
 
 export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): ReactNode {
   const __uiLocale = useUiLocale();
+  const [, redraw] = useState({});
+  useEffect(() => watchKeyLegends(() => redraw({})), []);
   const bridgeActive = useBridgeRunning();
   const toggleReady = bridgeActive || live.gameProfileDraft;
   const onHostPage = onHostPageWithBridge(live, bridgeActive);
@@ -411,7 +414,7 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
   const sections = COMMAND_SECTIONS
     .map((section) => ({
       ...section,
-      entries: section.entries.filter((command) => (!host || hostSupported(command))
+      entries: section.entries.map(commandForLayout).filter((command) => (!host || hostSupported(command))
         && matchesCommandQuery(__uiLocale, query, command.label, command.hint)),
     }))
     .filter((section) => section.entries.length > 0);
