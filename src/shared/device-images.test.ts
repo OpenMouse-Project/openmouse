@@ -610,3 +610,9 @@ test("HyperX Pulsefire Haste 2 S resolves to its own render, distinct from gen-1
   assert.equal(deviceImage(dev(0x03f0, 0x0ab8), "HyperX Pulsefire Haste 2 S"), CDN + "hyperx-pulsefire-haste-2-s.png");
   assert.equal(deviceImage(null, "HyperX Pulsefire Haste"), CDN + "hyperx-pulsefire-haste.png");
 });
+
+test("ARDOR GAMING Ulta resolves by reported name without claiming shared Areson siblings", () => {
+  assert.equal(deviceImage(dev(0x25a7, 0xfa7c), "ARDOR GAMING Ulta"), CDN + "ardor-gaming-ulta.png");
+  assert.equal(deviceImage(dev(0x25a7, 0xfa7b), "ARDOR GAMING Ulta"), CDN + "ardor-gaming-ulta.png");
+  assert.notEqual(deviceImage(dev(0x25a7, 0xfa7c), "Pulsar 2.4G Receiver"), CDN + "ardor-gaming-ulta.png");
+});

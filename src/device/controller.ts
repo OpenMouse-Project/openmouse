@@ -8238,6 +8238,22 @@ export function setLightingSync(enabled: boolean, force = false, onApplied?: () 
   }, { force });
 }
 
+export function setLightsOffWhileMoving(enabled: boolean): void {
+  if (!hasActiveClient() || latestDeviceStatus?.lighting?.lightsOffWhileMoving === undefined) return;
+  stageChange({
+    key: "lights-off-while-moving",
+    label: `Turn off light when moving ${enabled ? "on" : "off"}`,
+    command: `Turn off light when moving ${enabled ? "on" : "off"}`,
+    progress: `Setting turn off light when moving ${enabled ? "on" : "off"}…`,
+    preview: (status) => {
+      if (status.lighting) status.lighting = { ...status.lighting, lightsOffWhileMoving: enabled };
+    },
+    apply: async () => {
+      await callClientMethod("setLightsOffWhileMoving", "turn off light when moving", enabled);
+    },
+  });
+}
+
 export function applyNinjutsoSetting(
   setting: "system" | "hyper" | "optical" | "slam",
   value: string | boolean,
