@@ -18,11 +18,14 @@ export interface Macro {
   steps: MacroStep[];
   hold: MacroStep[];
   release: MacroStep[];
+  delays?: "after";
 }
 
 export interface HostMacro {
-  macro: { name?: string; mode: MacroMode; steps: MacroStep[]; hold: MacroStep[]; release: MacroStep[] };
+  macro: { name?: string; mode: MacroMode; steps: MacroStep[]; hold: MacroStep[]; release: MacroStep[]; delays?: "after" };
 }
+
+export const PAUSE = 0;
 
 export type HostButtonAction = NonNullable<MouseStatus["hostButtons"]>[number] | HostMacro;
 
@@ -44,29 +47,56 @@ export function stepName(usage: number): string {
 
 const OVERLAP = "lgm.errOverlap";
 
-export function chordsFromSteps(steps: readonly MacroStep[], leadingDelay = false): LogitechMacroStep[] {
+export function chordsFromSteps(steps: readonly MacroStep[]): LogitechMacroStep[] {
   const chords: LogitechMacroStep[] = [];
   let modifiers = 0;
-  let pressed: { usage: number; delayMs: number } | null = null;
-  let elapsed = 0;
+  let pressed: { usage: number; holdMs: number } | null = null;
+  let waiting = 0;
   for (const step of steps) {
-    elapsed += step.delay;
-    if (isModifier(step.usage)) {
+    if (step.usage === PAUSE) {
+      if (pressed) pressed.holdMs += step.delay;
+      else waiting += step.delay;
+    } else if (isModifier(step.usage)) {
       if (pressed) throw new Error(OVERLAP);
       const bit = 1 << ((step.usage - 0xe0) % 4);
       modifiers = step.down ? modifiers | bit : modifiers & ~bit;
+      waiting += step.delay;
     } else if (step.down) {
       if (pressed) throw new Error(OVERLAP);
-      pressed = { usage: step.usage, delayMs: chords.length || leadingDelay ? elapsed : 0 };
+      pressed = { usage: step.usage, holdMs: step.delay };
     } else {
       if (pressed?.usage !== step.usage) throw new Error(OVERLAP);
-      chords.push({ key: step.usage, modifiers, delayMs: pressed.delayMs });
+      chords.push({ key: step.usage, modifiers, delayMs: waiting, holdMs: pressed.holdMs, gapMs: step.delay });
       pressed = null;
-      elapsed = 0;
+      waiting = 0;
     }
   }
   if (pressed) throw new Error(OVERLAP);
+  const last = chords.at(-1);
+  if (last) last.gapMs = (last.gapMs ?? 0) + waiting;
   return chords;
+}
+
+export function moveDelay(steps: readonly MacroStep[], from: number, to: number | null): { steps: MacroStep[]; at: number } | null {
+  const lead = steps[0]?.usage === PAUSE;
+  const ms = steps[from]?.delay ?? 0;
+  const target = lead && to === 0 ? null : to;
+  if (!ms || (target !== null && (target === from || target >= steps.length)) || (target === null && lead && from === 0)) return null;
+  const next = steps.map((step, index) => (index === from ? { ...step, delay: 0 } : step));
+  if (target === null && !lead) next.unshift({ usage: PAUSE, down: false, delay: 0 });
+  let at = target ?? 0;
+  next[at] = { ...next[at]!, delay: Math.min(60000, next[at]!.delay + ms) };
+  if (next[0]?.usage === PAUSE && !next[0].delay) {
+    next.shift();
+    at = Math.max(0, at - 1);
+  }
+  return { steps: next, at };
+}
+
+export function afterOrder(steps: readonly MacroStep[]): MacroStep[] {
+  const lead = steps[0]?.delay ?? 0;
+  const moved = steps.map((step, index) => ({ ...step, delay: steps[index + 1]?.delay ?? 0 }));
+  return lead ? [{ usage: PAUSE, down: false, delay: lead }, ...moved] : moved;
 }
 
 export function onboardMacro(macro: Macro): { kind: "once" | "hold" | "sequence"; steps: LogitechMacroStep[]; release: LogitechMacroStep[] } {
@@ -75,14 +105,14 @@ export function onboardMacro(macro: Macro): { kind: "once" | "hold" | "sequence"
   if (macro.mode === "sequence" && macro.hold.length) throw new Error("lgm.errHoldPart");
   if (!macro.steps.length && !release.length) throw new Error("lgm.errEmpty");
   const steps = chordsFromSteps(macro.steps);
-  const after = chordsFromSteps(release, true);
+  const after = chordsFromSteps(release);
   if (!steps.length && !after.length) throw new Error("lgm.errModifiersOnly");
   return { kind: macro.mode, steps, release: after };
 }
 
 export function hostMacro(macro: Macro): HostMacro {
   const sequence = macro.mode === "sequence";
-  return { macro: { name: macro.name, mode: macro.mode, steps: macro.steps, hold: sequence ? macro.hold : [], release: sequence ? macro.release : [] } };
+  return { macro: { name: macro.name, mode: macro.mode, steps: macro.steps, hold: sequence ? macro.hold : [], release: sequence ? macro.release : [], delays: "after" } };
 }
 
 export type TriggerMacro = HostMacro["macro"] & { owner?: string };
@@ -113,12 +143,14 @@ function validMacro(value: unknown): value is Macro {
 export function loadMacros(storage: Storage = localStorage): Macro[] {
   try {
     const parsed: unknown = JSON.parse(storage.getItem(STORAGE_KEY) ?? "[]");
-    return Array.isArray(parsed) ? parsed.filter(validMacro) : [];
+    return Array.isArray(parsed) ? parsed.filter(validMacro).map((macro) => (macro.delays === "after" ? macro : {
+      ...macro, steps: afterOrder(macro.steps), hold: afterOrder(macro.hold), release: afterOrder(macro.release), delays: "after" as const,
+    })) : [];
   } catch {
     return [];
   }
 }
 
 export function saveMacros(macros: readonly Macro[], storage: Storage = localStorage): void {
-  storage.setItem(STORAGE_KEY, JSON.stringify(macros));
+  storage.setItem(STORAGE_KEY, JSON.stringify(macros.map((macro) => ({ ...macro, delays: "after" }))));
 }
