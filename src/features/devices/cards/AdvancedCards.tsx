@@ -1775,9 +1775,16 @@ export function RazerButtonCard({ snapshot }: { snapshot: ControlSnapshot }): Re
   }, [layer]);
   useEffect(() => {
     if (!capturing) return undefined;
+    // A modifier pressed and released with nothing else is a binding of its
+    // own: the button sends Ctrl, Shift or Alt alone (usage 0xe0..0xe3, which a
+    // Viper Mini confirmed sends a real Control press and release in `wev`).
+    let lone: string | null = null;
     const onKeyDown = (event: KeyboardEvent): void => {
-      // A bare modifier is the start of a chord, not the key itself.
-      if (isModifierCode(event.code)) return;
+      if (isModifierCode(event.code)) {
+        lone = event.code;
+        return;
+      }
+      lone = null;
       event.preventDefault();
       event.stopPropagation();
       if (event.code === "Escape") {
@@ -1794,8 +1801,22 @@ export function RazerButtonCard({ snapshot }: { snapshot: ControlSnapshot }): Re
       control.applyRazerKeyMapping(capturing.control, { mods, usage }, capturing.layer);
       setCapturing(null);
     };
+    const onKeyUp = (event: KeyboardEvent): void => {
+      if (!lone || lone !== event.code) return;
+      lone = null;
+      event.preventDefault();
+      event.stopPropagation();
+      const usage = hidKeyUsage(event.code);
+      if (usage === null) return;
+      control.applyRazerKeyMapping(capturing.control, { mods: 0, usage }, capturing.layer);
+      setCapturing(null);
+    };
     window.addEventListener("keydown", onKeyDown, true);
-    return () => window.removeEventListener("keydown", onKeyDown, true);
+    window.addEventListener("keyup", onKeyUp, true);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown, true);
+      window.removeEventListener("keyup", onKeyUp, true);
+    };
   }, [capturing]);
   if (!standard) return null;
   const mappings = layer === 1 ? (hypershift ?? {}) : standard;
