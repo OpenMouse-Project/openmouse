@@ -1,7 +1,7 @@
 import type { LogitechMacroStep } from "@openmouse/protocol/drivers/logitech/onboard-profiles";
 import type { MouseStatus } from "@openmouse/protocol/drivers/mouse-types";
 import { typingKeyUsage } from "../../shared/key-legends.ts";
-import { keyName, usageForCode } from "./logitech-commands.ts";
+import { keyName, usageForCode, type HostKey } from "./logitech-commands.ts";
 
 export type MacroMode = "once" | "hold" | "toggle" | "sequence";
 export const MACRO_MODES: readonly MacroMode[] = ["once", "hold", "toggle", "sequence"];
@@ -28,7 +28,7 @@ export interface HostMacro {
 
 export const PAUSE = 0;
 
-export type HostButtonAction = NonNullable<MouseStatus["hostButtons"]>[number] | HostMacro;
+export type HostButtonAction = Exclude<NonNullable<MouseStatus["hostButtons"]>[number], { key: number }> | HostKey | HostMacro;
 
 const MODIFIER_CODES: Record<string, number> = {
   ControlLeft: 0xe0, ShiftLeft: 0xe1, AltLeft: 0xe2, MetaLeft: 0xe3,

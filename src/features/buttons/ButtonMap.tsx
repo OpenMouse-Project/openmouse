@@ -18,7 +18,7 @@ import {
 } from "./logitech-button-map";
 import { isModifierCode } from "../../shared/hid-keys";
 import { watchKeyLegends } from "../../shared/key-legends";
-import { COMMAND_SECTIONS, bindingFromKeyEvent, commandForLayout, conflictHints, describeAssignment, isAssigned, shortcutText, type CommandEntry } from "./logitech-commands";
+import { COMMAND_SECTIONS, bindingFromKeyEvent, commandForLayout, hostKeyText, isHostKey, conflictHints, describeAssignment, isAssigned, shortcutText, type CommandEntry } from "./logitech-commands";
 import { SetupCodeDialog } from "./SetupCodeDialog";
 import { MacroEditor, MODE_KEYS } from "./MacroEditor";
 import { hostMacro, loadMacros, onboardMacro, saveMacros, triggerKeyFor, type HostButtonAction, type Macro } from "./logitech-macros";
@@ -32,6 +32,7 @@ const DEFAULT_ACTION: Record<number, CommandEntry["label"]> = { 3: "Middle click
 const HOST_BUTTONS = [3, 4];
 const hostBit = (button: number): number => 1 << button;
 type HostAction = HostButtonAction;
+const HOST_KEYS_BY_LETTER = navigator.userAgent.includes("Windows");
 
 function hostCapable(snapshot: ControlSnapshot): boolean {
   const status = snapshot.status;
@@ -70,7 +71,7 @@ function hostActionFor(command: CommandEntry): HostAction | null {
 
 function hostText(action: HostAction | undefined, button: number): string {
   if (!action) return DEFAULT_ACTION[button + 1] ?? "-";
-  if ("key" in action) return shortcutText(action.key, action.modifiers);
+  if ("key" in action) return hostKeyText(action, HOST_KEYS_BY_LETTER);
   if ("macro" in action) return action.macro.name || "Macro";
   const media = COMMAND_SECTIONS.flatMap((section) => section.entries)
     .find((entry) => entry.target.kind === "consumer" && entry.target.usage === action.consumer);
@@ -78,11 +79,10 @@ function hostText(action: HostAction | undefined, button: number): string {
 }
 
 function isHostAssigned(command: CommandEntry, action: HostAction | undefined): boolean {
+  if (!action) return false;
+  if ("key" in action) return isHostKey(command, action, HOST_KEYS_BY_LETTER);
   const wanted = hostActionFor(command);
-  if (!wanted || !action) return false;
-  return "key" in wanted && "key" in action
-    ? wanted.key === action.key && wanted.modifiers === action.modifiers
-    : "consumer" in wanted && "consumer" in action && wanted.consumer === action.consumer;
+  return wanted !== null && "consumer" in wanted && "consumer" in action && wanted.consumer === action.consumer;
 }
 
 function hasButtonMap(snapshot: ControlSnapshot): boolean {
@@ -232,7 +232,7 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
     let alone = 0;
     const apply = (key: number, modifiers: number): void => {
       if (host) {
-        setHostButtonRef.current(hostBit(selected), { key, modifiers });
+        setHostButtonRef.current(hostBit(selected), { key, modifiers, position: true });
       } else {
         void control.applyLogitechButtonAssignment(layer, selected, { kind: "keyboard", key, modifiers });
         setPending((previous) => ({ ...previous, [`${layer}-${selected}`]: shortcutText(key, modifiers) }));
@@ -414,7 +414,7 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
   const sections = COMMAND_SECTIONS
     .map((section) => ({
       ...section,
-      entries: section.entries.map(commandForLayout).filter((command) => (!host || hostSupported(command))
+      entries: section.entries.map((entry) => (host && HOST_KEYS_BY_LETTER ? entry : commandForLayout(entry))).filter((command) => (!host || hostSupported(command))
         && matchesCommandQuery(__uiLocale, query, command.label, command.hint)),
     }))
     .filter((section) => section.entries.length > 0);

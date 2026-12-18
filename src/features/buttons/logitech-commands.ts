@@ -1,5 +1,5 @@
 import { isModifierCode } from "../../shared/hid-keys.ts";
-import { keyLegend, typingKeyUsage, usageTyping } from "../../shared/key-legends.ts";
+import { keyLegend, typingKeyUsage, usLegend, usageTyping } from "../../shared/key-legends.ts";
 import { LOGITECH_BUTTON_ACTIONS, type LogitechButtonAction } from "@openmouse/protocol/drivers/logitech/onboard-profiles";
 
 export type CommandTarget =
@@ -154,8 +154,8 @@ const SECTIONS: readonly CommandSection[] = [
 
 export const COMMAND_SECTIONS: readonly CommandSection[] = SECTIONS.map((section) => ({ ...section, entries: section.entries.filter(stored) }));
 
-export function keyName(usage: number): string {
-  const legend = keyLegend(usage);
+export function keyName(usage: number, legendOf = keyLegend): string {
+  const legend = legendOf(usage);
   if (legend) return legend;
   if (usage >= 0x3a && usage <= 0x45) return `F${usage - 0x39}`;
   if (usage >= 0x68 && usage <= 0x73) return `F${usage - 0x68 + 13}`;
@@ -163,15 +163,17 @@ export function keyName(usage: number): string {
 }
 
 /** "Ctrl + Shift + Tab" for a key and its modifier bits. */
-export function shortcutText(key: number, modifiers: number): string {
+export function shortcutText(key: number, modifiers: number, legendOf = keyLegend): string {
   return [
     modifiers & CTRL ? "Ctrl" : null,
     modifiers & SHIFT ? "Shift" : null,
     modifiers & ALT ? "Alt" : null,
     modifiers & META ? "Win" : null,
-    key === 0 && modifiers ? null : keyName(key),
+    key === 0 && modifiers ? null : keyName(key, legendOf),
   ].filter(Boolean).join(" + ");
 }
+
+export type HostKey = { key: number; modifiers: number; position?: boolean };
 
 const PRESET_LEGENDS = new Map<number, string[]>([
   ...Object.entries(KEY).filter(([name]) => name.length === 1).map(([name, usage]): [number, string[]] => [usage, [name]]),
@@ -183,6 +185,14 @@ export function commandForLayout(entry: CommandEntry): CommandEntry {
   const { key, modifiers } = entry.target;
   const local = (PRESET_LEGENDS.get(key) ?? []).map(usageTyping).find((usage) => usage !== null) ?? key;
   return { ...entry, hint: shortcutText(local, modifiers), target: { kind: "keyboard", key: local, modifiers } };
+}
+
+export const hostKeyText = (action: HostKey, byLetter: boolean): string =>
+  shortcutText(action.key, action.modifiers, byLetter && !action.position ? usLegend : keyLegend);
+
+export function isHostKey(entry: CommandEntry, action: HostKey, byLetter: boolean): boolean {
+  const { target } = byLetter && action.position ? commandForLayout(entry) : entry;
+  return target.kind === "keyboard" && target.key === action.key && target.modifiers === action.modifiers;
 }
 
 const MEDIA_NAMES = new Map<number, string>(
