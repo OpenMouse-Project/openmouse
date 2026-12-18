@@ -43,8 +43,10 @@ const layoutOf = (typed: KeyLegends) => LAYOUTS.find(({ tells }) =>
 export function learnLegend(typed: KeyLegends, usage: number, legend: string): KeyLegends {
   const known = layoutOf(typed);
   const told = layoutOf({ [usage]: legend });
-  const switched = known && (told ? told !== known : legend === US.get(usage));
-  return switched ? { [usage]: legend } : { ...typed, [usage]: legend };
+  const letterMovedBack = known && usage in known.tells && /^[A-Z]$/.test(legend) && legend === US.get(usage);
+  if (known && (told ? told !== known : letterMovedBack)) return { [usage]: legend };
+  const others = Object.entries(typed).filter(([key, text]) => text !== legend || Number(key) === 0x64 || usage === 0x64);
+  return { ...Object.fromEntries(others), [usage]: legend };
 }
 
 export const legendsFrom = (typed: KeyLegends): KeyLegends => ({ ...layoutOf(typed)?.legends, ...typed });
@@ -58,8 +60,15 @@ export function setKeyLegends(next: KeyLegends): void {
 export const usLegend = (usage: number): string | null => US.get(usage) ?? null;
 export const keyLegend = (usage: number): string | null => legends[usage] ?? usLegend(usage);
 
-export const usageTyping = (legend: string): number | null =>
-  [...Object.keys(legends).map(Number), ...US.keys()].find((usage) => keyLegend(usage) === legend) ?? null;
+export function usageTyping(...wanted: string[]): number | null {
+  for (const usages of [Object.keys(legends).map(Number), [...US.keys()]]) {
+    for (const legend of wanted) {
+      const usage = usages.find((key) => keyLegend(key) === legend);
+      if (usage !== undefined) return usage;
+    }
+  }
+  return null;
+}
 
 export const typingKeyUsage = (code: string): number | null => {
   const usage = code === "IntlBackslash" ? 0x64 : hidKeyForCode(code);
@@ -117,11 +126,12 @@ export function watchKeyLegends(onChange: () => void): () => void {
     const composed = afterDeadKey;
     afterDeadKey = false;
     const usage = typingKeyUsage(event.code);
-    const shifted = event.ctrlKey || event.shiftKey || event.getModifierState("CapsLock");
+    const shifted = event.shiftKey || event.getModifierState("CapsLock");
     if (usage === null || composed || (shifted && !/^[a-z]$/i.test(event.key))
       || event.altKey || event.metaKey || event.getModifierState("AltGraph")) return;
     const legend = printed(usage, event.key);
-    if (legend === keyLegend(usage)) return;
+    const stale = Object.entries(typed).some(([key, text]) => text === legend && Number(key) !== usage && Number(key) !== 0x64);
+    if (legend === keyLegend(usage) && (!stale || usage === 0x64)) return;
     if (api?.getLayoutMap) {
       void readLayout();
       return;

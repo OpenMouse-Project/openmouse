@@ -35,7 +35,7 @@ test("a key several layouts share names only itself", () => {
 });
 
 test("switching layouts drops the old names, and a variant keeps its own keys", () => {
-  learn([0x1c, "Z"], [0x38, "/"]);
+  learn([0x1c, "Z"], [0x1d, "Z"]);
   assert.deepEqual(names(0x1c, 0x1d, 0x38), ["Y", "Z", "/"]);
   learn([0x1c, "Z"], [0x14, "A"]);
   assert.deepEqual(names(0x14, 0x1c, 0x1d), ["A", "Y", "W"]);
@@ -45,7 +45,7 @@ test("switching layouts drops the old names, and a variant keeps its own keys", 
 });
 
 test("French is told apart from German by the keys it moves, and one odd key does not lose it", () => {
-  learn([0x14, "A"], [0x35, "§"]);
+  learn([0x14, "A"], [0x35, "§"], [0x36, ","]);
   assert.deepEqual(names(0x1f, 0x34, 0x1d), ["é", "Ù", "W"]);
   assert.equal(usageTyping("-"), 0x23);
 });
@@ -53,6 +53,10 @@ test("French is told apart from German by the keys it moves, and one odd key doe
 test("a learned key wins over a US guess", () => {
   learn([0x2e, "-"]);
   assert.deepEqual(preset("Zoom out").target, { kind: "keyboard", key: 0x2e, modifiers: CTRL });
+  learn([0x2d, "+"]);
+  assert.deepEqual(preset("Zoom in").target, { kind: "keyboard", key: 0x2d, modifiers: CTRL });
+  learn([0x38, "-"], [0x2d, "-"]);
+  assert.deepEqual(preset("Zoom out").target, { kind: "keyboard", key: 0x2d, modifiers: CTRL });
 });
 
 test("without the layout API keys are learned from presses, but not from dead keys or shifted symbols", () => {
@@ -69,7 +73,12 @@ test("without the layout API keys are learned from presses, but not from dead ke
   press("ShiftLeft", "Shift");
   press("KeyE", "é");
   assert.deepEqual(names(0x2d, 0x14, 0x08, 0x1c), ["-", "Q", "E", "Y"]);
+  press("Slash", "-", { ctrlKey: true });
+  assert.deepEqual(names(0x38, 0x1c), ["-", "Y"]);
+  press("Minus", "-");
+  assert.deepEqual(names(0x38, 0x2d), ["/", "-"]);
   press("KeyY", "z", { ctrlKey: true });
+  press("Minus", "ß");
   assert.deepEqual(names(0x1c, 0x1d, 0x2d), ["Z", "Y", "ß"]);
   stop();
   setKeyLegends({});

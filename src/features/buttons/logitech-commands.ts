@@ -183,7 +183,7 @@ const PRESET_LEGENDS = new Map<number, string[]>([
 export function commandForLayout(entry: CommandEntry): CommandEntry {
   if (entry.target.kind !== "keyboard" || !entry.hint) return entry;
   const { key, modifiers } = entry.target;
-  const local = (PRESET_LEGENDS.get(key) ?? []).map(usageTyping).find((usage) => usage !== null) ?? key;
+  const local = usageTyping(...(PRESET_LEGENDS.get(key) ?? [])) ?? key;
   return { ...entry, hint: shortcutText(local, modifiers), target: { kind: "keyboard", key: local, modifiers } };
 }
 
