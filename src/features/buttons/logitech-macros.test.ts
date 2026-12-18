@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import type { SharedMacro } from "../bridge/bridge.ts";
 import {
-  chordsFromSteps, hostMacro, loadMacros, macroUsage, moveDelay, onboardMacro, PAUSE, playsMacro, replaceMacro, saveMacros, triggerKeyFor, triggerOwners, type Macro,
+  chordsFromSteps, hostMacro, loadMacros, macroUsage, mergeMacros, moveDelay, onboardMacro, PAUSE, playsMacro, replaceMacro, saveMacros, syncMacros, triggerKeyFor, triggerOwners, withMacro, withoutMacro,
+  type Macro, type MacroChange,
 } from "./logitech-macros.ts";
 
 const A = 0x04;
@@ -133,4 +135,172 @@ test("the library round-trips and ignores damaged entries", () => {
   assert.deepEqual(loadMacros(storage), [{ ...macro("once"), delays: "after" }]);
   store.set("openmouse.logitech-macros", "{");
   assert.deepEqual(loadMacros(storage), []);
+});
+
+const named = (id: string, sync?: Macro["sync"], usage = A): Macro =>
+  ({ ...macro("once", [step(usage, true, 10), step(usage, false, 20)]), id, name: id, delays: "after", ...(sync && { sync }) });
+const entry = (id: number, uid?: string, key = "A"): SharedMacro =>
+  ({ id, ...(uid && { uid }), name: uid ?? String(id), mode: "once", steps: [{ key, down: true, delay: 10 }, { key, down: false, delay: 20 }] });
+
+test("the shared list wins, keeps its order and brings macros made in Desktop", () => {
+  const local = [named("new"), named("b", "shared"), named("a", "shared"), named("gone", "shared")];
+  const { macros, changes } = mergeMacros(local, [entry(1, "a"), entry(2), entry(3, "b", "B")]);
+  assert.deepEqual(macros, [named("a", "shared"), named("2", "shared"), named("b", "shared", 0x05), named("new")]);
+  assert.deepEqual(changes, [[named("b", "shared"), named("b", "shared", 0x05)]]);
+});
+
+test("a change that was not sent yet survives the shared list", () => {
+  const local = [named("a", "edited", 0x06), named("b", "deleted"), named("c", "edited"), named("d", "deleted")];
+  const { macros, changes } = mergeMacros(local, [entry(1, "a"), entry(2, "b")]);
+  assert.deepEqual(macros, [named("a", "edited", 0x06), named("b", "deleted"), named("c", "edited")]);
+  assert.deepEqual(changes, []);
+});
+
+test("a shared macro with a key the web app does not know is left out", () => {
+  const { macros, changes } = mergeMacros([named("a", "shared")], [entry(1, "a", "Mouse Left"), entry(2, "b")]);
+  assert.deepEqual(macros, [named("b", "shared")]);
+  assert.deepEqual(changes, []);
+});
+
+test("macros missing from another list are kept and sent again", () => {
+  const local = [named("a", "shared"), named("b", "shared"), named("c", "deleted"), named("d", "edited")];
+  const { macros } = mergeMacros(local, [entry(1, "a")], false);
+  assert.deepEqual(macros.map(({ id, sync }) => [id, sync]), [["a", "shared"], ["b", undefined], ["d", "edited"]]);
+});
+
+test("a macro that was made the same in both apps is listed once", () => {
+  const local = [{ ...named("mine"), name: "2" }, { ...named("other", undefined, 0x05), name: "2" }, named("twin")];
+  const { macros, changes } = mergeMacros(local, [entry(2)]);
+  assert.deepEqual(macros.map(({ id }) => id), ["2", "other", "twin"]);
+  assert.deepEqual(changes, [[local[0], named("2", "shared")]]);
+});
+
+test("a number from another list is not taken for the same macro", () => {
+  const local = [named("1", "shared"), { ...named("2", "edited"), name: "Macro 2" }, named("3", "deleted"), named("4", "shared")];
+  const others: SharedMacro[] = [entry(1), { ...entry(2, undefined, "C"), name: "Macro 2" }, { ...entry(3), name: "Jump" }];
+  const { macros, changes } = mergeMacros(local, others, false);
+  assert.deepEqual(macros.map(({ name, sync }) => [name, sync]), [["1", "shared"], ["Macro 2", "shared"], ["Jump", "shared"], ["Macro 2", undefined], ["4", undefined]]);
+  assert.ok(macros.slice(3).every(({ id }) => id.length === 36));
+  assert.deepEqual(changes, [[local[1], macros[3]], [local[3], macros[4]]]);
+});
+
+test("parts a macro type does not play are no change", () => {
+  const local: Macro = { ...named("a", "shared"), release: [step(A, true), step(A, false)] };
+  assert.deepEqual(mergeMacros([local], [entry(1, "a")]).changes, []);
+});
+
+test("saving and deleting mark only what Bridge may already hold", () => {
+  assert.deepEqual(withMacro([], named("a")).map(({ sync }) => sync), [undefined]);
+  assert.deepEqual(withMacro([named("a", "shared"), named("b")], named("a", "shared", 0x05)), [named("a", "edited", 0x05), named("b")]);
+  assert.deepEqual(withoutMacro([named("a", "shared"), named("b")], "a"), [named("a", "deleted"), named("b")]);
+  assert.deepEqual(withoutMacro([named("a"), named("b")], "a"), [named("b")]);
+});
+
+function fakeBridge(t: test.TestContext, macros: Macro[], shared: SharedMacro[]) {
+  const store = new Map<string, string>();
+  const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
+  saveMacros(macros, storage);
+  store.set("openmouse.logitech-macros-list", "one");
+  const state = { shared, list: "one", log: [] as string[], during: (_request: string): void => undefined, status: (_request: string): number => 200 };
+  let open = 0;
+  t.mock.method(globalThis, "fetch", async (url: string, init?: RequestInit) => {
+    const uid = url.split("/v1/macros/")[1];
+    const request = `${init?.method ?? "GET"}${uid ? ` ${uid}` : ""}`;
+    assert.equal(++open, 1, "one request at a time");
+    state.log.push(request);
+    const answer = structuredClone({ list: state.list, macros: state.shared });
+    await new Promise((resolve) => setImmediate(resolve));
+    state.during(request);
+    open -= 1;
+    const status = state.status(request);
+    if (status !== 200) return new Response(null, { status });
+    if (!uid) return Response.json(answer);
+    const at = state.shared.findIndex((item) => (item.uid ?? String(item.id)) === uid);
+    if (init?.method === "DELETE") state.shared = state.shared.filter((_, index) => index !== at);
+    else {
+      const next = { ...state.shared[at] ?? { id: state.shared.length + 1, uid }, ...JSON.parse(String(init?.body)) };
+      state.shared = at < 0 ? [...state.shared, next] : state.shared.map((item, index) => (index === at ? next : item));
+    }
+    return Response.json({ ok: true });
+  });
+  const changes: MacroChange[] = [];
+  return {
+    state, storage, changes,
+    sync: () => syncMacros((found) => changes.push(...found), storage),
+    local: () => loadMacros(storage).map(({ id, sync }) => [id, sync]),
+    change: (edit: (list: Macro[]) => Macro[]) => saveMacros(edit(loadMacros(storage)), storage),
+  };
+}
+
+test("a sync sends new, edited and deleted macros, and the next one sends nothing", async (t) => {
+  const right = named("right", undefined, 0xe4);
+  const h = fakeBridge(t, [named("new"), named("a", "edited", 0x05), named("b", "deleted"), right], [entry(1, "a"), entry(2, "b")]);
+  await h.sync();
+  assert.deepEqual(h.state.log, ["GET", "PUT a", "DELETE b", "PUT new"]);
+  assert.deepEqual(h.state.shared.map((item) => [item.uid, item.steps[0]?.key]), [["a", "B"], ["new", "A"]]);
+  assert.deepEqual(h.local(), [["a", "shared"], ["new", "shared"], ["right", undefined]]);
+  h.state.log = [];
+  await h.sync();
+  assert.deepEqual(h.state.log, ["GET"]);
+  assert.deepEqual(h.changes, []);
+});
+
+test("an edit or a delete during a sync is kept and sent by the next one", async (t) => {
+  for (const moment of ["GET", "PUT a"]) {
+    const h = fakeBridge(t, [named("a", "edited"), named("b", "shared")], [entry(1, "a", "C"), entry(2, "b", "C")]);
+    h.state.during = (request) => {
+      if (request !== moment) return;
+      h.state.during = () => undefined;
+      h.change((list) => withoutMacro(withMacro(list, named("a", undefined, 0x05)), "b"));
+    };
+    await h.sync();
+    await h.sync();
+    assert.deepEqual(h.state.shared.map((item) => [item.uid, item.steps[0]?.key]), [["a", "B"]], moment);
+    assert.deepEqual(h.local(), [["a", "shared"]], moment);
+    t.mock.restoreAll();
+  }
+});
+
+test("a new macro deleted while it is being sent does not come back", async (t) => {
+  const h = fakeBridge(t, [named("a")], []);
+  h.state.during = (request) => {
+    if (request === "PUT a") h.change((list) => withoutMacro(list, "a"));
+  };
+  await h.sync();
+  assert.deepEqual(h.local(), [["a", "deleted"]]);
+  await h.sync();
+  assert.deepEqual([h.local(), h.state.shared], [[], []]);
+});
+
+test("syncs run one after another, and those waiting share one run", async (t) => {
+  const h = fakeBridge(t, [], []);
+  const first = h.sync();
+  await new Promise((resolve) => setImmediate(resolve));
+  await Promise.all([first, h.sync(), h.sync(), h.sync()]);
+  assert.deepEqual(h.state.log, ["GET", "GET"]);
+});
+
+test("an emptied shared file gets the macros back instead of taking them away", async (t) => {
+  const h = fakeBridge(t, [named("a", "shared"), named("b", "shared")], []);
+  h.state.list = "two";
+  await h.sync();
+  assert.deepEqual(h.state.shared.map((item) => item.uid), ["a", "b"]);
+  assert.deepEqual(h.local(), [["a", "shared"], ["b", "shared"]]);
+  h.state.shared = h.state.shared.slice(1);
+  await h.sync();
+  assert.deepEqual(h.local(), [["b", "shared"]]);
+});
+
+test("a failed sync loses nothing, and an older Bridge is no error", async (t) => {
+  const local = [named("a", "edited"), named("b", "deleted"), named("c", "shared"), named("d")];
+  const h = fakeBridge(t, local, [entry(1, "a", "C"), entry(2, "b"), entry(3, "c")]);
+  h.state.status = () => 404;
+  await h.sync();
+  assert.deepEqual(loadMacros(h.storage), local);
+  h.state.status = () => 500;
+  await assert.rejects(h.sync(), { status: 500 });
+  assert.deepEqual(loadMacros(h.storage), local);
+  h.state.status = (request) => (request === "PUT a" ? 400 : 200);
+  await assert.rejects(h.sync(), { status: 400 });
+  assert.deepEqual(h.local(), [["a", "edited"], ["c", "shared"], ["d", "shared"]], "one refused macro does not hold up the others");
 });

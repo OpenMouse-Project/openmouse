@@ -1,4 +1,4 @@
-import type { HostButtonAction, TriggerMacro } from "../buttons/logitech-macros";
+import type { HostButtonAction, MacroMode, TriggerMacro } from "../buttons/logitech-macros";
 import type { GameProfileSnapshot } from "../../device/game-profile-snapshot";
 
 const BRIDGE_URL = "http://127.0.0.1:17846";
@@ -177,6 +177,42 @@ export async function updateBridgeDefaultSnapshot(
   return profile;
 }
 
+export interface SharedMacroStep {
+  key: string;
+  down: boolean;
+  delay: number;
+}
+
+export interface SharedMacroBody {
+  name: string;
+  mode: MacroMode;
+  steps: SharedMacroStep[];
+  hold?: SharedMacroStep[];
+  release?: SharedMacroStep[];
+}
+
+export type SharedMacro = SharedMacroBody & { id: number; uid?: string };
+
+export interface SharedMacroList {
+  list: string;
+  macros: SharedMacro[];
+}
+
+export async function bridgeMacros(): Promise<SharedMacroList> {
+  return bridgeRequest<SharedMacroList>("/v1/macros");
+}
+
+export async function saveBridgeMacro(uid: string, body: SharedMacroBody): Promise<void> {
+  await bridgeRequest(`/v1/macros/${encodeURIComponent(uid)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export async function deleteBridgeMacro(uid: string): Promise<void> {
+  await bridgeRequest(`/v1/macros/${encodeURIComponent(uid)}`, { method: "DELETE" });
+}
 
 export interface BridgeBatteryReading {
   deviceId: string;

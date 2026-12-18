@@ -21,7 +21,7 @@ import { watchKeyLegends } from "../../shared/key-legends";
 import { COMMAND_SECTIONS, bindingFromKeyEvent, commandForLayout, hostKeyText, isHostKey, conflictHints, describeAssignment, isAssigned, shortcutText, type CommandEntry } from "./logitech-commands";
 import { SetupCodeDialog } from "./SetupCodeDialog";
 import { MacroEditor, MODE_KEYS } from "./MacroEditor";
-import { holdsMacro, hostMacro, loadMacros, onboardMacro, playsMacro, replaceMacro, saveMacros, type HostButtonAction, type Macro } from "./logitech-macros";
+import { holdsMacro, hostMacro, loadMacros, onboardMacro, playsMacro, replaceMacro, saveMacros, syncMacros, withMacro, withoutMacro, type HostButtonAction, type Macro, type MacroChange } from "./logitech-macros";
 
 type Layer = "primary" | "g-shift";
 
@@ -97,6 +97,7 @@ function hasButtonMap(snapshot: ControlSnapshot): boolean {
 // While a flash runs, the profile is briefly unreadable. The card keeps showing the
 // last good state for that mouse instead of vanishing and coming back.
 let lastGood: ControlSnapshot | null = null;
+let storing: Promise<void> = Promise.resolve();
 
 function stableSnapshot(snapshot: ControlSnapshot): ControlSnapshot | null {
   if (hasButtonMap(snapshot)) {
@@ -220,7 +221,8 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
   const [pending, setPending] = useState<Record<string, string>>({});
   const [recording, setRecording] = useState(false);
   const [sharing, setSharing] = useState(false);
-  const [macros, setMacros] = useState<Macro[]>(() => loadMacros());
+  const [stored, setStored] = useState<Macro[]>(() => loadMacros());
+  const macros = stored.filter((macro) => macro.sync !== "deleted");
   const [editing, setEditing] = useState<Macro | null>(null);
 
   const setHostButtonRef = useRef(setHostButton);
@@ -287,6 +289,24 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
     activeMouse?.productId,
     snapshot.profileDeviceName ?? status?.name,
   );
+
+  const updateMacrosRef = useRef<(changes: MacroChange[]) => void>(() => undefined);
+  const syncWithBridge = (): Promise<void> => {
+    const refresh = (): void => setStored(loadMacros());
+    return syncMacros((changes) => {
+      refresh();
+      if (changes.length) updateMacrosRef.current(changes);
+    }).finally(refresh);
+  };
+  const syncing = bridgeActive && status !== null && (host || (entry !== null && live.onboardMacros));
+  useEffect(() => {
+    if (!syncing) return;
+    const sync = (): void => void syncWithBridge().catch(() => undefined);
+    sync();
+    window.addEventListener("focus", sync);
+    return () => window.removeEventListener("focus", sync);
+  }, [syncing]);
+
   if (!status || !(entry || (host && layout))) return onHostProfile(live) ? <HostProfileNotice snapshot={live} /> : null;
 
   const assignments = entry ? (layer === "primary" ? entry.buttonAssignments : entry.gShiftAssignments) : [];
@@ -354,40 +374,53 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
     else void stageMacro(macro, { layer, button: selected });
   };
 
-  const keepMacros = (next: Macro[]): void => {
-    setMacros(next);
-    saveMacros(next);
-  };
-  const updateMacro = async (old: Macro, macro: Macro): Promise<void> => {
-    for (const staged of live.stagedProfileButtonAssignments) {
-      if (staged.macro?.id === macro.id) void stageMacro(macro, staged);
-    }
-    if (live.gameProfileDraft) {
+  const updateMacros = (changes: MacroChange[]): void => {
+    for (const [old, macro] of changes) {
+      for (const staged of live.stagedProfileButtonAssignments) {
+        if (staged.macro?.id === old.id) void stageMacro(macro, staged);
+      }
+      if (!live.gameProfileDraft) continue;
       for (const [bit, action] of Object.entries(hostButtons)) {
         if ("macro" in action && holdsMacro(action.macro, old)) setHostButton(Number(bit), hostMacro(macro));
       }
     }
-    if (!host && !(bridgeActive && old.mode === "toggle" && macro.mode === "toggle")) {
+    const edited = changes.filter(([old, macro]) => !playsMacro({ ...hostMacro(old).macro, id: macro.id }, macro));
+    if (!host && edited.some(([old, macro]) => !(bridgeActive && old.mode === "toggle" && macro.mode === "toggle"))) {
       control.pushToast("info", t(__uiLocale, "lgm.putOnAgain"));
     }
     if (!bridgeActive) return;
-    try {
-      const profile = await updateBridgeDefaultSnapshot(status.name, (stored) => replaceMacro(stored, old, macro));
-      savedProfile.current = profile;
-      setSaved(profile?.settings.snapshot?.hostButtons ?? {});
-      const games = await bridgeProfiles();
-      const before = JSON.stringify(games);
-      for (const { settings } of games) if (settings.snapshot) replaceMacro(settings.snapshot, old, macro);
-      if (JSON.stringify(games) !== before) await saveBridgeProfiles(games);
-    } catch {
-      control.pushToast("error", t(__uiLocale, "lgm.saveFailed"));
-    }
+    const replaceIn = (store: Parameters<typeof replaceMacro>[0]): void => {
+      for (const [old, macro] of changes) replaceMacro(store, old, macro);
+    };
+    storing = storing.then(async () => {
+      try {
+        const profile = await updateBridgeDefaultSnapshot(status.name, replaceIn);
+        savedProfile.current = profile;
+        setSaved(profile?.settings.snapshot?.hostButtons ?? {});
+        const games = await bridgeProfiles();
+        const before = JSON.stringify(games);
+        for (const { settings } of games) if (settings.snapshot) replaceIn(settings.snapshot);
+        if (JSON.stringify(games) !== before) await saveBridgeProfiles(games);
+      } catch {
+        control.pushToast("error", t(__uiLocale, "lgm.saveFailed"));
+      }
+    });
+  };
+  updateMacrosRef.current = updateMacros;
+  const keepMacros = (next: Macro[], id: string): void => {
+    setStored(next);
+    saveMacros(next);
+    if (!bridgeActive) return;
+    syncWithBridge().catch(() => {
+      if (loadMacros().some((macro) => macro.id === id && macro.sync !== "shared")) control.pushToast("error", t(__uiLocale, "lgm.saveFailed"));
+    });
   };
   const saveMacro = (macro: Macro): void => {
-    const old = macros.find((item) => item.id === macro.id);
-    keepMacros(old ? macros.map((item) => (item === old ? macro : item)) : [...macros, macro]);
+    const list = loadMacros();
+    const old = list.find((item) => item.id === macro.id);
+    keepMacros(withMacro(list, macro), macro.id);
     setEditing(null);
-    if (old) void updateMacro(old, macro);
+    if (old) updateMacros([[old, macro]]);
   };
   const newMacro = (): void => setEditing({
     id: crypto.randomUUID(),
@@ -487,7 +520,7 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
                     <small>{t(__uiLocale, MODE_KEYS[macro.mode][0])}</small>
                   </button>
                   <button type="button" className="om-icon-btn" aria-label={t(__uiLocale, "lgm.edit")} onClick={() => setEditing(macro)}>✎</button>
-                  <button type="button" className="om-icon-btn" aria-label={t(__uiLocale, "lgm.delete")} onClick={() => keepMacros(macros.filter((item) => item.id !== macro.id))}>×</button>
+                  <button type="button" className="om-icon-btn" aria-label={t(__uiLocale, "lgm.delete")} onClick={() => keepMacros(withoutMacro(loadMacros(), macro.id), macro.id)}>×</button>
                 </div>
               ))}
               {macros.length ? null : <small className="button-map-help">{t(__uiLocale, "lgm.none")}</small>}

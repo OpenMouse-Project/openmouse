@@ -1,7 +1,8 @@
 import type { LogitechMacroStep } from "@openmouse/protocol/drivers/logitech/onboard-profiles";
 import type { MouseStatus } from "@openmouse/protocol/drivers/mouse-types";
 import { typingKeyUsage } from "../../shared/key-legends.ts";
-import { keyName, usageForCode, type HostKey } from "./logitech-commands.ts";
+import { BridgeHttpError, bridgeMacros, deleteBridgeMacro, saveBridgeMacro, type SharedMacro, type SharedMacroBody, type SharedMacroList, type SharedMacroStep } from "../bridge/bridge.ts";
+import { desktopKeyName, desktopKeyUsage, keyName, usageForCode, type HostKey } from "./logitech-commands.ts";
 
 export type MacroMode = "once" | "hold" | "toggle" | "sequence";
 export const MACRO_MODES: readonly MacroMode[] = ["once", "hold", "toggle", "sequence"];
@@ -20,6 +21,7 @@ export interface Macro {
   hold: MacroStep[];
   release: MacroStep[];
   delays?: "after";
+  sync?: "shared" | "edited" | "deleted";
 }
 
 export interface HostMacro {
@@ -203,4 +205,115 @@ export function loadMacros(storage: Storage = localStorage): Macro[] {
 
 export function saveMacros(macros: readonly Macro[], storage: Storage = localStorage): void {
   storage.setItem(STORAGE_KEY, JSON.stringify(macros.map((macro) => ({ ...macro, delays: "after" }))));
+}
+
+const LIST_KEY = `${STORAGE_KEY}-list`;
+
+export function withMacro(macros: readonly Macro[], macro: Macro): Macro[] {
+  const old = macros.find(({ id }) => id === macro.id);
+  const next: Macro = { ...macro, sync: old?.sync && "edited" };
+  return old ? macros.map((item) => (item === old ? next : item)) : [...macros, next];
+}
+
+export const withoutMacro = (macros: readonly Macro[], id: string): Macro[] =>
+  macros.flatMap((macro) => (macro.id !== id ? macro : macro.sync ? { ...macro, sync: "deleted" as const } : []));
+
+export type MacroChange = [old: Macro, macro: Macro];
+
+const sharedId = ({ uid, id }: SharedMacro): string => uid ?? String(id);
+
+function fromShared(entry: SharedMacro): Macro | null {
+  const part = (steps?: SharedMacroStep[] | null) => (steps ?? []).map(({ key, down, delay }) => ({ usage: desktopKeyUsage(key), down, delay }));
+  const macro: unknown = {
+    id: sharedId(entry), name: entry.name, mode: entry.mode, steps: part(entry.steps), hold: part(entry.hold), release: part(entry.release), delays: "after", sync: "shared",
+  };
+  return validMacro(macro) ? macro : null;
+}
+
+function toShared({ name, mode, steps, hold, release }: Macro): SharedMacroBody | null {
+  if ([...steps, ...hold, ...release].some(({ usage }) => desktopKeyName(usage) === null)) return null;
+  const part = (list: MacroStep[]): SharedMacroStep[] => list.map(({ usage, down, delay }) => ({ key: desktopKeyName(usage)!, down, delay }));
+  return { name, mode, steps: part(steps), hold: part(hold), release: part(release) };
+}
+
+export function mergeMacros(stored: readonly Macro[], shared: readonly SharedMacro[], sameList = true): { macros: Macro[]; changes: MacroChange[] } {
+  const changes: MacroChange[] = [];
+  const local = sameList ? stored : stored.flatMap((macro): Macro[] => {
+    const listed = shared.find((entry) => sharedId(entry) === macro.id);
+    const theirs = listed && fromShared(listed);
+    if (!/^\d+$/.test(macro.id) || (theirs && playsMacro(hostMacro(macro).macro, theirs))) return [macro];
+    if (macro.sync === "deleted") return [];
+    const renumbered: Macro = { ...macro, id: crypto.randomUUID(), sync: undefined };
+    changes.push([macro, renumbered]);
+    return [renumbered];
+  });
+  const listed = shared.flatMap((entry) => {
+    const mine = local.find(({ id }) => id === sharedId(entry));
+    if (mine?.sync === "edited" || mine?.sync === "deleted") return mine;
+    const theirs = fromShared(entry);
+    if (mine && theirs && !playsMacro(hostMacro(mine).macro, theirs)) changes.push([mine, theirs]);
+    return theirs ?? [];
+  });
+  const ids = new Set(shared.map(sharedId));
+  const played = (macro: Macro): string => contentOf(hostMacro(macro).macro);
+  const added = new Map(listed.filter(({ id }) => !local.some((macro) => macro.id === id)).map((macro) => [played(macro), macro]));
+  const unlisted = local
+    .filter(({ id, sync }) => !ids.has(id) && sync !== "deleted" && !(sameList && sync === "shared"))
+    .map((macro): Macro => (macro.sync === "shared" ? { ...macro, sync: undefined } : macro))
+    .filter((macro) => {
+      const twin = macro.sync ? undefined : added.get(played(macro));
+      if (twin) changes.push([macro, twin]);
+      return !twin;
+    });
+  return { macros: [...listed, ...unlisted], changes };
+}
+
+async function readAndSend(onMerge: (changes: MacroChange[]) => void, storage: Storage): Promise<void> {
+  let shared: SharedMacroList;
+  try {
+    shared = await bridgeMacros();
+  } catch (error) {
+    if (error instanceof BridgeHttpError && error.status === 404) return;
+    throw error;
+  }
+  const { macros, changes } = mergeMacros(loadMacros(storage), shared.macros, storage.getItem(LIST_KEY) === shared.list);
+  saveMacros(macros, storage);
+  storage.setItem(LIST_KEY, shared.list);
+  onMerge(changes);
+  const mark = (sent: Macro, sync?: Macro["sync"]): void => saveMacros(loadMacros(storage).flatMap((macro) => {
+    if (macro.id !== sent.id || macro.sync !== sent.sync || contentOf(macro) !== contentOf(sent)) return macro;
+    return sync ? { ...macro, sync } : [];
+  }), storage);
+  let refused: unknown;
+  for (const { id } of macros) {
+    const macro = loadMacros(storage).find((item) => item.id === id);
+    if (!macro || macro.sync === "shared") continue;
+    const body = toShared(macro);
+    try {
+      if (macro.sync === "deleted") {
+        await deleteBridgeMacro(id);
+        mark(macro);
+      } else if (body) {
+        mark(macro, "edited");
+        await saveBridgeMacro(id, body);
+        mark({ ...macro, sync: "edited" }, "shared");
+      }
+    } catch (error) {
+      if (!(error instanceof BridgeHttpError)) throw error;
+      refused = error;
+    }
+  }
+  if (refused) throw refused;
+}
+
+let running: Promise<void> = Promise.resolve();
+let waiting: Promise<void> | null = null;
+
+export function syncMacros(onMerge: (changes: MacroChange[]) => void, storage: Storage = localStorage): Promise<void> {
+  waiting ??= running.then(() => {
+    waiting = null;
+    return readAndSend(onMerge, storage);
+  });
+  running = waiting.catch(() => undefined);
+  return waiting;
 }

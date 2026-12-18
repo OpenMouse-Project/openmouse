@@ -33,7 +33,7 @@ const KEY = {
 } as const;
 
 const KEY_NAMES: Record<number, string> = {
-  0x28: "Enter", 0x29: "Esc", 0x2a: "Backspace", 0x2b: "Tab", 0x2c: "Space",
+  0x28: "Enter", 0x29: "Esc", 0x2a: "Backspace", 0x2b: "Tab", 0x2c: "Space", 0x39: "Caps Lock", 0x53: "Num Lock",
   0x46: "Print Screen", 0x47: "Scroll Lock", 0x48: "Pause", 0x49: "Insert", 0x4a: "Home", 0x4b: "Page Up",
   0x4c: "Delete", 0x4d: "End", 0x4e: "Page Down", 0x4f: "→", 0x50: "←", 0x51: "↓", 0x52: "↑",
 };
@@ -253,6 +253,18 @@ const CODE_USAGE: Record<string, number> = {
   Home: 0x4a, PageUp: 0x4b, Delete: 0x4c, End: 0x4d, PageDown: 0x4e, ArrowRight: 0x4f, ArrowLeft: 0x50,
   ArrowDown: 0x51, ArrowUp: 0x52,
 };
+
+const DESKTOP_USAGES = new Map<string, number>([
+  ...[..."ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890"].map((name, index): [string, number] => [name, 0x04 + index]),
+  ...Array.from({ length: 24 }, (_, index): [string, number] => [`F${index + 1}`, index < 12 ? 0x3a + index : 0x68 + index - 12]),
+  ...Object.entries(CODE_USAGE),
+  ["CapsLock", 0x39], ["NumLock", 0x53], ["IntlBackslash", 0x64],
+  ["Ctrl", 0xe0], ["Shift", 0xe1], ["Alt", 0xe2], ["Win", 0xe3], ["Wait", 0],
+]);
+const DESKTOP_NAMES = new Map([...DESKTOP_USAGES].map(([name, usage]) => [usage, name]));
+
+export const desktopKeyUsage = (name: string): number | null => DESKTOP_USAGES.get(name) ?? null;
+export const desktopKeyName = (usage: number): string | null => DESKTOP_NAMES.get(usage) ?? null;
 
 /** The HID usage for a KeyboardEvent.code, or null for keys the profile cannot store (modifiers, numpad, ...). */
 export function usageForCode(code: string): number | null {
