@@ -148,6 +148,9 @@ const BY_FAMILY: Readonly<Record<string, Partial<DriverTraits>>> = {
   // The Kone Pro Air writes debounce (0-10 ms, every profile in use) and angle
   // snapping through its block 0; it has no sleep timer or signal readout.
   roccat: { advancedSection: true, debounce: true },
+  // Darmoshark's dms_v2 Nordic mice (M5 V2, 8KPL Receiver) store sleep in seconds
+  // and debounce in ms in their 16-byte system block and publish both option lists.
+  darmoshark: { advancedSection: true, sleep: true, debounce: true },
 };
 
 const BY_BRAND: Readonly<Record<string, string>> = {
