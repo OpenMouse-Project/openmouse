@@ -556,6 +556,7 @@ export const ja: Record<I18nKey, string> = {
   "lgm.toggleNeedsBridge": "保存済みプロファイルのトグルには Bridge の起動が必要です。",
   "lgm.noTriggerKey": "12個のトリガーキー (F13-F24) がすべて使用中です。",
   "lgm.saveFailed": "マクロを Bridge に保存できませんでした。Bridge は起動していますか?",
+  "lgm.putOnAgain": "このマクロがマウスに保存されている場合、新しい内容を使うにはボタンにもう一度割り当ててください。",
   "lgm.errOverlap": "このマクロは別のキーの間もキーを押し続けるため、マウスに保存できません。",
   "lgm.errHoldPart": "このマウスはまだ「押している間」のパートを保存できません。空のままにしてください。",
   "lgm.errEmpty": "まず1つ以上のキーを記録してください。",

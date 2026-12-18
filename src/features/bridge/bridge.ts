@@ -158,6 +158,25 @@ export async function saveBridgeDefaultProfile(profile: BridgeProfile): Promise<
   });
 }
 
+export async function updateBridgeDefaultSnapshot(
+  device: string,
+  change: (snapshot: NonNullable<BridgeProfile["settings"]["snapshot"]>) => void,
+): Promise<BridgeProfile | null> {
+  const base = await bridgeDefaultProfile();
+  const stored = base?.settings.snapshot ?? {};
+  const snapshot = structuredClone(stored);
+  change(snapshot);
+  if (JSON.stringify(snapshot) === JSON.stringify(stored)) return base;
+  const profile: BridgeProfile = {
+    application: base?.application ?? { name: "Default", executable: "", path: "" },
+    device: base?.device ?? { id: `Logitech:${device}`, name: device },
+    enabled: base?.enabled ?? true,
+    settings: { dpi: base?.settings.dpi ?? null, pollingRateHz: base?.settings.pollingRateHz ?? null, snapshot },
+  };
+  await saveBridgeDefaultProfile(profile);
+  return profile;
+}
+
 
 export interface BridgeBatteryReading {
   deviceId: string;

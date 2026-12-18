@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { chordsFromSteps, hostMacro, loadMacros, macroUsage, moveDelay, onboardMacro, PAUSE, saveMacros, triggerKeyFor, type Macro } from "./logitech-macros.ts";
+import {
+  chordsFromSteps, hostMacro, loadMacros, macroUsage, moveDelay, onboardMacro, PAUSE, playsMacro, replaceMacro, saveMacros, triggerKeyFor, triggerOwners, type Macro,
+} from "./logitech-macros.ts";
 
 const A = 0x04;
 const CTRL = 0xe0;
@@ -60,15 +62,55 @@ test("stored macros keep their type, and a While holding part is refused", () =>
 
 test("Bridge gets the steps as they were recorded, marked as waits after each step", () => {
   const toggle = { ...macro("toggle"), steps: [step(CTRL, true), step(A, true, 5), step(A, false), step(CTRL, false)] };
-  assert.deepEqual(hostMacro(toggle), { macro: { name: "Test", mode: "toggle", steps: toggle.steps, hold: [], release: [], delays: "after" } });
+  assert.deepEqual(hostMacro(toggle), { macro: { id: "m", name: "Test", mode: "toggle", steps: toggle.steps, hold: [], release: [], delays: "after" } });
 });
 
-test("a button keeps its trigger key and others take the next free one", () => {
-  const triggers = { "104": { owner: "Mouse:primary:5" }, "105": { owner: "Mouse:primary:6" } };
-  assert.equal(triggerKeyFor(triggers, "Mouse:primary:6"), 105);
-  assert.equal(triggerKeyFor(triggers, "Mouse:primary:7"), 106);
+test("hidden keys are given out from the top, away from the ones Desktop takes", () => {
+  const button = (n: number, sector = 1) => triggerOwners("Mouse", sector, "primary", n);
+  const owner = button(3)[0]!;
+  assert.equal(triggerKeyFor({}, button(3), [], 12), 115);
+  assert.equal(triggerKeyFor({}, button(3), [], 8), 111, "a Mac has no F21 to F24");
+  assert.equal(triggerKeyFor({ "114": { owner } }, button(3), [], 12), 114, "a button keeps its key");
+  assert.equal(triggerKeyFor({ "114": { owner } }, button(3, 2), [], 12), 115, "but not for another profile");
+  assert.equal(triggerKeyFor({ "114": { owner } }, button(3), [114], 12), 115, "nor when another button sends that key");
+  assert.equal(triggerKeyFor({ "104": { owner } }, button(3), [], 12), 115, "nor when it lies in Desktop's range");
+  assert.equal(triggerKeyFor({ "114": { owner: "Mouse:primary:3" } }, button(3), [], 12), 114, "saved before profiles were told apart");
+  assert.equal(triggerKeyFor({ "115": { owner } }, button(4), [], 12), 113, "F23 comes last, keyboards send it for Copilot");
+  assert.equal(triggerKeyFor({ "115": { owner } }, button(4), [114, 113], 12), 112);
   const full = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [String(104 + i), { owner: `x${i}` }]));
-  assert.equal(triggerKeyFor(full, "Mouse:primary:7"), null);
+  assert.equal(triggerKeyFor(full, button(3), [], 12), null);
+  assert.equal(triggerKeyFor({ ...full, "104": { owner } }, button(3), [], 12), 104);
+});
+
+test("an edited macro replaces every copy Bridge holds of it, and only those", () => {
+  const old = { ...macro("toggle"), delays: "after" as const };
+  const edited = { ...old, name: "Renamed", steps: [step(0x05, true, 40), step(0x05, false)] };
+  const copy = hostMacro(old).macro;
+  const { id: _id, delays: _delays, ...released } = { ...copy, steps: [step(A, true), step(A, false), step(0x05, true, 20), step(0x05, false)] };
+  const twin = { ...copy, id: "other" };
+  const stored = {
+    hostButtons: { 8: { macro: copy }, 16: { key: A, modifiers: 0 } },
+    triggerMacros: { "115": { ...copy, owner: "a" }, "114": { ...twin, owner: "b" }, "113": { ...released, owner: "c" } },
+  };
+  replaceMacro(stored, old, edited);
+  assert.deepEqual(stored.hostButtons, { 8: hostMacro(edited), 16: { key: A, modifiers: 0 } });
+  assert.deepEqual(stored.triggerMacros["115"], { ...hostMacro(edited).macro, owner: "a" });
+  assert.deepEqual(stored.triggerMacros["114"], { ...twin, owner: "b" });
+  assert.deepEqual(stored.triggerMacros["113"], { ...released, owner: "c" }, "same name, other steps");
+  const before = { ...old, steps: [step(A, true), step(A, false, 20), step(0x05, true), step(0x05, false)] };
+  replaceMacro(stored, before, edited);
+  assert.deepEqual(stored.triggerMacros["113"], { ...hostMacro(edited).macro, owner: "c" }, "saved by a released version, without an id");
+  replaceMacro(stored, edited, { ...edited, mode: "hold" });
+  assert.equal(stored.triggerMacros["115"].mode, "toggle", "a hidden key is only tapped, so it cannot hold");
+});
+
+test("a button shows a macro as its own only while it plays the same steps", () => {
+  const saved = { ...macro("hold"), delays: "after" as const };
+  const { macro: body } = hostMacro(saved);
+  assert.equal(playsMacro(body, saved), true);
+  assert.equal(playsMacro({ ...body, steps: body.steps.map(({ usage, down, delay }) => ({ delay, down, usage })) }, saved), true);
+  assert.equal(playsMacro(body, { ...saved, steps: [step(A, true, 90), step(A, false)] }), false);
+  assert.equal(playsMacro(body, { ...saved, id: "other" }), false);
 });
 
 test("macros saved with the wait before each step keep their timing", () => {

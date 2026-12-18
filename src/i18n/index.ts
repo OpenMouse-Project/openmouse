@@ -621,6 +621,7 @@ const en = {
   "lgm.toggleNeedsBridge": "Toggle on a stored profile needs Bridge running.",
   "lgm.noTriggerKey": "All 12 trigger keys (F13 to F24) are in use.",
   "lgm.saveFailed": "Could not save the macro to Bridge. Is Bridge running?",
+  "lgm.putOnAgain": "If this macro is stored on the mouse, put it on its button again to use the new version.",
   "lgm.errOverlap": "This macro holds a key across another key, which the mouse can't store.",
   "lgm.errHoldPart": "This mouse can't store a While holding part yet. Leave it empty.",
   "lgm.errEmpty": "Record at least one key first.",

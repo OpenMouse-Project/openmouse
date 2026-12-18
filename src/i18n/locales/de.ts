@@ -556,6 +556,7 @@ export const de: Record<I18nKey, string> = {
   "lgm.toggleNeedsBridge": "Umschalten auf einem gespeicherten Profil braucht laufendes Bridge.",
   "lgm.noTriggerKey": "Alle 12 Auslösetasten (F13 bis F24) sind belegt.",
   "lgm.saveFailed": "Das Makro konnte nicht in Bridge gespeichert werden. Läuft Bridge?",
+  "lgm.putOnAgain": "Wenn dieses Makro auf der Maus gespeichert ist, weise es der Taste erneut zu, um die neue Version zu nutzen.",
   "lgm.errOverlap": "Dieses Makro hält eine Taste über eine andere Taste hinweg, das kann die Maus nicht speichern.",
   "lgm.errHoldPart": "Diese Maus kann noch keinen Teil für Solange gedrückt speichern. Lass ihn leer.",
   "lgm.errEmpty": "Nimm zuerst mindestens eine Taste auf.",

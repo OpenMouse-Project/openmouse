@@ -556,6 +556,7 @@ export const zh: Record<I18nKey, string> = {
   "lgm.toggleNeedsBridge": "已保存配置文件上的切换需要运行 Bridge。",
   "lgm.noTriggerKey": "12 个触发键 (F13-F24) 都已被占用。",
   "lgm.saveFailed": "无法将宏保存到 Bridge。Bridge 是否在运行?",
+  "lgm.putOnAgain": "如果此宏保存在鼠标上,请重新将其分配给按键以使用新版本。",
   "lgm.errOverlap": "此宏在按另一个键时一直按住某个键,鼠标无法保存。",
   "lgm.errHoldPart": "此鼠标暂时无法保存按住时部分。请留空。",
   "lgm.errEmpty": "请先录制至少一个按键。",

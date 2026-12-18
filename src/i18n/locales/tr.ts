@@ -544,6 +544,7 @@ export const tr: Record<I18nKey, string> = {
   "lgm.toggleNeedsBridge": "Kayıtlı profilde aç/kapa için Bridge çalışıyor olmalı.",
   "lgm.noTriggerKey": "12 tetik tuşunun tümü (F13-F24) kullanımda.",
   "lgm.saveFailed": "Makro Bridge'e kaydedilemedi. Bridge çalışıyor mu?",
+  "lgm.putOnAgain": "Bu makro farede kayıtlıysa yeni sürümü kullanmak için onu tuşa yeniden atayın.",
   "lgm.errOverlap": "Bu makro bir tuşu başka bir tuş boyunca basılı tutuyor, fare bunu saklayamaz.",
   "lgm.errHoldPart": "Bu fare henüz Basılı tutarken bölümünü saklayamıyor. Boş bırakın.",
   "lgm.errEmpty": "Önce en az bir tuş kaydedin.",

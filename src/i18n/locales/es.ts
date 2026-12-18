@@ -589,6 +589,7 @@ export const es: Record<I18nKey, string> = {
   "lgm.toggleNeedsBridge": "Alternar en un perfil guardado necesita Bridge en ejecución.",
   "lgm.noTriggerKey": "Las 12 teclas de activación (F13 a F24) están en uso.",
   "lgm.saveFailed": "No se pudo guardar la macro en Bridge. ¿Está Bridge en ejecución?",
+  "lgm.putOnAgain": "Si esta macro está guardada en el ratón, vuelve a asignarla al botón para usar la nueva versión.",
   "lgm.errOverlap": "Esta macro mantiene una tecla sobre otra, y el ratón no puede guardarlo.",
   "lgm.errHoldPart": "Este ratón aún no puede guardar una parte Mientras se mantiene. Déjala vacía.",
   "lgm.errEmpty": "Graba al menos una tecla primero.",

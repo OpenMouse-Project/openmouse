@@ -556,6 +556,7 @@ export const pt: Record<I18nKey, string> = {
   "lgm.toggleNeedsBridge": "Alternar em um perfil salvo precisa do Bridge em execução.",
   "lgm.noTriggerKey": "Todas as 12 teclas de acionamento (F13 a F24) estão em uso.",
   "lgm.saveFailed": "Não foi possível salvar a macro no Bridge. O Bridge está em execução?",
+  "lgm.putOnAgain": "Se esta macro estiver salva no mouse, atribua-a ao botão novamente para usar a nova versão.",
   "lgm.errOverlap": "Esta macro segura uma tecla durante outra, o que o mouse não consegue salvar.",
   "lgm.errHoldPart": "Este mouse ainda não salva uma parte Enquanto segura. Deixe-a vazia.",
   "lgm.errEmpty": "Grave pelo menos uma tecla primeiro.",

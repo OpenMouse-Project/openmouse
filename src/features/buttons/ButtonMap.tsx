@@ -3,7 +3,7 @@ import { matchesCommandQuery } from "./command-search";
 import { UNKNOWN_DEVICE_FILENAME } from "../../shared/device-images";
 import { useUiLocale } from "../../shared/ui-locale";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { bridgeDefaultProfile, saveBridgeDefaultProfile, type BridgeProfile } from "../bridge/bridge";
+import { bridgeDefaultProfile, bridgeProfiles, saveBridgeDefaultProfile, saveBridgeProfiles, updateBridgeDefaultSnapshot, type BridgeProfile } from "../bridge/bridge";
 import { isBridgeHidActive, subscribeBridgeHidActive } from "../bridge/bridge-hid";
 import * as control from "../../device/controller";
 import type { LogitechButtonAction } from "@openmouse/protocol/drivers/logitech/onboard-profiles";
@@ -21,7 +21,7 @@ import { watchKeyLegends } from "../../shared/key-legends";
 import { COMMAND_SECTIONS, bindingFromKeyEvent, commandForLayout, hostKeyText, isHostKey, conflictHints, describeAssignment, isAssigned, shortcutText, type CommandEntry } from "./logitech-commands";
 import { SetupCodeDialog } from "./SetupCodeDialog";
 import { MacroEditor, MODE_KEYS } from "./MacroEditor";
-import { hostMacro, loadMacros, onboardMacro, saveMacros, triggerKeyFor, type HostButtonAction, type Macro } from "./logitech-macros";
+import { holdsMacro, hostMacro, loadMacros, onboardMacro, playsMacro, replaceMacro, saveMacros, type HostButtonAction, type Macro } from "./logitech-macros";
 
 type Layer = "primary" | "g-shift";
 
@@ -306,7 +306,7 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
   const textFor = (spot: ButtonSpot): string => {
     if (host) return hostText(hostButtons[hostBit(spot.button)], spot.button);
     const staged = snapshot.stagedProfileButtonAssignments.find((item) => item.layer === layer && item.button === spot.button);
-    if (staged) return pending[`${layer}-${spot.button}`] ?? "Pending";
+    if (staged) return staged.macro?.name ?? pending[`${layer}-${spot.button}`] ?? "Pending";
     const assignment = assignmentFor(spot.button);
     return assignment ? describeAssignment(assignment.action, assignment.raw) : "-";
   };
@@ -333,56 +333,61 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
     return message.startsWith("lgm.") ? t(__uiLocale, message as I18nKey) : displayText(__uiLocale, message);
   };
 
-  const storeToggle = async (macro: Macro, button: number): Promise<number> => {
-    if (!bridgeActive) throw new Error("lgm.toggleNeedsBridge");
-    if (!macro.steps.length) throw new Error("lgm.errEmpty");
-    const base = await bridgeDefaultProfile().catch(() => { throw new Error("lgm.saveFailed"); });
-    const triggers = { ...(base?.settings.snapshot?.triggerMacros ?? {}) };
-    const owner = `${status.name}:${layer}:${button}`;
-    const key = triggerKeyFor(triggers, owner);
-    if (key === null) throw new Error("lgm.noTriggerKey");
-    triggers[key] = { ...hostMacro(macro).macro, owner };
-    await saveBridgeDefaultProfile({
-      application: base?.application ?? { name: "Default", executable: "", path: "" },
-      device: base?.device ?? { id: `Logitech:${status.name}`, name: status.name },
-      enabled: base?.enabled ?? true,
-      settings: {
-        dpi: base?.settings.dpi ?? null,
-        pollingRateHz: base?.settings.pollingRateHz ?? null,
-        snapshot: { ...(base?.settings.snapshot ?? {}), triggerMacros: triggers },
-      },
-    }).catch(() => { throw new Error("lgm.saveFailed"); });
-    return key;
-  };
-
-  const assignMacro = async (macro: Macro): Promise<void> => {
-    if (!canAssign || selected === null) return;
-    const button = selected;
-    if (host) {
-      setHostButton(hostBit(button), hostMacro(macro));
-      return;
-    }
+  const stageMacro = async (macro: Macro, spot: { layer: Layer; button: number }): Promise<void> => {
     try {
       if (macro.mode === "toggle") {
-        const key = await storeToggle(macro, button);
-        await control.applyLogitechKeyboardSequence(layer, button, [{ key, modifiers: 0, delayMs: 0 }], { kind: "once" });
+        if (!bridgeActive) throw new Error("lgm.toggleNeedsBridge");
+        if (!macro.steps.length) throw new Error("lgm.errEmpty");
+        await control.applyLogitechToggle(spot.layer, spot.button, macro);
       } else {
         const { kind, steps, release } = onboardMacro(macro);
-        await control.applyLogitechKeyboardSequence(layer, button, steps, { kind, release });
+        await control.applyLogitechKeyboardSequence(spot.layer, spot.button, steps, { kind, release }, macro);
       }
-      setPending((previous) => ({ ...previous, [`${layer}-${button}`]: macro.name }));
     } catch (error) {
       control.pushToast("error", macroError(error));
     }
+  };
+
+  const assignMacro = (macro: Macro): void => {
+    if (!canAssign || selected === null) return;
+    if (host) setHostButton(hostBit(selected), hostMacro(macro));
+    else void stageMacro(macro, { layer, button: selected });
   };
 
   const keepMacros = (next: Macro[]): void => {
     setMacros(next);
     saveMacros(next);
   };
+  const updateMacro = async (old: Macro, macro: Macro): Promise<void> => {
+    for (const staged of live.stagedProfileButtonAssignments) {
+      if (staged.macro?.id === macro.id) void stageMacro(macro, staged);
+    }
+    if (live.gameProfileDraft) {
+      for (const [bit, action] of Object.entries(hostButtons)) {
+        if ("macro" in action && holdsMacro(action.macro, old)) setHostButton(Number(bit), hostMacro(macro));
+      }
+    }
+    if (!host && !(bridgeActive && old.mode === "toggle" && macro.mode === "toggle")) {
+      control.pushToast("info", t(__uiLocale, "lgm.putOnAgain"));
+    }
+    if (!bridgeActive) return;
+    try {
+      const profile = await updateBridgeDefaultSnapshot(status.name, (stored) => replaceMacro(stored, old, macro));
+      savedProfile.current = profile;
+      setSaved(profile?.settings.snapshot?.hostButtons ?? {});
+      const games = await bridgeProfiles();
+      const before = JSON.stringify(games);
+      for (const { settings } of games) if (settings.snapshot) replaceMacro(settings.snapshot, old, macro);
+      if (JSON.stringify(games) !== before) await saveBridgeProfiles(games);
+    } catch {
+      control.pushToast("error", t(__uiLocale, "lgm.saveFailed"));
+    }
+  };
   const saveMacro = (macro: Macro): void => {
-    keepMacros(macros.some((item) => item.id === macro.id) ? macros.map((item) => (item.id === macro.id ? macro : item)) : [...macros, macro]);
+    const old = macros.find((item) => item.id === macro.id);
+    keepMacros(old ? macros.map((item) => (item === old ? macro : item)) : [...macros, macro]);
     setEditing(null);
+    if (old) void updateMacro(old, macro);
   };
   const newMacro = (): void => setEditing({
     id: crypto.randomUUID(),
@@ -473,10 +478,10 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
                   <button
                     type="button"
                     className="button-map-command"
-                    aria-pressed={hostCurrent !== undefined && "macro" in hostCurrent && hostCurrent.macro.name === macro.name}
+                    aria-pressed={hostCurrent !== undefined && "macro" in hostCurrent && playsMacro(hostCurrent.macro, macro)}
                     disabled={!canAssign || (macro.mode === "toggle" && !toggleReady)}
                     title={macro.mode === "toggle" && !toggleReady ? t(__uiLocale, "lgm.toggleNeedsBridge") : undefined}
-                    onClick={() => void assignMacro(macro)}
+                    onClick={() => assignMacro(macro)}
                   >
                     <span>{macro.name}</span>
                     <small>{t(__uiLocale, MODE_KEYS[macro.mode][0])}</small>

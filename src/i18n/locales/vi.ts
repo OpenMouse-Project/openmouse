@@ -498,6 +498,7 @@ export const vi: Record<I18nKey, string> = {
   "lgm.toggleNeedsBridge": "Bật/tắt trên hồ sơ đã lưu cần Bridge đang chạy.",
   "lgm.noTriggerKey": "Cả 12 phím kích hoạt (F13 đến F24) đều đang dùng.",
   "lgm.saveFailed": "Không lưu được macro vào Bridge. Bridge có đang chạy không?",
+  "lgm.putOnAgain": "Nếu macro này được lưu trên chuột, hãy gán lại cho nút để dùng phiên bản mới.",
   "lgm.errOverlap": "Macro này giữ một phím trong khi nhấn phím khác, chuột không lưu được.",
   "lgm.errHoldPart": "Chuột này chưa lưu được phần Khi giữ. Hãy để trống.",
   "lgm.errEmpty": "Hãy ghi ít nhất một phím trước.",

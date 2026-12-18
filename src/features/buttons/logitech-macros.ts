@@ -23,7 +23,7 @@ export interface Macro {
 }
 
 export interface HostMacro {
-  macro: { name?: string; mode: MacroMode; steps: MacroStep[]; hold: MacroStep[]; release: MacroStep[]; delays?: "after" };
+  macro: { id?: string; name?: string; mode: MacroMode; steps: MacroStep[]; hold: MacroStep[]; release: MacroStep[]; delays?: "after" };
 }
 
 export const PAUSE = 0;
@@ -100,6 +100,10 @@ export function afterOrder(steps: readonly MacroStep[]): MacroStep[] {
   return lead ? [{ usage: PAUSE, down: false, delay: lead }, ...moved] : moved;
 }
 
+const waitsAfter = <T extends HostMacro["macro"]>(macro: T): T => (macro.delays === "after" ? macro : {
+  ...macro, steps: afterOrder(macro.steps), hold: afterOrder(macro.hold), release: afterOrder(macro.release), delays: "after",
+});
+
 export function onboardMacro(macro: Macro): { kind: "once" | "hold" | "sequence"; steps: LogitechMacroStep[]; release: LogitechMacroStep[] } {
   if (macro.mode === "toggle") throw new Error("lgm.toggleNeedsBridge");
   const release = macro.mode === "sequence" ? macro.release : [];
@@ -113,20 +117,67 @@ export function onboardMacro(macro: Macro): { kind: "once" | "hold" | "sequence"
 
 export function hostMacro(macro: Macro): HostMacro {
   const sequence = macro.mode === "sequence";
-  return { macro: { name: macro.name, mode: macro.mode, steps: macro.steps, hold: sequence ? macro.hold : [], release: sequence ? macro.release : [], delays: "after" } };
+  return { macro: { id: macro.id, name: macro.name, mode: macro.mode, steps: macro.steps, hold: sequence ? macro.hold : [], release: sequence ? macro.release : [], delays: "after" } };
 }
 
+const contentOf = ({ name, mode, steps, hold, release }: HostMacro["macro"]): string =>
+  JSON.stringify([name, mode, ...[steps, hold, release].map((part) => part.map((step) => [step.usage, step.down, step.delay]))]);
+
+export const playsMacro = (body: HostMacro["macro"], macro: Macro): boolean =>
+  (body.id ?? macro.id) === macro.id && contentOf(waitsAfter(body)) === contentOf(hostMacro(macro).macro);
+
+export const holdsMacro = (body: HostMacro["macro"], macro: Macro): boolean => (body.id ? body.id === macro.id : playsMacro(body, macro));
+
 export type TriggerMacro = HostMacro["macro"] & { owner?: string };
+type MacroStore = { hostButtons?: Record<number, HostButtonAction>; triggerMacros?: Record<string, TriggerMacro> };
+
+export function replaceMacro({ hostButtons = {}, triggerMacros = {} }: MacroStore, old: Macro, macro: Macro): void {
+  const next = hostMacro(macro);
+  for (const [bit, action] of Object.entries(hostButtons)) {
+    if ("macro" in action && holdsMacro(action.macro, old)) hostButtons[Number(bit)] = next;
+  }
+  if (macro.mode !== "toggle") return;
+  for (const body of Object.values(triggerMacros)) {
+    if (holdsMacro(body, old)) Object.assign(body, next.macro);
+  }
+}
 
 export const F13 = 0x68;
+const COPILOT_KEY = 0x72;
 
-export function triggerKeyFor(triggers: Record<string, { owner?: unknown }>, owner: string): number | null {
-  const own = Object.entries(triggers).find(([, body]) => body.owner === owner);
-  if (own) return Number(own[0]);
-  for (let usage = F13; usage < F13 + 12; usage += 1) {
-    if (!(String(usage) in triggers)) return usage;
+export const triggerOwners = (device: string, sector: number, layer: string, button: number): string[] =>
+  [`${device}:${sector}:${layer}:${button}`, `${device}:${layer}:${button}`];
+
+export function triggerKeyFor(
+  triggers: Record<string, { owner?: string }>,
+  owners: readonly string[],
+  sent: readonly number[],
+  keys = /Mac/.test(navigator.userAgent) ? 8 : 12,
+): number | null {
+  const own = (key: number): boolean => owners.includes(triggers[key]?.owner ?? "");
+  const free = Array.from({ length: keys }, (_, index) => F13 + keys - 1 - index)
+    .sort((a, b) => Number(a === COPILOT_KEY) - Number(b === COPILOT_KEY))
+    .filter((key) => !sent.includes(key) && (own(key) || !(key in triggers)));
+  return free.find((key) => own(key) && key >= F13 + keys / 2) ?? free[0] ?? null;
+}
+
+export function freeTriggers({ triggerMacros = {} }: MacroStore, owned: (owner: string) => boolean): void {
+  for (const [key, body] of Object.entries(triggerMacros)) {
+    if (owned(body.owner ?? "")) delete triggerMacros[key];
   }
-  return null;
+}
+
+export function storeButtons(
+  store: MacroStore,
+  device: string,
+  sector: number,
+  edits: readonly { layer: string; button: number; steps?: readonly LogitechMacroStep[]; macro?: Macro }[],
+): void {
+  for (const { layer, button, steps, macro } of edits) {
+    const owners = triggerOwners(device, sector, layer, button);
+    freeTriggers(store, (owner) => owners.includes(owner));
+    if (macro?.mode === "toggle" && steps?.[0]) (store.triggerMacros ??= {})[steps[0].key] = { ...hostMacro(macro).macro, owner: owners[0] };
+  }
 }
 
 const STORAGE_KEY = "openmouse.logitech-macros";
@@ -144,9 +195,7 @@ function validMacro(value: unknown): value is Macro {
 export function loadMacros(storage: Storage = localStorage): Macro[] {
   try {
     const parsed: unknown = JSON.parse(storage.getItem(STORAGE_KEY) ?? "[]");
-    return Array.isArray(parsed) ? parsed.filter(validMacro).map((macro) => (macro.delays === "after" ? macro : {
-      ...macro, steps: afterOrder(macro.steps), hold: afterOrder(macro.hold), release: afterOrder(macro.release), delays: "after" as const,
-    })) : [];
+    return Array.isArray(parsed) ? parsed.filter(validMacro).map(waitsAfter) : [];
   } catch {
     return [];
   }

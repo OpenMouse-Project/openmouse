@@ -13,7 +13,7 @@ import type { KeyboardCommand } from "./keyboard-workspace.ts";
 import type { KeyboardKeyReport } from "./keyboard-client.ts";
 import { cachedBatterySamples, estimateBatteryTime, estimateFromRatedLife, HISTORY_ESTIMATE_MAX_AGE_MS, ratedBattery, recordBatterySample, type BatteryMode } from "../features/devices/battery-history";
 import { bridgeEmptyResultMessage, isBridgeHidActive } from "../features/bridge/bridge-hid";
-import { applyBridgeNativeSettings } from "../features/bridge/bridge";
+import { applyBridgeNativeSettings, bridgeDefaultProfile, updateBridgeDefaultSnapshot } from "../features/bridge/bridge";
 import { pollingRateText } from "../shared/polling-rate";
 import { keyChordFromLabel } from "../shared/hid-keys";
 import {
@@ -133,7 +133,7 @@ import type {
   LogitechMacroStep,
   LogitechMacroShape,
 } from "@openmouse/protocol/drivers/logitech/onboard-profiles";
-import type { HostMacro } from "../features/buttons/logitech-macros";
+import { freeTriggers, storeButtons, triggerKeyFor, triggerOwners, type HostMacro, type Macro } from "../features/buttons/logitech-macros";
 import { engravedButtonNumberForProfileSlot } from "../features/buttons/logitech-button-map";
 import type { MagneticButtonClient } from "@openmouse/protocol/drivers/magnetic";
 import { setCaptureContext } from "../features/capture/capture-context";
@@ -858,6 +858,7 @@ function buildSnapshot(): ControlSnapshot {
             : edit.binding.kind === "consumer"
               ? `consumer:${edit.binding.usage}`
               : "keyboard",
+        macro: edit.kind === "macro" ? edit.macro : undefined,
       })),
     napeKeymap,
     stagedNapeAssignments: [...stagedNapeAssignments.entries()]
@@ -6318,7 +6319,7 @@ let stagedProfileName: string | null = null;
 let stagedProfileRates: { wireless: number | null; wired: number | null } = { wireless: null, wired: null };
 type StagedProfileButtonEdit =
   | { kind: "assignment"; layer: "primary" | "g-shift"; button: number; binding: LogitechButtonAction | LogitechButtonBinding }
-  | { kind: "macro"; layer: "primary" | "g-shift"; button: number; steps: LogitechMacroStep[]; shape: LogitechMacroShape };
+  | { kind: "macro"; layer: "primary" | "g-shift"; button: number; steps: LogitechMacroStep[]; shape: LogitechMacroShape; macro?: Macro };
 const stagedProfileButtonEdits = new Map<string, StagedProfileButtonEdit>();
 /**
  * DPI slots live in the active profile's stage table. The plan is edited as a
@@ -6339,6 +6340,10 @@ async function writeStagedProfileSector(): Promise<void> {
   const buttonEdits = [...stagedProfileButtonEdits.entries()]
     .filter(([key]) => isPendingChange(key))
     .map(([, edit]) => edit);
+  const name = latestDeviceStatus?.name;
+  const toggles = buttonEdits.some((edit) => edit.kind === "macro" && edit.macro?.mode === "toggle");
+  let unsaved = false;
+  if (toggles) await bridgeDefaultProfile().catch(() => { throw new Error(st("lgm.saveFailed")); });
   await client.writeActiveProfile({
     sector: entry.sector,
     bunnyHoppingMs: isPendingChange(BUNNY_HOP_KEY) ? stagedBunnyHopMs : null,
@@ -6353,7 +6358,12 @@ async function writeStagedProfileSector(): Promise<void> {
       .filter((edit): edit is Extract<StagedProfileButtonEdit, { kind: "macro" }> => edit.kind === "macro")
       .map(({ layer, button, steps, shape }) => ({ layer, button, steps, ...shape })),
   });
+  if (name && buttonEdits.length && (toggles || isBridgeHidActive())) {
+    await updateBridgeDefaultSnapshot(name, (snapshot) => storeButtons(snapshot, name, entry.sector, buttonEdits))
+      .catch(() => { unsaved = toggles; });
+  }
   if (!await reloadOnboardProfiles()) onboardProfiles = null;
+  if (unsaved) throw new Error(st("lgm.saveFailed"));
 }
 
 export function editedProfileEntry(): OnboardProfile | null {
@@ -6641,12 +6651,13 @@ function confirmDiscardingProfileEdits(target: number | "host"): boolean {
 
 export function openOnboardProfile(sector: number | "host"): void {
   if (blockedByGameProfileDraft()) return;
-  if (!confirmDiscardingProfileEdits(sector)) return;
+  if (confirmDiscardingProfileEdits(sector)) showOnboardProfile(sector);
+}
+
+function showOnboardProfile(sector: number | "host"): void {
+  if (sector === editedProfile) return;
+  for (const change of stagedProfileEdits()) dropPendingChange(change.key);
   editedProfile = sector;
-  dropPendingChange(DPI_SLOTS_KEY);
-  dropPendingChange(BUNNY_HOP_KEY);
-  dropPendingChange(PROFILE_RATE_KEY);
-  dropPendingChange(PROFILE_NAME_KEY);
   stagedBunnyHopMs = null;
   stagedProfileRates = { wireless: null, wired: null };
   stagedProfileName = null;
@@ -6732,7 +6743,7 @@ export async function applyOnboardMode(mode: "Onboard" | "Host"): Promise<void> 
   recordDiagnosticCommand(`Set onboard mode to ${mode}`);
   try {
     await client.setOnboardMode(mode);
-    if (mode === "Host") openOnboardProfile("host");
+    if (mode === "Host") showOnboardProfile("host");
     applyStatus(await statusAfterWrite(client));
   } catch (error) {
     recordDiagnosticError(error, st("ctl.unableMode"));
@@ -6753,7 +6764,7 @@ export async function selectOnboardProfile(sector: number): Promise<void> {
   try {
     if (lastDeviceMode !== "Onboard") await client.setOnboardMode("Onboard");
     await client.setCurrentProfile(sector);
-    openOnboardProfile(sector);
+    showOnboardProfile(sector);
     applyStatus(await statusAfterWrite(client));
     await reloadOnboardProfiles();
   } catch (error) {
@@ -7122,6 +7133,7 @@ export async function applyLogitechKeyboardSequence(
   button: number,
   steps: LogitechMacroStep[],
   shape: LogitechMacroShape = {},
+  macro?: Macro,
 ): Promise<void> {
   if (blockedByGameProfileDraft()) return;
   const entry = editedProfileEntry();
@@ -7133,7 +7145,7 @@ export async function applyLogitechKeyboardSequence(
     latestDeviceStatus?.name,
   );
   const key = `${PROFILE_BUTTON_KEY_PREFIX}-${layer}-${button}`;
-  stagedProfileButtonEdits.set(key, { kind: "macro", layer, button, steps, shape });
+  stagedProfileButtonEdits.set(key, { kind: "macro", layer, button, steps, shape, macro });
   stageChange({
     key,
     group: PROFILE_SECTOR_GROUP,
@@ -7143,6 +7155,29 @@ export async function applyLogitechKeyboardSequence(
     apply: writeStagedProfileSector,
   });
   setOnboardStatus(`Button ${displayButton} macro staged.`);
+}
+
+function keysSentByMouse(layer: "primary" | "g-shift", button: number): number[] {
+  const stored = (onboardProfiles ?? [])
+    .flatMap((profile) => [...profile.buttonAssignments, ...profile.gShiftAssignments])
+    .flatMap(({ raw }) => (raw[0] === 0x80 && raw[1] === 0x02 ? [raw[3]!] : []));
+  const staged = [...stagedProfileButtonEdits]
+    .filter(([key, edit]) => isPendingChange(key) && (edit.layer !== layer || edit.button !== button))
+    .flatMap(([, edit]) => (edit.kind === "macro" ? edit.steps.map((step) => step.key)
+      : typeof edit.binding === "object" && edit.binding.kind === "keyboard" ? [edit.binding.key] : []));
+  return [...stored, ...staged];
+}
+
+export async function applyLogitechToggle(layer: "primary" | "g-shift", button: number, macro: Macro): Promise<void> {
+  const sector = editedProfileEntry()?.sector;
+  const name = latestDeviceStatus?.name;
+  if (sector === undefined || !name) return;
+  const base = await bridgeDefaultProfile().catch(() => { throw new Error("lgm.saveFailed"); });
+  if (editedProfileEntry()?.sector !== sector || latestDeviceStatus?.name !== name) return;
+  const triggers = base?.settings.snapshot?.triggerMacros ?? {};
+  const key = triggerKeyFor(triggers, triggerOwners(name, sector, layer, button), keysSentByMouse(layer, button));
+  if (key === null) throw new Error("lgm.noTriggerKey");
+  await applyLogitechKeyboardSequence(layer, button, [{ key, modifiers: 0, delayMs: 0 }], { kind: "once" }, macro);
 }
 
 export function renameOnboardProfile(sector: number): void {
@@ -7155,6 +7190,7 @@ export function renameOnboardProfile(sector: number): void {
     return;
   }
   if (editedProfile !== sector) openOnboardProfile(sector);
+  if (editedProfile !== sector) return;
 
   const current = stagedProfileName ?? entry.name ?? "";
   const input = window.prompt(displayText(interfacePreferences.locale, `Profile name (up to ${maxLength} characters)`), current);
@@ -7206,7 +7242,11 @@ export async function resetLogitechProfiles(): Promise<void> {
   emit();
   recordDiagnosticCommand("Reset every Logitech onboard profile to factory defaults");
   try {
+    const name = latestDeviceStatus?.name;
     await client.resetAllOnboardProfiles();
+    if (name && isBridgeHidActive()) {
+      await updateBridgeDefaultSnapshot(name, (snapshot) => freeTriggers(snapshot, (owner) => owner.startsWith(`${name}:`))).catch(() => null);
+    }
     onboardProfiles = await client.readOnboardProfiles();
     editedProfile = onboardProfiles[0]?.sector ?? "host";
     lastDeviceMode = "Onboard";

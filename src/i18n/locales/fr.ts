@@ -556,6 +556,7 @@ export const fr: Record<I18nKey, string> = {
   "lgm.toggleNeedsBridge": "La bascule sur un profil enregistré nécessite Bridge en marche.",
   "lgm.noTriggerKey": "Les 12 touches de déclenchement (F13 à F24) sont utilisées.",
   "lgm.saveFailed": "Impossible d'enregistrer la macro dans Bridge. Bridge est-il lancé ?",
+  "lgm.putOnAgain": "Si cette macro est enregistrée sur la souris, réassignez-la au bouton pour utiliser la nouvelle version.",
   "lgm.errOverlap": "Cette macro maintient une touche pendant une autre, ce que la souris ne peut pas enregistrer.",
   "lgm.errHoldPart": "Cette souris ne peut pas encore enregistrer une partie Pendant le maintien. Laissez-la vide.",
   "lgm.errEmpty": "Enregistrez d'abord au moins une touche.",

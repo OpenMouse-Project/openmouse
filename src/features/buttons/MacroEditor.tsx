@@ -44,10 +44,10 @@ export function MacroEditor({ macro, toggleReady, onSave, onClose }: {
     if (!recording) return;
     last.current = null;
     const onKey = (event: KeyboardEvent): void => {
-      const usage = macroUsage(event.code);
-      if (usage === null || event.repeat) return;
       event.preventDefault();
       event.stopPropagation();
+      const usage = macroUsage(event.code);
+      if (usage === null || event.repeat) return;
       const now = performance.now();
       const recorded = last.current === null ? null : Math.min(60000, Math.round(now - last.current));
       last.current = now;
