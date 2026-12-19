@@ -427,11 +427,12 @@ test("the Keychron 1k driver reads a Link with no mouse behind it as settings no
   assert.equal(status.ui?.settingsReady, false);
 });
 
-test("Basilisk V4 Pro wired cable and wireless receiver collapse into one logical mouse", async () => {
-  const mk = (productId: number) => ({
+test("Basilisk V4 Pro wired cable and wireless receiver collapse only for the same or idle mouse", async () => {
+  const mk = (productId: number, serialNumber?: string) => ({
     productName: "Razer Basilisk V4 Pro",
     vendorId: 0x1532,
     productId,
+    ...(serialNumber ? { serialNumber } : {}),
     collections: [{
       usagePage: 0x0c,
       usage: 0x01,
@@ -442,12 +443,16 @@ test("Basilisk V4 Pro wired cable and wireless receiver collapse into one logica
     opened: false,
   }) as unknown as HIDDevice;
 
-  const wired = mk(0x00e2);
-  const wireless = mk(0x00e3);
+  const wired = mk(0x00e2, "SER-A");
+  const wirelessSame = mk(0x00e3, "SER-A");
+  const wirelessOther = mk(0x00e3, "SER-B");
 
-  const both = await listLogicalDevices([wireless, wired]);
-  assert.deepEqual(both, [wired]);
+  const sameUnit = await listLogicalDevices([wirelessSame, wired]);
+  assert.deepEqual(sameUnit, [wired]);
 
-  const dongleOnly = await listLogicalDevices([wireless]);
-  assert.deepEqual(dongleOnly, [wireless]);
+  const twoSeparateMice = await listLogicalDevices([wirelessOther, wired]);
+  assert.deepEqual(twoSeparateMice, [wirelessOther, wired]);
+
+  const dongleOnly = await listLogicalDevices([wirelessSame]);
+  assert.deepEqual(dongleOnly, [wirelessSame]);
 });

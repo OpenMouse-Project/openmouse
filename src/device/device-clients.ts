@@ -215,7 +215,7 @@ export async function logicalDeviceGroups(devices: HIDDevice[] = []): Promise<HI
     import("@openmouse/protocol/drivers/endgame/egg-we-control"),
     expandSharedLightspeed(devices),
   ]);
-  const merged = razer.collapseRazerWiredPeers(
+  const merged = await razer.resolveRazerWiredPeers(
     collapseBoltPeers(
       eggWeMergeLogicalDevices(
         expanded,
