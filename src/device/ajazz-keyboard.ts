@@ -34,18 +34,29 @@ function loadPersistedState(): PersistedAjazzState | null {
   }
 }
 
-function savePersistedState(state: AjazzAk820ProState): void {
+function savePersistedState(state: AjazzAk820ProState, invalidated: ReadonlySet<keyof PersistedAjazzState>): void {
   try {
     if (typeof window === "undefined" || !window.localStorage) return;
-    const payload: PersistedAjazzState = {
-      lighting: state.lighting,
-      perKeyColors: state.perKeyColors,
-      keymapNormal: state.keymapNormal,
-      keymapFn: state.keymapFn,
-      macros: state.macros,
-      system: state.system,
-    };
+    const payload: PersistedAjazzState = {};
+    if (!invalidated.has("lighting")) payload.lighting = state.lighting;
+    if (!invalidated.has("perKeyColors")) payload.perKeyColors = state.perKeyColors;
+    if (!invalidated.has("keymapNormal")) payload.keymapNormal = state.keymapNormal;
+    if (!invalidated.has("keymapFn")) payload.keymapFn = state.keymapFn;
+    if (!invalidated.has("macros")) payload.macros = state.macros;
+    if (!invalidated.has("system")) payload.system = state.system;
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+    // Ignore storage quota / privacy mode errors.
+  }
+}
+
+function clearPersistedKeys(keys: readonly (keyof PersistedAjazzState)[]): void {
+  try {
+    if (typeof window === "undefined" || !window.localStorage) return;
+    const saved = loadPersistedState();
+    if (!saved) return;
+    for (const key of keys) delete saved[key];
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
   } catch {
     // Ignore storage quota / privacy mode errors.
   }
@@ -101,6 +112,14 @@ export class AjazzKeyboardClient implements KeyboardClient {
   private readonly client: AjazzSender;
   private latestState: AjazzAk820ProState | null = null;
   private identityStatePending = false;
+  private readonly invalidated = new Set<keyof PersistedAjazzState>();
+
+  private invalidate(...keys: (keyof PersistedAjazzState)[]): void {
+    for (const key of keys) this.invalidated.add(key);
+    clearPersistedKeys(keys);
+    this.latestState = null;
+    this.identityStatePending = false;
+  }
 
   constructor(device: HIDDevice, client: AjazzSender = new AjazzAk820ProHidClient(device)) {
     this.device = device;
@@ -158,40 +177,59 @@ export class AjazzKeyboardClient implements KeyboardClient {
         const lighting = await this.client.setLighting(command.lighting);
         const base = this.latestState ?? mergePersisted(await this.client.readState());
         const state = { ...base, lighting };
+        this.invalidated.delete("lighting");
         this.latestState = state;
-        savePersistedState(state);
+        savePersistedState(state, this.invalidated);
         return { ajazz: state };
       }
       case "ajazzPerKeyColors": {
-        const perKeyColors = await this.client.setPerKeyColors(command.colors);
         const base = this.latestState ?? mergePersisted(await this.client.readState());
-        const state = { ...base, perKeyColors, lighting: { ...base.lighting, effect: 0x80 } };
-        this.latestState = state;
-        savePersistedState(state);
-        return { ajazz: state };
+        try {
+          const syncedLighting = await this.client.setLighting({ ...base.lighting, effect: 0x80 });
+          const perKeyColors = await this.client.setPerKeyColors(command.colors);
+          const state = { ...base, perKeyColors, lighting: syncedLighting };
+          this.invalidated.delete("lighting");
+          this.invalidated.delete("perKeyColors");
+          this.latestState = state;
+          savePersistedState(state, this.invalidated);
+          return { ajazz: state };
+        } catch (err) {
+          this.invalidate("lighting", "perKeyColors");
+          throw err;
+        }
       }
       case "ajazzKeymapAndMacros": {
-        await this.client.setKeymapAndMacros(command.normal, command.fn, command.macros);
         const base = this.latestState ?? mergePersisted(await this.client.readState());
-        const state = { ...base, keymapNormal: command.normal, keymapFn: command.fn, macros: command.macros };
-        this.latestState = state;
-        savePersistedState(state);
-        return { ajazz: state };
+        try {
+          await this.client.setKeymapAndMacros(command.normal, command.fn, command.macros);
+          const state = { ...base, keymapNormal: command.normal, keymapFn: command.fn, macros: command.macros };
+          this.invalidated.delete("keymapNormal");
+          this.invalidated.delete("keymapFn");
+          this.invalidated.delete("macros");
+          this.latestState = state;
+          savePersistedState(state, this.invalidated);
+          return { ajazz: state };
+        } catch (err) {
+          this.invalidate("keymapNormal", "keymapFn", "macros");
+          throw err;
+        }
       }
       case "ajazzSleep": {
         const sleepTimer = await this.client.setSleepTimer(command.timer);
         const base = this.latestState ?? mergePersisted(await this.client.readState());
         const state = { ...base, sleepTimer, system: { ...base.system, sleep: sleepTimer } };
+        this.invalidated.delete("system");
         this.latestState = state;
-        savePersistedState(state);
+        savePersistedState(state, this.invalidated);
         return { ajazz: state };
       }
       case "ajazzSystem": {
         const system = await this.client.setSystemSettings(command.settings);
         const base = this.latestState ?? mergePersisted(await this.client.readState());
         const state = { ...base, system, sleepTimer: system.sleep };
+        this.invalidated.delete("system");
         this.latestState = state;
-        savePersistedState(state);
+        savePersistedState(state, this.invalidated);
         return { ajazz: state };
       }
       case "ajazzSyncClock": {

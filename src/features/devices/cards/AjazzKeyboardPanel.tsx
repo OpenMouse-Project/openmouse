@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { cachedBatterySamples, saveBatterySample, type BatterySample } from "../battery-history";
+import { cachedBatterySamples, type BatterySample } from "../battery-history";
 import {
   AJAZZ_AK820_PRO_BRIGHTNESS_MAX,
   AJAZZ_AK820_PRO_BRIGHTNESS_MIN,
@@ -12,6 +12,7 @@ import {
   AJAZZ_AK820_PRO_SPEED_MIN,
   AJAZZ_AK820_PRO_VENDOR_ID,
   AJAZZ_AK820_PRO_VENDOR_USAGE_PAGE,
+  AJAZZ_SCREEN_BLOCK_BYTES,
   AJAZZ_SCREEN_MAX_FRAMES,
   AJAZZ_SCREEN_SIZE,
   ajazzRgbaToRgb565,
@@ -258,6 +259,50 @@ function VisualKeyboard({
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+function maxOutputReportLength(collections: readonly HIDCollectionInfo[] | undefined, usagePage: number): number {
+  let max = 0;
+  for (const collection of collections ?? []) {
+    if (collection.usagePage === usagePage) {
+      for (const report of collection.outputReports ?? []) {
+        let totalBits = 0;
+        for (const item of report.items ?? []) {
+          totalBits += (item.reportCount ?? 0) * (item.reportSize ?? 0);
+        }
+        const bytes = Math.ceil(totalBits / 8);
+        if (bytes > max) max = bytes;
+      }
+    }
+    const nested = maxOutputReportLength(collection.children, usagePage);
+    if (nested > max) max = nested;
+  }
+  return max;
+}
+
+function isAjazzScreenInterface(device: HIDDevice, productId: number): boolean {
+  return device.vendorId === AJAZZ_AK820_PRO_VENDOR_ID
+    && device.productId === productId
+    && maxOutputReportLength(device.collections, AJAZZ_AK820_PRO_VENDOR_USAGE_PAGE) === AJAZZ_SCREEN_BLOCK_BYTES;
+}
+
+function syncMacroBindings(
+  layerMap: Readonly<Record<number, AjazzKeyBinding>>,
+  macros: readonly AjazzMacroDef[],
+): Record<number, AjazzKeyBinding> {
+  const byId = new Map(macros.map((m) => [m.id, m]));
+  const result: Record<number, AjazzKeyBinding> = {};
+  for (const [key, binding] of Object.entries(layerMap)) {
+    const idx = Number(key);
+    if (binding.kind === "macro") {
+      const def = byId.get(binding.macroId);
+      if (!def) continue;
+      result[idx] = { ...binding, mode: def.mode, count: def.repeatCount };
+    } else {
+      result[idx] = binding;
+    }
+  }
+  return result;
+}
+
 function sparkPath(samples: readonly BatterySample[], width: number, height: number): { line: string; area: string; start: number; end: number } | null {
   if (samples.length < 2) return null;
   const start = samples[0]!.timestamp;
@@ -288,9 +333,6 @@ function AjazzBatteryHistory({
   const samples = useMemo(() => {
     try {
       const now = Date.now();
-      if (batteryPercent !== null) {
-        saveBatterySample(window.localStorage, deviceName, batteryPercent, "discharging", now);
-      }
       return cachedBatterySamples(window.localStorage, deviceName, now)
         .filter((s) => s.timestamp >= now - 7 * DAY_MS);
     } catch {
@@ -416,10 +458,9 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
-    if (!screenFile) {
-      setScreenFrames(null);
-      return;
-    }
+    setScreenFrames(null);
+    setScreenNote(null);
+    if (!screenFile) return;
     let cancelled = false;
     void decodeImageFileToFrames(screenFile, screenFit)
       .then((frames) => {
@@ -442,7 +483,10 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
         }
       })
       .catch((err) => {
-        if (!cancelled) setScreenNote(err instanceof Error ? err.message : String(err));
+        if (!cancelled) {
+          setScreenFrames(null);
+          setScreenNote(err instanceof Error ? err.message : String(err));
+        }
       });
     return () => { cancelled = true; };
   }, [screenFile, screenFit]);
@@ -491,22 +535,49 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
   const activeMacro = macros.find((m) => m.id === selectedMacroId) ?? null;
 
   const updateMacro = (id: number, updater: (m: AjazzMacroDef) => AjazzMacroDef) => {
-    setMacros((prev) => prev.map((m) => (m.id === id ? updater(m) : m)));
+    const current = macros.find((m) => m.id === id);
+    if (!current) return;
+    const nextDef = updater(current);
+    setMacros((prev) => prev.map((m) => (m.id === id ? nextDef : m)));
+    if (nextDef.mode !== current.mode || nextDef.repeatCount !== current.repeatCount) {
+      const syncLayer = (prev: Record<number, AjazzKeyBinding>): Record<number, AjazzKeyBinding> => {
+        let changed = false;
+        const out: Record<number, AjazzKeyBinding> = { ...prev };
+        for (const [k, b] of Object.entries(prev)) {
+          if (b.kind === "macro" && b.macroId === id && (b.mode !== nextDef.mode || b.count !== nextDef.repeatCount)) {
+            out[Number(k)] = { ...b, mode: nextDef.mode, count: nextDef.repeatCount };
+            changed = true;
+          }
+        }
+        return changed ? out : prev;
+      };
+      setKeymapNormal(syncLayer);
+      setKeymapFn(syncLayer);
+    }
+  };
+
+  const applyKeymapAndMacros = () => {
+    const syncedNormal = syncMacroBindings(keymapNormal, macros);
+    const syncedFn = syncMacroBindings(keymapFn, macros);
+    setKeymapNormal(syncedNormal);
+    setKeymapFn(syncedFn);
+    void control.applyKeyboardCommand({
+      kind: "ajazzKeymapAndMacros",
+      normal: syncedNormal,
+      fn: syncedFn,
+      macros,
+    });
   };
 
   const handleUploadScreen = async () => {
     if (!screenFrames || screenFrames.length === 0) return;
+    const session = control.keyboardSession();
     setScreenNote(isRu ? "Ищу интерфейс экрана 0xFF68…" : "Finding 0xFF68 screen interface…");
     try {
       const hid = navigator.hid;
       if (!hid) throw new Error("WebHID is not supported in this browser.");
       const granted = await hid.getDevices();
-      let screenDevice = granted.find(
-        (d) =>
-          d.vendorId === AJAZZ_AK820_PRO_VENDOR_ID
-          && d.productId === keyboard.productId
-          && d.collections.some((c) => c.usagePage === AJAZZ_AK820_PRO_VENDOR_USAGE_PAGE),
-      );
+      let screenDevice = granted.find((d) => isAjazzScreenInterface(d, keyboard.productId));
       if (!screenDevice) {
         const picked = await hid.requestDevice({
           filters: [{
@@ -515,15 +586,21 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
             usagePage: AJAZZ_AK820_PRO_VENDOR_USAGE_PAGE,
           }],
         });
-        screenDevice = picked[0];
+        screenDevice = picked.find((d) => isAjazzScreenInterface(d, keyboard.productId));
       }
       if (!screenDevice) {
-        setScreenNote(isRu ? "Интерфейс экрана (0xFF68) не выбран." : "Screen interface (0xFF68) was not selected.");
+        setScreenNote(isRu
+          ? "Интерфейс экрана (0xFF68, 4096 байт) не выбран."
+          : "Screen interface (0xFF68, 4096-byte) was not selected.");
         return;
       }
       setScreenNote(isRu ? `Загружаю ${screenFrames.length} кадр(ов) на экран…` : `Uploading ${screenFrames.length} frame(s) to TFT screen…`);
-      await control.applyKeyboardCommand({ kind: "ajazzUploadScreen", frames: screenFrames, screenDevice });
-      setScreenNote(isRu ? "Готово! Изображение загружено на экран." : "Done! Uploaded to the TFT screen.");
+      const ok = await control.runKeyboardCommand({ kind: "ajazzUploadScreen", frames: screenFrames, screenDevice }, session);
+      if (ok) {
+        setScreenNote(isRu ? "Готово! Изображение загружено на экран." : "Done! Uploaded to the TFT screen.");
+      } else {
+        setScreenNote(null);
+      }
     } catch (err) {
       setScreenNote(err instanceof Error ? err.message : String(err));
     }
@@ -841,12 +918,7 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
               type="button"
               className="om-btn is-primary"
               disabled={busy || state?.transport === "vendor"}
-              onClick={() => void control.applyKeyboardCommand({
-                kind: "ajazzKeymapAndMacros",
-                normal: keymapNormal,
-                fn: keymapFn,
-                macros,
-              })}
+              onClick={applyKeymapAndMacros}
             >
               {isRu ? "Записать раскладку" : "Apply Keymap"}
             </button>
@@ -994,7 +1066,9 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                 type="button"
                 className="om-btn"
                 onClick={() => {
-                  const id = macros.length;
+                  const used = new Set(macros.map((m) => m.id));
+                  let id = 0;
+                  while (used.has(id)) id += 1;
                   const created: AjazzMacroDef = {
                     id,
                     name: `Macro ${id + 1}`,
@@ -1012,12 +1086,7 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                 type="button"
                 className="om-btn is-primary"
                 disabled={busy || state?.transport === "vendor" || macros.length === 0}
-                onClick={() => void control.applyKeyboardCommand({
-                  kind: "ajazzKeymapAndMacros",
-                  normal: keymapNormal,
-                  fn: keymapFn,
-                  macros,
-                })}
+                onClick={applyKeymapAndMacros}
               >
                 {isRu ? "Загрузить макросы" : "Upload Macros"}
               </button>
@@ -1078,7 +1147,18 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                     type="button"
                     className="om-btn"
                     onClick={() => {
-                      setMacros((prev) => prev.filter((m) => m.id !== activeMacro.id).map((m, idx) => ({ ...m, id: idx })));
+                      const deletedId = activeMacro.id;
+                      const removeDeleted = (prev: Record<number, AjazzKeyBinding>): Record<number, AjazzKeyBinding> => {
+                        const out: Record<number, AjazzKeyBinding> = {};
+                        for (const [k, b] of Object.entries(prev)) {
+                          if (b.kind === "macro" && b.macroId === deletedId) continue;
+                          out[Number(k)] = b;
+                        }
+                        return out;
+                      };
+                      setMacros((prev) => prev.filter((m) => m.id !== deletedId));
+                      setKeymapNormal(removeDeleted);
+                      setKeymapFn(removeDeleted);
                       setSelectedMacroId(null);
                     }}
                   >
