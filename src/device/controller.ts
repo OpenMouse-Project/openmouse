@@ -367,6 +367,8 @@ const keychron1kClient = (): Keychron1kHidClient | null => activeAs(CM()?.Keychr
 const keychron4kClient = (): Keychron4kHidClient | null => activeAs(CM()?.Keychron4kHidClient);
 const wlmouse4kClient = (): WLMouseBeastX4kHidClient | null => activeAs(CM()?.WLMouseBeastX4kHidClient);
 const wallhackMouseClient = (): WallhackMouseHidClient | null => activeAs(CM()?.WallhackMouseHidClient);
+const dynamicSensitivityClient = (): WallhackMouseHidClient | RazerHidClient | null =>
+  activeAs<WallhackMouseHidClient | RazerHidClient>(CM()?.WallhackMouseHidClient, CM()?.RazerHidClient);
 const incottClient = (): IncottHidClient | null => activeAs(CM()?.IncottHidClient);
 const xiaomiMacroClient = (): XiaomiHidClient | null => activeAs(CM()?.XiaomiHidClient);
 /** Pulsar is the only family with the collection-explorer onboarding path. */
@@ -384,6 +386,8 @@ let onboardMacros = false;
 let buttons: LogitechReprogrammableControl[] | null = null;
 let logitechPersistentButtons: LogitechPersistentRemapEntry[] | null = null;
 let razerLayoutButtons: RazerLayoutButtonEntry[] | null = null;
+let razerLayoutHypershiftButtons: RazerLayoutButtonEntry[] | null = null;
+let razerLayoutHypershiftLoading = false;
 const KSNAKE_MACROS_KEY = "ksnake-macros";
 const KSNAKE_DEFAULT_BUTTON_MAPPINGS: Readonly<Record<string, string>> = {
   Left: "Left click",
@@ -812,6 +816,8 @@ function buildSnapshot(): ControlSnapshot {
     buttons,
     logitechPersistentButtons,
     razerLayoutButtons,
+    razerLayoutHypershiftButtons,
+    razerLayoutHypershiftLoading,
     editedProfile,
     profilesExpanded,
     deviceMode: lastDeviceMode,
@@ -825,6 +831,7 @@ function buildSnapshot(): ControlSnapshot {
     stagedButtonMappings: Object.fromEntries(stagedButtonMappings),
     stagedLogitechPersistentButtons: Object.fromEntries(stagedLogitechPersistentButtons),
     stagedRazerLayoutButtons: Object.fromEntries(stagedRazerLayoutButtons),
+    stagedRazerLayoutHypershiftButtons: Object.fromEntries(stagedRazerLayoutHypershiftButtons),
     ksnakeMacros: stagedKsnakeMacros ?? ksnakeMacros,
     ksnakeMacrosLoading,
     ksnakeMacrosError,
@@ -1452,9 +1459,9 @@ export function applySensorScanningMode(mode: "HIGH" | "ACCEL"): void {
   });
 }
 
-/** Stage the WALLHACK M-001 DPI-acceleration on/off switch. */
+/** Stage the DPI-acceleration (Dynamic Sensitivity) on/off switch. */
 export function applyDynamicSensitivityEnabled(enabled: boolean): void {
-  if (!wallhackMouseClient()) return;
+  if (!dynamicSensitivityClient()) return;
   stageChange({
     key: "wallhack-dynsens",
     label: `DPI acceleration ${enabled ? "on" : "off"}`,
@@ -1462,16 +1469,16 @@ export function applyDynamicSensitivityEnabled(enabled: boolean): void {
     progress: `${enabled ? "Enabling" : "Disabling"} DPI acceleration…`,
     preview: (status) => { status.dynamicSensitivityEnabled = enabled; },
     apply: async () => {
-      const client = wallhackMouseClient();
+      const client = dynamicSensitivityClient();
       if (!client) throw new Error(st("ctl.gone"));
       await client.setDynamicSensitivityEnabled(enabled);
     },
   });
 }
 
-/** Stage the WALLHACK M-001 active acceleration curve. */
+/** Stage the active DPI-acceleration (Dynamic Sensitivity) curve mode. */
 export function applyDynamicSensitivityMode(mode: "classic" | "natural" | "jump" | "custom"): void {
-  if (!wallhackMouseClient()) return;
+  if (!dynamicSensitivityClient()) return;
   stageChange({
     key: "wallhack-dynsens",
     label: `DPI acceleration curve ${mode}`,
@@ -1479,7 +1486,7 @@ export function applyDynamicSensitivityMode(mode: "classic" | "natural" | "jump"
     progress: `Setting DPI acceleration curve to ${mode}…`,
     preview: (status) => { status.dynamicSensitivityMode = mode; },
     apply: async () => {
-      const client = wallhackMouseClient();
+      const client = dynamicSensitivityClient();
       if (!client) throw new Error(st("ctl.gone"));
       await client.setDynamicSensitivityMode(mode);
     },
@@ -1503,9 +1510,9 @@ export function applyDynamicSensitivitySpeedReporting(enabled: boolean): void {
   });
 }
 
-/** Stage a replacement WALLHACK M-001 custom curve (exactly 5 points). */
+/** Stage a replacement custom DPI acceleration curve (5 points). */
 export function applyCustomCurve(points: WallhackCurvePoint[]): void {
-  if (!wallhackMouseClient()) return;
+  if (!dynamicSensitivityClient()) return;
   const snapshot = points.map((point) => ({ ...point }));
   stageChange({
     key: "wallhack-curve",
@@ -1518,7 +1525,7 @@ export function applyCustomCurve(points: WallhackCurvePoint[]): void {
       }
     },
     apply: async () => {
-      const client = wallhackMouseClient();
+      const client = dynamicSensitivityClient();
       if (!client) throw new Error(st("ctl.gone"));
       const confirmed = await client.setCustomCurve(snapshot);
       if (wallhackCurves) {
@@ -1529,10 +1536,10 @@ export function applyCustomCurve(points: WallhackCurvePoint[]): void {
   });
 }
 
-/** Read the four WALLHACK M-001 curve tables into the snapshot. */
+/** Read the four Dynamic Sensitivity curve tables into the snapshot. */
 export function loadWallhackCurves(): void {
   if (wallhackCurvesLoading || wallhackCurves !== null) return;
-  const client = wallhackMouseClient();
+  const client = dynamicSensitivityClient();
   if (!client) {
     wallhackCurvesError = st("macro.notReady");
     emit();
@@ -1544,7 +1551,7 @@ export function loadWallhackCurves(): void {
   void (async () => {
     try {
       const curves = await client.getDynamicSensitivityCurves();
-      if (wallhackMouseClient() !== client) return;
+      if (dynamicSensitivityClient() !== client) return;
       wallhackCurves = curves;
       wallhackCurvesError = null;
     } catch (error) {
@@ -2155,6 +2162,7 @@ type PendingStash = {
   analog: Map<0 | 1, AnalogTuning>;
   logitechPersistent: Map<number, string>;
   razerLayout: Map<number, string>;
+  razerLayoutHypershift: Map<number, string>;
   manualFlashBatch: boolean;
 };
 
@@ -2167,8 +2175,17 @@ function stashEverything(): PendingStash {
   stagedLogitechPersistentButtons.clear();
   const razerLayout = new Map(stagedRazerLayoutButtons);
   stagedRazerLayoutButtons.clear();
+  const razerLayoutHypershift = new Map(stagedRazerLayoutHypershiftButtons);
+  stagedRazerLayoutHypershiftButtons.clear();
   const manual = manualFlashBatch;
-  return { changes: stashPendingChanges(), analog, logitechPersistent, razerLayout, manualFlashBatch: manual };
+  return {
+    changes: stashPendingChanges(),
+    analog,
+    logitechPersistent,
+    razerLayout,
+    razerLayoutHypershift,
+    manualFlashBatch: manual,
+  };
 }
 
 function restoreEverything(stash: PendingStash): void {
@@ -2180,6 +2197,10 @@ function restoreEverything(stash: PendingStash): void {
   for (const [controlId, encoded] of stash.logitechPersistent) stagedLogitechPersistentButtons.set(controlId, encoded);
   stagedRazerLayoutButtons.clear();
   for (const [buttonId, encoded] of stash.razerLayout) stagedRazerLayoutButtons.set(buttonId, encoded);
+  stagedRazerLayoutHypershiftButtons.clear();
+  for (const [buttonId, encoded] of stash.razerLayoutHypershift) {
+    stagedRazerLayoutHypershiftButtons.set(buttonId, encoded);
+  }
 }
 
 function overlayHeldValues(status: MouseStatus): void {
@@ -2969,10 +2990,14 @@ export function applyLogitechAngleSnapping(enabled: boolean): void {
 }
 
 type RazerLayoutClient = Pick<RazerHidClient, "readLayoutButtonActions" | "setButtonAction">;
-type RazerScrollClient = Pick<RazerHidClient, "setScrollMode" | "setScrollAcceleration" | "setScrollSmartReel">;
+type RazerScrollClient = Pick<
+  RazerHidClient,
+  "setScrollMode" | "setScrollAcceleration" | "setScrollSmartReel" | "setScrollAccelerationLevel" | "setScrollSmartReelLevel"
+>;
 
 const RAZER_LAYOUT_GROUP = "razer-layout-buttons";
 const stagedRazerLayoutButtons = new Map<number, string>();
+const stagedRazerLayoutHypershiftButtons = new Map<number, string>();
 
 function razerLayoutProfile(status: MouseStatus | null): { profile?: number } {
   return typeof status?.activeProfile === "number" ? { profile: status.activeProfile } : {};
@@ -2982,6 +3007,8 @@ async function readRazerLayoutButtons(status: MouseStatus): Promise<void> {
   const client = razerClientWith("readLayoutButtonActions") as RazerLayoutClient | null;
   if (!client || !status.razerButtonLayout || status.razerButtonMappings) {
     razerLayoutButtons = null;
+    razerLayoutHypershiftButtons = null;
+    razerLayoutHypershiftLoading = false;
     return;
   }
   try {
@@ -2992,25 +3019,57 @@ async function readRazerLayoutButtons(status: MouseStatus): Promise<void> {
   }
 }
 
-export function applyRazerLayoutButton(buttonId: number, buttonLabel: string, encoded: string, actionLabel: string): void {
+/** Reads the Hypershift layer (layer 1) for structured Razer button layouts on demand. */
+export function loadRazerLayoutHypershiftButtons(): void {
+  if (razerLayoutHypershiftLoading || razerLayoutHypershiftButtons !== null) return;
+  const client = razerClientWith("readLayoutButtonActions") as RazerLayoutClient | null;
+  const status = latestDeviceStatus;
+  if (!client || !status?.razerButtonLayout) return;
+  razerLayoutHypershiftLoading = true;
+  emit();
+  void (async () => {
+    try {
+      const entries = await client.readLayoutButtonActions({ ...razerLayoutProfile(status), layer: 1 });
+      if (razerClientWith("readLayoutButtonActions") !== client) return;
+      razerLayoutHypershiftButtons = entries && entries.length > 0 ? entries : null;
+    } catch {
+      razerLayoutHypershiftButtons = null;
+    } finally {
+      razerLayoutHypershiftLoading = false;
+      emit();
+    }
+  })();
+}
+
+export function applyRazerLayoutButton(
+  buttonId: number,
+  buttonLabel: string,
+  encoded: string,
+  actionLabel: string,
+  layer: 0 | 1 = 0,
+): void {
   if (blockedByGameProfileDraft()) return;
   if (!razerClientWith("setButtonAction")) return;
-  const entry = razerLayoutButtons?.find((candidate) => candidate.control.id === buttonId);
+  const source = layer === 1 ? razerLayoutHypershiftButtons : razerLayoutButtons;
+  const stagedMap = layer === 1 ? stagedRazerLayoutHypershiftButtons : stagedRazerLayoutButtons;
+  const pendingKey = layer === 1 ? `razer-layout-hs-${buttonId}` : `razer-layout-${buttonId}`;
+  const entry = source?.find((candidate) => candidate.control.id === buttonId);
   if (!entry) return;
   if (encodeRazerLayoutAction(entry.action, entry.label) === encoded) {
-    stagedRazerLayoutButtons.delete(buttonId);
-    dropPendingChange(`razer-layout-${buttonId}`);
+    stagedMap.delete(buttonId);
+    dropPendingChange(pendingKey);
     emit();
     return;
   }
   if (encoded.startsWith("custom:")) return;
-  stagedRazerLayoutButtons.set(buttonId, encoded);
+  stagedMap.set(buttonId, encoded);
+  const layerSuffix = layer === 1 ? " (Hypershift)" : "";
   stageChange({
-    key: `razer-layout-${buttonId}`,
+    key: pendingKey,
     group: RAZER_LAYOUT_GROUP,
-    label: `${buttonLabel} → ${actionLabel}`,
-    command: `Remap ${buttonLabel} (0x${buttonId.toString(16).padStart(2, "0")}) to ${actionLabel}`,
-    progress: `Remapping ${buttonLabel} to ${actionLabel}…`,
+    label: `${buttonLabel}${layerSuffix} → ${actionLabel}`,
+    command: `Remap ${buttonLabel}${layerSuffix} (0x${buttonId.toString(16).padStart(2, "0")}) to ${actionLabel}`,
+    progress: `Remapping ${buttonLabel}${layerSuffix} to ${actionLabel}…`,
     apply: writeStagedRazerLayoutButtons,
   });
 }
@@ -3018,11 +3077,11 @@ export function applyRazerLayoutButton(buttonId: number, buttonLabel: string, en
 async function writeStagedRazerLayoutButtons(): Promise<void> {
   const client = razerClientWith("setButtonAction") as RazerLayoutClient | null;
   if (!client) return;
-  const options = razerLayoutProfile(latestDeviceStatus);
+  const baseOptions = razerLayoutProfile(latestDeviceStatus);
   for (const [buttonId, encoded] of stagedRazerLayoutButtons) {
     const action = decodeRazerLayoutAction(encoded);
     if (!action) continue;
-    const updated = await client.setButtonAction(buttonId, action, options);
+    const updated = await client.setButtonAction(buttonId, action, { ...baseOptions, layer: 0 });
     if (razerLayoutButtons) {
       razerLayoutButtons = razerLayoutButtons.map((item) =>
         item.control.id === buttonId ? { ...item, action: updated.action, label: updated.label } : item,
@@ -3030,6 +3089,17 @@ async function writeStagedRazerLayoutButtons(): Promise<void> {
     }
   }
   stagedRazerLayoutButtons.clear();
+  for (const [buttonId, encoded] of stagedRazerLayoutHypershiftButtons) {
+    const action = decodeRazerLayoutAction(encoded);
+    if (!action) continue;
+    const updated = await client.setButtonAction(buttonId, action, { ...baseOptions, layer: 1 });
+    if (razerLayoutHypershiftButtons) {
+      razerLayoutHypershiftButtons = razerLayoutHypershiftButtons.map((item) =>
+        item.control.id === buttonId ? { ...item, action: updated.action, label: updated.label } : item,
+      );
+    }
+  }
+  stagedRazerLayoutHypershiftButtons.clear();
 }
 
 export function applyRazerScrollMode(mode: RazerScrollMode): void {
@@ -3076,6 +3146,38 @@ export function applyRazerScrollSmartReel(enabled: boolean): void {
     preview: (status) => { status.razerScrollSmartReel = enabled; },
     apply: async () => {
       await client.setScrollSmartReel(enabled);
+    },
+  });
+}
+
+export function applyRazerScrollAccelerationLevel(level: number): void {
+  if (blockedByGameProfileDraft()) return;
+  const client = razerClientWith("setScrollAccelerationLevel") as RazerScrollClient | null;
+  if (!client) return;
+  stageChange({
+    key: "razer-scroll-accel-level",
+    label: `Scroll acceleration level ${level}`,
+    command: `Set scroll acceleration level to ${level}`,
+    progress: `Setting scroll acceleration level to ${level}…`,
+    preview: (status) => { status.razerScrollAccelerationLevel = level; },
+    apply: async () => {
+      await client.setScrollAccelerationLevel(level);
+    },
+  });
+}
+
+export function applyRazerScrollSmartReelLevel(level: number): void {
+  if (blockedByGameProfileDraft()) return;
+  const client = razerClientWith("setScrollSmartReelLevel") as RazerScrollClient | null;
+  if (!client) return;
+  stageChange({
+    key: "razer-scroll-smart-reel-level",
+    label: `Smart-Reel sensitivity ${level}`,
+    command: `Set Smart-Reel sensitivity to ${level}`,
+    progress: `Setting Smart-Reel sensitivity to ${level}…`,
+    preview: (status) => { status.razerScrollSmartReelLevel = level; },
+    apply: async () => {
+      await client.setScrollSmartReelLevel(level);
     },
   });
 }
@@ -5034,6 +5136,8 @@ async function activateClientNow(
   buttons = null;
   logitechPersistentButtons = null;
   razerLayoutButtons = null;
+  razerLayoutHypershiftButtons = null;
+  razerLayoutHypershiftLoading = false;
   clearNapeKeymaps();
   activeDevice = client.device;
   recordDiagnosticCommand("Read device status");
@@ -5366,6 +5470,8 @@ function showDisconnectedState(): Promise<void> | undefined {
   buttons = null;
   logitechPersistentButtons = null;
   razerLayoutButtons = null;
+  razerLayoutHypershiftButtons = null;
+  razerLayoutHypershiftLoading = false;
   clearNapeKeymaps();
   setPageTitle();
   deviceStatusText = st("ctl.noDevice");
@@ -10343,6 +10449,9 @@ export function start(): void {
     }
     for (const buttonId of stagedRazerLayoutButtons.keys()) {
       if (!isPendingChange(`razer-layout-${buttonId}`)) stagedRazerLayoutButtons.delete(buttonId);
+    }
+    for (const buttonId of stagedRazerLayoutHypershiftButtons.keys()) {
+      if (!isPendingChange(`razer-layout-hs-${buttonId}`)) stagedRazerLayoutHypershiftButtons.delete(buttonId);
     }
     dropStaleNapeAssignments();
     if (!isPendingChange(DPI_SLOTS_KEY)) {

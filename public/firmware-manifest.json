@@ -853,6 +853,22 @@
       "releaseNotes": "Updated USB device name to \"Yeti X WoW Edition\"",
       "startBlockers": [],
       "startWarnings": []
+    },
+    {
+      "id": "razer-basilisk-v4-pro-mouse",
+      "brand": "Razer",
+      "nameMatch": [
+        "Basilisk V4 Pro"
+      ],
+      "interfaceIds": [
+        "1532_00e2",
+        "1532_00e3"
+      ],
+      "firmwareName": "Mouse",
+      "latestVersion": "1.04",
+      "required": false,
+      "downloadUrl": "https://mysupport.razer.com/app/answers/detail/a_id/21697/",
+      "releaseNotes": "Official Razer Basilisk V4 Pro (RZ01-0567) standalone Firmware Updater (v1.04). Check-only: download and run Razer's updater over USB cable outside the browser."
     }
   ]
 }

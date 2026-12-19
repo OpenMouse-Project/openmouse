@@ -247,7 +247,7 @@ function computeCardAvailability(snapshot: ControlSnapshot): CardAvailability {
     // WALLHACK M-001 extras. Curves and macros need mouse firmware 57+; the
     // cards surface the device error when an older board refuses the read.
     wallhackScanning: ui?.family === "wallhack-mouse" && status.sensorScanningMode != null,
-    wallhackCurves: ui?.family === "wallhack-mouse" && status.dynamicSensitivityEnabled != null,
+    wallhackCurves: status.dynamicSensitivityEnabled != null,
     wallhackMacros: ui?.family === "wallhack-mouse",
     // The GM3 macro table is write-only, so the editor is always offered; it
     // starts blank and holds whatever this session uploaded.
