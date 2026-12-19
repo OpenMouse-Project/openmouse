@@ -386,6 +386,8 @@ let onboardMacros = false;
 let buttons: LogitechReprogrammableControl[] | null = null;
 let logitechPersistentButtons: LogitechPersistentRemapEntry[] | null = null;
 let razerLayoutButtons: RazerLayoutButtonEntry[] | null = null;
+let razerLayoutHypershiftButtons: RazerLayoutButtonEntry[] | null = null;
+let razerLayoutHypershiftLoading = false;
 const KSNAKE_MACROS_KEY = "ksnake-macros";
 const KSNAKE_DEFAULT_BUTTON_MAPPINGS: Readonly<Record<string, string>> = {
   Left: "Left click",
@@ -814,6 +816,8 @@ function buildSnapshot(): ControlSnapshot {
     buttons,
     logitechPersistentButtons,
     razerLayoutButtons,
+    razerLayoutHypershiftButtons,
+    razerLayoutHypershiftLoading,
     editedProfile,
     profilesExpanded,
     deviceMode: lastDeviceMode,
@@ -827,6 +831,7 @@ function buildSnapshot(): ControlSnapshot {
     stagedButtonMappings: Object.fromEntries(stagedButtonMappings),
     stagedLogitechPersistentButtons: Object.fromEntries(stagedLogitechPersistentButtons),
     stagedRazerLayoutButtons: Object.fromEntries(stagedRazerLayoutButtons),
+    stagedRazerLayoutHypershiftButtons: Object.fromEntries(stagedRazerLayoutHypershiftButtons),
     ksnakeMacros: stagedKsnakeMacros ?? ksnakeMacros,
     ksnakeMacrosLoading,
     ksnakeMacrosError,
@@ -2157,6 +2162,7 @@ type PendingStash = {
   analog: Map<0 | 1, AnalogTuning>;
   logitechPersistent: Map<number, string>;
   razerLayout: Map<number, string>;
+  razerLayoutHypershift: Map<number, string>;
   manualFlashBatch: boolean;
 };
 
@@ -2169,8 +2175,17 @@ function stashEverything(): PendingStash {
   stagedLogitechPersistentButtons.clear();
   const razerLayout = new Map(stagedRazerLayoutButtons);
   stagedRazerLayoutButtons.clear();
+  const razerLayoutHypershift = new Map(stagedRazerLayoutHypershiftButtons);
+  stagedRazerLayoutHypershiftButtons.clear();
   const manual = manualFlashBatch;
-  return { changes: stashPendingChanges(), analog, logitechPersistent, razerLayout, manualFlashBatch: manual };
+  return {
+    changes: stashPendingChanges(),
+    analog,
+    logitechPersistent,
+    razerLayout,
+    razerLayoutHypershift,
+    manualFlashBatch: manual,
+  };
 }
 
 function restoreEverything(stash: PendingStash): void {
@@ -2182,6 +2197,10 @@ function restoreEverything(stash: PendingStash): void {
   for (const [controlId, encoded] of stash.logitechPersistent) stagedLogitechPersistentButtons.set(controlId, encoded);
   stagedRazerLayoutButtons.clear();
   for (const [buttonId, encoded] of stash.razerLayout) stagedRazerLayoutButtons.set(buttonId, encoded);
+  stagedRazerLayoutHypershiftButtons.clear();
+  for (const [buttonId, encoded] of stash.razerLayoutHypershift) {
+    stagedRazerLayoutHypershiftButtons.set(buttonId, encoded);
+  }
 }
 
 function overlayHeldValues(status: MouseStatus): void {
@@ -2978,6 +2997,7 @@ type RazerScrollClient = Pick<
 
 const RAZER_LAYOUT_GROUP = "razer-layout-buttons";
 const stagedRazerLayoutButtons = new Map<number, string>();
+const stagedRazerLayoutHypershiftButtons = new Map<number, string>();
 
 function razerLayoutProfile(status: MouseStatus | null): { profile?: number } {
   return typeof status?.activeProfile === "number" ? { profile: status.activeProfile } : {};
@@ -2987,6 +3007,8 @@ async function readRazerLayoutButtons(status: MouseStatus): Promise<void> {
   const client = razerClientWith("readLayoutButtonActions") as RazerLayoutClient | null;
   if (!client || !status.razerButtonLayout || status.razerButtonMappings) {
     razerLayoutButtons = null;
+    razerLayoutHypershiftButtons = null;
+    razerLayoutHypershiftLoading = false;
     return;
   }
   try {
@@ -2997,25 +3019,57 @@ async function readRazerLayoutButtons(status: MouseStatus): Promise<void> {
   }
 }
 
-export function applyRazerLayoutButton(buttonId: number, buttonLabel: string, encoded: string, actionLabel: string): void {
+/** Reads the Hypershift layer (layer 1) for structured Razer button layouts on demand. */
+export function loadRazerLayoutHypershiftButtons(): void {
+  if (razerLayoutHypershiftLoading || razerLayoutHypershiftButtons !== null) return;
+  const client = razerClientWith("readLayoutButtonActions") as RazerLayoutClient | null;
+  const status = latestDeviceStatus;
+  if (!client || !status?.razerButtonLayout) return;
+  razerLayoutHypershiftLoading = true;
+  emit();
+  void (async () => {
+    try {
+      const entries = await client.readLayoutButtonActions({ ...razerLayoutProfile(status), layer: 1 });
+      if (razerClientWith("readLayoutButtonActions") !== client) return;
+      razerLayoutHypershiftButtons = entries && entries.length > 0 ? entries : null;
+    } catch {
+      razerLayoutHypershiftButtons = null;
+    } finally {
+      razerLayoutHypershiftLoading = false;
+      emit();
+    }
+  })();
+}
+
+export function applyRazerLayoutButton(
+  buttonId: number,
+  buttonLabel: string,
+  encoded: string,
+  actionLabel: string,
+  layer: 0 | 1 = 0,
+): void {
   if (blockedByGameProfileDraft()) return;
   if (!razerClientWith("setButtonAction")) return;
-  const entry = razerLayoutButtons?.find((candidate) => candidate.control.id === buttonId);
+  const source = layer === 1 ? razerLayoutHypershiftButtons : razerLayoutButtons;
+  const stagedMap = layer === 1 ? stagedRazerLayoutHypershiftButtons : stagedRazerLayoutButtons;
+  const pendingKey = layer === 1 ? `razer-layout-hs-${buttonId}` : `razer-layout-${buttonId}`;
+  const entry = source?.find((candidate) => candidate.control.id === buttonId);
   if (!entry) return;
   if (encodeRazerLayoutAction(entry.action, entry.label) === encoded) {
-    stagedRazerLayoutButtons.delete(buttonId);
-    dropPendingChange(`razer-layout-${buttonId}`);
+    stagedMap.delete(buttonId);
+    dropPendingChange(pendingKey);
     emit();
     return;
   }
   if (encoded.startsWith("custom:")) return;
-  stagedRazerLayoutButtons.set(buttonId, encoded);
+  stagedMap.set(buttonId, encoded);
+  const layerSuffix = layer === 1 ? " (Hypershift)" : "";
   stageChange({
-    key: `razer-layout-${buttonId}`,
+    key: pendingKey,
     group: RAZER_LAYOUT_GROUP,
-    label: `${buttonLabel} → ${actionLabel}`,
-    command: `Remap ${buttonLabel} (0x${buttonId.toString(16).padStart(2, "0")}) to ${actionLabel}`,
-    progress: `Remapping ${buttonLabel} to ${actionLabel}…`,
+    label: `${buttonLabel}${layerSuffix} → ${actionLabel}`,
+    command: `Remap ${buttonLabel}${layerSuffix} (0x${buttonId.toString(16).padStart(2, "0")}) to ${actionLabel}`,
+    progress: `Remapping ${buttonLabel}${layerSuffix} to ${actionLabel}…`,
     apply: writeStagedRazerLayoutButtons,
   });
 }
@@ -3023,11 +3077,11 @@ export function applyRazerLayoutButton(buttonId: number, buttonLabel: string, en
 async function writeStagedRazerLayoutButtons(): Promise<void> {
   const client = razerClientWith("setButtonAction") as RazerLayoutClient | null;
   if (!client) return;
-  const options = razerLayoutProfile(latestDeviceStatus);
+  const baseOptions = razerLayoutProfile(latestDeviceStatus);
   for (const [buttonId, encoded] of stagedRazerLayoutButtons) {
     const action = decodeRazerLayoutAction(encoded);
     if (!action) continue;
-    const updated = await client.setButtonAction(buttonId, action, options);
+    const updated = await client.setButtonAction(buttonId, action, { ...baseOptions, layer: 0 });
     if (razerLayoutButtons) {
       razerLayoutButtons = razerLayoutButtons.map((item) =>
         item.control.id === buttonId ? { ...item, action: updated.action, label: updated.label } : item,
@@ -3035,6 +3089,17 @@ async function writeStagedRazerLayoutButtons(): Promise<void> {
     }
   }
   stagedRazerLayoutButtons.clear();
+  for (const [buttonId, encoded] of stagedRazerLayoutHypershiftButtons) {
+    const action = decodeRazerLayoutAction(encoded);
+    if (!action) continue;
+    const updated = await client.setButtonAction(buttonId, action, { ...baseOptions, layer: 1 });
+    if (razerLayoutHypershiftButtons) {
+      razerLayoutHypershiftButtons = razerLayoutHypershiftButtons.map((item) =>
+        item.control.id === buttonId ? { ...item, action: updated.action, label: updated.label } : item,
+      );
+    }
+  }
+  stagedRazerLayoutHypershiftButtons.clear();
 }
 
 export function applyRazerScrollMode(mode: RazerScrollMode): void {
@@ -5071,6 +5136,8 @@ async function activateClientNow(
   buttons = null;
   logitechPersistentButtons = null;
   razerLayoutButtons = null;
+  razerLayoutHypershiftButtons = null;
+  razerLayoutHypershiftLoading = false;
   clearNapeKeymaps();
   activeDevice = client.device;
   recordDiagnosticCommand("Read device status");
@@ -5403,6 +5470,8 @@ function showDisconnectedState(): Promise<void> | undefined {
   buttons = null;
   logitechPersistentButtons = null;
   razerLayoutButtons = null;
+  razerLayoutHypershiftButtons = null;
+  razerLayoutHypershiftLoading = false;
   clearNapeKeymaps();
   setPageTitle();
   deviceStatusText = st("ctl.noDevice");
@@ -10380,6 +10449,9 @@ export function start(): void {
     }
     for (const buttonId of stagedRazerLayoutButtons.keys()) {
       if (!isPendingChange(`razer-layout-${buttonId}`)) stagedRazerLayoutButtons.delete(buttonId);
+    }
+    for (const buttonId of stagedRazerLayoutHypershiftButtons.keys()) {
+      if (!isPendingChange(`razer-layout-hs-${buttonId}`)) stagedRazerLayoutHypershiftButtons.delete(buttonId);
     }
     dropStaleNapeAssignments();
     if (!isPendingChange(DPI_SLOTS_KEY)) {
