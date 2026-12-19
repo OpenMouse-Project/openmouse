@@ -61,6 +61,8 @@ export function RazerLayoutButtonsCard({ snapshot }: { snapshot: ControlSnapshot
   );
 }
 
+const SCROLL_LEVELS = [1, 2, 3, 4, 5] as const;
+
 export function RazerHyperScrollCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNode {
   const status = snapshot.status;
   if (!status) return null;
@@ -68,9 +70,15 @@ export function RazerHyperScrollCard({ snapshot }: { snapshot: ControlSnapshot }
   const hasMode = typeof status.razerScrollMode === "string";
   const hasAccel = typeof status.razerScrollAcceleration === "boolean";
   const hasSmartReel = typeof status.razerScrollSmartReel === "boolean";
+  const hasAccelLevel = typeof status.razerScrollAccelerationLevel === "number";
+  const hasSmartReelLevel = typeof status.razerScrollSmartReelLevel === "number";
   if (!hasMode && !hasAccel && !hasSmartReel) return null;
   const staged = snapshot.pending.keys.some((key) =>
-    key === "razer-scroll-mode" || key === "razer-scroll-accel" || key === "razer-scroll-smart-reel",
+    key === "razer-scroll-mode"
+    || key === "razer-scroll-accel"
+    || key === "razer-scroll-smart-reel"
+    || key === "razer-scroll-accel-level"
+    || key === "razer-scroll-smart-reel-level",
   );
   const modeLabel = (mode: RazerScrollMode): string => (
     mode === "Free-spin"
@@ -107,6 +115,21 @@ export function RazerHyperScrollCard({ snapshot }: { snapshot: ControlSnapshot }
           onChange={control.applyRazerScrollAcceleration}
         />
       ) : null}
+      {hasAccelLevel ? (
+        <div className="lighting-speed-row">
+          <div className="setting-heading tight">
+            <div><h2>{displayText(locale, `${t(locale, "razer.scrollAccel")} (1–5)`)}</h2></div>
+            <output>{status.razerScrollAccelerationLevel}</output>
+          </div>
+          <Segmented<number>
+            ariaLabel={displayText(locale, `${t(locale, "razer.scrollAccel")} level`)}
+            value={status.razerScrollAccelerationLevel ?? undefined}
+            disabled={snapshot.settingInProgress || status.razerScrollAcceleration === false}
+            options={SCROLL_LEVELS.map((level) => ({ value: level, label: String(level) }))}
+            onChange={control.applyRazerScrollAccelerationLevel}
+          />
+        </div>
+      ) : null}
       {hasSmartReel ? (
         <SwitchRow
           icon={ScrollText}
@@ -115,6 +138,24 @@ export function RazerHyperScrollCard({ snapshot }: { snapshot: ControlSnapshot }
           disabled={snapshot.settingInProgress}
           onChange={control.applyRazerScrollSmartReel}
         />
+      ) : null}
+      {hasSmartReelLevel ? (
+        <div className="lighting-speed-row">
+          <div className="setting-heading tight">
+            <div><h2>{displayText(locale, `${t(locale, "razer.smartReel")} sensitivity (1–5)`)}</h2></div>
+            <output>{status.razerScrollSmartReelLevel}</output>
+          </div>
+          <Segmented<number>
+            ariaLabel={displayText(locale, `${t(locale, "razer.smartReel")} sensitivity`)}
+            value={status.razerScrollSmartReelLevel ?? undefined}
+            disabled={snapshot.settingInProgress || status.razerScrollSmartReel === false}
+            options={SCROLL_LEVELS.map((level) => ({ value: level, label: String(level) }))}
+            onChange={control.applyRazerScrollSmartReelLevel}
+          />
+          <small className="setting-note">
+            {displayText(locale, "1 = requires a harder flick · 5 = switches to free-spin easiest")}
+          </small>
+        </div>
       ) : null}
     </article>
   );

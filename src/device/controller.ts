@@ -367,6 +367,8 @@ const keychron1kClient = (): Keychron1kHidClient | null => activeAs(CM()?.Keychr
 const keychron4kClient = (): Keychron4kHidClient | null => activeAs(CM()?.Keychron4kHidClient);
 const wlmouse4kClient = (): WLMouseBeastX4kHidClient | null => activeAs(CM()?.WLMouseBeastX4kHidClient);
 const wallhackMouseClient = (): WallhackMouseHidClient | null => activeAs(CM()?.WallhackMouseHidClient);
+const dynamicSensitivityClient = (): WallhackMouseHidClient | RazerHidClient | null =>
+  activeAs<WallhackMouseHidClient | RazerHidClient>(CM()?.WallhackMouseHidClient, CM()?.RazerHidClient);
 const incottClient = (): IncottHidClient | null => activeAs(CM()?.IncottHidClient);
 const xiaomiMacroClient = (): XiaomiHidClient | null => activeAs(CM()?.XiaomiHidClient);
 /** Pulsar is the only family with the collection-explorer onboarding path. */
@@ -1452,9 +1454,9 @@ export function applySensorScanningMode(mode: "HIGH" | "ACCEL"): void {
   });
 }
 
-/** Stage the WALLHACK M-001 DPI-acceleration on/off switch. */
+/** Stage the DPI-acceleration (Dynamic Sensitivity) on/off switch. */
 export function applyDynamicSensitivityEnabled(enabled: boolean): void {
-  if (!wallhackMouseClient()) return;
+  if (!dynamicSensitivityClient()) return;
   stageChange({
     key: "wallhack-dynsens",
     label: `DPI acceleration ${enabled ? "on" : "off"}`,
@@ -1462,16 +1464,16 @@ export function applyDynamicSensitivityEnabled(enabled: boolean): void {
     progress: `${enabled ? "Enabling" : "Disabling"} DPI acceleration…`,
     preview: (status) => { status.dynamicSensitivityEnabled = enabled; },
     apply: async () => {
-      const client = wallhackMouseClient();
+      const client = dynamicSensitivityClient();
       if (!client) throw new Error(st("ctl.gone"));
       await client.setDynamicSensitivityEnabled(enabled);
     },
   });
 }
 
-/** Stage the WALLHACK M-001 active acceleration curve. */
+/** Stage the active DPI-acceleration (Dynamic Sensitivity) curve mode. */
 export function applyDynamicSensitivityMode(mode: "classic" | "natural" | "jump" | "custom"): void {
-  if (!wallhackMouseClient()) return;
+  if (!dynamicSensitivityClient()) return;
   stageChange({
     key: "wallhack-dynsens",
     label: `DPI acceleration curve ${mode}`,
@@ -1479,7 +1481,7 @@ export function applyDynamicSensitivityMode(mode: "classic" | "natural" | "jump"
     progress: `Setting DPI acceleration curve to ${mode}…`,
     preview: (status) => { status.dynamicSensitivityMode = mode; },
     apply: async () => {
-      const client = wallhackMouseClient();
+      const client = dynamicSensitivityClient();
       if (!client) throw new Error(st("ctl.gone"));
       await client.setDynamicSensitivityMode(mode);
     },
@@ -1503,9 +1505,9 @@ export function applyDynamicSensitivitySpeedReporting(enabled: boolean): void {
   });
 }
 
-/** Stage a replacement WALLHACK M-001 custom curve (exactly 5 points). */
+/** Stage a replacement custom DPI acceleration curve (5 points). */
 export function applyCustomCurve(points: WallhackCurvePoint[]): void {
-  if (!wallhackMouseClient()) return;
+  if (!dynamicSensitivityClient()) return;
   const snapshot = points.map((point) => ({ ...point }));
   stageChange({
     key: "wallhack-curve",
@@ -1518,7 +1520,7 @@ export function applyCustomCurve(points: WallhackCurvePoint[]): void {
       }
     },
     apply: async () => {
-      const client = wallhackMouseClient();
+      const client = dynamicSensitivityClient();
       if (!client) throw new Error(st("ctl.gone"));
       const confirmed = await client.setCustomCurve(snapshot);
       if (wallhackCurves) {
@@ -1529,10 +1531,10 @@ export function applyCustomCurve(points: WallhackCurvePoint[]): void {
   });
 }
 
-/** Read the four WALLHACK M-001 curve tables into the snapshot. */
+/** Read the four Dynamic Sensitivity curve tables into the snapshot. */
 export function loadWallhackCurves(): void {
   if (wallhackCurvesLoading || wallhackCurves !== null) return;
-  const client = wallhackMouseClient();
+  const client = dynamicSensitivityClient();
   if (!client) {
     wallhackCurvesError = st("macro.notReady");
     emit();
@@ -1544,7 +1546,7 @@ export function loadWallhackCurves(): void {
   void (async () => {
     try {
       const curves = await client.getDynamicSensitivityCurves();
-      if (wallhackMouseClient() !== client) return;
+      if (dynamicSensitivityClient() !== client) return;
       wallhackCurves = curves;
       wallhackCurvesError = null;
     } catch (error) {
@@ -2969,7 +2971,10 @@ export function applyLogitechAngleSnapping(enabled: boolean): void {
 }
 
 type RazerLayoutClient = Pick<RazerHidClient, "readLayoutButtonActions" | "setButtonAction">;
-type RazerScrollClient = Pick<RazerHidClient, "setScrollMode" | "setScrollAcceleration" | "setScrollSmartReel">;
+type RazerScrollClient = Pick<
+  RazerHidClient,
+  "setScrollMode" | "setScrollAcceleration" | "setScrollSmartReel" | "setScrollAccelerationLevel" | "setScrollSmartReelLevel"
+>;
 
 const RAZER_LAYOUT_GROUP = "razer-layout-buttons";
 const stagedRazerLayoutButtons = new Map<number, string>();
@@ -3076,6 +3081,38 @@ export function applyRazerScrollSmartReel(enabled: boolean): void {
     preview: (status) => { status.razerScrollSmartReel = enabled; },
     apply: async () => {
       await client.setScrollSmartReel(enabled);
+    },
+  });
+}
+
+export function applyRazerScrollAccelerationLevel(level: number): void {
+  if (blockedByGameProfileDraft()) return;
+  const client = razerClientWith("setScrollAccelerationLevel") as RazerScrollClient | null;
+  if (!client) return;
+  stageChange({
+    key: "razer-scroll-accel-level",
+    label: `Scroll acceleration level ${level}`,
+    command: `Set scroll acceleration level to ${level}`,
+    progress: `Setting scroll acceleration level to ${level}…`,
+    preview: (status) => { status.razerScrollAccelerationLevel = level; },
+    apply: async () => {
+      await client.setScrollAccelerationLevel(level);
+    },
+  });
+}
+
+export function applyRazerScrollSmartReelLevel(level: number): void {
+  if (blockedByGameProfileDraft()) return;
+  const client = razerClientWith("setScrollSmartReelLevel") as RazerScrollClient | null;
+  if (!client) return;
+  stageChange({
+    key: "razer-scroll-smart-reel-level",
+    label: `Smart-Reel sensitivity ${level}`,
+    command: `Set Smart-Reel sensitivity to ${level}`,
+    progress: `Setting Smart-Reel sensitivity to ${level}…`,
+    preview: (status) => { status.razerScrollSmartReelLevel = level; },
+    apply: async () => {
+      await client.setScrollSmartReelLevel(level);
     },
   });
 }

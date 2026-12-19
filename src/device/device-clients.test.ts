@@ -426,3 +426,28 @@ test("the Keychron 1k driver reads a Link with no mouse behind it as settings no
   const status = await client.readStatus();
   assert.equal(status.ui?.settingsReady, false);
 });
+
+test("Basilisk V4 Pro wired cable and wireless receiver collapse into one logical mouse", async () => {
+  const mk = (productId: number) => ({
+    productName: "Razer Basilisk V4 Pro",
+    vendorId: 0x1532,
+    productId,
+    collections: [{
+      usagePage: 0x0c,
+      usage: 0x01,
+      inputReports: [],
+      outputReports: [],
+      featureReports: [{ reportId: 0 }],
+    }],
+    opened: false,
+  }) as unknown as HIDDevice;
+
+  const wired = mk(0x00e2);
+  const wireless = mk(0x00e3);
+
+  const both = await listLogicalDevices([wireless, wired]);
+  assert.deepEqual(both, [wired]);
+
+  const dongleOnly = await listLogicalDevices([wireless]);
+  assert.deepEqual(dongleOnly, [wireless]);
+});

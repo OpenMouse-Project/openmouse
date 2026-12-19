@@ -50,9 +50,10 @@ export function LightingCard({
   customSlots?: number;
 }): ReactNode {
   const hasLightstrip = Boolean(zones?.some((zone) => zone.hardwareZoneId != null));
+  const nonStripZoneCount = zones?.filter((zone) => zone.hardwareZoneId == null).length ?? 0;
   const locale = snapshot.preferences.locale;
   const [selectedZone, setSelectedZone] = useState(
-    hasLightstrip && zones && zones.length > 1 ? 1 : zoneIndex,
+    hasLightstrip && nonStripZoneCount <= 1 && zones && zones.length > 1 ? 1 : zoneIndex,
   );
   const activeZoneIndex = zones ? Math.min(selectedZone, zones.length - 1) : zoneIndex;
   const lighting = zones?.[activeZoneIndex] ?? suppliedLighting ?? snapshot.status?.lighting;
@@ -274,7 +275,7 @@ export function LightingCard({
                 aria-label={displayText(locale, zone.group ? `${zone.group} ${zone.zone}` : zone.zone)}
                 aria-pressed={index === activeZoneIndex}
                 onClick={() => setSelectedZone(index)}
-              >{displayText(locale, zone.hardwareZoneId ?? "FX")}</button>
+              >{displayText(locale, zone.hardwareZoneId ?? (nonStripZoneCount > 1 ? zone.zone : "FX"))}</button>
             ))}
           </div>
         </div>

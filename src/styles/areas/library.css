@@ -6,7 +6,7 @@
 .lighting-zone-copy > span { color: var(--text-3); font-size: var(--fs-meta); }
 .lighting-zone-copy > strong { color: var(--text-1); font-size: 13px; font-weight: 550; }
 .lighting-strip { display: flex; flex-wrap: wrap; gap: 8px; }
-.lighting-strip > button { position: relative; display: grid; place-items: center; width: 44px; height: 44px; padding-bottom: 9px; border-radius: var(--r-sm); background: var(--well); box-shadow: var(--inset-shadow); color: var(--text-2); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lighting-strip > button { position: relative; display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0 10px 9px; border-radius: var(--r-sm); background: var(--well); box-shadow: var(--inset-shadow); color: var(--text-2); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lighting-strip > button::after { content: ""; position: absolute; inset-inline: 10px; bottom: 8px; height: 4px; border-radius: var(--r-xs); background: var(--zone-color); }
 .lighting-strip > button:hover { background: var(--surface-3); color: var(--text-1); }
 .lighting-strip > button.is-selected { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-line); color: var(--accent); }

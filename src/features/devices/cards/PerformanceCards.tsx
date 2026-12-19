@@ -532,16 +532,19 @@ export function DynamicSensitivityCard({ snapshot }: { snapshot: ControlSnapshot
   const curves = snapshot.wallhackCurves;
   const staged = snapshot.pending.keys.some((key) => key === "wallhack-dynsens" || key === "wallhack-curve");
   const busy = snapshot.settingsPending || snapshot.wallhackCurvesLoading;
+  const isRazer = status.ui?.family === "razer";
+  const maxSpeed = isRazer ? 105 : 280;
+  const maxGain = isRazer ? 1.5 : 6;
   const [draft, setDraft] = useState<Array<{ speed: number; gain: number }> | null>(null);
 
   useEffect(() => {
-    if (status.ui?.family === "wallhack-mouse"
+    if (status.dynamicSensitivityEnabled != null
       && curves === null
       && !snapshot.wallhackCurvesLoading
       && snapshot.wallhackCurvesError === null) {
       control.loadWallhackCurves();
     }
-  }, [curves, snapshot.wallhackCurvesLoading, snapshot.wallhackCurvesError, status.ui?.family]);
+  }, [curves, snapshot.wallhackCurvesLoading, snapshot.wallhackCurvesError, status.dynamicSensitivityEnabled]);
 
   useEffect(() => {
     setDraft(null);
@@ -598,10 +601,10 @@ export function DynamicSensitivityCard({ snapshot }: { snapshot: ControlSnapshot
                 <input
                   type="number"
                   min={0}
-                  max={280}
+                  max={maxSpeed}
                   step={1}
                   value={point.speed}
-                  disabled={busy || !enabled}
+                  disabled={busy || !enabled || (isRazer && index === 0)}
                   aria-label={displayText(locale, `${t(locale, "perf.dynSensSpeed")} ${index + 1}`)}
                   onChange={(event) => updateDraftPoint(index, "speed", Number(event.currentTarget.value))}
                 />
@@ -611,7 +614,7 @@ export function DynamicSensitivityCard({ snapshot }: { snapshot: ControlSnapshot
                 <input
                   type="number"
                   min={0.1}
-                  max={6}
+                  max={maxGain}
                   step={0.01}
                   value={point.gain}
                   disabled={busy || !enabled}
@@ -632,19 +635,21 @@ export function DynamicSensitivityCard({ snapshot }: { snapshot: ControlSnapshot
           </div>
         </div>
       ) : null}
-      <div className="macro-steps">
-        <div className="switch-row">
-          <span>{t(locale, "perf.dynSensReporting")}</span>
-          <SwitchButton
-            id="wallhack-dynsens-reporting"
-            value={status.dynamicSensitivitySpeedReporting === true}
-            label={t(locale, "perf.dynSensReporting")}
-            disabled={snapshot.settingsPending}
-            onChange={control.applyDynamicSensitivitySpeedReporting}
-          />
+      {status.dynamicSensitivitySpeedReporting !== undefined ? (
+        <div className="macro-steps">
+          <div className="switch-row">
+            <span>{t(locale, "perf.dynSensReporting")}</span>
+            <SwitchButton
+              id="wallhack-dynsens-reporting"
+              value={status.dynamicSensitivitySpeedReporting === true}
+              label={t(locale, "perf.dynSensReporting")}
+              disabled={snapshot.settingsPending}
+              onChange={control.applyDynamicSensitivitySpeedReporting}
+            />
+          </div>
+          <small className="setting-note">{t(locale, "perf.dynSensReportingNote")}</small>
         </div>
-        <small className="setting-note">{t(locale, "perf.dynSensReportingNote")}</small>
-      </div>
+      ) : null}
     </article>
   );
 }

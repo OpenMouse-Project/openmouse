@@ -215,12 +215,14 @@ export async function logicalDeviceGroups(devices: HIDDevice[] = []): Promise<HI
     import("@openmouse/protocol/drivers/endgame/egg-we-control"),
     expandSharedLightspeed(devices),
   ]);
-  const merged = collapseBoltPeers(
-    eggWeMergeLogicalDevices(
-      expanded,
-      (device) => registry.createSupportedClient(device) !== null
-        || (isBridgeRazer(device) && bridgeRazerClientFrom(device, razer) !== null)
-        || createKeyboardClient(device) !== null,
+  const merged = razer.collapseRazerWiredPeers(
+    collapseBoltPeers(
+      eggWeMergeLogicalDevices(
+        expanded,
+        (device) => registry.createSupportedClient(device) !== null
+          || (isBridgeRazer(device) && bridgeRazerClientFrom(device, razer) !== null)
+          || createKeyboardClient(device) !== null,
+      ),
     ),
   );
   const byPhysicalDevice = new Map<string, HIDDevice[]>();
