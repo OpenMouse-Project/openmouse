@@ -636,8 +636,9 @@ describe("via-macro-recording", () => {
     assert.deepEqual(viaRecordKey([{ type: "tap", keycode: 4 }], { down: true, code: "KeyB", gapMs: 99999 }, false), [{ type: "tap", keycode: 4 }, { type: "down", keycode: 5 }]);
     assert.equal((viaRecordKey([{ type: "tap", keycode: 4 }], { down: true, code: "KeyB", gapMs: 99999 }, true)[1] as { ms: number }).ms, 9999);
     // OS legends: a QWERTZ layout puts Z where QWERTY has Y.
-    const qwertz = new Map([["KeyY", "z"], ["Enter", "Enter"]]);
+    const qwertz = new Map([["KeyY", "z"], ["Minus", "ß"], ["Enter", "Enter"]]);
     assert.equal(viaOsLegend(0x1c, qwertz), "Z");
+    assert.equal(viaOsLegend(0x2d, qwertz), "ß");
     assert.equal(viaOsLegend(0x28, qwertz), null);
     assert.equal(viaOsLegend(0x5221, qwertz), null);
     assert.equal(viaOsLegend(0x1c, null), null);

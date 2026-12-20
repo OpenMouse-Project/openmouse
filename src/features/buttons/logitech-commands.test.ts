@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { encodeButtonAssignment, LOGITECH_BUTTON_ACTIONS } from "@openmouse/protocol/drivers/logitech/onboard-profiles";
-import { ALT, COMMAND_SECTIONS, CTRL, META, SHIFT, bindingFromKeyEvent, conflictHints, describeAssignment, isAssigned, keyName, shortcutText, usageForCode } from "./logitech-commands.ts";
+import { ALT, COMMAND_SECTIONS, CTRL, META, SHIFT, bindingFromKeyEvent, conflictHints, describeAssignment, isAssigned, keyName, shortcutText, usageForCode, desktopKeyName, desktopKeyUsage } from "./logitech-commands.ts";
 
 const entries = COMMAND_SECTIONS.flatMap((section) => section.entries);
 
@@ -129,4 +129,25 @@ test("two buttons doing the same thing are called out, and nothing else is", () 
   assert.deepEqual(conflictHints(layout("Left click", "Right click", "Disabled", "Disabled", "Disabled")), []);
   // A macro, a shortcut or a custom record never produces a hint of its own.
   assert.deepEqual(conflictHints(layout("Left click", "Right click", "Macro", "2-key macro", "Ctrl + C")), []);
+});
+
+test("Desktop's key names map to the same keys both ways", () => {
+  const desktop: [string, number][] = [
+    ["A", 0x04], ["Z", 0x1d], ["1", 0x1e], ["9", 0x26], ["0", 0x27], ["F1", 0x3a], ["F12", 0x45], ["F13", 0x68], ["F24", 0x73],
+    ["Enter", 0x28], ["Escape", 0x29], ["Backspace", 0x2a], ["Tab", 0x2b], ["Space", 0x2c], ["Minus", 0x2d], ["Equal", 0x2e],
+    ["BracketLeft", 0x2f], ["BracketRight", 0x30], ["Backslash", 0x31], ["Semicolon", 0x33], ["Quote", 0x34], ["Backquote", 0x35],
+    ["Comma", 0x36], ["Period", 0x37], ["Slash", 0x38], ["CapsLock", 0x39], ["PrintScreen", 0x46], ["ScrollLock", 0x47], ["Pause", 0x48],
+    ["Insert", 0x49], ["Home", 0x4a], ["PageUp", 0x4b], ["Delete", 0x4c], ["End", 0x4d], ["PageDown", 0x4e], ["ArrowRight", 0x4f],
+    ["ArrowLeft", 0x50], ["ArrowDown", 0x51], ["ArrowUp", 0x52], ["NumLock", 0x53], ["IntlBackslash", 0x64],
+    ["Ctrl", 0xe0], ["Shift", 0xe1], ["Alt", 0xe2], ["Win", 0xe3], ["Wait", 0],
+  ];
+  for (const [name, usage] of desktop) {
+    assert.equal(desktopKeyUsage(name), usage, name);
+    assert.equal(desktopKeyName(usage), name);
+  }
+  const known = Array.from({ length: 0x100 }, (_, usage) => desktopKeyName(usage)).filter((name) => name !== null);
+  assert.equal(known.length, 26 + 10 + 24 + 37);
+  for (const name of known) assert.equal(desktopKeyName(desktopKeyUsage(name)!), name);
+  for (const name of ["Mouse Left", "KeyA", "Digit1", "F25", "a", "", "toString"]) assert.equal(desktopKeyUsage(name), null, name);
+  for (const usage of [0x32, 0x65, 0xe4, 0xe7]) assert.equal(desktopKeyName(usage), null);
 });
