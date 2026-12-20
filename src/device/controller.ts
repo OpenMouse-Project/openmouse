@@ -1481,7 +1481,7 @@ export function applyDynamicSensitivityEnabled(enabled: boolean): void {
 export function applyDynamicSensitivityMode(mode: "classic" | "natural" | "jump" | "custom"): void {
   if (!dynamicSensitivityClient()) return;
   stageChange({
-    key: "wallhack-dynsens",
+    key: "wallhack-dynsens-mode",
     label: `DPI acceleration curve ${mode}`,
     command: `Set DPI acceleration curve to ${mode}`,
     progress: `Setting DPI acceleration curve to ${mode}…`,
@@ -3032,12 +3032,14 @@ export function loadRazerLayoutHypershiftButtons(): void {
     try {
       const entries = await client.readLayoutButtonActions({ ...razerLayoutProfile(status), layer: 1 });
       if (razerClientWith("readLayoutButtonActions") !== client) return;
-      razerLayoutHypershiftButtons = entries && entries.length > 0 ? entries : null;
+      razerLayoutHypershiftButtons = entries ?? [];
     } catch {
-      razerLayoutHypershiftButtons = null;
+      if (razerClientWith("readLayoutButtonActions") === client) razerLayoutHypershiftButtons = [];
     } finally {
-      razerLayoutHypershiftLoading = false;
-      emit();
+      if (razerClientWith("readLayoutButtonActions") === client) {
+        razerLayoutHypershiftLoading = false;
+        emit();
+      }
     }
   })();
 }
@@ -4251,8 +4253,7 @@ function sidebarEntryForm(client: SupportedClient): "mouse" | "keyboard" {
 }
 
 /** One sidebar card per configurable device, marking the active one. */
-async function sidebarEntries(devices: HIDDevice[]): Promise<SidebarDevice[]> {
-  const groups = await logicalDeviceGroups(devices);
+async function sidebarEntries(groups: HIDDevice[][]): Promise<SidebarDevice[]> {
   const entries: SidebarDevice[] = [];
   for (let position = 0; position < groups.length; position += 1) {
     const group = groups[position];
@@ -4322,6 +4323,7 @@ async function sidebarEntries(devices: HIDDevice[]): Promise<SidebarDevice[]> {
 }
 
 let sidebarRefresh = 0;
+let sidebarGroups: HIDDevice[][] = [];
 
 async function refreshSidebar(devices?: HIDDevice[]): Promise<void> {
   const request = ++sidebarRefresh;
@@ -4340,9 +4342,11 @@ async function refreshSidebar(devices?: HIDDevice[]): Promise<void> {
       return;
     }
   }
-  const entries = await sidebarEntries(all);
+  const groups = await logicalDeviceGroups(all);
+  const entries = await sidebarEntries(groups);
   if (request !== sidebarRefresh) return;
   sidebarDevices = entries;
+  sidebarGroups = groups;
   emit();
 }
 
@@ -4423,7 +4427,8 @@ async function authorizedDeviceGroups(): Promise<HIDDevice[][] | null> {
 
 function groupBySidebarIndex(groups: HIDDevice[][], index: number): HIDDevice[] | undefined {
   if (index >= 0) {
-    const group = groups[index];
+    const shown = sidebarGroups[index];
+    const group = shown ? groups.find((candidate) => candidate.some((device) => shown.includes(device))) : groups[index];
     return group?.[0] instanceof SharedLightspeedDevice ? undefined : group;
   }
   return groups.find(([device]) => device instanceof SharedLightspeedDevice && device.listIndex === index);

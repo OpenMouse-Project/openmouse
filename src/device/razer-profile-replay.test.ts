@@ -13,7 +13,7 @@ import * as traits from "./traits.ts";
  * does, but with a driver-classes module whose RazerHidClient is a fake, so a
  * game-profile replay reaches the Razer staging path.
  */
-function razerHarness(status: Record<string, unknown>) {
+function razerHarness(status: Record<string, unknown>, methods: Record<string, unknown> = {}) {
   pending.clearPendingChanges();
   class FakeRazerClient {
     device = {};
@@ -30,6 +30,7 @@ function razerHarness(status: Record<string, unknown>) {
   const mocks = new Map();
   const source = readFileSync(new URL("./controller.ts", import.meta.url), "utf8").replaceAll("import.meta.env", "({ DEV: false })") + `
 export function testSelectRazer(client, status) { clearActiveClients(); clearPendingChanges(); active = client; activeDevice = client.device; latestDeviceStatus = status; }
+export function testSidebarPick(shown, groups, index) { sidebarGroups = shown; return groupBySidebarIndex(groups, index); }
 `;
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const localStorage = { getItem: () => null };
@@ -45,7 +46,7 @@ export function testSelectRazer(client, status) { clearActiveClients(); clearPen
     return mocks.get(name);
   } };
   vm.runInNewContext(code, context);
-  exports.testSelectRazer(new FakeRazerClient(), status);
+  exports.testSelectRazer(Object.assign(new FakeRazerClient(), methods), status);
   return {
     control: exports,
     staged: () => pending.pendingChanges().map((change: { key: string }) => change.key).sort(),
@@ -75,4 +76,31 @@ test("a model that does not list its controls still replays a control whose read
   });
   h.control.applyGameProfileSnapshot({ razerButtonMappings: { mouse4: "Disabled" } });
   assert.deepEqual(h.staged(), ["razer-button-mouse4"]);
+});
+
+test("a mouse that reports no Hypershift layer is asked for it only once", async () => {
+  for (const answer of [async () => null, async () => { throw new Error("no layer"); }]) {
+    let reads = 0;
+    const h = razerHarness({ name: "Razer Basilisk V4 Pro", razerButtonLayout: true }, { readLayoutButtonActions: () => { reads += 1; return answer(); } });
+    for (let opened = 0; opened < 3; opened += 1) {
+      h.control.loadRazerLayoutHypershiftButtons();
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    assert.equal(reads, 1);
+  }
+});
+
+test("switching DPI acceleration on and picking a curve keeps both changes", () => {
+  const h = razerHarness({ name: "Razer Basilisk V4 Pro", dynamicSensitivityEnabled: false });
+  h.control.applyDynamicSensitivityEnabled(true);
+  h.control.applyDynamicSensitivityMode("jump");
+  assert.deepEqual(h.staged(), ["wallhack-dynsens", "wallhack-dynsens-mode"]);
+});
+
+test("a device list entry keeps pointing at its device when the groups shift", () => {
+  const h = razerHarness({ name: "Razer Basilisk V4 Pro" });
+  const [wired, receiver, keyboard] = [{ id: "wired" }, { id: "receiver" }, { id: "keyboard" }];
+  assert.deepEqual(h.control.testSidebarPick([[wired], [keyboard]], [[wired], [receiver], [keyboard]], 1), [keyboard]);
+  assert.equal(h.control.testSidebarPick([[wired], [receiver], [keyboard]], [[wired], [keyboard]], 1), undefined);
+  assert.deepEqual(h.control.testSidebarPick([], [[wired], [keyboard]], 1), [keyboard]);
 });

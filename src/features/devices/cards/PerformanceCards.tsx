@@ -530,7 +530,7 @@ export function DynamicSensitivityCard({ snapshot }: { snapshot: ControlSnapshot
   const enabled = status.dynamicSensitivityEnabled === true;
   const mode = status.dynamicSensitivityMode ?? "classic";
   const curves = snapshot.wallhackCurves;
-  const staged = snapshot.pending.keys.some((key) => key === "wallhack-dynsens" || key === "wallhack-curve");
+  const staged = snapshot.pending.keys.some((key) => key === "wallhack-dynsens" || key === "wallhack-dynsens-mode" || key === "wallhack-curve");
   const busy = snapshot.settingsPending || snapshot.wallhackCurvesLoading;
   const isRazer = status.ui?.family === "razer";
   const maxSpeed = isRazer ? 105 : 280;
@@ -562,7 +562,7 @@ export function DynamicSensitivityCard({ snapshot }: { snapshot: ControlSnapshot
     <article
       id="wallhack-dynsens-card"
       className={`setting-card${staged ? " is-staged" : ""}`}
-      data-pending-key="wallhack-dynsens"
+      data-pending-key="wallhack-dynsens wallhack-dynsens-mode"
     >
       <div className="setting-heading">
         <div><h2>{t(locale, "perf.dynSens")}</h2></div>
