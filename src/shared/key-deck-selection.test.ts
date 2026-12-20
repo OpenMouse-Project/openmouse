@@ -1,0 +1,66 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  DRAG_THRESHOLD_PX,
+  computeDragBoxStyle,
+  dragRectFromPoints,
+  dragSelectMode,
+  mergeDragSelection,
+  rectsIntersect,
+} from "./key-deck-selection.ts";
+
+test("dragRectFromPoints normalizes drags in every direction", () => {
+  assert.equal(DRAG_THRESHOLD_PX, 6);
+  assert.deepEqual(dragRectFromPoints(10, 20, 60, 80), { left: 10, top: 20, width: 50, height: 60 });
+  assert.deepEqual(dragRectFromPoints(60, 80, 10, 20), { left: 10, top: 20, width: 50, height: 60 });
+  assert.deepEqual(dragRectFromPoints(60, 20, 10, 80), { left: 10, top: 20, width: 50, height: 60 });
+  assert.deepEqual(dragRectFromPoints(10, 80, 60, 20), { left: 10, top: 20, width: 50, height: 60 });
+});
+
+test("rectsIntersect requires strictly positive overlap on both axes", () => {
+  const box = { left: 10, top: 10, width: 40, height: 30 };
+  assert.equal(rectsIntersect(box, { left: 20, top: 20, width: 10, height: 10 }), true);
+  assert.equal(rectsIntersect(box, { left: 49, top: 39, width: 10, height: 10 }), true);
+  // Edge-touching rectangles do not intersect.
+  assert.equal(rectsIntersect(box, { left: 50, top: 10, width: 10, height: 30 }), false);
+  assert.equal(rectsIntersect(box, { left: 10, top: 40, width: 40, height: 10 }), false);
+  // Zero-area rectangles do not intersect.
+  assert.equal(rectsIntersect(box, { left: 20, top: 20, width: 0, height: 10 }), false);
+  assert.equal(rectsIntersect(box, { left: 100, top: 100, width: 10, height: 10 }), false);
+});
+
+test("dragSelectMode maps modifier keys consistently", () => {
+  assert.equal(dragSelectMode({}), "replace");
+  assert.equal(dragSelectMode({ shiftKey: true }), "add");
+  assert.equal(dragSelectMode({ ctrlKey: true }), "add");
+  assert.equal(dragSelectMode({ metaKey: true }), "add");
+  assert.equal(dragSelectMode({ altKey: true }), "remove");
+  // Alt takes precedence over additive modifiers.
+  assert.equal(dragSelectMode({ altKey: true, shiftKey: true }), "remove");
+});
+
+test("mergeDragSelection handles replace, add, and remove with deduplication and order preservation", () => {
+  assert.deepEqual(mergeDragSelection([1, 2], [3, 2, 3, 4], "replace"), [3, 2, 4]);
+  assert.deepEqual(mergeDragSelection([1, 2], [2, 3, 4, 3], "add"), [1, 2, 3, 4]);
+  assert.deepEqual(mergeDragSelection([1, 2, 3, 4], [2, 4, 5], "remove"), [1, 3]);
+  assert.deepEqual(mergeDragSelection(["a", "b"], [], "replace"), []);
+  assert.deepEqual(mergeDragSelection(["a", "b"], [], "add"), ["a", "b"]);
+  assert.deepEqual(mergeDragSelection(["a", "b"], [], "remove"), ["a", "b"]);
+});
+
+test("computeDragBoxStyle converts viewport coordinates relative to container and clamps to bounds", () => {
+  const container = { left: 100, top: 50, width: 300, height: 120 };
+  assert.deepEqual(
+    computeDragBoxStyle(container, { left: 120, top: 70, width: 80, height: 40 }),
+    { left: 20, top: 20, width: 80, height: 40 },
+  );
+  // Drag extends outside all four edges.
+  assert.deepEqual(
+    computeDragBoxStyle(container, { left: 60, top: 20, width: 420, height: 220 }),
+    { left: 0, top: 0, width: 300, height: 120 },
+  );
+  // Drag completely outside the container clamps to zero size.
+  const outside = computeDragBoxStyle(container, { left: 450, top: 200, width: 30, height: 20 });
+  assert.equal(outside.width, 0);
+  assert.equal(outside.height, 0);
+});

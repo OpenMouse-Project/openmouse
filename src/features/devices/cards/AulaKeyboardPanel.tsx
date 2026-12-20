@@ -28,6 +28,7 @@ import type { AulaHfdWorkspace, AulaWorkspace } from "../../../device/aula-works
 import type { ControlSnapshot, KeyboardView } from "../../../device/types";
 import type { InterfaceLocale } from "../../settings/interface-preferences";
 import { type I18nKey, connectionText, displayText, t, tp } from "../../../i18n/index";
+import { KeyDeckDragBox, parseNumericKeyId, useKeyDeckDragSelect } from "../../../shared/useKeyDeckDragSelect";
 import { ColorPicker } from "../../../shared/ColorPicker";
 import { BatteryIcon, OptionMenu, RateSlider, Segmented, StepperSlider, SwitchRow } from "../../../shared/ui";
 import { hexToRgb, rgbToHex } from "../../../shared/color-math";
@@ -247,6 +248,12 @@ function MagneticDeckCard({
   const toggleKey = (keyId: number) => {
     setSelected((prev) => (prev.includes(keyId) ? prev.filter((id) => id !== keyId) : [...prev, keyId]));
   };
+  const drag = useKeyDeckDragSelect<number>({
+    disabled,
+    selected,
+    parseKeyId: parseNumericKeyId,
+    onChange: setSelected,
+  });
 
   const stepMm = Math.max(0.01, (aula.state.travelStepUm ?? 50) / 1000);
   const noSelection = selected.length === 0;
@@ -261,7 +268,14 @@ function MagneticDeckCard({
       </div>
 
       <div className="keyboard-key-deck">
-        <div className="arbiter-deck" role="group" aria-label={t(locale, "kb.aulaTravelTitle")}>
+        <div
+          ref={drag.containerRef}
+          className={`arbiter-deck has-drag-select${drag.dragging ? " is-dragging" : ""}`}
+          role="group"
+          aria-label={t(locale, "kb.aulaTravelTitle")}
+          {...drag.handlers}
+        >
+          <KeyDeckDragBox box={drag.box} />
           {DECK_ROWS.map((row, rowIndex) => (
             <div className="arbiter-deck-row" key={rowIndex}>
               {row.map((key) => {
@@ -273,6 +287,7 @@ function MagneticDeckCard({
                   <button
                     type="button"
                     key={key.keyId}
+                    data-key-id={key.keyId}
                     disabled={disabled}
                     className={`keyboard-key arbiter-key${isSelected ? " is-selected" : ""}`}
                     style={{ flexGrow: keyFlexGrow(key.label) }}
@@ -588,6 +603,12 @@ function PerKeyRgbCard({
   const toggleKey = (keyId: number) => {
     setSelected((prev) => (prev.includes(keyId) ? prev.filter((id) => id !== keyId) : [...prev, keyId]));
   };
+  const drag = useKeyDeckDragSelect<number>({
+    disabled,
+    selected,
+    parseKeyId: parseNumericKeyId,
+    onChange: setSelected,
+  });
 
   const noSelection = selected.length === 0;
 
@@ -601,7 +622,14 @@ function PerKeyRgbCard({
       </div>
 
       <div className="keyboard-key-deck">
-        <div className="arbiter-deck" role="group" aria-label={t(locale, "kb.aulaPerKeyTitle")}>
+        <div
+          ref={drag.containerRef}
+          className={`arbiter-deck has-drag-select${drag.dragging ? " is-dragging" : ""}`}
+          role="group"
+          aria-label={t(locale, "kb.aulaPerKeyTitle")}
+          {...drag.handlers}
+        >
+          <KeyDeckDragBox box={drag.box} />
           {DECK_ROWS.map((row, rowIndex) => (
             <div className="arbiter-deck-row" key={rowIndex}>
               {row.map((key) => {
@@ -612,6 +640,7 @@ function PerKeyRgbCard({
                   <button
                     type="button"
                     key={key.keyId}
+                    data-key-id={key.keyId}
                     disabled={disabled}
                     className={`keyboard-key arbiter-key${isSelected ? " is-selected" : ""}`}
                     style={{
@@ -1065,6 +1094,12 @@ function HfdMagneticDeckCard({
   const toggleKey = (slot: number) => {
     setSelected((prev) => (prev.includes(slot) ? prev.filter((id) => id !== slot) : [...prev, slot]));
   };
+  const drag = useKeyDeckDragSelect<number>({
+    disabled,
+    selected,
+    parseKeyId: parseNumericKeyId,
+    onChange: setSelected,
+  });
 
   const configurableSlots = useMemo(
     () => AULA_HFD_MINI60_HE_MAX_KEYS.filter((k) => (rtMap.get(k.slot)?.axisType ?? 0) > 0).map((k) => k.slot),
@@ -1082,7 +1117,14 @@ function HfdMagneticDeckCard({
       </div>
 
       <div className="keyboard-key-deck">
-        <div className="arbiter-deck" role="group" aria-label={t(locale, "kb.aulaTravelTitle")}>
+        <div
+          ref={drag.containerRef}
+          className={`arbiter-deck has-drag-select${drag.dragging ? " is-dragging" : ""}`}
+          role="group"
+          aria-label={t(locale, "kb.aulaTravelTitle")}
+          {...drag.handlers}
+        >
+          <KeyDeckDragBox box={drag.box} />
           {HFD_DECK_ROWS.map((row, rowIndex) => (
             <div className="arbiter-deck-row" key={rowIndex}>
               {row.map((key) => {
@@ -1093,6 +1135,7 @@ function HfdMagneticDeckCard({
                   <button
                     type="button"
                     key={key.slot}
+                    data-key-id={key.slot}
                     disabled={disabled || (rt?.axisType ?? 0) === 0}
                     className={`keyboard-key arbiter-key${isSelected ? " is-selected" : ""}`}
                     style={{ flexGrow: key.width }}
@@ -1486,6 +1529,12 @@ function LightingCards({
   const toggleKey = (slot: number) => {
     setSelected((prev) => (prev.includes(slot) ? prev.filter((id) => id !== slot) : [...prev, slot]));
   };
+  const drag = useKeyDeckDragSelect<number>({
+    disabled,
+    selected,
+    parseKeyId: parseNumericKeyId,
+    onChange: setSelected,
+  });
 
   const noSelection = selected.length === 0;
 
@@ -1597,7 +1646,14 @@ function LightingCards({
         </div>
 
         <div className="keyboard-key-deck">
-          <div className="arbiter-deck" role="group" aria-label={t(locale, "kb.aulaPerKeyTitle")}>
+          <div
+            ref={drag.containerRef}
+            className={`arbiter-deck has-drag-select${drag.dragging ? " is-dragging" : ""}`}
+            role="group"
+            aria-label={t(locale, "kb.aulaPerKeyTitle")}
+            {...drag.handlers}
+          >
+            <KeyDeckDragBox box={drag.box} />
             {HFD_DECK_ROWS.map((row, rowIndex) => (
               <div className="arbiter-deck-row" key={rowIndex}>
                 {row.map((key) => {
@@ -1609,6 +1665,7 @@ function LightingCards({
                     <button
                       type="button"
                       key={key.slot}
+                      data-key-id={key.slot}
                       disabled={disabled}
                       className={`keyboard-key arbiter-key${isSelected ? " is-selected" : ""}`}
                       style={hasColor ? { flexGrow: key.width, boxShadow: `inset 0 -3px 0 ${hex}` } : { flexGrow: key.width }}

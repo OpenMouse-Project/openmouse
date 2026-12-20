@@ -79,9 +79,9 @@ function IdentityCard({ kc, locale, busy, hidden, name }: { kc: KeychronWorkspac
   </Card>;
 }
 
-function KeysCard({ kc, locale, busy, hidden, selection, primary, onSelect, onSelectAll, onClear }: {
+function KeysCard({ kc, locale, busy, hidden, selection, primary, onSelect, onSelectMany, onSelectAll, onClear }: {
   kc: KeychronWorkspace; locale: Locale; busy: boolean; hidden: boolean; selection: ReadonlySet<string>; primary: KeyRef | null;
-  onSelect: (row: number, col: number, additive: boolean) => void; onSelectAll: () => void; onClear: () => void;
+  onSelect: (row: number, col: number, additive: boolean) => void; onSelectMany: (ids: string[]) => void; onSelectAll: () => void; onClear: () => void;
 }): ReactNode {
   const state = kc.status.keychron;
   const slot = primary ? kc.profile?.keys[primary.row]?.[primary.col] : undefined;
@@ -94,7 +94,7 @@ function KeysCard({ kc, locale, busy, hidden, selection, primary, onSelect, onSe
       <span><i className="keychron-swatch is-advanced" aria-hidden="true" />{l(locale, "LegendAdvanced")}</span>
       <span>{l(locale, "LegendUnit")}</span>
     </div>
-    <KeychronKeyMap kc={kc} locale={locale} keymap={kc.keymap} context={kc.remap.context} selected={selection} disabled={busy} onSelect={onSelect} />
+    <KeychronKeyMap kc={kc} locale={locale} keymap={kc.keymap} context={kc.remap.context} selected={selection} disabled={busy} onSelect={onSelect} onSelectMany={onSelectMany} />
     <p className="setting-note">{l(locale, kc.keymap ? "KeysLegends" : "KeysNoKeymap")}{kc.layout.physical ? "" : ` ${l(locale, "KeysGrid")}`}</p>
     <div className="keychron-keys-actions">
       <span>{selection.size === 0 ? l(locale, "KeysHint") : l(locale, "SelectedCount", { n: selection.size })}</span>
@@ -310,6 +310,14 @@ export function KeychronKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot 
     setSelection(next);
     setPrimary(next.has(id) ? { row, col } : primary && next.has(keyId(primary.row, primary.col)) ? primary : null);
   };
+  const selectMany = (ids: string[]): void => {
+    const next = new Set(ids);
+    setSelection(next);
+    if (primary && next.has(keyId(primary.row, primary.col))) return;
+    if (ids.length === 0) { setPrimary(null); return; }
+    const [row, col] = ids[0]!.split(":").map(Number);
+    setPrimary(Number.isInteger(row) && Number.isInteger(col) ? { row: row!, col: col! } : null);
+  };
   const selectAll = (): void => {
     if (!kc) return;
     setSelection(new Set(kc.layout.keys.map(key => keyId(key.row, key.col))));
@@ -322,7 +330,7 @@ export function KeychronKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot 
     <IdentityCard kc={kc} locale={locale} busy={busy} hidden={tab !== "overview"} name={keyboard.name} />
     {kc ? <>
       <KeysCard kc={kc} locale={locale} busy={busy} hidden={tab !== "performance"} selection={selection} primary={primary}
-        onSelect={select} onSelectAll={selectAll} onClear={clear} />
+        onSelect={select} onSelectMany={selectMany} onSelectAll={selectAll} onClear={clear} />
       <TravelCard kc={kc} locale={locale} busy={busy} hidden={tab !== "performance"} selection={selection} primary={primary} />
       <KeychronRemapCard kc={kc} locale={locale} busy={busy} hidden={tab !== "buttons"} name={keyboard.name} />
       <LiveCard kc={kc} locale={locale} busy={busy} hidden={tab !== "performance"} primary={primary} />

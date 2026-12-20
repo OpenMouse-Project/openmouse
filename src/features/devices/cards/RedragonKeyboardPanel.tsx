@@ -241,7 +241,7 @@ function M484SessionPanel({ snapshot, session }: { snapshot: ControlSnapshot; se
           </article> : null}
         <article className="setting-card keyboard-workspace-card">
           <div className="setting-heading"><h2>{t(locale, "kb.keychronTravel")}</h2></div>
-          <M484KeyDeck layout={layout} label={t(locale, "kb.keychronKeys")} selected={selectedIds} disabled={disabled} select={pick} annotations={annotations} />
+          <M484KeyDeck layout={layout} label={t(locale, "kb.keychronKeys")} selected={selectedIds} disabled={disabled} select={pick} selectMany={setSelectedIndices} annotations={annotations} />
           <p className="setting-note">{t(locale, "kb.m484.thresholdLegend")}</p>
           <div className="keyboard-selection-actions">
             <span>{tp(locale, "kb.selectedCount", { n: selected.length })}</span>
