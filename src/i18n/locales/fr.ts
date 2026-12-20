@@ -1,4 +1,4 @@
-﻿import type { I18nKey } from "../index.ts";
+import type { I18nKey } from "../index.ts";
 import { WOOTING_UI_STRINGS } from "./wooting-ui.ts";
 import { VENDOR_KEYBOARD_UI_STRINGS } from "./vendor-keyboard-ui.ts";
 
@@ -556,6 +556,7 @@ export const fr: Record<I18nKey, string> = {
   "lgm.toggleNeedsBridge": "La bascule sur un profil enregistré nécessite Bridge en marche.",
   "lgm.noTriggerKey": "Les 12 touches de déclenchement (F13 à F24) sont utilisées.",
   "lgm.saveFailed": "Impossible d'enregistrer la macro dans Bridge. Bridge est-il lancé ?",
+  "lgm.putOnAgain": "Si cette macro est enregistrée sur la souris, réassignez-la au bouton pour utiliser la nouvelle version.",
   "lgm.errOverlap": "Cette macro maintient une touche pendant une autre, ce que la souris ne peut pas enregistrer.",
   "lgm.errHoldPart": "Cette souris ne peut pas encore enregistrer une partie Pendant le maintien. Laissez-la vide.",
   "lgm.errEmpty": "Enregistrez d'abord au moins une touche.",
@@ -563,7 +564,14 @@ export const fr: Record<I18nKey, string> = {
   "lgm.delayNew": "Délai pour les nouvelles étapes",
   "lgm.asRecorded": "Tel qu'enregistré",
   "lgm.removeLast": "Retirer la dernière",
-  "lgm.delayLabel": "Délai avant cette étape en ms",
+  "lgm.delayLabel": "Attente après cette étape en ms",
+  "lgm.noDelay": "Aucun",
+  "lgm.waitAfter": "Attendre après {step}",
+  "lgm.waitStart": "Attendre au début",
+  "lgm.earlier": "← Plus tôt",
+  "lgm.later": "Plus tard →",
+  "lgm.removeDelay": "Supprimer le délai",
+  "lgm.delayHint": "Cliquez sur une touche pour définir l'attente qui la suit. Faites glisser un délai dans un espace entre deux touches pour le déplacer.",
   "common.back": "Retour",
   "common.cancel": "Annuler",
   "common.done": "Terminé",
@@ -677,6 +685,7 @@ export const fr: Record<I18nKey, string> = {
   "light.colourAria": "Couleur de l'éclairage",
   "light.colour2Aria": "Deuxième couleur de l'éclairage",
   "light.speed": "Vitesse de l'effet",
+  "light.offWhenMoving": "Éteindre la lumière lors du mouvement",
   "light.choose": "Choisissez un effet",
   "light.writeOnlyNote": "La souris ne peut pas signaler son effet actuel, ceci affiche donc la dernière valeur écrite.",
   "light.zoneNote": "Choisit l'effet lumineux de {zone}.",

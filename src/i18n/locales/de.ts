@@ -1,4 +1,4 @@
-﻿import type { I18nKey } from "../index.ts";
+import type { I18nKey } from "../index.ts";
 import { WOOTING_UI_STRINGS } from "./wooting-ui.ts";
 import { VENDOR_KEYBOARD_UI_STRINGS } from "./vendor-keyboard-ui.ts";
 
@@ -556,6 +556,7 @@ export const de: Record<I18nKey, string> = {
   "lgm.toggleNeedsBridge": "Umschalten auf einem gespeicherten Profil braucht laufendes Bridge.",
   "lgm.noTriggerKey": "Alle 12 Auslösetasten (F13 bis F24) sind belegt.",
   "lgm.saveFailed": "Das Makro konnte nicht in Bridge gespeichert werden. Läuft Bridge?",
+  "lgm.putOnAgain": "Wenn dieses Makro auf der Maus gespeichert ist, weise es der Taste erneut zu, um die neue Version zu nutzen.",
   "lgm.errOverlap": "Dieses Makro hält eine Taste über eine andere Taste hinweg, das kann die Maus nicht speichern.",
   "lgm.errHoldPart": "Diese Maus kann noch keinen Teil für Solange gedrückt speichern. Lass ihn leer.",
   "lgm.errEmpty": "Nimm zuerst mindestens eine Taste auf.",
@@ -563,7 +564,14 @@ export const de: Record<I18nKey, string> = {
   "lgm.delayNew": "Verzögerung für neue Schritte",
   "lgm.asRecorded": "Wie aufgenommen",
   "lgm.removeLast": "Letzten entfernen",
-  "lgm.delayLabel": "Verzögerung vor diesem Schritt in ms",
+  "lgm.delayLabel": "Warten nach diesem Schritt in ms",
+  "lgm.noDelay": "Keine",
+  "lgm.waitAfter": "Warten nach {step}",
+  "lgm.waitStart": "Warten am Anfang",
+  "lgm.earlier": "← Früher",
+  "lgm.later": "Später →",
+  "lgm.removeDelay": "Verzögerung entfernen",
+  "lgm.delayHint": "Klicke auf eine Taste, um die Wartezeit danach festzulegen. Ziehe eine Verzögerung in eine Lücke zwischen Tasten, um sie zu verschieben.",
   "common.back": "Zurück",
   "common.cancel": "Abbrechen",
   "common.done": "Fertig",
@@ -677,6 +685,7 @@ export const de: Record<I18nKey, string> = {
   "light.colourAria": "Beleuchtungsfarbe",
   "light.colour2Aria": "Zweite Beleuchtungsfarbe",
   "light.speed": "Effektgeschwindigkeit",
+  "light.offWhenMoving": "Beleuchtung bei Bewegung ausschalten",
   "light.choose": "Effekt auswählen",
   "light.writeOnlyNote": "Die Maus kann ihren aktuellen Effekt nicht melden, daher wird hier der zuletzt geschriebene Wert angezeigt.",
   "light.zoneNote": "Wählt den {zone}-Lichteffekt.",

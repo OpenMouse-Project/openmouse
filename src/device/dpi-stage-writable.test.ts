@@ -14,6 +14,7 @@ function harness() {
   const source = readFileSync(new URL("./controller.ts", import.meta.url), "utf8").replaceAll("import.meta.env", "({ DEV: false })") + `
 export function testSelect(client, status, options) { clearActiveClients(); clearPendingChanges(); active = client; activeDevice = client.device; latestDeviceStatus = status ?? { name: "Fixed stages", dpi: 800, dpiStages: [400, 800, 1600], pollingRateHz: 1000, ui: { dpiStageEditor: { maxStages: 3 } } }; dpiOptions = options ?? [400, 800, 1200, 1600, 3200]; }
 export function testAxisCapability(status) { return readCapabilities(status).dpiStageAxesWritable; }
+export function testAngleCapability(status) { return readCapabilities(status).angleTuningWritable; }
 `;
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const localStorage = { getItem: () => null };
@@ -30,6 +31,14 @@ export function testAxisCapability(status) { return readCapabilities(status).dpi
   vm.runInNewContext(code, context);
   return exports;
 }
+
+test("a shared driver can mark the sensor angle read-only for one model", () => {
+  const control = harness();
+  control.testSelect({ device: {}, async setAngleTuning() {} });
+  assert.equal(control.testAngleCapability({ ui: { angleTuningWritable: false } }), false);
+  assert.equal(control.testAngleCapability({ ui: { angleTuningWritable: true } }), true);
+  assert.equal(control.testAngleCapability({ ui: {} }), true);
+});
 
 test("a mouse with fixed DPI stages gets no stage-value write", () => {
   const control = harness();

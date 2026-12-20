@@ -1,4 +1,4 @@
-﻿import type { I18nKey } from "../index.ts";
+import type { I18nKey } from "../index.ts";
 import { WOOTING_UI_STRINGS } from "./wooting-ui.ts";
 import { VENDOR_KEYBOARD_UI_STRINGS } from "./vendor-keyboard-ui.ts";
 
@@ -556,6 +556,7 @@ export const ja: Record<I18nKey, string> = {
   "lgm.toggleNeedsBridge": "保存済みプロファイルのトグルには Bridge の起動が必要です。",
   "lgm.noTriggerKey": "12個のトリガーキー (F13-F24) がすべて使用中です。",
   "lgm.saveFailed": "マクロを Bridge に保存できませんでした。Bridge は起動していますか?",
+  "lgm.putOnAgain": "このマクロがマウスに保存されている場合、新しい内容を使うにはボタンにもう一度割り当ててください。",
   "lgm.errOverlap": "このマクロは別のキーの間もキーを押し続けるため、マウスに保存できません。",
   "lgm.errHoldPart": "このマウスはまだ「押している間」のパートを保存できません。空のままにしてください。",
   "lgm.errEmpty": "まず1つ以上のキーを記録してください。",
@@ -563,7 +564,14 @@ export const ja: Record<I18nKey, string> = {
   "lgm.delayNew": "新しいステップの遅延",
   "lgm.asRecorded": "記録どおり",
   "lgm.removeLast": "最後を削除",
-  "lgm.delayLabel": "このステップの前の遅延 (ms)",
+  "lgm.delayLabel": "このステップの後の待機 (ms)",
+  "lgm.noDelay": "なし",
+  "lgm.waitAfter": "{step} の後に待機",
+  "lgm.waitStart": "最初に待機",
+  "lgm.earlier": "← 前へ",
+  "lgm.later": "後へ →",
+  "lgm.removeDelay": "遅延を削除",
+  "lgm.delayHint": "キーをクリックすると、その後の待機時間を設定できます。遅延をキーの間にドラッグすると移動できます。",
   "common.back": "戻る",
   "common.cancel": "キャンセル",
   "common.done": "完了",
@@ -677,6 +685,7 @@ export const ja: Record<I18nKey, string> = {
   "light.colourAria": "ライティングカラー",
   "light.colour2Aria": "2つ目のライティングカラー",
   "light.speed": "エフェクト速度",
+  "light.offWhenMoving": "移動時にライトを消灯",
   "light.choose": "エフェクトを選択してください",
   "light.writeOnlyNote": "マウスは現在のエフェクトを報告できないため、最後に書き込んだ値を表示しています。",
   "light.zoneNote": "{zone}のライトエフェクトを選択します。",

@@ -1,4 +1,4 @@
-﻿import type { I18nKey } from "../index.ts";
+import type { I18nKey } from "../index.ts";
 import { WOOTING_UI_STRINGS } from "./wooting-ui.ts";
 import { VENDOR_KEYBOARD_UI_STRINGS } from "./vendor-keyboard-ui.ts";
 
@@ -556,6 +556,7 @@ export const ko: Record<I18nKey, string> = {
   "lgm.toggleNeedsBridge": "저장된 프로필의 토글은 Bridge가 실행 중이어야 합니다.",
   "lgm.noTriggerKey": "트리거 키 12개(F13-F24)가 모두 사용 중입니다.",
   "lgm.saveFailed": "매크로를 Bridge에 저장하지 못했습니다. Bridge가 실행 중인가요?",
+  "lgm.putOnAgain": "이 매크로가 마우스에 저장되어 있다면 새 버전을 사용하도록 버튼에 다시 지정하세요.",
   "lgm.errOverlap": "이 매크로는 다른 키를 누르는 동안 키를 계속 누르므로 마우스에 저장할 수 없습니다.",
   "lgm.errHoldPart": "이 마우스는 아직 누르는 동안 부분을 저장할 수 없습니다. 비워 두세요.",
   "lgm.errEmpty": "먼저 키를 하나 이상 녹화하세요.",
@@ -563,7 +564,14 @@ export const ko: Record<I18nKey, string> = {
   "lgm.delayNew": "새 단계의 지연",
   "lgm.asRecorded": "녹화된 그대로",
   "lgm.removeLast": "마지막 제거",
-  "lgm.delayLabel": "이 단계 전 지연(ms)",
+  "lgm.delayLabel": "이 단계 후 대기(ms)",
+  "lgm.noDelay": "없음",
+  "lgm.waitAfter": "{step} 후 대기",
+  "lgm.waitStart": "시작 시 대기",
+  "lgm.earlier": "← 앞으로",
+  "lgm.later": "뒤로 →",
+  "lgm.removeDelay": "지연 삭제",
+  "lgm.delayHint": "키를 클릭하면 그 뒤의 대기 시간을 설정할 수 있습니다. 지연을 키 사이의 빈칸으로 끌어 옮기세요.",
   "common.back": "뒤로",
   "common.cancel": "취소",
   "common.done": "완료",
@@ -677,6 +685,7 @@ export const ko: Record<I18nKey, string> = {
   "light.colourAria": "조명 색상",
   "light.colour2Aria": "두 번째 조명 색상",
   "light.speed": "효과 속도",
+  "light.offWhenMoving": "이동 시 조명 끄기",
   "light.choose": "효과를 선택하세요",
   "light.writeOnlyNote": "마우스가 현재 효과를 보고할 수 없어 마지막으로 기록된 값을 표시합니다.",
   "light.zoneNote": "{zone} 조명 효과를 선택합니다.",

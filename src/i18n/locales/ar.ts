@@ -1,4 +1,4 @@
-﻿import type { I18nKey } from "../index.ts";
+import type { I18nKey } from "../index.ts";
 import { WOOTING_UI_STRINGS } from "./wooting-ui.ts";
 import { VENDOR_KEYBOARD_UI_STRINGS } from "./vendor-keyboard-ui.ts";
 
@@ -555,6 +555,7 @@ export const ar: Record<I18nKey, string> = {
   "lgm.toggleNeedsBridge": "التبديل في ملف محفوظ يحتاج إلى تشغيل Bridge.",
   "lgm.noTriggerKey": "جميع مفاتيح التشغيل الـ 12 (F13 إلى F24) مستخدمة.",
   "lgm.saveFailed": "تعذر حفظ الماكرو في Bridge. هل Bridge قيد التشغيل؟",
+  "lgm.putOnAgain": "إذا كان هذا الماكرو محفوظًا على الماوس، فعيّنه للزر مرة أخرى لاستخدام النسخة الجديدة.",
   "lgm.errOverlap": "هذا الماكرو يبقي مفتاحًا مضغوطًا أثناء مفتاح آخر، ولا يمكن للفأرة حفظ ذلك.",
   "lgm.errHoldPart": "لا يمكن لهذه الفأرة حفظ جزء أثناء الضغط بعد. اتركه فارغًا.",
   "lgm.errEmpty": "سجّل مفتاحًا واحدًا على الأقل أولًا.",
@@ -562,7 +563,14 @@ export const ar: Record<I18nKey, string> = {
   "lgm.delayNew": "التأخير للخطوات الجديدة",
   "lgm.asRecorded": "كما سُجّل",
   "lgm.removeLast": "إزالة الأخيرة",
-  "lgm.delayLabel": "التأخير قبل هذه الخطوة بالمللي ثانية",
+  "lgm.delayLabel": "الانتظار بعد هذه الخطوة بالمللي ثانية",
+  "lgm.noDelay": "بلا",
+  "lgm.waitAfter": "انتظر بعد {step}",
+  "lgm.waitStart": "انتظار في البداية",
+  "lgm.earlier": "← أبكر",
+  "lgm.later": "لاحقًا →",
+  "lgm.removeDelay": "إزالة التأخير",
+  "lgm.delayHint": "انقر على مفتاح لضبط الانتظار بعده. اسحب تأخيرًا إلى فراغ بين المفاتيح لنقله.",
   "common.back": "رجوع",
   "common.cancel": "إلغاء",
   "common.done": "تم",
@@ -676,6 +684,7 @@ export const ar: Record<I18nKey, string> = {
   "light.colourAria": "لون الإضاءة",
   "light.colour2Aria": "لون الإضاءة الثاني",
   "light.speed": "سرعة التأثير",
+  "light.offWhenMoving": "إطفاء الإضاءة عند الحركة",
   "light.choose": "اختر تأثيرًا",
   "light.writeOnlyNote": "لا يستطيع الماوس الإبلاغ عن تأثيره الحالي، لذا يعرض هذا آخر قيمة كُتبت.",
   "light.zoneNote": "يختار تأثير إضاءة {zone}.",

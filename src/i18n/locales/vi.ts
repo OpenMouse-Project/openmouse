@@ -1,4 +1,4 @@
-﻿import type { I18nKey } from "../index";
+import type { I18nKey } from "../index";
 import { WOOTING_UI_STRINGS } from "./wooting-ui.ts";
 import { VENDOR_KEYBOARD_UI_STRINGS } from "./vendor-keyboard-ui.ts";
 
@@ -498,6 +498,7 @@ export const vi: Record<I18nKey, string> = {
   "lgm.toggleNeedsBridge": "Bật/tắt trên hồ sơ đã lưu cần Bridge đang chạy.",
   "lgm.noTriggerKey": "Cả 12 phím kích hoạt (F13 đến F24) đều đang dùng.",
   "lgm.saveFailed": "Không lưu được macro vào Bridge. Bridge có đang chạy không?",
+  "lgm.putOnAgain": "Nếu macro này được lưu trên chuột, hãy gán lại cho nút để dùng phiên bản mới.",
   "lgm.errOverlap": "Macro này giữ một phím trong khi nhấn phím khác, chuột không lưu được.",
   "lgm.errHoldPart": "Chuột này chưa lưu được phần Khi giữ. Hãy để trống.",
   "lgm.errEmpty": "Hãy ghi ít nhất một phím trước.",
@@ -505,7 +506,14 @@ export const vi: Record<I18nKey, string> = {
   "lgm.delayNew": "Độ trễ cho bước mới",
   "lgm.asRecorded": "Như khi ghi",
   "lgm.removeLast": "Xóa bước cuối",
-  "lgm.delayLabel": "Độ trễ trước bước này (ms)",
+  "lgm.delayLabel": "Chờ sau bước này (ms)",
+  "lgm.noDelay": "Không",
+  "lgm.waitAfter": "Chờ sau {step}",
+  "lgm.waitStart": "Chờ ở đầu",
+  "lgm.earlier": "← Sớm hơn",
+  "lgm.later": "Muộn hơn →",
+  "lgm.removeDelay": "Xóa độ trễ",
+  "lgm.delayHint": "Nhấp vào một phím để đặt thời gian chờ sau nó. Kéo độ trễ vào khoảng trống giữa các phím để di chuyển.",
   "common.back": "Quay lại",
   "common.cancel": "Hủy",
   "common.save": "Lưu",
@@ -618,6 +626,7 @@ export const vi: Record<I18nKey, string> = {
   "light.colourAria": "Màu đèn",
   "light.colour2Aria": "Màu đèn thứ hai",
   "light.speed": "Tốc độ hiệu ứng",
+  "light.offWhenMoving": "Tắt đèn khi di chuyển",
   "light.choose": "Chọn hiệu ứng",
   "light.writeOnlyNote": "Chuột không thể báo cáo hiệu ứng hiện tại, vì vậy mục này hiển thị giá trị được ghi gần nhất.",
   "light.zoneNote": "Chọn hiệu ứng đèn cho {zone}.",

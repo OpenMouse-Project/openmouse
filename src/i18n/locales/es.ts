@@ -1,4 +1,4 @@
-﻿import type { I18nKey } from "../index.ts";
+import type { I18nKey } from "../index.ts";
 import { WOOTING_UI_STRINGS } from "./wooting-ui.ts";
 import { VENDOR_KEYBOARD_UI_STRINGS } from "./vendor-keyboard-ui.ts";
 
@@ -589,6 +589,7 @@ export const es: Record<I18nKey, string> = {
   "lgm.toggleNeedsBridge": "Alternar en un perfil guardado necesita Bridge en ejecución.",
   "lgm.noTriggerKey": "Las 12 teclas de activación (F13 a F24) están en uso.",
   "lgm.saveFailed": "No se pudo guardar la macro en Bridge. ¿Está Bridge en ejecución?",
+  "lgm.putOnAgain": "Si esta macro está guardada en el ratón, vuelve a asignarla al botón para usar la nueva versión.",
   "lgm.errOverlap": "Esta macro mantiene una tecla sobre otra, y el ratón no puede guardarlo.",
   "lgm.errHoldPart": "Este ratón aún no puede guardar una parte Mientras se mantiene. Déjala vacía.",
   "lgm.errEmpty": "Graba al menos una tecla primero.",
@@ -596,7 +597,14 @@ export const es: Record<I18nKey, string> = {
   "lgm.delayNew": "Retardo para pasos nuevos",
   "lgm.asRecorded": "Como se grabó",
   "lgm.removeLast": "Quitar el último",
-  "lgm.delayLabel": "Retardo antes de este paso en ms",
+  "lgm.delayLabel": "Espera después de este paso en ms",
+  "lgm.noDelay": "Ninguno",
+  "lgm.waitAfter": "Esperar después de {step}",
+  "lgm.waitStart": "Esperar al inicio",
+  "lgm.earlier": "← Antes",
+  "lgm.later": "Después →",
+  "lgm.removeDelay": "Quitar retardo",
+  "lgm.delayHint": "Haz clic en una tecla para fijar la espera posterior. Arrastra un retardo a un hueco entre teclas para moverlo.",
   "common.back": "Atrás",
   "common.cancel": "Cancelar",
   "common.done": "Listo",
@@ -710,6 +718,7 @@ export const es: Record<I18nKey, string> = {
   "light.colourAria": "Color de la iluminación",
   "light.colour2Aria": "Segundo color de la iluminación",
   "light.speed": "Velocidad del efecto",
+  "light.offWhenMoving": "Apagar luz al mover",
   "light.choose": "Elige un efecto",
   "light.writeOnlyNote": "El mouse no puede reportar su efecto actual, así que esto muestra el último valor escrito.",
   "light.zoneNote": "Elige el efecto de luz de {zone}.",

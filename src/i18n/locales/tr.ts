@@ -1,4 +1,4 @@
-﻿import type { I18nKey } from "../index.ts";
+import type { I18nKey } from "../index.ts";
 import { WOOTING_UI_STRINGS } from "./wooting-ui.ts";
 import { VENDOR_KEYBOARD_UI_STRINGS } from "./vendor-keyboard-ui.ts";
 
@@ -544,6 +544,7 @@ export const tr: Record<I18nKey, string> = {
   "lgm.toggleNeedsBridge": "Kayıtlı profilde aç/kapa için Bridge çalışıyor olmalı.",
   "lgm.noTriggerKey": "12 tetik tuşunun tümü (F13-F24) kullanımda.",
   "lgm.saveFailed": "Makro Bridge'e kaydedilemedi. Bridge çalışıyor mu?",
+  "lgm.putOnAgain": "Bu makro farede kayıtlıysa yeni sürümü kullanmak için onu tuşa yeniden atayın.",
   "lgm.errOverlap": "Bu makro bir tuşu başka bir tuş boyunca basılı tutuyor, fare bunu saklayamaz.",
   "lgm.errHoldPart": "Bu fare henüz Basılı tutarken bölümünü saklayamıyor. Boş bırakın.",
   "lgm.errEmpty": "Önce en az bir tuş kaydedin.",
@@ -551,7 +552,14 @@ export const tr: Record<I18nKey, string> = {
   "lgm.delayNew": "Yeni adımlar için gecikme",
   "lgm.asRecorded": "Kaydedildiği gibi",
   "lgm.removeLast": "Sonuncuyu kaldır",
-  "lgm.delayLabel": "Bu adımdan önceki gecikme (ms)",
+  "lgm.delayLabel": "Bu adımdan sonraki bekleme (ms)",
+  "lgm.noDelay": "Yok",
+  "lgm.waitAfter": "{step} sonrası bekle",
+  "lgm.waitStart": "Başta bekle",
+  "lgm.earlier": "← Daha erken",
+  "lgm.later": "Daha geç →",
+  "lgm.removeDelay": "Gecikmeyi kaldır",
+  "lgm.delayHint": "Bir tuşa tıklayarak ondan sonraki bekleme süresini ayarlayın. Bir gecikmeyi taşımak için tuşlar arasındaki boşluğa sürükleyin.",
   "common.back": "Geri",
   "common.cancel": "İptal",
   "common.done": "Tamam",
@@ -665,6 +673,7 @@ export const tr: Record<I18nKey, string> = {
   "light.colourAria": "Aydınlatma rengi",
   "light.colour2Aria": "İkinci aydınlatma rengi",
   "light.speed": "Efekt hızı",
+  "light.offWhenMoving": "Hareket ederken ışığı kapat",
   "light.choose": "Efekt seçin",
   "light.writeOnlyNote": "Fare mevcut efektini bildiremediği için son yazılan değer gösterilir.",
   "light.zoneNote": "{zone} bölgesinin ışık efektini seçer.",
