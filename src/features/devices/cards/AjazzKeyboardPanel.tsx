@@ -27,9 +27,12 @@ import {
 } from "@openmouse/keyboard-protocol/ajazz";
 import * as control from "../../../device/controller";
 import type { ControlSnapshot } from "../../../device/types";
-import { displayText, t } from "../../../i18n/index";
+import { displayText, t, tp } from "../../../i18n/index";
+import { AJAZZ_BATTERY_NAME } from "../../../device/ajazz-keyboard";
 import { ColorPicker } from "../../../shared/ColorPicker";
 import { OptionMenu, Segmented, StepperSlider } from "../../../shared/ui";
+
+type Locale = Parameters<typeof t>[0];
 
 const KEY_CHOICES: readonly { code: number; label: string }[] = [
   ...Array.from({ length: 26 }, (_, i) => ({ code: 0x04 + i, label: String.fromCharCode(65 + i) })),
@@ -53,13 +56,13 @@ const KEY_CHOICES: readonly { code: number; label: string }[] = [
 ];
 
 const MEDIA_CHOICES: readonly { usage: number; label: string }[] = [
-  { usage: 0xcd, label: "Play / Pause" },
-  { usage: 0xb5, label: "Next Track" },
-  { usage: 0xb6, label: "Previous Track" },
+  { usage: 0xcd, label: "Play/Pause" },
+  { usage: 0xb5, label: "Next track" },
+  { usage: 0xb6, label: "Previous track" },
   { usage: 0xb7, label: "Stop" },
   { usage: 0xe2, label: "Mute" },
-  { usage: 0xe9, label: "Volume +" },
-  { usage: 0xea, label: "Volume -" },
+  { usage: 0xe9, label: "Volume up" },
+  { usage: 0xea, label: "Volume down" },
 ];
 
 const SHIFTED_CHARS: Record<string, number> = {
@@ -166,8 +169,8 @@ async function decodeImageFileToFrames(
   }
 }
 
-function describeBinding(binding: AjazzKeyBinding | undefined, macros: readonly AjazzMacroDef[], isRu: boolean): string {
-  if (!binding || binding.kind === "default") return isRu ? "По умолчанию" : "Factory default";
+function describeBinding(binding: AjazzKeyBinding | undefined, macros: readonly AjazzMacroDef[], locale: Locale): string {
+  if (!binding || binding.kind === "default") return t(locale, "kb.ajzFactoryDefault");
   if (binding.kind === "key") {
     const mods: string[] = [];
     if (binding.mods & 0x01) mods.push("Ctrl");
@@ -178,13 +181,13 @@ function describeBinding(binding: AjazzKeyBinding | undefined, macros: readonly 
     return [...mods, keyLabel].join("+");
   }
   if (binding.kind === "consumer") {
-    return MEDIA_CHOICES.find((m) => m.usage === binding.usage)?.label ?? `Media 0x${binding.usage.toString(16)}`;
+    return displayText(locale, MEDIA_CHOICES.find((m) => m.usage === binding.usage)?.label ?? `Media 0x${binding.usage.toString(16)}`);
   }
   if (binding.kind === "mouse") {
-    return binding.button === 1 ? "Mouse Left" : binding.button === 2 ? "Mouse Right" : "Mouse Middle";
+    return displayText(locale, binding.button === 1 ? "Left click" : binding.button === 2 ? "Right click" : "Middle click");
   }
   const m = macros.find((entry) => entry.id === binding.macroId);
-  return `Macro: ${m?.name ?? `#${binding.macroId + 1}`}`;
+  return `${displayText(locale, "Macro")}: ${m?.name ?? `#${binding.macroId + 1}`}`;
 }
 
 function VisualKeyboard({
@@ -325,10 +328,9 @@ function AjazzBatteryHistory({
   deviceName: string;
   batteryPercent: number | null;
   isWireless: boolean;
-  locale: string;
+  locale: Locale;
 }): ReactNode {
   const [hoverId, setHoverId] = useState<string | null>(null);
-  const isRu = locale === "ru";
 
   const samples = useMemo(() => {
     try {
@@ -351,8 +353,8 @@ function AjazzBatteryHistory({
   return (
     <section className="om-panel om-battery" aria-labelledby="ajazz-battery-title">
       <header className="om-panel-head">
-        <h2 id="ajazz-battery-title">{t(locale as Parameters<typeof t>[0], "ov.historyTitle")}</h2>
-        <span className="om-meta">{t(locale as Parameters<typeof t>[0], "ov.historyMeta")}</span>
+        <h2 id="ajazz-battery-title">{t(locale, "ov.historyTitle")}</h2>
+        <span className="om-meta">{t(locale, "ov.historyMeta")}</span>
         {batteryPercent !== null ? (
           <span className="om-end">
             <span className="om-fig is-sm">{batteryPercent}%</span>
@@ -366,7 +368,7 @@ function AjazzBatteryHistory({
               viewBox={`0 0 ${width} ${height}`}
               preserveAspectRatio="none"
               role="img"
-              aria-label={t(locale as Parameters<typeof t>[0], "ov.historyTitle")}
+              aria-label={t(locale, "ov.historyTitle")}
               onPointerMove={(event) => {
                 const box = event.currentTarget.getBoundingClientRect();
                 const time = path.start + Math.max(0, Math.min(1, (event.clientX - box.left) / box.width)) * (path.end - path.start);
@@ -409,15 +411,13 @@ function AjazzBatteryHistory({
         <div className="om-empty">
           <strong>
             {isWireless
-              ? t(locale as Parameters<typeof t>[0], "ov.historyEmpty")
-              : (isRu ? "Подключено по USB-кабелю" : "Connected over USB cable")}
+              ? t(locale, "ov.historyEmpty")
+              : t(locale, "kb.ajzUsbConnected")}
           </strong>
           <p>
             {isWireless
-              ? t(locale as Parameters<typeof t>[0], "ov.historyEmptyBody")
-              : (isRu
-                ? "Уровень заряда и график батареи записываются автоматически при работе через 2.4 ГГц ресивер."
-                : "Battery level and history are recorded automatically when connected over the 2.4 GHz receiver.")}
+              ? t(locale, "ov.historyEmptyBody")
+              : t(locale, "kb.ajzBatteryHint")}
           </p>
         </div>
       )}
@@ -507,7 +507,6 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
   const state = keyboard.workspace.ajazz;
   const busy = keyboard.trigger.busy;
   const notReported = t(locale, "kb.notReported");
-  const isRu = locale === "ru";
 
   const lighting: AjazzAk820ProLighting | null = state?.lighting ?? null;
   const system: AjazzSystemSettings = state?.system ?? AJAZZ_AK820_PRO_DEFAULT_SYSTEM;
@@ -572,7 +571,7 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
   const handleUploadScreen = async () => {
     if (!screenFrames || screenFrames.length === 0) return;
     const session = control.keyboardSession();
-    setScreenNote(isRu ? "Ищу интерфейс экрана 0xFF68…" : "Finding 0xFF68 screen interface…");
+    setScreenNote(t(locale, "kb.ajzScreenFinding"));
     try {
       const hid = navigator.hid;
       if (!hid) throw new Error("WebHID is not supported in this browser.");
@@ -589,15 +588,13 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
         screenDevice = picked.find((d) => isAjazzScreenInterface(d, keyboard.productId));
       }
       if (!screenDevice) {
-        setScreenNote(isRu
-          ? "Интерфейс экрана (0xFF68, 4096 байт) не выбран."
-          : "Screen interface (0xFF68, 4096-byte) was not selected.");
+        setScreenNote(t(locale, "kb.ajzScreenNotSelected"));
         return;
       }
-      setScreenNote(isRu ? `Загружаю ${screenFrames.length} кадр(ов) на экран…` : `Uploading ${screenFrames.length} frame(s) to TFT screen…`);
+      setScreenNote(tp(locale, "kb.ajzScreenUploading", { n: screenFrames.length }));
       const ok = await control.runKeyboardCommand({ kind: "ajazzUploadScreen", frames: screenFrames, screenDevice }, session);
       if (ok) {
-        setScreenNote(isRu ? "Готово! Изображение загружено на экран." : "Done! Uploaded to the TFT screen.");
+        setScreenNote(t(locale, "kb.ajzScreenDone"));
       } else {
         setScreenNote(null);
       }
@@ -646,9 +643,7 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                   ) : null}
                 </div>
                 <small className="setting-note">
-                  {isRu
-                    ? "RGB-подсветка (включая поклавишную), ремап клавиш, макросы, 1.14\" TFT-экран, часы и питание."
-                    : "RGB lighting (including per-key), key remapping, macros, 1.14\" TFT screen, clock sync, and power."}
+                  {t(locale, "kb.ajzSummary")}
                 </small>
               </div>
               <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
@@ -658,7 +653,7 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                   disabled={busy || state?.transport === "vendor"}
                   onClick={() => void control.applyKeyboardCommand({ kind: "ajazzSyncClock" })}
                 >
-                  {isRu ? "Синхр. часы" : "Sync clock"}
+                  {t(locale, "kb.ajzSyncClock")}
                 </button>
                 <button
                   type="button"
@@ -680,7 +675,7 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
               }}
             >
               <div style={{ padding: "12px", borderRadius: "10px", background: "var(--well, rgba(255,255,255,0.04))", border: "1px solid var(--border, rgba(255,255,255,0.08))" }}>
-                <div style={{ fontSize: "11px", opacity: 0.7 }}>{isRu ? "Подсветка" : "Lighting"}</div>
+                <div style={{ fontSize: "11px", opacity: 0.7 }}>{displayText(locale, "Lighting")}</div>
                 <div style={{ fontSize: "15px", fontWeight: 600, marginTop: "4px", display: "flex", alignItems: "center", gap: "6px" }}>
                   <span
                     style={{
@@ -701,29 +696,29 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
               </div>
 
               <div style={{ padding: "12px", borderRadius: "10px", background: "var(--well, rgba(255,255,255,0.04))", border: "1px solid var(--border, rgba(255,255,255,0.08))" }}>
-                <div style={{ fontSize: "11px", opacity: 0.7 }}>{isRu ? "Таймер сна" : "Auto-sleep"}</div>
+                <div style={{ fontSize: "11px", opacity: 0.7 }}>{t(locale, "kb.ajzAutoSleep")}</div>
                 <div style={{ fontSize: "15px", fontWeight: 600, marginTop: "4px" }}>
                   {AJAZZ_AK820_PRO_SLEEP_TIMERS.find((s) => s.id === (system?.sleep ?? state?.sleepTimer ?? 2))?.name ?? "5 min"}
                 </div>
                 <div style={{ fontSize: "11px", opacity: 0.65, marginTop: "2px" }}>
-                  {isRu ? `Отклик: ${system?.response ?? 2}/5` : `Response: ${system?.response ?? 2}/5`}
+                  {tp(locale, "kb.ajzResponse", { n: system?.response ?? 2 })}
                 </div>
               </div>
 
               <div style={{ padding: "12px", borderRadius: "10px", background: "var(--well, rgba(255,255,255,0.04))", border: "1px solid var(--border, rgba(255,255,255,0.08))" }}>
-                <div style={{ fontSize: "11px", opacity: 0.7 }}>{isRu ? "Раскладка и макросы" : "Keymap & Macros"}</div>
+                <div style={{ fontSize: "11px", opacity: 0.7 }}>{t(locale, "kb.ajzKeymapMacros")}</div>
                 <div style={{ fontSize: "15px", fontWeight: 600, marginTop: "4px" }}>
                   {`${Object.values(keymapNormal).filter((b) => b.kind !== "default").length + Object.values(keymapFn).filter((b) => b.kind !== "default").length} / ${macros.length}`}
                 </div>
                 <div style={{ fontSize: "11px", opacity: 0.65, marginTop: "2px" }}>
-                  {isRu ? "клавиш / макросов" : "remaps / macros"}
+                  {t(locale, "kb.ajzRemapsMacros")}
                 </div>
               </div>
             </div>
           </article>
 
           <AjazzBatteryHistory
-            deviceName="AJAZZ AK820 Pro"
+            deviceName={AJAZZ_BATTERY_NAME}
             batteryPercent={state?.batteryPercent ?? null}
             isWireless={isWireless}
             locale={locale}
@@ -738,9 +733,7 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
               <div>
                 <h2>{t(locale, "kb.htLightingTitle")}</h2>
                 <small className="setting-note">
-                  {isRu
-                    ? "21 режим подсветки. Прошивка AK820 Pro не читает текущее состояние обратно — показаны последние применённые настройки."
-                    : "21 lighting modes. AK820 Pro firmware is write-only for lighting; values reflect the last settings applied here."}
+                  {t(locale, "kb.ajzLightingNote")}
                 </small>
               </div>
             </div>
@@ -764,15 +757,15 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                 {lighting.effect !== 0x80 ? (
                   <>
                     <div className="keyboard-field">
-                      <span>{isRu ? "Цветной режим" : "Colour mode"}</span>
+                      <span>{t(locale, "kb.ajzColourMode")}</span>
                       <Segmented
                         id="ajazz-led-rainbow"
-                        ariaLabel={isRu ? "Цветной режим" : "Colour mode"}
+                        ariaLabel={t(locale, "kb.ajzColourMode")}
                         disabled={busy}
                         value={lighting.rainbow ? "rainbow" : "custom"}
                         options={[
-                          { value: "rainbow", label: isRu ? "Радуга" : "Rainbow" },
-                          { value: "custom", label: isRu ? "Свой цвет" : "Custom" },
+                          { value: "rainbow", label: displayText(locale, "Rainbow") },
+                          { value: "custom", label: displayText(locale, "Custom") },
                         ]}
                         onChange={(next) => void updateLighting({ rainbow: next === "rainbow" })}
                       />
@@ -780,10 +773,10 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
 
                     {!lighting.rainbow ? (
                       <div className="keyboard-field">
-                        <span>{isRu ? "Цвет" : "Color"}</span>
+                        <span>{displayText(locale, "Color")}</span>
                         <ColorPicker
                           id="ajazz-led-color"
-                          ariaLabel={isRu ? "Цвет" : "Color"}
+                          ariaLabel={displayText(locale, "Color")}
                           value={lighting.color}
                           disabled={busy}
                           onChange={(color) => void updateLighting({ color })}
@@ -818,10 +811,10 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                     />
 
                     <div className="keyboard-field">
-                      <span>{isRu ? "Направление" : "Direction"}</span>
+                      <span>{displayText(locale, "Direction")}</span>
                       <Segmented
                         id="ajazz-led-direction"
-                        ariaLabel={isRu ? "Направление" : "Direction"}
+                        ariaLabel={displayText(locale, "Direction")}
                         disabled={busy}
                         value={lighting.direction}
                         options={AJAZZ_AK820_PRO_DIRECTIONS.map((dir) => ({
@@ -840,24 +833,20 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
           <article className="setting-card keyboard-workspace-card is-wide">
             <div className="setting-heading">
               <div>
-                <h2>{isRu ? "Поклавишная RGB-подсветка (Custom)" : "Per-Key RGB (Custom)"}</h2>
+                <h2>{t(locale, "kb.ajzPerKeyTitle")}</h2>
                 <small className="setting-note">
                   {isLegacyWired
-                    ? (isRu
-                      ? "Выбери цвет кисти, кликай по клавишам ниже и нажми «Применить поклавишную RGB»."
-                      : "Pick a brush colour, click keys below to paint them, then click Apply Per-Key RGB.")
-                    : (isRu
-                      ? "Поклавишная RGB доступна только по USB-кабелю (прошивка 2.4 ГГц не поддерживает загрузку таблицы цветов)."
-                      : "Per-key RGB is only supported over wired USB (the 2.4 GHz dongle does not support color-table uploads).")}
+                    ? t(locale, "kb.ajzPerKeyHint")
+                    : t(locale, "kb.ajzPerKeyWired")}
                 </small>
               </div>
             </div>
             <div className="keyboard-fields">
               <div className="keyboard-field">
-                <span>{isRu ? "Цвет кисти" : "Brush color"}</span>
+                <span>{t(locale, "kb.ajzBrush")}</span>
                 <ColorPicker
                   id="ajazz-perkey-brush"
-                  ariaLabel={isRu ? "Цвет кисти" : "Brush color"}
+                  ariaLabel={t(locale, "kb.ajzBrush")}
                   value={brushColor}
                   disabled={busy || !isLegacyWired}
                   onChange={setBrushColor}
@@ -879,7 +868,7 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                     setPerKeyDraft(all);
                   }}
                 >
-                  {isRu ? "Залить все" : "Fill all"}
+                  {t(locale, "kb.ajzFillAll")}
                 </button>
                 <button
                   type="button"
@@ -887,7 +876,7 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                   disabled={busy || !isLegacyWired}
                   onClick={() => setPerKeyDraft({})}
                 >
-                  {isRu ? "Очистить" : "Clear all"}
+                  {t(locale, "kb.ajzClearAll")}
                 </button>
                 <button
                   type="button"
@@ -895,7 +884,7 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                   disabled={busy || !isLegacyWired}
                   onClick={() => void control.applyKeyboardCommand({ kind: "ajazzPerKeyColors", colors: perKeyDraft })}
                 >
-                  {isRu ? "Применить поклавишную RGB" : "Apply Per-Key RGB"}
+                  {t(locale, "kb.ajzApplyPerKey")}
                 </button>
               </div>
             </div>
@@ -907,11 +896,9 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
         <article className="setting-card keyboard-workspace-card is-wide">
           <div className="setting-heading">
             <div>
-              <h2>{isRu ? "Переназначение клавиш" : "Key Remapping"}</h2>
+              <h2>{displayText(locale, "Key remapping")}</h2>
               <small className="setting-note">
-                {isRu
-                  ? "Выбери слой и клавишу, задай действие и нажми «Записать раскладку». Работает по USB и 2.4 ГГц."
-                  : "Pick a layer and key, assign an action, then click Apply Keymap. Works over USB and 2.4 GHz."}
+                {t(locale, "kb.ajzRemapHint")}
               </small>
             </div>
             <button
@@ -920,18 +907,18 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
               disabled={busy || state?.transport === "vendor"}
               onClick={applyKeymapAndMacros}
             >
-              {isRu ? "Записать раскладку" : "Apply Keymap"}
+              {t(locale, "kb.ajzApplyKeymap")}
             </button>
           </div>
           <div className="keyboard-fields">
             <div className="keyboard-field">
-              <span>{isRu ? "Слой" : "Layer"}</span>
+              <span>{displayText(locale, "Layer")}</span>
               <Segmented
                 id="ajazz-layer"
-                ariaLabel={isRu ? "Слой" : "Layer"}
+                ariaLabel={displayText(locale, "Layer")}
                 value={layer}
                 options={[
-                  { value: "normal", label: isRu ? "Основной (Normal)" : "Normal" },
+                  { value: "normal", label: displayText(locale, "Normal") },
                   { value: "fn", label: "Fn" },
                 ]}
                 onChange={(v) => setLayer(v as "normal" | "fn")}
@@ -950,13 +937,13 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
             {selectedKey ? (
               <div style={{ display: "flex", flexDirection: "column", gap: "10px", paddingTop: "8px" }}>
                 <strong>
-                  {isRu ? `Клавиша: ${selectedKey.name}` : `Selected key: ${selectedKey.name}`}
-                  {" — "}
-                  {describeBinding(activeLayerMap[selectedKey.keyIndex], macros, isRu)}
+                  {tp(locale, "kb.ajzSelectedKey", { name: selectedKey.name })}
+                  {" · "}
+                  {describeBinding(activeLayerMap[selectedKey.keyIndex], macros, locale)}
                 </strong>
                 {layer === "fn" && selectedKey.fnLocked ? (
                   <small className="setting-note">
-                    {isRu ? "Эта клавиша заблокирована прошивкой на Fn-слое." : "This key is locked by firmware on the Fn layer."}
+                    {t(locale, "kb.ajzFnLocked")}
                   </small>
                 ) : (
                   <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
@@ -965,11 +952,11 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                       className="om-btn"
                       onClick={() => setActiveBinding(selectedKey.keyIndex, { kind: "default" })}
                     >
-                      {isRu ? "По умолчанию" : "Factory default"}
+                      {t(locale, "kb.ajzFactoryDefault")}
                     </button>
                     <OptionMenu
                       id="ajazz-bind-key"
-                      ariaLabel="Key"
+                      ariaLabel={displayText(locale, "Key")}
                       value={String(activeLayerMap[selectedKey.keyIndex]?.kind === "key"
                         ? (activeLayerMap[selectedKey.keyIndex] as { kind: "key"; code: number }).code
                         : selectedKey.code)}
@@ -1005,13 +992,13 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                     })}
                     <OptionMenu
                       id="ajazz-bind-media"
-                      ariaLabel="Media"
+                      ariaLabel={displayText(locale, "Media")}
                       value={activeLayerMap[selectedKey.keyIndex]?.kind === "consumer"
                         ? String((activeLayerMap[selectedKey.keyIndex] as { kind: "consumer"; usage: number }).usage)
                         : ""}
                       options={[
-                        { value: "", label: isRu ? "Медиа…" : "Media…" },
-                        ...MEDIA_CHOICES.map((m) => ({ value: String(m.usage), label: m.label })),
+                        { value: "", label: t(locale, "kb.ajzMediaPick") },
+                        ...MEDIA_CHOICES.map((m) => ({ value: String(m.usage), label: displayText(locale, m.label) })),
                       ]}
                       onChange={(val) => {
                         if (val) setActiveBinding(selectedKey.keyIndex, { kind: "consumer", usage: Number(val) });
@@ -1020,12 +1007,12 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                     {macros.length > 0 ? (
                       <OptionMenu
                         id="ajazz-bind-macro"
-                        ariaLabel="Macro"
+                        ariaLabel={displayText(locale, "Macro")}
                         value={activeLayerMap[selectedKey.keyIndex]?.kind === "macro"
                           ? String((activeLayerMap[selectedKey.keyIndex] as { kind: "macro"; macroId: number }).macroId)
                           : ""}
                         options={[
-                          { value: "", label: isRu ? "Назначить макрос…" : "Assign macro…" },
+                          { value: "", label: t(locale, "kb.ajzAssignMacro") },
                           ...macros.map((m) => ({ value: String(m.id), label: m.name })),
                         ]}
                         onChange={(val) => {
@@ -1054,11 +1041,9 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
         <article className="setting-card keyboard-workspace-card is-wide">
           <div className="setting-heading">
             <div>
-              <h2>{isRu ? "Встроенные макросы" : "Onboard Macros"}</h2>
+              <h2>{t(locale, "kb.ajzMacrosTitle")}</h2>
               <small className="setting-note">
-                {isRu
-                  ? "Создай макросы здесь, назначь их на клавишу во вкладке «Кнопки» и загрузи в память клавиатуры."
-                  : "Create macros here, bind them to a key in the Buttons tab, and upload to onboard memory."}
+                {t(locale, "kb.ajzMacrosHint")}
               </small>
             </div>
             <div style={{ display: "flex", gap: "8px" }}>
@@ -1080,7 +1065,7 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                   setSelectedMacroId(id);
                 }}
               >
-                {isRu ? "+ Новый макрос" : "+ New macro"}
+                {t(locale, "kb.ajzNewMacro")}
               </button>
               <button
                 type="button"
@@ -1088,7 +1073,7 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                 disabled={busy || state?.transport === "vendor" || macros.length === 0}
                 onClick={applyKeymapAndMacros}
               >
-                {isRu ? "Загрузить макросы" : "Upload Macros"}
+                {t(locale, "kb.ajzUploadMacros")}
               </button>
             </div>
           </div>
@@ -1108,7 +1093,7 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                 ))}
               </div>
             ) : (
-              <small className="setting-note">{isRu ? "Пока нет ни одного макроса." : "No macros yet."}</small>
+              <small className="setting-note">{displayText(locale, "No macros yet.")}</small>
             )}
 
             {activeMacro ? (
@@ -1118,18 +1103,18 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                     type="text"
                     value={activeMacro.name}
                     onChange={(e) => updateMacro(activeMacro.id, (m) => ({ ...m, name: e.currentTarget.value }))}
-                    placeholder="Macro name"
+                    placeholder={displayText(locale, "Macro name")}
                     style={{ padding: "6px 10px", borderRadius: "6px" }}
                   />
                   <Segmented
                     id="ajazz-macro-mode"
-                    ariaLabel="Macro mode"
+                    ariaLabel={t(locale, "kb.ajzMacroMode")}
                     value={activeMacro.mode}
                     options={[
-                      { value: "once", label: isRu ? "1 раз" : "Once" },
-                      { value: "repeat", label: isRu ? "N раз" : "Repeat" },
-                      { value: "toggle", label: isRu ? "Переключатель" : "Toggle" },
-                      { value: "hold", label: isRu ? "Пока нажата" : "Hold" },
+                      { value: "once", label: displayText(locale, "Once") },
+                      { value: "repeat", label: displayText(locale, "Repeat") },
+                      { value: "toggle", label: displayText(locale, "Toggle") },
+                      { value: "hold", label: displayText(locale, "Hold") },
                     ]}
                     onChange={(mode) => updateMacro(activeMacro.id, (m) => ({ ...m, mode: mode as AjazzMacroMode }))}
                   />
@@ -1162,7 +1147,7 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                       setSelectedMacroId(null);
                     }}
                   >
-                    {isRu ? "Удалить" : "Delete"}
+                    {displayText(locale, "Delete")}
                   </button>
                 </div>
 
@@ -1171,7 +1156,7 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                     type="text"
                     value={macroText}
                     onChange={(e) => setMacroText(e.currentTarget.value)}
-                    placeholder={isRu ? "Текст (ASCII)…" : "Type ASCII text…"}
+                    placeholder={t(locale, "kb.ajzTypeText")}
                     style={{ padding: "6px 10px", borderRadius: "6px" }}
                   />
                   <button
@@ -1185,12 +1170,12 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                       }
                     }}
                   >
-                    {isRu ? "+ Текст" : "+ Add text"}
+                    {t(locale, "kb.ajzAddText")}
                   </button>
 
                   <OptionMenu
                     id="ajazz-macro-tap-key"
-                    ariaLabel="Tap key"
+                    ariaLabel={t(locale, "kb.ajzTapKey")}
                     value={String(macroTapCode)}
                     options={KEY_CHOICES.map((k) => ({ value: String(k.code), label: k.label }))}
                     onChange={(v) => setMacroTapCode(Number(v))}
@@ -1209,7 +1194,7 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                       ],
                     }))}
                   >
-                    {isRu ? "+ Нажатие" : "+ Key tap"}
+                    {t(locale, "kb.ajzAddTap")}
                   </button>
 
                   <input
@@ -1228,14 +1213,14 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                       events: [...m.events, { kind: "delay", ms: macroDelayMs }],
                     }))}
                   >
-                    {isRu ? "+ Пауза (мс)" : "+ Delay (ms)"}
+                    {t(locale, "kb.ajzAddDelay")}
                   </button>
                   <button
                     type="button"
                     className="om-btn"
                     onClick={() => updateMacro(activeMacro.id, (m) => ({ ...m, events: [] }))}
                   >
-                    {isRu ? "Очистить шаги" : "Clear steps"}
+                    {t(locale, "kb.ajzClearSteps")}
                   </button>
                 </div>
 
@@ -1267,15 +1252,15 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
           <article className="setting-card keyboard-workspace-card is-wide">
             <div className="setting-heading">
               <div>
-                <h2>{isRu ? "Система и питание" : "System & Power"}</h2>
+                <h2>{t(locale, "kb.ajzSystemPower")}</h2>
               </div>
             </div>
             <div className="keyboard-fields">
               <div className="keyboard-field">
-                <span>{isRu ? "Таймер сна" : "Auto-sleep"}</span>
+                <span>{t(locale, "kb.ajzAutoSleep")}</span>
                 <Segmented
                   id="ajazz-sleep-timer"
-                  ariaLabel={isRu ? "Таймер сна" : "Auto-sleep"}
+                  ariaLabel={t(locale, "kb.ajzAutoSleep")}
                   disabled={busy || state?.transport === "vendor"}
                   value={system.sleep}
                   options={AJAZZ_AK820_PRO_SLEEP_TIMERS.map((opt) => ({
@@ -1288,7 +1273,7 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
 
               <StepperSlider
                 id="ajazz-response-level"
-                label={isRu ? "Отклик / Debounce (1 — быстрый, 5 — плавный)" : "Key response / Debounce (1 fast – 5 slow)"}
+                label={t(locale, "kb.ajzResponseLevel")}
                 disabled={busy || state?.transport === "vendor"}
                 min={1}
                 max={5}
@@ -1300,10 +1285,10 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
               />
 
               {([
-                ["blockWin", isRu ? "Блокировать Win" : "Block Win key"],
-                ["blockAltF4", isRu ? "Блокировать Alt+F4" : "Block Alt+F4"],
-                ["blockAltTab", isRu ? "Блокировать Alt+Tab" : "Block Alt+Tab"],
-                ["fnToggle", isRu ? "Fn как переключатель" : "Fn layer toggle"],
+                ["blockWin", t(locale, "kb.ajzBlockWin")],
+                ["blockAltF4", t(locale, "kb.ajzBlockAltF4")],
+                ["blockAltTab", t(locale, "kb.ajzBlockAltTab")],
+                ["fnToggle", t(locale, "kb.ajzFnToggle")],
               ] as const).map(([field, label]) => (
                 <div key={field} className="keyboard-field">
                   <span>{label}</span>
@@ -1326,15 +1311,11 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
           <article className="setting-card keyboard-workspace-card is-wide">
             <div className="setting-heading">
               <div>
-                <h2>{isRu ? "1.14\" TFT-экран (128×128)" : "1.14\" TFT Screen (128×128)"}</h2>
+                <h2>{t(locale, "kb.ajzScreenTitle")}</h2>
                 <small className="setting-note">
                   {isLegacyWired
-                    ? (isRu
-                      ? "Загрузка статичных картинок (PNG/JPG/WebP) и анимированных GIF на встроенный экран (только по USB)."
-                      : "Upload still images (PNG/JPG/WebP) or animated GIFs to the built-in TFT screen (USB cable only).")
-                    : (isRu
-                      ? "Загрузка картинок/GIF на экран поддерживается только по USB-кабелю."
-                      : "Screen image/GIF upload is only supported over wired USB.")}
+                    ? t(locale, "kb.ajzScreenHint")
+                    : t(locale, "kb.ajzScreenWired")}
                 </small>
               </div>
               <button
@@ -1343,7 +1324,7 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                 disabled={busy || state?.transport === "vendor"}
                 onClick={() => void control.applyKeyboardCommand({ kind: "ajazzSyncClock" })}
               >
-                {isRu ? "Синхронизировать часы" : "Sync clock"}
+                {t(locale, "kb.ajzSyncClock")}
               </button>
             </div>
 
@@ -1370,12 +1351,12 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                   />
                   <Segmented
                     id="ajazz-screen-fit"
-                    ariaLabel="Fit mode"
+                    ariaLabel={t(locale, "kb.ajzFitMode")}
                     value={screenFit}
                     options={[
-                      { value: "crop", label: isRu ? "Обрезать" : "Crop" },
-                      { value: "pad", label: isRu ? "Вписать" : "Pad" },
-                      { value: "stretch", label: isRu ? "Растянуть" : "Stretch" },
+                      { value: "crop", label: t(locale, "kb.ajzCrop") },
+                      { value: "pad", label: t(locale, "kb.ajzPad") },
+                      { value: "stretch", label: t(locale, "kb.ajzStretch") },
                     ]}
                     onChange={(v) => setScreenFit(v as "crop" | "pad" | "stretch")}
                   />
@@ -1385,9 +1366,7 @@ export function AjazzKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                     disabled={busy || !isLegacyWired || !screenFrames}
                     onClick={() => void handleUploadScreen()}
                   >
-                    {isRu
-                      ? `Загрузить на экран${screenFrames ? ` (${screenFrames.length} кадр.)` : ""}`
-                      : `Upload to TFT Screen${screenFrames ? ` (${screenFrames.length} frames)` : ""}`}
+                    {t(locale, "kb.ajzScreenUpload")}{screenFrames ? ` (${screenFrames.length})` : ""}
                   </button>
                   {screenNote ? <small className="setting-note">{screenNote}</small> : null}
                 </div>

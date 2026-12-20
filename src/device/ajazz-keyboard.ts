@@ -7,11 +7,13 @@ import type {
   AjazzScreenFrame,
   AjazzSystemSettings,
 } from "@openmouse/keyboard-protocol/ajazz";
+import { recordBatterySample } from "../features/devices/battery-history.ts";
 import type { KeyboardClient } from "./keyboard-client.ts";
 import type { KeyboardCommand, KeyboardWorkspace } from "./keyboard-workspace.ts";
 import type { KeyboardIdentityView } from "./types.ts";
 
 const STORAGE_KEY = "openmouse-ajazz-ak820-pro-state-v1";
+export const AJAZZ_BATTERY_NAME = "AJAZZ AK820 Pro";
 
 interface PersistedAjazzState {
   lighting?: AjazzAk820ProLighting;
@@ -48,6 +50,11 @@ function savePersistedState(state: AjazzAk820ProState, invalidated: ReadonlySet<
   } catch {
     // Ignore storage quota / privacy mode errors.
   }
+}
+
+function recordBattery(state: AjazzAk820ProState): void {
+  if (state.batteryPercent === null || typeof window === "undefined" || !window.localStorage) return;
+  recordBatterySample(window.localStorage, AJAZZ_BATTERY_NAME, state.batteryPercent, "discharging");
 }
 
 function clearPersistedKeys(keys: readonly (keyof PersistedAjazzState)[]): void {
@@ -144,6 +151,7 @@ export class AjazzKeyboardClient implements KeyboardClient {
 
   async readIdentity(): Promise<KeyboardIdentityView> {
     const state = mergePersisted(await this.client.readState());
+    recordBattery(state);
     this.latestState = state;
     this.identityStatePending = true;
     const transportName = state.transport === "wireless" ? "2.4 GHz" : "USB";
@@ -167,6 +175,7 @@ export class AjazzKeyboardClient implements KeyboardClient {
           return { ajazz: this.latestState };
         }
         const fresh = await this.client.readState();
+        recordBattery(fresh);
         const state = this.latestState
           ? { ...this.latestState, batteryPercent: fresh.batteryPercent, transport: fresh.transport }
           : mergePersisted(fresh);
@@ -210,7 +219,7 @@ export class AjazzKeyboardClient implements KeyboardClient {
           savePersistedState(state, this.invalidated);
           return { ajazz: state };
         } catch (err) {
-          this.invalidate("keymapNormal", "keymapFn", "macros");
+          if (!(err instanceof RangeError)) this.invalidate("keymapNormal", "keymapFn", "macros");
           throw err;
         }
       }
