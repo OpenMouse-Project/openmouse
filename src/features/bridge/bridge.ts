@@ -1,4 +1,4 @@
-import type { HostButtonAction, TriggerMacro } from "../buttons/logitech-macros";
+import type { HostButtonAction, MacroMode, TriggerMacro } from "../buttons/logitech-macros";
 import type { GameProfileSnapshot } from "../../device/game-profile-snapshot";
 
 const BRIDGE_URL = "http://127.0.0.1:17846";
@@ -158,6 +158,61 @@ export async function saveBridgeDefaultProfile(profile: BridgeProfile): Promise<
   });
 }
 
+export async function updateBridgeDefaultSnapshot(
+  device: string,
+  change: (snapshot: NonNullable<BridgeProfile["settings"]["snapshot"]>) => void,
+): Promise<BridgeProfile | null> {
+  const base = await bridgeDefaultProfile();
+  const stored = base?.settings.snapshot ?? {};
+  const snapshot = structuredClone(stored);
+  change(snapshot);
+  if (JSON.stringify(snapshot) === JSON.stringify(stored)) return base;
+  const profile: BridgeProfile = {
+    application: base?.application ?? { name: "Default", executable: "", path: "" },
+    device: base?.device ?? { id: `Logitech:${device}`, name: device },
+    enabled: base?.enabled ?? true,
+    settings: { dpi: base?.settings.dpi ?? null, pollingRateHz: base?.settings.pollingRateHz ?? null, snapshot },
+  };
+  await saveBridgeDefaultProfile(profile);
+  return profile;
+}
+
+export interface SharedMacroStep {
+  key: string;
+  down: boolean;
+  delay: number;
+}
+
+export interface SharedMacroBody {
+  name: string;
+  mode: MacroMode;
+  steps: SharedMacroStep[];
+  hold?: SharedMacroStep[];
+  release?: SharedMacroStep[];
+}
+
+export type SharedMacro = SharedMacroBody & { id: number; uid?: string };
+
+export interface SharedMacroList {
+  list: string;
+  macros: SharedMacro[];
+}
+
+export async function bridgeMacros(): Promise<SharedMacroList> {
+  return bridgeRequest<SharedMacroList>("/v1/macros");
+}
+
+export async function saveBridgeMacro(uid: string, body: SharedMacroBody): Promise<void> {
+  await bridgeRequest(`/v1/macros/${encodeURIComponent(uid)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export async function deleteBridgeMacro(uid: string): Promise<void> {
+  await bridgeRequest(`/v1/macros/${encodeURIComponent(uid)}`, { method: "DELETE" });
+}
 
 export interface BridgeBatteryReading {
   deviceId: string;

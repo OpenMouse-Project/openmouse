@@ -11,6 +11,7 @@ import type { RedragonM913Macro } from "@openmouse/protocol/redragon";
 import type { XiaomiBinding, XiaomiMacroEvent } from "@openmouse/protocol/xiaomi";
 import type { DpiStageCapabilities, DpiStagePlan, OnboardProfile } from "@openmouse/protocol/drivers/logitech/onboard-profiles";
 import type { InterfacePreferences } from "../features/settings/interface-preferences";
+import type { Macro } from "../features/buttons/logitech-macros";
 import type { PreviewMode } from "./preview/preview-modes";
 import type { DriverTraits } from "./traits";
 import type { M2NexProfile } from "./m2nex-profiles";
@@ -129,6 +130,7 @@ export interface StagedProfileButtonAssignment {
   layer: "primary" | "g-shift";
   button: number;
   value: string;
+  macro?: Macro;
 }
 
 export type NapeAssignmentControl =
