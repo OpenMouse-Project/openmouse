@@ -101,6 +101,12 @@ test("WLMouse cards follow the controls the mouse reported", () => {
   assert.equal(other.wlmouseSensor, false);
 });
 
+test("Cooler Master MM712 shows the debounce it reports", () => {
+  const status = { brand: "Cooler Master" as const, ui: { family: "coolermaster-mm712", showAdvancedSection: true } };
+  assert.equal(cardAvailability(snapshot({ status: { ...status, debounceMs: 8 } })).debounce, true);
+  assert.equal(cardAvailability(snapshot({ status })).debounce, false);
+});
+
 test("Rapoo VT2 exposes press debounce after a successful read", () => {
   const status = { brand: "Rapoo" as const, ui: { family: "rapoo-vt2", showAdvancedSection: true } };
   const capabilities = { sleepOptions: [120, 300] };
