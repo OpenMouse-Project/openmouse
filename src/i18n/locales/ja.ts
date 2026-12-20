@@ -422,6 +422,8 @@ export const ja: Record<I18nKey, string> = {
   "set.motion": "モーション",
   "set.animations": "アニメーション",
   "set.animationsBody": "インターフェースの遷移とアニメーション付き状態変化を有効にします。",
+  "set.holidayMode": "ホリデーモード",
+  "set.holidayModeBody": "12月に控えめな雪と季節のアクセントを表示します。いつでも切り替えできます。",
   "set.enableAnimations": "アニメーションを有効にする",
   "set.writes": "書き込み",
   "set.instantFlash": "即時書き込み",

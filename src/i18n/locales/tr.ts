@@ -410,6 +410,8 @@ export const tr: Record<I18nKey, string> = {
   "set.motion": "HAREKET",
   "set.animations": "Animasyonlar",
   "set.animationsBody": "Arayüz geçişlerini ve animasyonlu durum değişikliklerini etkinleştirin.",
+  "set.holidayMode": "Tatil modu",
+  "set.holidayModeBody": "Aralık ayında hafif kar ve mevsimsel detaylar gösterir veya istediğiniz zaman açıp kapatabilirsiniz.",
   "set.enableAnimations": "Animasyonları etkinleştir",
   "set.writes": "CİHAZA YAZMA",
   "set.instantFlash": "Anında yazma",

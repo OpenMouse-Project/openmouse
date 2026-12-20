@@ -421,6 +421,8 @@ export const ar: Record<I18nKey, string> = {
   "set.motion": "الحركة",
   "set.animations": "المؤثرات المتحركة",
   "set.animationsBody": "تفعيل التغيرات والانتقالات الحركية في الواجهة.",
+  "set.holidayMode": "وضع العطلات",
+  "set.holidayModeBody": "عرض ثلوج خفيفة ولمسات موسمية في ديسمبر، أو التبديل في أي وقت.",
   "set.enableAnimations": "تفعيل المؤثرات الحركية",
   "set.writes": "الكتابة",
   "set.instantFlash": "التثبيت الفوري",

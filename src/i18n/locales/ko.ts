@@ -422,6 +422,8 @@ export const ko: Record<I18nKey, string> = {
   "set.motion": "모션",
   "set.animations": "애니메이션",
   "set.animationsBody": "인터페이스 전환 효과와 애니메이션 상태 변화를 활성화합니다.",
+  "set.holidayMode": "홀리데이 모드",
+  "set.holidayModeBody": "12월에 은은한 눈과 시즌 포인트를 표시하며 언제든 켜고 끌 수 있습니다.",
   "set.enableAnimations": "애니메이션 활성화",
   "set.writes": "쓰기",
   "set.instantFlash": "즉시 기록",

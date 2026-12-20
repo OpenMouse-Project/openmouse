@@ -422,6 +422,8 @@ export const zh: Record<I18nKey, string> = {
   "set.motion": "动效",
   "set.animations": "动画",
   "set.animationsBody": "启用界面过渡效果和动态状态变化。",
+  "set.holidayMode": "节日模式",
+  "set.holidayModeBody": "十二月显示柔和飘雪和节日点缀，也可随时手动开关。",
   "set.enableAnimations": "启用动画",
   "set.writes": "写入",
   "set.instantFlash": "即时写入",

@@ -9,6 +9,7 @@ import {
   LayoutGrid,
   Megaphone,
   Settings as SettingsIcon,
+  Snowflake,
   type LucideIcon,
 } from "lucide-react";
 import { memo, useCallback, useEffect, useState, type ReactNode } from "react";
@@ -190,6 +191,7 @@ export function AppSidebar({
   onOpenDevice: (index: number) => void;
 }): ReactNode {
   const locale = snapshot.preferences.locale;
+  const holidayMode = snapshot.preferences.holidayMode;
   const devices = snapshot.devices;
   const goHome = useCallback(() => onNavigate("home"), [onNavigate]);
   const goHardwareTest = useCallback(() => onNavigate("hardware-test"), [onNavigate]);
@@ -202,7 +204,10 @@ export function AppSidebar({
         <a className="om-brand" href={OPENMOUSE_URL} target="_blank" rel="noreferrer" title={displayText(locale, "openmouse.app")}>
           <img className="om-brand-mark" src="/logo.png" alt="" width={14} height={21} />
           <span className="om-brand-text">
-            <span className="om-brand-name">OpenMouse</span>
+            <span className="om-brand-name">
+              <span>{"OpenMouse"}</span>
+              {holidayMode ? <Snowflake className="om-brand-holiday" size={12} strokeWidth={2} aria-hidden="true" /> : null}
+            </span>
             <span className="om-brand-build">{displayText(locale, snapshot.buildLabel)}</span>
           </span>
         </a>

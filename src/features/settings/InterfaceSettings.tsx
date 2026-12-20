@@ -199,6 +199,13 @@ export function InterfaceSettings({ snapshot }: { snapshot: ControlSnapshot }): 
           !preferences.reducedMotion,
           (next) => set("reducedMotion")(!next),
         )}
+        {toggle(
+          "interface-holiday-mode",
+          t(locale, "set.holidayMode"),
+          t(locale, "set.holidayModeBody"),
+          preferences.holidayMode,
+          set("holidayMode"),
+        )}
       </SettingsGroup>
 
       <SettingsGroup id="settings-behaviour" title={t(locale, "set.groupBehaviour")}>

@@ -421,6 +421,8 @@ export const ru: Record<I18nKey, string> = {
   "set.motion": "АНИМАЦИЯ",
   "set.animations": "Анимации",
   "set.animationsBody": "Включить переходы интерфейса и анимацию смены состояний.",
+  "set.holidayMode": "Праздничный режим",
+  "set.holidayModeBody": "Показывает лёгкий снег и сезонные акценты в декабре или включается в любое время.",
   "set.enableAnimations": "Включить анимации",
   "set.writes": "ЗАПИСЬ",
   "set.instantFlash": "Мгновенная прошивка",

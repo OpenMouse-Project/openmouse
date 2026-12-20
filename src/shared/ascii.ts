@@ -1,6 +1,7 @@
 const f32 = Math.fround;
 
 export const ASCII_RAMP = " .:-=+*#%@";
+export const ASCII_HOLIDAY_RAMP = " .·:+*❄";
 export const ASCII_ROWS = 40;
 export const ASCII_MIN_COLS = 24;
 export const ASCII_MAX_COLS = 104;
@@ -113,10 +114,46 @@ export function asciiSessionSeed(): [number, number] {
   return sessionSeed;
 }
 
-export function nextAsciiField(previous: AsciiField | null, viewportWidth: number, seed: AsciiSeed): AsciiField {
+export function nextAsciiField(
+  previous: AsciiField | null,
+  viewportWidth: number,
+  seed: AsciiSeed,
+  holiday = false,
+): AsciiField {
   const cols = asciiColumns(viewportWidth);
   if (previous && previous.cols === cols && previous.seed === seed) return previous;
-  return { cols, seed, rows: asciiGlowRows(cols, ASCII_ROWS, seed) };
+  return { cols, seed, rows: holiday ? asciiHolidayRows(cols, ASCII_ROWS, seed) : asciiGlowRows(cols, ASCII_ROWS, seed) };
+}
+
+export function asciiHolidayRows(cols: number, rows: number, seed: AsciiSeed): string[] {
+  const len = ASCII_HOLIDAY_RAMP.length;
+  const gridRows = Math.max(2, Math.round(f32(f32(GRID_COLS * rows) / f32(Math.max(cols, 1) * CELL_ASPECT))));
+  const ox = f32(ORIGIN_X * cols);
+  const oy = f32(ORIGIN_Y * rows);
+  const radius = f32(f32(REACH * cols) * CELL_ASPECT);
+  const lines: string[] = [];
+  for (let y = 0; y < rows; y++) {
+    let line = "";
+    for (let x = 0; x < cols; x++) {
+      const d = f32(f32(Math.hypot(f32(f32(x - ox) * CELL_ASPECT), f32(y - oy))) / radius);
+      const glow = f32(Math.pow(Math.max(f32(1 - d), 0), GLOW_POWER));
+      const noise = valueNoise(
+        f32(f32(f32(x / cols) * GRID_COLS) + seed[0]),
+        f32(f32(f32(y / rows) * gridRows) + seed[1]),
+      );
+      const flake = lattice(x + 3571, y + 8191);
+      if (glow > 0.08 && flake > 0.965) {
+        line += flake > 0.988 ? "❄" : "*";
+        continue;
+      }
+      const jitter = f32(f32(lattice(x + 7919, y - 104_729) - 0.5) * f32(0.06));
+      const level = f32(f32(glow * f32(f32(0.55) + f32(f32(0.45) * noise))) + jitter);
+      const index = Math.min(Math.max(Math.floor(f32(f32(level * (len - 1)) * f32(1.25))), 0), len - 2);
+      line += ASCII_HOLIDAY_RAMP[index];
+    }
+    lines.push(line.trimEnd());
+  }
+  return lines;
 }
 
 export function asciiRowTiming(index: number): { position: number; alpha: number; delayMs: number; durationMs: number } {

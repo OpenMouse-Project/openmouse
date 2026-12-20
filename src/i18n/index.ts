@@ -487,6 +487,8 @@ const en = {
   "set.motion": "MOTION",
   "set.animations": "Animations",
   "set.animationsBody": "Enable interface transitions and animated state changes.",
+  "set.holidayMode": "Holiday mode",
+  "set.holidayModeBody": "Show subtle snow and seasonal accents in December, or toggle anytime.",
   "set.enableAnimations": "Enable animations",
   "set.writes": "WRITES",
   "set.instantFlash": "Instant flash",

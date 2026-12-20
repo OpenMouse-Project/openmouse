@@ -9,7 +9,15 @@ function prefersReducedMotion(): boolean {
   }
 }
 
-export const AsciiField = memo(function AsciiField({ theme, reducedMotion }: { theme: string; reducedMotion: boolean }): ReactNode {
+export const AsciiField = memo(function AsciiField({
+  theme,
+  reducedMotion,
+  holidayMode = false,
+}: {
+  theme: string;
+  reducedMotion: boolean;
+  holidayMode?: boolean;
+}): ReactNode {
   const seed = asciiSessionSeed();
   // SSR/test has no window: start at width 0, which clamps to ASCII_MIN_COLS.
   const [viewportWidth, setViewportWidth] = useState(() => (typeof window === "undefined" ? 0 : window.innerWidth));
@@ -30,12 +38,17 @@ export const AsciiField = memo(function AsciiField({ theme, reducedMotion }: { t
   // Rows depend only on the column count and the session seed: resizes that
   // keep the column count reuse the previous field instead of rebuilding it.
   const cols = asciiColumns(viewportWidth);
-  const field = useMemo(() => nextAsciiField(null, viewportWidth, seed), [cols, seed]);
+  const field = useMemo(() => nextAsciiField(null, viewportWidth, seed, holidayMode), [cols, seed, holidayMode]);
 
   const sweeping = asciiSweepRuns({ reducedMotion, prefersReducedMotion: prefersReducedMotion() });
+  const holidayDrift = holidayMode && sweeping;
   return (
     <div className="om-ascii" aria-hidden="true">
-      <div key={theme} className={`om-ascii-field${sweeping ? " is-sweeping" : ""}`} data-cols={field.cols}>
+      <div
+        key={`${theme}-${holidayMode ? "holiday" : "default"}`}
+        className={`om-ascii-field${sweeping ? " is-sweeping" : ""}${holidayDrift ? " is-holiday-snow" : ""}`}
+        data-cols={field.cols}
+      >
         {field.rows.map((line, index) => {
           const timing = asciiRowTiming(index);
           return (

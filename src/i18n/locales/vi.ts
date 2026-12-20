@@ -365,6 +365,8 @@ export const vi: Record<I18nKey, string> = {
   "set.motion": "CHUYỂN ĐỘNG",
   "set.animations": "Hiệu ứng chuyển động",
   "set.animationsBody": "Bật hiệu ứng chuyển giao diện và thay đổi trạng thái có chuyển động.",
+  "set.holidayMode": "Chế độ lễ hội",
+  "set.holidayModeBody": "Hiển thị tuyết nhẹ và điểm nhấn theo mùa vào tháng 12, hoặc bật tắt bất cứ lúc nào.",
   "set.enableAnimations": "Bật hiệu ứng chuyển động",
   "set.writes": "GHI",
   "set.instantFlash": "Ghi tức thì",

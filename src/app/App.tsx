@@ -16,6 +16,7 @@ import { useControl } from "./useControl";
 import { setSoundsEnabled } from "../platform/sound-manager";
 import { UiLocaleContext } from "../shared/ui-locale";
 import { AsciiField } from "../shared/AsciiField";
+import { HolidaySnow } from "../shared/HolidaySnow";
 
 // Secondary pages and dialogs load on demand: the control panel's first paint
 // is the device view, so nothing behind a tab or a button belongs in the
@@ -176,7 +177,8 @@ export function App(): ReactNode {
       ].filter(Boolean).join(" ")}
       data-interface-theme={themeSlug}
     >
-      <AsciiField theme={themeSlug} reducedMotion={preferences.reducedMotion} />
+      <AsciiField theme={themeSlug} reducedMotion={preferences.reducedMotion} holidayMode={preferences.holidayMode} />
+      <HolidaySnow active={preferences.holidayMode && !preferences.reducedMotion} />
       <AppSidebar
         snapshot={snapshot}
         page={resolvedPage}

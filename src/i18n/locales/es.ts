@@ -455,6 +455,8 @@ export const es: Record<I18nKey, string> = {
   "set.motion": "MOVIMIENTO",
   "set.animations": "Animaciones",
   "set.animationsBody": "Activa las transiciones de la interfaz y los cambios de estado animados.",
+  "set.holidayMode": "Modo festivo",
+  "set.holidayModeBody": "Muestra nieve sutil y detalles de temporada en diciembre, o actívalo cuando quieras.",
   "set.enableAnimations": "Activar animaciones",
   "set.writes": "ESCRITURAS",
   "set.instantFlash": "Grabado instantáneo",

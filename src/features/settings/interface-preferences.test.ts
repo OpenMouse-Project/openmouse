@@ -32,6 +32,7 @@ test("interface preferences restore only supported values", () => {
     showExperimental: false,
     instantFlash: true,
     glassIntensity: 100,
+    holidayMode: true,
   });
 
   assert.deepEqual(loadInterfacePreferences(storage), {
@@ -44,6 +45,7 @@ test("interface preferences restore only supported values", () => {
     showExperimental: false,
     instantFlash: true,
     glassIntensity: 100,
+    holidayMode: true,
   });
 });
 

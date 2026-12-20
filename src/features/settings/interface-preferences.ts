@@ -44,6 +44,7 @@ export interface InterfacePreferences {
   instantFlash: boolean;
   enabledSounds: boolean;
   glassIntensity: number;
+  holidayMode: boolean;
 }
 
 const STORAGE_KEY = "openmouse-interface-settings-v1";
@@ -63,6 +64,10 @@ const THEMES: readonly InterfaceTheme[] = [
   "Light",
 ];
 
+export function isHolidaySeason(date: Date = new Date()): boolean {
+  return date.getMonth() === 11;
+}
+
 export const DEFAULT_INTERFACE_PREFERENCES: InterfacePreferences = {
   theme: "Emerald",
   colorMode: "System",
@@ -73,6 +78,7 @@ export const DEFAULT_INTERFACE_PREFERENCES: InterfacePreferences = {
   instantFlash: false,
   enabledSounds: true,
   glassIntensity: 100,
+  holidayMode: isHolidaySeason(),
 };
 
 function clampGlassIntensity(value: unknown): number {
@@ -124,9 +130,15 @@ export function loadInterfacePreferences(storage: Storage): InterfacePreferences
       instantFlash: saved.instantFlash === true,
       enabledSounds: saved.enabledSounds !== false,
       glassIntensity: clampGlassIntensity(saved.glassIntensity),
+      holidayMode: typeof saved.holidayMode === "boolean" ? saved.holidayMode : isHolidaySeason(),
     };
   } catch {
-    return { ...DEFAULT_INTERFACE_PREFERENCES, reducedMotion: systemPrefersReducedMotion(), locale: detectLocale() };
+    return {
+      ...DEFAULT_INTERFACE_PREFERENCES,
+      reducedMotion: systemPrefersReducedMotion(),
+      locale: detectLocale(),
+      holidayMode: isHolidaySeason(),
+    };
   }
 }
 
