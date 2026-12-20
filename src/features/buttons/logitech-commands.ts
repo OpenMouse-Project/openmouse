@@ -1,4 +1,5 @@
 import { isModifierCode } from "../../shared/hid-keys.ts";
+import { keyLegend, typingKeyUsage, usLegend, usageTyping } from "../../shared/key-legends.ts";
 import { LOGITECH_BUTTON_ACTIONS, type LogitechButtonAction } from "@openmouse/protocol/drivers/logitech/onboard-profiles";
 
 export type CommandTarget =
@@ -32,8 +33,7 @@ const KEY = {
 } as const;
 
 const KEY_NAMES: Record<number, string> = {
-  0x28: "Enter", 0x29: "Esc", 0x2a: "Backspace", 0x2b: "Tab", 0x2c: "Space", 0x2d: "-", 0x2e: "=",
-  0x2f: "[", 0x30: "]", 0x31: "\\", 0x33: ";", 0x34: "'", 0x35: "`", 0x36: ",", 0x37: ".", 0x38: "/",
+  0x28: "Enter", 0x29: "Esc", 0x2a: "Backspace", 0x2b: "Tab", 0x2c: "Space", 0x39: "Caps Lock", 0x53: "Num Lock",
   0x46: "Print Screen", 0x47: "Scroll Lock", 0x48: "Pause", 0x49: "Insert", 0x4a: "Home", 0x4b: "Page Up",
   0x4c: "Delete", 0x4d: "End", 0x4e: "Page Down", 0x4f: "→", 0x50: "←", 0x51: "↓", 0x52: "↑",
 };
@@ -154,24 +154,45 @@ const SECTIONS: readonly CommandSection[] = [
 
 export const COMMAND_SECTIONS: readonly CommandSection[] = SECTIONS.map((section) => ({ ...section, entries: section.entries.filter(stored) }));
 
-export function keyName(usage: number): string {
-  if (usage >= 0x04 && usage <= 0x1d) return String.fromCharCode(0x41 + usage - 0x04);
-  if (usage >= 0x1e && usage <= 0x26) return String(usage - 0x1d);
-  if (usage === 0x27) return "0";
+export function keyName(usage: number, legendOf = keyLegend): string {
+  const legend = legendOf(usage);
+  if (legend) return legend;
   if (usage >= 0x3a && usage <= 0x45) return `F${usage - 0x39}`;
   if (usage >= 0x68 && usage <= 0x73) return `F${usage - 0x68 + 13}`;
   return KEY_NAMES[usage] ?? `Key 0x${usage.toString(16)}`;
 }
 
 /** "Ctrl + Shift + Tab" for a key and its modifier bits. */
-export function shortcutText(key: number, modifiers: number): string {
+export function shortcutText(key: number, modifiers: number, legendOf = keyLegend): string {
   return [
     modifiers & CTRL ? "Ctrl" : null,
     modifiers & SHIFT ? "Shift" : null,
     modifiers & ALT ? "Alt" : null,
     modifiers & META ? "Win" : null,
-    key === 0 && modifiers ? null : keyName(key),
+    key === 0 && modifiers ? null : keyName(key, legendOf),
   ].filter(Boolean).join(" + ");
+}
+
+export type HostKey = { key: number; modifiers: number; position?: boolean };
+
+const PRESET_LEGENDS = new Map<number, string[]>([
+  ...Object.entries(KEY).filter(([name]) => name.length === 1).map(([name, usage]): [number, string[]] => [usage, [name]]),
+  [KEY.ZERO, ["0"]], [KEY.MINUS, ["-"]], [KEY.EQUALS, ["=", "+"]],
+]);
+
+export function commandForLayout(entry: CommandEntry): CommandEntry {
+  if (entry.target.kind !== "keyboard" || !entry.hint) return entry;
+  const { key, modifiers } = entry.target;
+  const local = usageTyping(...(PRESET_LEGENDS.get(key) ?? [])) ?? key;
+  return { ...entry, hint: shortcutText(local, modifiers), target: { kind: "keyboard", key: local, modifiers } };
+}
+
+export const hostKeyText = (action: HostKey, byLetter: boolean): string =>
+  shortcutText(action.key, action.modifiers, byLetter && !action.position ? usLegend : keyLegend);
+
+export function isHostKey(entry: CommandEntry, action: HostKey, byLetter: boolean): boolean {
+  const { target } = byLetter && action.position ? commandForLayout(entry) : entry;
+  return target.kind === "keyboard" && target.key === action.key && target.modifiers === action.modifiers;
 }
 
 const MEDIA_NAMES = new Map<number, string>(
@@ -233,6 +254,18 @@ const CODE_USAGE: Record<string, number> = {
   ArrowDown: 0x51, ArrowUp: 0x52,
 };
 
+const DESKTOP_USAGES = new Map<string, number>([
+  ...[..."ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890"].map((name, index): [string, number] => [name, 0x04 + index]),
+  ...Array.from({ length: 24 }, (_, index): [string, number] => [`F${index + 1}`, index < 12 ? 0x3a + index : 0x68 + index - 12]),
+  ...Object.entries(CODE_USAGE),
+  ["CapsLock", 0x39], ["NumLock", 0x53], ["IntlBackslash", 0x64],
+  ["Ctrl", 0xe0], ["Shift", 0xe1], ["Alt", 0xe2], ["Win", 0xe3], ["Wait", 0],
+]);
+const DESKTOP_NAMES = new Map([...DESKTOP_USAGES].map(([name, usage]) => [usage, name]));
+
+export const desktopKeyUsage = (name: string): number | null => DESKTOP_USAGES.get(name) ?? null;
+export const desktopKeyName = (usage: number): string | null => DESKTOP_NAMES.get(usage) ?? null;
+
 /** The HID usage for a KeyboardEvent.code, or null for keys the profile cannot store (modifiers, numpad, ...). */
 export function usageForCode(code: string): number | null {
   const letter = /^Key([A-Z])$/.exec(code);
@@ -251,7 +284,7 @@ export function usageForCode(code: string): number | null {
 
 /** A recorded key press as a keyboard binding, with key 0 while only modifiers are held, or null for an unstorable key. */
 export function bindingFromKeyEvent(event: { code: string; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; metaKey: boolean }): CommandTarget | null {
-  const key = usageForCode(event.code) ?? (isModifierCode(event.code) ? 0 : null);
+  const key = typingKeyUsage(event.code) ?? usageForCode(event.code) ?? (isModifierCode(event.code) ? 0 : null);
   if (key === null) return null;
   const modifiers = (event.ctrlKey ? CTRL : 0) | (event.shiftKey ? SHIFT : 0) | (event.altKey ? ALT : 0) | (event.metaKey ? META : 0);
   if (key === 0 && modifiers === 0) return null;

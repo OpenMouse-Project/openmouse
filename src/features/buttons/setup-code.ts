@@ -46,7 +46,7 @@ export function encodeSetupCode(setup: SetupCode): string {
   if (setup.buttons) {
     for (let slot = 0; slot < SLOTS; slot += 1) {
       const binding = setup.buttons[slot];
-      if (!binding) bytes.push(0, 0, 0);
+      if (!binding || binding.kind === "stored") bytes.push(0, 0, 0);
       else if (binding.kind === "action") bytes.push(1, LOGITECH_BUTTON_ACTIONS.indexOf(binding.action), 0);
       else if (binding.kind === "keyboard") bytes.push(2, binding.modifiers, binding.key);
       else bytes.push(3, binding.usage >> 8, binding.usage & 0xff);
