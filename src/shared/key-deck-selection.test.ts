@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   DRAG_THRESHOLD_PX,
+  clipRect,
   computeDragBoxStyle,
   dragRectFromPoints,
   dragSelectMode,
@@ -82,4 +83,25 @@ test("computeDragBoxStyle offsets overlay placement for scrolled containers", ()
     computeDragBoxStyle(container, { left: 60, top: 20, width: 420, height: 220 }, { left: 100, top: 25 }),
     { left: 100, top: 25, width: 300, height: 120 },
   );
+});
+
+test("clipRect clips viewport drag rectangles to visible bounds", () => {
+  const bounds = { left: 100, top: 50, width: 300, height: 120 };
+  const inside = { left: 120, top: 70, width: 80, height: 40 };
+  assert.deepEqual(clipRect(inside, bounds), inside);
+
+  const overflowing = { left: 320, top: 40, width: 150, height: 100 };
+  const clipped = clipRect(overflowing, bounds);
+  assert.deepEqual(clipped, { left: 320, top: 50, width: 80, height: 90 });
+
+  // A scrolled-out key outside the visible padding box does not intersect the clipped hit rect.
+  const scrolledOutKey = { left: 410, top: 60, width: 40, height: 40 };
+  assert.equal(rectsIntersect(overflowing, scrolledOutKey), true);
+  assert.equal(rectsIntersect(clipped, scrolledOutKey), false);
+
+  // Disjoint rectangles clip to zero size and never intersect.
+  const disjoint = clipRect({ left: 450, top: 200, width: 30, height: 20 }, bounds);
+  assert.equal(disjoint.width, 0);
+  assert.equal(disjoint.height, 0);
+  assert.equal(rectsIntersect(disjoint, bounds), false);
 });

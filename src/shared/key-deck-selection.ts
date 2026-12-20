@@ -80,6 +80,26 @@ export function mergeDragSelection<T>(
   return base.filter((item) => !removed.has(item));
 }
 
+/** Clips `rect` to `bounds` in the same coordinate space. */
+export function clipRect(rect: DragRect, bounds: DragRect): DragRect {
+  const minLeft = bounds.left;
+  const minTop = bounds.top;
+  const maxRight = bounds.left + Math.max(0, bounds.width);
+  const maxBottom = bounds.top + Math.max(0, bounds.height);
+
+  const left = Math.max(minLeft, Math.min(maxRight, rect.left));
+  const top = Math.max(minTop, Math.min(maxBottom, rect.top));
+  const right = Math.max(minLeft, Math.min(maxRight, rect.left + Math.max(0, rect.width)));
+  const bottom = Math.max(minTop, Math.min(maxBottom, rect.top + Math.max(0, rect.height)));
+
+  return {
+    left,
+    top,
+    width: Math.max(0, right - left),
+    height: Math.max(0, bottom - top),
+  };
+}
+
 /**
  * Translates a viewport drag rectangle into scroll-content coordinates clamped
  * to the container's visible bounds.
@@ -89,23 +109,14 @@ export function computeDragBoxStyle(
   pointerRect: DragRect,
   scrollOffset?: { left: number; top: number },
 ): DragRect {
-  const minLeft = containerRect.left;
-  const minTop = containerRect.top;
-  const maxRight = containerRect.left + Math.max(0, containerRect.width);
-  const maxBottom = containerRect.top + Math.max(0, containerRect.height);
-
-  const clampedLeft = Math.max(minLeft, Math.min(maxRight, pointerRect.left));
-  const clampedTop = Math.max(minTop, Math.min(maxBottom, pointerRect.top));
-  const clampedRight = Math.max(minLeft, Math.min(maxRight, pointerRect.left + Math.max(0, pointerRect.width)));
-  const clampedBottom = Math.max(minTop, Math.min(maxBottom, pointerRect.top + Math.max(0, pointerRect.height)));
-
+  const clipped = clipRect(pointerRect, containerRect);
   const scrollLeft = scrollOffset?.left ?? 0;
   const scrollTop = scrollOffset?.top ?? 0;
 
   return {
-    left: clampedLeft - minLeft + scrollLeft,
-    top: clampedTop - minTop + scrollTop,
-    width: Math.max(0, clampedRight - clampedLeft),
-    height: Math.max(0, clampedBottom - clampedTop),
+    left: clipped.left - containerRect.left + scrollLeft,
+    top: clipped.top - containerRect.top + scrollTop,
+    width: clipped.width,
+    height: clipped.height,
   };
 }
