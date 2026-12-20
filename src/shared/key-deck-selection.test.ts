@@ -64,3 +64,22 @@ test("computeDragBoxStyle converts viewport coordinates relative to container an
   assert.equal(outside.width, 0);
   assert.equal(outside.height, 0);
 });
+
+test("computeDragBoxStyle offsets overlay placement for scrolled containers", () => {
+  const container = { left: 100, top: 50, width: 300, height: 120 };
+  const inside = { left: 120, top: 70, width: 80, height: 40 };
+
+  assert.deepEqual(
+    computeDragBoxStyle(container, inside, { left: 0, top: 0 }),
+    computeDragBoxStyle(container, inside),
+  );
+  assert.deepEqual(
+    computeDragBoxStyle(container, inside, { left: 100, top: 25 }),
+    { left: 120, top: 45, width: 80, height: 40 },
+  );
+  // Drag extends outside container edges while scrolled: size clamps to visible bounds.
+  assert.deepEqual(
+    computeDragBoxStyle(container, { left: 60, top: 20, width: 420, height: 220 }, { left: 100, top: 25 }),
+    { left: 100, top: 25, width: 300, height: 120 },
+  );
+});

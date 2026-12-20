@@ -80,8 +80,15 @@ export function mergeDragSelection<T>(
   return base.filter((item) => !removed.has(item));
 }
 
-/** Translates a viewport drag rectangle into coordinates clamped inside a container. */
-export function computeDragBoxStyle(containerRect: DragRect, pointerRect: DragRect): DragRect {
+/**
+ * Translates a viewport drag rectangle into scroll-content coordinates clamped
+ * to the container's visible bounds.
+ */
+export function computeDragBoxStyle(
+  containerRect: DragRect,
+  pointerRect: DragRect,
+  scrollOffset?: { left: number; top: number },
+): DragRect {
   const minLeft = containerRect.left;
   const minTop = containerRect.top;
   const maxRight = containerRect.left + Math.max(0, containerRect.width);
@@ -92,9 +99,12 @@ export function computeDragBoxStyle(containerRect: DragRect, pointerRect: DragRe
   const clampedRight = Math.max(minLeft, Math.min(maxRight, pointerRect.left + Math.max(0, pointerRect.width)));
   const clampedBottom = Math.max(minTop, Math.min(maxBottom, pointerRect.top + Math.max(0, pointerRect.height)));
 
+  const scrollLeft = scrollOffset?.left ?? 0;
+  const scrollTop = scrollOffset?.top ?? 0;
+
   return {
-    left: clampedLeft - minLeft,
-    top: clampedTop - minTop,
+    left: clampedLeft - minLeft + scrollLeft,
+    top: clampedTop - minTop + scrollTop,
     width: Math.max(0, clampedRight - clampedLeft),
     height: Math.max(0, clampedBottom - clampedTop),
   };

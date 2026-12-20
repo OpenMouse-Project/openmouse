@@ -56,10 +56,18 @@ export function useKeyDeckDragSelect<T>({
   parseRef.current = parseKeyId;
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const disabledRef = useRef(disabled);
+  disabledRef.current = disabled;
 
   const suppressClickRef = useRef(false);
   const cleanupRef = useRef<(() => void) | null>(null);
   const clearSuppressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (disabled) {
+      cleanupRef.current?.();
+    }
+  }, [disabled]);
 
   useEffect(() => () => {
     cleanupRef.current?.();
@@ -76,6 +84,7 @@ export function useKeyDeckDragSelect<T>({
 
     cleanupRef.current?.();
 
+    const pointerId = event.pointerId;
     const startX = event.clientX;
     const startY = event.clientY;
     const baseSelection = [...selectedRef.current];
@@ -100,6 +109,11 @@ export function useKeyDeckDragSelect<T>({
     };
 
     const onMove = (moveEvent: PointerEvent) => {
+      if (moveEvent.pointerId !== pointerId) return;
+      if (disabledRef.current) {
+        finish();
+        return;
+      }
       const dx = moveEvent.clientX - startX;
       const dy = moveEvent.clientY - startY;
       if (!active) {
@@ -111,7 +125,12 @@ export function useKeyDeckDragSelect<T>({
 
       const pointerRect = dragRectFromPoints(startX, startY, moveEvent.clientX, moveEvent.clientY);
       const containerBounds = container.getBoundingClientRect();
-      setBox(computeDragBoxStyle(containerBounds, pointerRect));
+      setBox(
+        computeDragBoxStyle(containerBounds, pointerRect, {
+          left: container.scrollLeft,
+          top: container.scrollTop,
+        }),
+      );
 
       const hits: T[] = [];
       const buttons = container.querySelectorAll<HTMLButtonElement>("button[data-key-id]:not(:disabled)");
@@ -131,7 +150,10 @@ export function useKeyDeckDragSelect<T>({
       }
     };
 
-    const onUp = () => finish();
+    const onUp = (upEvent: PointerEvent) => {
+      if (upEvent.pointerId !== pointerId) return;
+      finish();
+    };
 
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
