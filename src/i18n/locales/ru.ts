@@ -684,6 +684,7 @@ export const ru: Record<I18nKey, string> = {
   "light.colourAria": "Цвет подсветки",
   "light.colour2Aria": "Второй цвет подсветки",
   "light.speed": "Скорость эффекта",
+  "light.offWhenMoving": "Гасить подсветку при движении",
   "light.choose": "Выберите эффект",
   "light.writeOnlyNote": "Мышь не сообщает свой текущий эффект, поэтому показано последнее записанное значение.",
   "light.zoneNote": "Задаёт эффект подсветки для зоны «{zone}».",

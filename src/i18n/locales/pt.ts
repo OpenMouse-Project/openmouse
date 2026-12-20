@@ -1,4 +1,4 @@
-﻿import type { I18nKey } from "../index.ts";
+import type { I18nKey } from "../index.ts";
 import { WOOTING_UI_STRINGS } from "./wooting-ui.ts";
 import { VENDOR_KEYBOARD_UI_STRINGS } from "./vendor-keyboard-ui.ts";
 
@@ -685,6 +685,7 @@ export const pt: Record<I18nKey, string> = {
   "light.colourAria": "Cor da iluminação",
   "light.colour2Aria": "Segunda cor da iluminação",
   "light.speed": "Velocidade do efeito",
+  "light.offWhenMoving": "Desligar luz ao mover",
   "light.choose": "Escolha um efeito",
   "light.writeOnlyNote": "O mouse não informa o efeito atual, então isto mostra o último valor gravado.",
   "light.zoneNote": "Define o efeito da luz {zone}.",

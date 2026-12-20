@@ -750,6 +750,7 @@ const en = {
   "light.colourAria": "Lighting colour",
   "light.colour2Aria": "Second lighting colour",
   "light.speed": "Effect speed",
+  "light.offWhenMoving": "Turn off light when moving",
   "light.choose": "Choose an effect",
   "light.writeOnlyNote": "The mouse cannot report its current effect, so this shows the last value written.",
   "light.zoneNote": "Picks the {zone} light effect.",

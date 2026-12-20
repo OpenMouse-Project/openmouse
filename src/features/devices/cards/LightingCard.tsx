@@ -406,6 +406,23 @@ export function LightingCard({
         </div>
       ) : null}
 
+      {lighting.lightsOffWhileMoving !== undefined ? (
+        <div id={`${prefix}-off-moving-row`} className="lighting-speed-row">
+          <div className="setting-heading tight"><div><h2>{t(locale, "light.offWhenMoving")}</h2></div></div>
+          <Segmented
+            id={`${prefix}-off-moving`}
+            ariaLabel={t(locale, "light.offWhenMoving")}
+            options={[
+              { value: "off", label: t(locale, "common.off") },
+              { value: "on", label: t(locale, "common.on") },
+            ]}
+            value={lighting.lightsOffWhileMoving ? "on" : "off"}
+            disabled={effectDisabled}
+            onChange={(next) => control.setLightsOffWhileMoving(next === "on")}
+          />
+        </div>
+      ) : null}
+
       <div className="setting-action">
         <span id={`${prefix}-pending`}>
           {displayText(locale, staged ? tp(locale, "common.staged", { v: control.describeLighting(lighting, locale) }) : t(locale, "light.choose"))}

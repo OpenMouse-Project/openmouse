@@ -1,4 +1,4 @@
-﻿import type { I18nKey } from "../index";
+import type { I18nKey } from "../index";
 import { WOOTING_UI_STRINGS } from "./wooting-ui.ts";
 import { VENDOR_KEYBOARD_UI_STRINGS } from "./vendor-keyboard-ui.ts";
 
@@ -626,6 +626,7 @@ export const vi: Record<I18nKey, string> = {
   "light.colourAria": "Màu đèn",
   "light.colour2Aria": "Màu đèn thứ hai",
   "light.speed": "Tốc độ hiệu ứng",
+  "light.offWhenMoving": "Tắt đèn khi di chuyển",
   "light.choose": "Chọn hiệu ứng",
   "light.writeOnlyNote": "Chuột không thể báo cáo hiệu ứng hiện tại, vì vậy mục này hiển thị giá trị được ghi gần nhất.",
   "light.zoneNote": "Chọn hiệu ứng đèn cho {zone}.",
