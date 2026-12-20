@@ -20,6 +20,7 @@ const AulaHfdKeyboardPanel = lazy(() => import("./AulaKeyboardPanel").then(({ Au
 const ViaKeyboardPanel = lazy(() => import("./ViaKeyboardPanel").then(({ ViaKeyboardPanel }) => ({ default: ViaKeyboardPanel })));
 const GloriousKeyboardPanel = lazy(() => import("./GloriousKeyboardPanel").then(({ GloriousKeyboardPanel }) => ({ default: GloriousKeyboardPanel })));
 const HoltekKeyboardPanel = lazy(() => import("./HoltekKeyboardPanel").then(({ HoltekKeyboardPanel }) => ({ default: HoltekKeyboardPanel })));
+const AjazzKeyboardPanel = lazy(() => import("./AjazzKeyboardPanel").then(({ AjazzKeyboardPanel }) => ({ default: AjazzKeyboardPanel })));
 const SteelSeriesKeyboardPanel = lazy(() => import("./SteelSeriesKeyboardPanel").then(({ SteelSeriesKeyboardPanel }) => ({ default: SteelSeriesKeyboardPanel })));
 const AttackSharkKeyboardPanel = lazy(() => import("./AttackSharkKeyboardPanel").then(({ AttackSharkKeyboardPanel }) => ({ default: AttackSharkKeyboardPanel })));
 
@@ -49,6 +50,7 @@ export function KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): Reac
   if (keyboard.family === "arbiter") return <ArbiterKeyboardPanel snapshot={snapshot} />;
   if (keyboard.family === "glorious") return <Suspense fallback={null}><GloriousKeyboardPanel snapshot={snapshot} /></Suspense>;
   if (keyboard.family === "holtek") return <Suspense fallback={null}><HoltekKeyboardPanel snapshot={snapshot} /></Suspense>;
+  if (keyboard.family === "ajazz") return <Suspense fallback={null}><AjazzKeyboardPanel snapshot={snapshot} /></Suspense>;
   if (keyboard.family === "mchose") return <Suspense fallback={null}><MchoseKeyboardPanel snapshot={snapshot} /></Suspense>;
   if (keyboard.family === "aula") return <Suspense fallback={null}><AulaKeyboardPanel snapshot={snapshot} /></Suspense>;
   if (keyboard.family === "aula-f99pro") return <Suspense fallback={null}><AulaF99ProPanel snapshot={snapshot} /></Suspense>;
