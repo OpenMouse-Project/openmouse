@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { COMMAND_SECTIONS, CTRL, bindingFromKeyEvent, commandForLayout, describeAssignment, hostKeyText, isAssigned, isHostKey, keyName } from "../features/buttons/logitech-commands.ts";
 import { macroUsage, stepName } from "../features/buttons/logitech-macros.ts";
-import { capLegend, keyLegend, learnLegend, legendsFrom, legendsFromLayoutMap, setKeyLegends, usageTyping, watchKeyLegends } from "./key-legends.ts";
+import { capLegend, learnLegend, legendsFrom, legendsFromLayoutMap, setKeyLegends, usageTyping, watchKeyLegends } from "./key-legends.ts";
 
 afterEach(() => setKeyLegends({}));
 

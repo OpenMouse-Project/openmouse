@@ -1998,7 +1998,7 @@ function readCapabilities(status?: MouseStatus): DeviceCapabilities {
   const keychron = keychronNapeClient();
   return {
     canDisableSleep: dm?.canDisableSleep === true,
-    angleTuningWritable: clientHasMethod("setAngleTuning"),
+    angleTuningWritable: clientHasMethod("setAngleTuning") && status?.ui?.angleTuningWritable !== false,
     // A driver that publishes a stage table without the stage-write methods
     // (the classic Razer driver: writes there are deliberately unverified)
     // renders the table read-only instead of offering edits that can never
