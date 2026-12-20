@@ -666,6 +666,22 @@ test("WALLHACK scanning and curves hide when the mouse did not answer", () => {
   assert.equal(has.wallhackMacros, true);
 });
 
+test("Razer Basilisk V4 Pro exposes Dynamic Sensitivity card when firmware reports it", () => {
+  const has = cardAvailability(snapshot({
+    status: {
+      brand: "Razer",
+      name: "Razer Basilisk V4 Pro",
+      ui: { family: "razer", showAdvancedSection: true, angleTuningOnPerformance: true },
+      angleTuning: 0,
+      dynamicSensitivityEnabled: false,
+      dynamicSensitivityMode: "classic",
+    },
+  }));
+  assert.equal(has.wallhackCurves, true);
+  assert.equal(has.wallhackScanning, false);
+  assert.equal(has.wallhackMacros, false);
+});
+
 test("M2-NEX keeps lighting out of Advanced", () => {
   const has = cardAvailability(snapshot({
     status: {

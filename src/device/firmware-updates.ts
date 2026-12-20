@@ -421,9 +421,11 @@ export async function loadFirmwareManifest(opts?: {
   if (!opts?.force && cached && Date.now() - cached.fetchedAt < FIRMWARE_CHECK_INTERVAL_MS) {
     return { manifest: cached.manifest, fetchedAt: cached.fetchedAt, fromCache: true };
   }
+  const preferLocal = Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV);
+  const [primaryUrl, secondaryUrl] = preferLocal ? [FALLBACK_URL, CDN_URL] : [CDN_URL, FALLBACK_URL];
   try {
-    const manifest = await fetchManifestFrom(CDN_URL, opts?.signal).catch(() =>
-      fetchManifestFrom(FALLBACK_URL, opts?.signal),
+    const manifest = await fetchManifestFrom(primaryUrl, opts?.signal).catch(() =>
+      fetchManifestFrom(secondaryUrl, opts?.signal),
     );
     const fetchedAt = writeCache(manifest);
     return { manifest, fetchedAt, fromCache: false };

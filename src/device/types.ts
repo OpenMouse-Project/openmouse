@@ -328,6 +328,8 @@ export interface ControlSnapshot {
   buttons: LogitechReprogrammableControl[] | null;
   logitechPersistentButtons: LogitechPersistentRemapEntry[] | null;
   razerLayoutButtons: RazerLayoutButtonEntry[] | null;
+  razerLayoutHypershiftButtons?: RazerLayoutButtonEntry[] | null;
+  razerLayoutHypershiftLoading?: boolean;
   editedProfile: number | "host" | null;
   profilesExpanded: boolean;
   deviceMode: MouseStatus["deviceMode"];
@@ -342,6 +344,7 @@ export interface ControlSnapshot {
   stagedButtonMappings: Record<number, number>;
   stagedLogitechPersistentButtons: Record<number, string>;
   stagedRazerLayoutButtons: Record<number, string>;
+  stagedRazerLayoutHypershiftButtons?: Record<number, string>;
   /** M2-NEX/K-snake onboard macro slots, prepared locally for a full-table write. */
   ksnakeMacros: KsnakeMacroProfile[] | null;
   ksnakeMacrosLoading: boolean;
