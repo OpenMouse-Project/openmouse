@@ -19,6 +19,37 @@ function sequencesEqual<T>(a: readonly T[], b: readonly T[]): boolean {
   return true;
 }
 
+function visibleHitRect(
+  container: HTMLElement,
+  pointerRect: DragRect,
+  visibleBounds: DragRect,
+): DragRect {
+  let rect = clipRect(pointerRect, visibleBounds);
+  const docEl = container.ownerDocument.documentElement;
+  for (let node = container.parentElement; node && node !== docEl; node = node.parentElement) {
+    if (rect.width <= 0 || rect.height <= 0) return rect;
+    const style = getComputedStyle(node);
+    if (style.display === "contents") continue;
+    const clipsX = style.overflowX !== "visible";
+    const clipsY = style.overflowY !== "visible";
+    if (!clipsX && !clipsY) continue;
+    const bounds = node.getBoundingClientRect();
+    rect = clipRect(rect, {
+      left: clipsX ? bounds.left + node.clientLeft : rect.left,
+      top: clipsY ? bounds.top + node.clientTop : rect.top,
+      width: clipsX ? node.clientWidth : rect.width,
+      height: clipsY ? node.clientHeight : rect.height,
+    });
+  }
+  if (!docEl) return rect;
+  return clipRect(rect, {
+    left: 0,
+    top: 0,
+    width: docEl.clientWidth,
+    height: docEl.clientHeight,
+  });
+}
+
 export interface KeyDeckDragSelectOptions<T> {
   disabled: boolean;
   selected: readonly T[];
@@ -143,7 +174,7 @@ export function useKeyDeckDragSelect<T>({
         width: container.clientWidth,
         height: container.clientHeight,
       };
-      const hitRect = clipRect(pointerRect, visibleBounds);
+      const hitRect = visibleHitRect(container, pointerRect, visibleBounds);
       setBox(
         computeDragBoxStyle(visibleBounds, pointerRect, {
           left: container.scrollLeft,
