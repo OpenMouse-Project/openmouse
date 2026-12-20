@@ -163,7 +163,6 @@ export const VENDOR_KEYBOARD_UI_STRINGS = {
   "kb.logitechblue": "Blue",
   "kb.logitechColorNoReadback": "The keyboard acknowledges the color write but does not report its current color.",
   "kb.steelseriesUnverified": "These controls have not been tested on a SteelSeries keyboard through OpenMouse.",
-  "kb.viaUnverified": "VIA support is written from the public protocol. Remapping has not been tested on every board.",
   "kb.viaProtocol": "VIA protocol",
   "kb.viaLayers": "Layers",
   "kb.viaMatrix": "Matrix",

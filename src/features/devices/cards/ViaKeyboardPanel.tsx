@@ -259,8 +259,7 @@ export function ViaKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): R
       {keyboard.trigger.statusText ? <output className="keyboard-status" role="status">{displayText(locale, keyboard.trigger.statusText)}</output> : null}
 
       <article className="setting-card keyboard-identity-card keyboard-workspace-card" hidden={snapshot.workspaceTab !== "overview"}>
-        <div className="setting-heading"><div><h2>{keyboard.name}</h2>
-          <small className="setting-note">{t(locale, "kb.viaUnverified")}</small></div>
+        <div className="setting-heading"><h2>{keyboard.name}</h2>
           <button className="om-btn" type="button" disabled={busy} onClick={() => void control.applyKeyboardCommand({ kind: "refresh" })}>{t(locale, "kb.refresh")}</button>
         </div>
         <dl className="keyboard-identity">
