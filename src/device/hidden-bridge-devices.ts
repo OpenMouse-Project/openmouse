@@ -23,18 +23,31 @@ function storage(): Storage | null {
   }
 }
 
+function readStored(): Set<string> | null {
+  try {
+    const raw = storage()?.getItem(STORAGE_KEY);
+    if (raw == null) return new Set();
+    const parsed: unknown = JSON.parse(raw);
+    const entries = new Set<string>();
+    if (Array.isArray(parsed)) {
+      for (const value of parsed) if (typeof value === "string" && value) entries.add(value);
+    }
+    return entries;
+  } catch {
+    return null;
+  }
+}
+
 function load(): Set<string> {
   if (hidden) return hidden;
-  hidden = new Set();
-  try {
-    const parsed: unknown = JSON.parse(storage()?.getItem(STORAGE_KEY) ?? "[]");
-    if (Array.isArray(parsed)) {
-      for (const value of parsed) if (typeof value === "string" && value) hidden.add(value);
-    }
-  } catch {
-    // A corrupt entry only costs the hidden state; start over.
-  }
+  hidden = readStored() ?? new Set();
   return hidden;
+}
+
+// Another tab may have changed the stored set since this tab loaded it, so
+// read-modify-write against the latest stored value instead of the cache.
+function latestEntries(): Set<string> {
+  return readStored() ?? new Set(load());
 }
 
 function save(entries: Set<string>): void {
@@ -62,9 +75,10 @@ export function hideBridgeDevices(devices: Iterable<HIDDevice>): number {
     const key = bridgeDeviceHideKey(device);
     if (!key || isBridgeDeviceHidden(device)) continue;
     if (persistableDeviceKey(device) !== null) {
-      const entries = load();
+      const entries = latestEntries();
       entries.add(key);
       save(entries);
+      hidden = entries;
     } else {
       sessionHidden.add(key);
     }
@@ -77,9 +91,10 @@ export function unhideBridgeDevice(device: HIDDevice): void {
   const key = bridgeDeviceHideKey(device);
   if (!key) return;
   sessionHidden.delete(key);
-  const entries = load();
-  if (!entries.delete(key)) return;
-  save(entries);
+  const entries = latestEntries();
+  const removed = entries.delete(key);
+  hidden = entries;
+  if (removed) save(entries);
 }
 
 export function resetHiddenBridgeDevicesForTests(): void {

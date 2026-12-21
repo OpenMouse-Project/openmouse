@@ -71,6 +71,21 @@ test("session-numbered Bridge keys are not persisted", () => {
   assert.equal(isBridgeDeviceHidden(bridgeDevice("hid-1")), false);
 });
 
+test("hiding a device keeps keys another tab hid in the meantime", () => {
+  const first = bridgeDevice(stableKey);
+  const second = bridgeDevice("hid-153200b7-00445566");
+  // This tab loads its cache before the second key is stored.
+  assert.equal(isBridgeDeviceHidden(first), false);
+  store.set(STORAGE_KEY, JSON.stringify([`bridge:${second.key}`]));
+
+  hideBridgeDevices([first]);
+
+  assert.deepEqual(JSON.parse(store.get(STORAGE_KEY) ?? "[]"), [`bridge:${second.key}`, `bridge:${first.key}`]);
+  resetHiddenBridgeDevicesForTests();
+  assert.equal(isBridgeDeviceHidden(second), true);
+  assert.equal(isBridgeDeviceHidden(first), true);
+});
+
 test("a corrupt hidden-key entry starts with an empty set", () => {
   store.set(STORAGE_KEY, "{not json");
   resetHiddenBridgeDevicesForTests();
