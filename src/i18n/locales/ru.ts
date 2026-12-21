@@ -1,4 +1,4 @@
-﻿import type { I18nKey } from "../index.ts";
+import type { I18nKey } from "../index.ts";
 import { WOOTING_UI_STRINGS } from "./wooting-ui.ts";
 import { VENDOR_KEYBOARD_UI_STRINGS } from "./vendor-keyboard-ui.ts";
 
@@ -802,6 +802,14 @@ export const ru: Record<I18nKey, string> = {
   "adv.clickNote": "HyperClick снижает задержку клика. Slam-Click управляет защитой от срабатываний при ударе.",
   "adv.dongleTournament": "Приёмник и турнирный режим",
   "adv.dongleLed": "Индикатор приёмника",
+  "adv.ledAlwaysOff": "Всегда выключен",
+  "adv.ledConnectionQuality": "Качество беспроводной связи",
+  "adv.ledBatteryLevel": "Уровень заряда мыши",
+  "adv.ledReportRate": "Частота опроса",
+  "adv.dongleLedOrderNote": "Слева направо на приёмнике: LED 1 → LED 2 → LED 3",
+  "adv.ledSignalGood": "Хорошее",
+  "adv.ledSignalNormal": "Обычное",
+  "adv.ledSignalPoor": "Слабое",
   "adv.receiverRapidFire": "Приёмник и автоогонь",
   "adv.ledConnectRate": "Подключение и частота опроса",
   "adv.ledBatteryStatus": "Состояние батареи",

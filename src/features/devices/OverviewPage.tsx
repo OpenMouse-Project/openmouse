@@ -553,6 +553,8 @@ export function Workspace({
     show(has.finalmouseProfiles, ["advanced"]) ? <FinalmouseProfilesCard key="finalmouse-profiles" snapshot={snapshot} /> : null,
     show(has.incott, ["advanced"]) ? <IncottCard key="incott" snapshot={snapshot} /> : null,
     device && show(has.lunafuryReceiverLight, ["advanced"]) ? <LunaFuryReceiverLightCard key="lunafury-receiver-light" snapshot={snapshot} /> : null,
+    device && show(has.teevolutionDpiLighting && status.brand === "Attack Shark", ["advanced"])
+      ? <DpiLightingCard key="dpi-indicator" snapshot={snapshot} /> : null,
     device && show(has.dongleLed, ["advanced"]) ? <DongleLedCard key="dongle-led" snapshot={snapshot} /> : null,
     show(has.atkProfile, ["profiles"]) ? <AtkProfileCard key="atk-profile" snapshot={snapshot} /> : null,
     device && show(has.atkReceiver, ["advanced"]) ? <AtkReceiverCard key="atk-receiver" snapshot={snapshot} /> : null,
@@ -578,7 +580,7 @@ export function Workspace({
       : [<LightingCard key="lighting-tab" snapshot={snapshot} variant="tab" zones={lightingZones} {...lightingExtras} />];
   const lighting = [
     ...lightingCards,
-    !powerOverview && show(has.teevolutionDpiLighting, ["lighting"])
+    !powerOverview && show(has.teevolutionDpiLighting && status.brand !== "Attack Shark", ["lighting"])
       ? <DpiLightingCard key="dpi-indicator" snapshot={snapshot} /> : null,
   ].filter((node) => node !== null);
 
@@ -771,7 +773,7 @@ export function OverviewPage({
   const tabs = keyboard
     ? availableKeyboardWorkspaceTabs(keyboard.family, keyboard.workspace.vendorStatus?.logitech, m484?.configuration ?? faultedM484?.configuration,
         m484?.writable === true || faultedM484 !== undefined, m484?.writable === true || faultedM484 !== undefined)
-    : availableWorkspaceTabs(status !== null, cardAvailability(snapshot), { hideLighting: isNoirKsnakeStatus(status) });
+    : availableWorkspaceTabs(status !== null, cardAvailability(snapshot), { hideLighting: (status != null && isNoirKsnakeStatus(status)) || (status?.brand === "Attack Shark" && status?.lighting == null && !status?.lightingZones?.length) });
   const workspaceTab = availableWorkspaceTab(snapshot.workspaceTab, tabs);
   const workspaceSnapshot = workspaceTab === snapshot.workspaceTab
     ? snapshot
