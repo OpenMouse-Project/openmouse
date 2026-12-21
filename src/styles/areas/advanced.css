@@ -10,8 +10,10 @@
 #dongle-led-settings { min-height: 76px; justify-content: center; }
 #pulsar-advanced > :has(.dl-legend) { grid-column: 1 / -1; }
 #dongle-led-settings:has(.dl-legend) { justify-content: flex-start; gap: 10px; }
+.dl-slots { direction: ltr; }
 .dl-slots, .dl-legend { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .dl-slot { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line-1); border-radius: var(--r-sm); background: var(--surface-2); }
+.dl-slot > .option-menu { min-width: 0; width: 100%; }
 .dl-led { width: 9px; height: 9px; border-radius: 50%; background: var(--line-2); }
 .dl-legend { margin-top: 2px; padding-top: 12px; border-top: 1px solid var(--line-1); font-size: var(--fs-small); }
 .dl-legend > div { display: grid; gap: 8px; align-content: start; }
