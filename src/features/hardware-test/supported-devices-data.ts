@@ -756,4 +756,13 @@ export const SUPPORTED_DEVICES: readonly SupportedDeviceEntry[] = [
   { brand: "Zebronics", model: "Transformer-M", status: "pending" },
   { brand: "Zowie", model: "ZA13-DW", status: "pending" },
   { brand: "Zowie", model: "EC1-CW", status: "pending" },
+  { brand: "Pwnage", model: "StormBreaker Max CF", status: "pr", pids: [0x2003, 0x2004] },
+  { brand: "Pwnage", model: "StormBreaker V2", status: "pr", pids: [0x2001, 0x2002] },
+  { brand: "Pwnage", model: "Trinity CF", status: "pr", pids: [0x2005, 0x2006] },
+  { brand: "Unius", model: "Black Lotus", status: "pr", pids: [0x003c, 0x003d] },
+  { brand: "Fantech", model: "Helios II Pro", status: "pr", pids: [0xf521] },
+  { brand: "Redragon", model: "M910-KS", status: "pr", pids: [0x002e, 0x002f] },
+  { brand: "SteelSeries", model: "Rival Optical", status: "pr", pids: [0x1384] },
+  { brand: "VXE", model: "R1 SE+ (ATK HyperCore)", status: "pr", pids: [0x12dc, 0x133f] },
+  { brand: "ATK", model: "MAD R MAJOR+", status: "pr", pids: [0x104c, 0x1040] },
 ];
