@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
 import * as snapshots from "../../device/game-profile-snapshot.ts";
+import * as noir from "../../device/noir.ts";
 import * as local from "./local-applications.ts";
 
 const settle = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
@@ -57,6 +58,7 @@ function harness(initialProfiles?: any[], gameMetadata: object = {}) {
     if (name.endsWith("local-applications")) return local;
     if (name.endsWith("useBridgeProfileApplier")) return { profileTarget: (profile: any) => profile.settings.snapshot };
     if (name.endsWith("workspace-tabs")) return { availableWorkspaceTabs: () => [] };
+    if (name.endsWith("/noir.ts")) return noir;
     if (name.endsWith("availability")) return { cardAvailability: () => ({}) };
     if (name.endsWith("i18n/index")) return { t: (_: unknown, key: string) => key, tp: (_: unknown, key: string) => key, displayText: (_: unknown, text: string) => text };
     return {};
