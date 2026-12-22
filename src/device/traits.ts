@@ -153,6 +153,9 @@ const BY_FAMILY: Readonly<Record<string, Partial<DriverTraits>>> = {
   // Darmoshark's dms_v2 Nordic mice (M5 V2, 8KPL Receiver) store sleep in seconds
   // and debounce in ms in their 16-byte system block and publish both option lists.
   darmoshark: { advancedSection: true, sleep: true, debounce: true },
+  // A4Tech Bloody R90 Plus stores Key Response (1-18 ms) in flash profile block
+  // 0x2000..0x224f and applies it live via 0x0c; R36 Ultra leaves debounceMs unset.
+  a4tech: { debounce: true },
 };
 
 const BY_BRAND: Readonly<Record<string, string>> = {
