@@ -5216,10 +5216,19 @@ async function activateClientNow(
       await readRazerLayoutButtons(status);
       await probeReceiverFirmware(client, status.connectionType);
       await loadNapeKeymap(status.napeLayer ?? editedNapeLayer ?? 1);
-      if (isA(client, CM()?.RedragonM719ProHidClient) || isA(client, CM()?.A4techHidClient)) {
+      if (isA(client, CM()?.RedragonM719ProHidClient)) {
         await client.startNotifications(() => {
           void refreshStatus();
         }).catch(() => false);
+      } else if (isA(client, CM()?.A4techHidClient)) {
+        const startNotifications = (client as unknown as {
+          startNotifications?: (onChange: () => void) => Promise<boolean>;
+        }).startNotifications;
+        if (typeof startNotifications === "function") {
+          await startNotifications.call(client, () => {
+            void refreshStatus();
+          }).catch(() => false);
+        }
       }
       if (dm) {
         await dm.startNotifications(() => {
