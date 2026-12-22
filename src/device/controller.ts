@@ -5220,6 +5220,15 @@ async function activateClientNow(
         await client.startNotifications(() => {
           void refreshStatus();
         }).catch(() => false);
+      } else if (isA(client, CM()?.A4techHidClient)) {
+        const startNotifications = (client as unknown as {
+          startNotifications?: (onChange: () => void) => Promise<boolean>;
+        }).startNotifications;
+        if (typeof startNotifications === "function") {
+          await startNotifications.call(client, () => {
+            void refreshStatus();
+          }).catch(() => false);
+        }
       }
       if (dm) {
         await dm.startNotifications(() => {
