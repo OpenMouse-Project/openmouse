@@ -5216,7 +5216,7 @@ async function activateClientNow(
       await readRazerLayoutButtons(status);
       await probeReceiverFirmware(client, status.connectionType);
       await loadNapeKeymap(status.napeLayer ?? editedNapeLayer ?? 1);
-      if (isA(client, CM()?.RedragonM719ProHidClient)) {
+      if (isA(client, CM()?.RedragonM719ProHidClient) || isA(client, CM()?.A4techHidClient)) {
         await client.startNotifications(() => {
           void refreshStatus();
         }).catch(() => false);
