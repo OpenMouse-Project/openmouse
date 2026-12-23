@@ -115,6 +115,20 @@ export function decodeProfileKey(rawKey: string): DecodeResult {
   ) {
     return { ok: false, error: "This key is from an incompatible OpenMouse version." };
   }
+  // The driver parses its own backup schema; reject anything that is not even a JSON object here,
+  // before an import can replace staged edits or report success.
+  const saved = (payload as { savedSettings?: unknown }).savedSettings;
+  if (saved !== undefined) {
+    if (typeof saved !== "string") return { ok: false, error: "That doesn't look like a valid profile key." };
+    try {
+      const backup: unknown = JSON.parse(saved);
+      if (typeof backup !== "object" || backup === null || Array.isArray(backup)) {
+        return { ok: false, error: "That doesn't look like a valid profile key." };
+      }
+    } catch {
+      return { ok: false, error: "That doesn't look like a valid profile key." };
+    }
+  }
   return { ok: true, payload: payload as ProfileKeyPayload };
 }
 

@@ -6015,7 +6015,7 @@ export function applyDpiStageCount(count: number): void {
   if (!editor || editor.countEditable !== true) return;
   if (!Number.isInteger(count) || count < 1 || count > editor.maxStages) return;
   if (!("setDpiStageCount" in requireSettingsClient())) return;
-  const currentCount = latestDeviceStatus?.dpiStages?.length ?? count;
+  const currentCount = (latestDeviceStatus ? withPendingChanges(latestDeviceStatus) : null)?.dpiStages?.length ?? count;
   if (count < currentCount) {
     for (const change of pendingChanges()) {
       const match = /^dpi-stage(?:-color)?-(\d+)$/.exec(change.key);

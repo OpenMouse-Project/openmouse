@@ -5,17 +5,19 @@ import vm from "node:vm";
 import ts from "typescript";
 import * as pending from "./pending-changes.ts";
 import * as profileKey from "./profile-key.ts";
+import * as dpiPresets from "./dpi-presets.ts";
 
 const STATUS = {
   brand: "Ninjutso", name: "Ninjutso Sora", dpi: 800, dpiStages: [400, 800], activeDpiStage: 1,
-  pollingRateHz: 1000, liftOffDistance: "Low", savedSettings: "current",
+  pollingRateHz: 1000, liftOffDistance: "Low", savedSettings: '{"unit":"current"}',
 };
+const BACKUP_BACKUP = '{"unit":"backup"}';
 const BACKUP = profileKey.encodeProfileKey({
-  ...STATUS, dpi: 3200, dpiStages: [1600, 3200, 6400], pollingRateHz: 500, savedSettings: "backup",
+  ...STATUS, dpi: 3200, dpiStages: [1600, 3200, 6400], pollingRateHz: 500, savedSettings: BACKUP_BACKUP,
 } as never);
 
 /** Loads the real controller around a fake mouse that keeps its own backup, as in `asus-button-write.test.ts`. */
-function harness({ instantFlash = false } = {}) {
+function harness({ instantFlash = false, status = STATUS } = {}) {
   pending.clearPendingChanges();
   const calls: unknown[][] = [];
   const scheduled: Array<() => void> = [];
@@ -36,6 +38,7 @@ export function testToasts() { return toasts; }
     require: (name: string) => {
       if (name.endsWith("pending-changes")) return pending;
       if (name.endsWith("/profile-key")) return profileKey;
+      if (name.endsWith("/dpi-presets")) return dpiPresets;
       if (name.endsWith("interface-preferences")) return { loadInterfacePreferences: () => ({ locale: "en", reducedMotion: false, instantFlash }) };
       if (name.endsWith("i18n/index")) return { t: (_: string, key: string) => key, tp: (_: string, key: string) => key, displayText: (_: string, text: string) => text };
       if (!mocks.has(name)) mocks.set(name, new Proxy({}, { get: (target: any, key) => target[key] ??= function () {} }));
@@ -46,7 +49,8 @@ export function testToasts() { return toasts; }
   control.testSelect({
     device: {}, restoreSettings: record("restoreSettings"), setActiveDpiStage: record("setActiveDpiStage"),
     setPollingRate: record("setPollingRate"), setLiftOffDistance: record("setLiftOffDistance"),
-  }, structuredClone(STATUS));
+    setDpiStageCount: record("setDpiStageCount"),
+  }, structuredClone(status));
   scheduled.length = 0;
   return { control, calls, scheduled };
 }
@@ -62,7 +66,33 @@ test("an imported backup replaces staged edits, shows its known values and resto
   // The controller runs in its own realm, whose arrays a strict comparison tells apart.
   assert.deepEqual([shown.dpi, [...shown.dpiStages!], shown.activeDpiStage, shown.pollingRateHz], [3200, [1600, 3200, 6400], 1, 500]);
   await pending.pendingChanges()[0]!.apply();
-  assert.deepEqual(calls, [["restoreSettings", "backup"], ["setActiveDpiStage", 1]]);
+  assert.deepEqual(calls, [["restoreSettings", BACKUP_BACKUP], ["setActiveDpiStage", 1]]);
+});
+
+test("enlarging a one-stage backup keeps the selected stage through later edits", () => {
+  const initial = {
+    ...STATUS, dpiStages: [400, 800, 1600, 3200], activeDpiStage: 0,
+    ui: { dpiStageEditor: { countEditable: true, maxStages: 4 } },
+  };
+  const single = profileKey.encodeProfileKey({
+    ...STATUS, dpiStages: [1600], activeDpiStage: 0, savedSettings: BACKUP_BACKUP,
+  } as never);
+  const { control } = harness({ status: initial });
+  control.importProfileKey(single);
+  control.applyDpiStageCount(2);
+  control.applyActiveDpiStage(1);
+  control.applyDpiStageCount(3);
+  assert.ok(pending.pendingChanges().some((change) => change.key === "dpi-active-stage"));
+});
+
+test("an invalid backup leaves earlier staged edits untouched", () => {
+  const { control, calls } = harness();
+  control.applyLiftOffDistance("High");
+  const bad = profileKey.encodeProfileKey({ ...STATUS, savedSettings: "not-json" } as never);
+  control.importProfileKey(bad);
+  assert.deepEqual(pending.pendingChanges().map((change) => change.key), ["lift-off-distance"]);
+  assert.deepEqual(calls, []);
+  assert.equal(control.testToasts().length, 1);
 });
 
 test("an edit staged after a backup is kept and written after it", () => {

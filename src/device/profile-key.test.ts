@@ -9,3 +9,10 @@ test("a profile key carries the backup of a mouse that cannot report its setting
   assert.ok(decoded.ok);
   assert.equal(decoded.payload.savedSettings, '{"macro":"Sağ tık"}');
 });
+
+test("a profile key rejects a malformed backup", () => {
+  for (const savedSettings of ["not-json", "null", "[]", 7]) {
+    const status = { brand: "Ninjutso", name: "Ninjutso Sora", dpi: 1200, savedSettings };
+    assert.equal(decodeProfileKey(encodeProfileKey(status as unknown as MouseStatus)).ok, false);
+  }
+});
