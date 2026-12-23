@@ -304,6 +304,8 @@ const LOCAL_OVERRIDES: Readonly<Record<string, string>> = {
   // The keyboard placeholder: a black keyboard silhouette with a question mark,
   // the keyboard twin of unknown-device.png. Served locally until it is in the bucket.
   "unknown-keyboard.png": "/devices/unknown-keyboard.png",
+  // Served locally until it is in the bucket (discussion #2054).
+  "aqirys-polaris.png": "/devices/aqirys-polaris.png",
 };
 
 export type DeviceImageKind = "mouse" | "keyboard";
