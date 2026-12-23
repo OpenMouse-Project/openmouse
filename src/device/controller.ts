@@ -6019,12 +6019,12 @@ export function applyDpiStageCount(count: number): void {
   const written = structuredClone(latestDeviceStatus!);
   pendingChanges().find((change) => change.key === SAVED_SETTINGS_KEY)?.preview?.(written);
   const currentCount = written.dpiStages?.length ?? count;
-  if (count < currentCount) {
-    for (const change of pendingChanges()) {
-      const match = /^dpi-stage(?:-color)?-(\d+)$/.exec(change.key);
-      if (match && Number(match[1]) >= count) dropPendingChange(change.key);
-    }
-    dropPendingChange("dpi-active-stage");
+  const selected = withPendingChanges(latestDeviceStatus!).activeDpiStage ?? 0;
+  if (count < currentCount || selected >= count) dropPendingChange("dpi-active-stage");
+  // Also when only a staged increase is taken back: the stage will not exist.
+  for (const change of pendingChanges()) {
+    const match = /^dpi-stage(?:-color)?-(\d+)$/.exec(change.key);
+    if (match && Number(match[1]) >= count) dropPendingChange(change.key);
   }
   stageChange({
     key: "dpi-stage-count",

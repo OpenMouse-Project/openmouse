@@ -25,7 +25,7 @@ function harness({ instantFlash = false, status = STATUS } = {}) {
   const control: any = {};
   const source = readFileSync(new URL("./controller.ts", import.meta.url), "utf8")
     .replaceAll("import.meta.env", "({ DEV: false })") + `
-export function testSelect(client, status) { clearActiveClients(); active = client; activeDevice = client.device; latestDeviceStatus = status; settingInProgress = false; }
+export function testSelect(client, status) { clearActiveClients(); active = client; activeDevice = client.device; latestDeviceStatus = status; settingInProgress = false; dpiOptions = [400, 900, 1200]; }
 export function testSetSettingInProgress(value) { settingInProgress = value; }
 export function testToasts() { return toasts; }
 `;
@@ -45,11 +45,15 @@ export function testToasts() { return toasts; }
       return mocks.get(name);
     },
   });
-  const record = (method: string) => async (value: unknown) => { calls.push([method, value]); };
+  // Recorded on completion, so a write that does not wait for the one before it shows up.
+  const record = (method: string, delayMs = 0) => async (value: unknown) => {
+    if (delayMs) await new Promise((resolve) => setTimeout(resolve, delayMs));
+    calls.push([method, value]);
+  };
   control.testSelect({
-    device: {}, restoreSettings: record("restoreSettings"), setActiveDpiStage: record("setActiveDpiStage"),
+    device: {}, restoreSettings: record("restoreSettings", 20), setActiveDpiStage: record("setActiveDpiStage"),
     setPollingRate: record("setPollingRate"), setLiftOffDistance: record("setLiftOffDistance"),
-    setDpiStageCount: record("setDpiStageCount"),
+    setDpiStageCount: record("setDpiStageCount"), setDpiStageValue: record("setDpiStageValue"),
   }, structuredClone(status));
   scheduled.length = 0;
   return { control, calls, scheduled };
@@ -94,6 +98,19 @@ test("revising a staged stage count keeps the write order and a selection that i
   control.applyDpiStageCount(2);
   // The mouse still has one stage, so the second must exist before it is selected.
   assert.deepEqual(pending.pendingChangeBatches().map(([change]) => change!.key), ["dpi-stage-count", "dpi-active-stage"]);
+});
+
+test("taking back a staged stage drops the edits made to it", () => {
+  const { control } = harness({ status: {
+    ...STATUS, dpiStages: [400], activeDpiStage: 0, ui: { dpiStageEditor: { countEditable: true, maxStages: 4 } },
+  } as never });
+  control.applyDpiStageCount(3);
+  control.applyDpiStageValue(1, 900);
+  control.applyDpiStageValue(2, 1200);
+  control.applyActiveDpiStage(2);
+  assert.equal(pending.pendingChangeCount(), 4);
+  control.applyDpiStageCount(2);
+  assert.deepEqual(pending.pendingChanges().map((change) => change.key).sort(), ["dpi-stage-1", "dpi-stage-count"]);
 });
 
 test("an invalid backup leaves earlier staged edits untouched", () => {
