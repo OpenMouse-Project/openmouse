@@ -65,14 +65,28 @@ test("a connected M484 keyboard reports its catalogued model's own brand", async
 });
 
 
-test("a W75 with no capabilities rejects every M484 write command and still reads anti-shake", async () => {
-  const w75 = new RedragonKeyboardClient(new FakeM484(W75_PAGES) as unknown as HIDDevice);
+test("an uncatalogued W75 build rejects every M484 write command", async () => {
+  const w75 = new RedragonKeyboardClient(new FakeM484(["M484,22,KB,ML,GM081XHERGB,V1.13.13", "Jun  1 2025,10:00:00"]) as unknown as HIDDevice);
   await w75.open();
   const refreshed = await w75.command({ kind: "refresh" });
-  assert.equal(refreshed.m484AntiShake, 2);
+  assert.equal(refreshed.m484AntiShake, null);
   await assert.rejects(w75.command({ kind: "m484Lighting", patch: { brightness: 1 } }), /verified firmware/);
   await assert.rejects(w75.command({ kind: "m484KeySettings", indices: [2], patch: { actuationSteps: 10 } }), /verified firmware/);
   await assert.rejects(w75.command({ kind: "m484Polling", hz: 1000 }), /verified firmware/);
   await assert.rejects(w75.command({ kind: "m484AntiShake", value: 3 }), /verified firmware/);
+  await w75.close();
+});
+
+test("the W75 reads anti-shake and refuses the features it has not verified", async () => {
+  const w75 = new RedragonKeyboardClient(new FakeM484(W75_PAGES) as unknown as HIDDevice);
+  await w75.open();
+  const refreshed = await w75.command({ kind: "refresh" });
+  assert.equal(refreshed.m484AntiShake, 2);
+  const capabilities: readonly string[] = refreshed.vendorStatus!.m484!.capabilities;
+  assert.equal(capabilities.includes("keymap"), false);
+  assert.equal(capabilities.includes("calibration"), false);
+  await assert.rejects(w75.command({ kind: "m484ManagedKeymap", image: {} as never, authorization: "replace-both-maps-and-banks" } as never), /verified firmware/);
+  await assert.rejects(w75.command({ kind: "m484CalibrateAll", authorization: "experimental-all-key-calibration",
+    signal: new AbortController().signal, listener: () => undefined, onResult: () => undefined } as never), /verified firmware/);
   await w75.close();
 });
