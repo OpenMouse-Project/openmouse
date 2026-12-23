@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
 import * as snapshots from "../../device/game-profile-snapshot.ts";
+import * as noir from "../../device/noir.ts";
 import * as targets from "./local-applications.ts";
 
 function panelHarness() {
@@ -44,6 +45,7 @@ function panelHarness() {
     if (name.endsWith("bridge-hid")) return { subscribeBridgeHidActive: () => () => {} };
     if (name.endsWith("local-applications")) return targets;
     if (name.endsWith("workspace-tabs")) return { availableWorkspaceTabs: () => [] };
+    if (name.endsWith("/noir.ts")) return noir;
     if (name.endsWith("availability")) return { cardAvailability: () => ({}) };
     if (name.endsWith("i18n/index")) return { t: (_: unknown, key: string) => key, tp: (_: unknown, key: string) => key, displayText: (_: unknown, text: string) => text };
     return {};

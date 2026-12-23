@@ -297,7 +297,7 @@ function computeCardAvailability(snapshot: ControlSnapshot): CardAvailability {
     lunafuryWheelGuard: host && status.brand === "LunaFury" && status.lunafury?.wheelGuard != null,
     lunafuryReceiverLight: host && status.brand === "LunaFury" && status.lunafury?.receiverLightMode != null,
     lunafuryBottomButton: host && status.brand === "LunaFury" && status.lunafury?.bottomButtonMode != null,
-    dongleLed: typeof status.dongleLedEnabled === "boolean",
+    dongleLed: typeof status.dongleLedEnabled === "boolean" || Array.isArray(status.receiverLedModes),
     eggFilter: eggs,
     eggSpdt: eggs,
     // The 4K v2 reports no divider: its polling byte is a vendor enum.
