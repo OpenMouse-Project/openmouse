@@ -224,7 +224,7 @@ export function DongleLedCard({ snapshot }: { snapshot: ControlSnapshot }): Reac
     };
     const batteryColor = (status.batteryPercent ?? 100) >= 75
       ? "#42e81b"
-      : (status.batteryPercent ?? 100) >= 35
+      : (status.batteryPercent ?? 100) > 25
         ? "#ead823"
         : "#f52c17";
     const activeRateColor = rateColors[status.pollingRateHz ?? 1000] ?? "#ffa500";
