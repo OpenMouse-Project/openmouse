@@ -10,9 +10,9 @@ import type { InterfaceLocale } from "../../settings/interface-preferences";
 import { M484CalibrationAuditCard } from "./M484CalibrationAuditCard";
 import { M484NativeCalibrationCard } from "./M484NativeCalibrationCard";
 import { M484BackupCard } from "./M484BackupCard";
+import { m484Can } from "./m484-access";
 import { M484LightingCard } from "./M484LightingCard";
 import { m484BoardId, m484KeyThresholds } from "./m484-key-display";
-import { isRedragonK721Wrb } from "../workspace-tabs";
 import { M484KeymapCard } from "./M484KeymapCard";
 import { M484KeyDeck, type M484KeyAnnotation } from "./M484KeyDeck";
 
@@ -28,7 +28,7 @@ function KeySettingsCard({ locale, state, selected, label, disabled }: {
 }): ReactNode {
   const { travelLimits } = state.configuration;
   const anchor = selected[0]!;
-  const writable = state.writable && selected.every(key => isM484WritableTriggerMode(key.mode));
+  const writable = m484Can(state, "keySettings") && selected.every(key => isM484WritableTriggerMode(key.mode));
   const ranges = m484TriggerRanges(travelLimits);
   const isRapid = (key: KeySettings) => key.mode === M484_TRIGGER_MODE.linked || key.mode === M484_TRIGGER_MODE.independent;
   const unknownRapid = selected.some(key => !isM484WritableTriggerMode(key.mode));
@@ -226,12 +226,12 @@ function M484SessionPanel({ snapshot, session }: { snapshot: ControlSnapshot; se
         {config.pollingRateHz !== null ? <article className="setting-card keyboard-workspace-card">
           {pollingOptions.includes(config.pollingRateHz)
             ? <RateSlider id="m484-polling" locale={locale} options={pollingOptions} valueHz={config.pollingRateHz}
-                label={t(locale, "kb.pollingRate")} disabled={disabled || !state?.writable}
+                label={t(locale, "kb.pollingRate")} disabled={disabled || !m484Can(state, "pollingRate")}
                 onChange={hz => void control.runKeyboardCommand({ kind: "m484Polling", hz }, session)} />
             : <><div className="setting-heading"><h2>{t(locale, "kb.pollingRate")}</h2></div>
                 <output>{`${config.pollingRateHz} Hz`}</output></>}
         </article> : null}
-        {state?.writable && keyboard.workspace.m484AntiShake != null
+        {state?.catalogued && keyboard.workspace.m484AntiShake != null
           && keyboard.workspace.m484AntiShake >= 0 && keyboard.workspace.m484AntiShake <= 7
           ? <article className="setting-card keyboard-workspace-card">
             <StepperSlider id="m484-anti-shake" label={t(locale, "kb.m484.antiShake")}
@@ -253,17 +253,18 @@ function M484SessionPanel({ snapshot, session }: { snapshot: ControlSnapshot; se
           </div>
           {anchor && state ? <KeySettingsCard key={[...selectedIds].join(",")} locale={locale} state={state} selected={selected}
             label={selectedLabel} disabled={disabled} /> : <p className="setting-note">{t(locale, "kb.selectPrompt")}</p>}
-          {anchor && state?.writable ? <TravelMonitor key={[...selectedIds].join(",")} locale={locale}
+          {anchor && m484Can(state, "travel") ? <TravelMonitor key={[...selectedIds].join(",")} locale={locale}
             indices={selected.map(key => key.index)} state={state} disabled={disabled} /> : null}
         </article>
       </> : null}
-      {workspaceTab === "advanced" && state?.writable ? <>
-        {isRedragonK721Wrb(state) ? <M484NativeCalibrationCard state={state} locale={locale} session={session} disabled={disabled} /> : null}
-        <M484CalibrationAuditCard state={state} locale={locale} session={session} disabled={disabled} />
+      {workspaceTab === "advanced" && state ? <>
+        {m484Can(state, "calibration") ? <M484NativeCalibrationCard state={state} locale={locale} session={session} disabled={disabled} /> : null}
+        {m484Can(state, "rawHall") && m484Can(state, "travel")
+          ? <M484CalibrationAuditCard state={state} locale={locale} session={session} disabled={disabled} /> : null}
       </> : null}
-      {workspaceTab === "buttons" && state ? <M484KeymapCard identity={state.identity} fnMask={state.configuration.fnMask} locale={locale} disabled={disabled || !liveState?.writable} session={session} /> : null}
+      {workspaceTab === "buttons" && state && m484Can(state, "keymap") ? <M484KeymapCard identity={state.identity} fnMask={state.configuration.fnMask} locale={locale} disabled={disabled || !m484Can(liveState, "keymap")} session={session} /> : null}
       {workspaceTab === "lighting" && state
-        ? <M484LightingCard state={state} locale={locale} session={session} disabled={disabled || !state.writable} /> : null}
+        ? <M484LightingCard state={state} locale={locale} session={session} disabled={disabled || !m484Can(state, "lighting")} /> : null}
     </section>
   );
 }

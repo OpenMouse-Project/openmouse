@@ -4702,7 +4702,7 @@ export async function runKeyboardCommand(command: KeyboardCommand, session?: unk
     if (recovered) {
       const previous = keyboardWorkspace.vendorStatus?.m484 ?? keyboardWorkspace.m484FaultedStatus;
       keyboardWorkspace = { ...keyboardWorkspace, ...recovered,
-        m484FaultedStatus: client.family === "redragon" && client.faulted && previous?.writable ? previous : undefined };
+        m484FaultedStatus: client.family === "redragon" && client.faulted && (previous?.capabilities.length ?? 0) > 0 ? previous : undefined };
     }
     if (command.kind === "attackSharkSetKeyRelease") {
       keyboardWorkspace = { ...keyboardWorkspace, attackSharkRelease: null };

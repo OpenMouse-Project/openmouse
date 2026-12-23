@@ -3,6 +3,7 @@ import type { M484KeyPatch, M484LightingPatch, M484SettingsBackup, M484TravelSam
 import { RedragonM484HidClient } from "@openmouse/keyboard-protocol/drivers/redragon/hid";
 import type { KeyboardClient } from "./keyboard-client.ts";
 import type { KeyboardCommand, KeyboardWorkspace } from "./keyboard-workspace.ts";
+import { m484Can } from "../features/devices/cards/m484-access.ts";
 import type { KeyboardIdentityView } from "./types.ts";
 
 export interface M484CalibrationOutcome {
@@ -60,11 +61,11 @@ export class RedragonKeyboardClient implements KeyboardClient {
     if (command.kind === "refresh") {
       this.antiShake = null;
       this.status = await this.client.readStatus();
-      if (this.status.m484?.writable) this.antiShake = await this.client.readAntiShake();
+      if (this.status.m484?.catalogued) this.antiShake = await this.client.readAntiShake();
       return { vendorStatus: this.status, m484AntiShake: this.antiShake };
     }
     if (command.kind === "m484CalibrateAll") {
-      if (!this.status?.m484?.writable) throw new Error("M484 calibration requires the verified firmware.");
+      if (!m484Can(this.status?.m484, "calibration")) throw new Error("M484 calibration requires the verified firmware.");
       try {
         const configurationBefore = await this.client.readConfiguration();
         const antiShakeBefore = await this.client.readAntiShake();
@@ -95,7 +96,9 @@ export class RedragonKeyboardClient implements KeyboardClient {
     }
     const status = this.status;
     const state = status?.m484;
-    if (!status || !state?.writable) throw new Error("M484 writes require a verified firmware and current configuration.");
+    const needed = ({ m484KeySettings: "keySettings", m484Lighting: "lighting", m484Polling: "pollingRate",
+      m484RestoreSettings: "restore", m484ManagedKeymap: "keymap", m484AntiShake: "antiShake" } as const)[command.kind];
+    if (!status || !state || !m484Can(state, needed)) throw new Error("M484 writes require a verified firmware and current configuration.");
 
     let configuration = state.configuration;
     try {
@@ -118,7 +121,7 @@ export class RedragonKeyboardClient implements KeyboardClient {
       }
     } catch (error) {
       this.status = this.client.faulted ? null : await this.client.readStatus().catch(() => null);
-      this.antiShake = this.status?.m484?.writable
+      this.antiShake = this.status?.m484?.catalogued
         ? await this.client.readAntiShake().catch(() => null) : null;
       if (this.client.faulted) this.status = null;
       throw error;

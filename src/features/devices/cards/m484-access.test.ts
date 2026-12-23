@@ -1,0 +1,24 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { m484Can, m484HasDiagnostics } from "./m484-access.ts";
+import { availableKeyboardWorkspaceTabs } from "../workspace-tabs.ts";
+
+test("an M484 feature is usable only when its own capability is listed", () => {
+  assert.equal(m484Can({ capabilities: ["keySettings"] }, "keySettings"), true);
+  assert.equal(m484Can({ capabilities: ["keySettings"] }, "keymap"), false);
+  assert.equal(m484Can({}, "keySettings"), false);
+  assert.equal(m484Can(null, "keySettings"), false);
+  assert.equal(m484Can(undefined, "lighting"), false);
+});
+
+test("a W75 with key settings only gets no keymap or diagnostics tab", () => {
+  const configuration = { keys: [{}], lighting: {} } as unknown as Parameters<typeof availableKeyboardWorkspaceTabs>[2];
+  const w75 = { capabilities: ["keySettings"] };
+  assert.deepEqual(availableKeyboardWorkspaceTabs("redragon", null, configuration, m484Can(w75, "keymap"), m484HasDiagnostics(w75)),
+    ["overview", "performance", "lighting"]);
+  const k721 = { capabilities: ["keySettings", "lighting", "pollingRate", "antiShake", "travel", "rawHall", "calibration", "restore", "keymap"] };
+  assert.deepEqual(availableKeyboardWorkspaceTabs("redragon", null, configuration, m484Can(k721, "keymap"), m484HasDiagnostics(k721)),
+    ["overview", "performance", "buttons", "lighting", "advanced"]);
+  assert.equal(m484HasDiagnostics({ capabilities: ["travel"] }), false);
+  assert.equal(m484HasDiagnostics({ capabilities: ["travel", "rawHall"] }), true);
+});

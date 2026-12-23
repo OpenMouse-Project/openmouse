@@ -5,6 +5,7 @@ import { createM484SettingsBackup, matchesM484BackupIdentity, parseM484SettingsB
 import * as control from "../../../device/controller";
 import { t, type I18nKey } from "../../../i18n/index";
 import { downloadJson } from "../../../shared/download-json";
+import { m484Can } from "./m484-access";
 import type { InterfaceLocale } from "../../settings/interface-preferences";
 
 type ImportResult = { backup: M484SettingsBackup } | { error: I18nKey };
@@ -56,14 +57,14 @@ export function M484BackupCard({ state, locale, session, disabled }: {
       <div className="keyboard-selection-actions">
         <button type="button" className="om-btn is-sm" disabled={disabled || state.configuration.lighting.raw.length !== 12}
           onClick={() => void save()}>{t(locale, "kb.viaBackupSave")}</button>
-        <button type="button" className="om-btn is-sm" disabled={disabled || !state.writable}
+        <button type="button" className="om-btn is-sm" disabled={disabled || !m484Can(state, "restore")}
           onClick={() => inputRef.current?.click()}>{t(locale, "kb.viaBackupLoad")}</button>
         <input ref={inputRef} type="file" accept=".json,application/json" hidden onChange={event => void choose(event)} />
       </div>
       {selected && "error" in selected ? <p className="setting-note" role="alert">{t(locale, selected.error)}</p> : null}
       {selected && "backup" in selected ? <div className="keyboard-save-confirm">
         <p>{t(locale, "kb.m484.backupConfirm")}</p>
-        <button type="button" className="om-btn is-primary is-sm" disabled={disabled || !state.writable}
+        <button type="button" className="om-btn is-primary is-sm" disabled={disabled || !m484Can(state, "restore")}
           onClick={() => void restore(selected.backup)}>{t(locale, "kb.viaBackupRestore")}</button>
         <button type="button" className="om-btn is-ghost is-sm" disabled={disabled}
           onClick={() => setPending(null)}>{t(locale, "common.cancel")}</button>
