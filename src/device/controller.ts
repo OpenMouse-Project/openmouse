@@ -357,8 +357,10 @@ const viperClient = (): RazerViperV4ProHidClient | null => activeAs(CM()?.RazerV
 const hitscanXviClient = (): HitscanXviHidClient | null => activeAs(CM()?.HitscanXviHidClient);
 
 const teevolutionClient = (): TeevolutionHidClient | null => activeAs(CM()?.TeevolutionHidClient);
-const dpiLightingClient = (): TeevolutionHidClient | AtkHidClient | DareuHidClient | null =>
-  activeAs<TeevolutionHidClient | AtkHidClient | DareuHidClient>(CM()?.TeevolutionHidClient, CM()?.AtkHidClient, CM()?.DareuHidClient);
+const dpiLightingClient = (): TeevolutionHidClient | AtkHidClient | DareuHidClient | LamzuAtlantisHidClient | null =>
+  activeAs<TeevolutionHidClient | AtkHidClient | DareuHidClient | LamzuAtlantisHidClient>(
+    CM()?.TeevolutionHidClient, CM()?.AtkHidClient, CM()?.DareuHidClient, CM()?.LamzuAtlantisHidClient,
+  );
 const finalmouseClient = (): FinalmouseHidClient | null => activeAs(CM()?.FinalmouseHidClient);
 const orbitalClient = (): OrbitalHidClient | null => activeAs(CM()?.OrbitalHidClient);
 const vgnClient = (): VgnF2HidClient | null => activeAs(CM()?.VgnF2HidClient);
@@ -9611,6 +9613,22 @@ export function applyIncottReceiverLed(mode: number): void {
     progress: "Changing receiver LED mode…",
     preview: (status) => { status.incottReceiverLedMode = mode; },
     apply: () => callClientMethod("setReceiverLed", "receiver LED mode", mode),
+  });
+}
+
+/**
+ * Attack Shark 3-LED wireless receiver status indication modes (LED1 / LED2 /
+ * LED3, each 0..3). Absent over USB, so the card is hidden when wired.
+ */
+export function applyReceiverLedModes(modes: readonly [number, number, number]): void {
+  const next: [number, number, number] = [modes[0], modes[1], modes[2]];
+  stageChange({
+    key: "dongle-led",
+    label: `${st("adv.dongleLed")} ${[next[2], next[1], next[0]].join("/")}`,
+    command: st("adv.dongleLed"),
+    progress: `${st("adv.dongleLed")}…`,
+    preview: (status) => { status.receiverLedModes = next; },
+    apply: () => callClientMethod("setReceiverLedModes", "receiver LED modes", next),
   });
 }
 

@@ -553,7 +553,7 @@ export function Workspace({
     show(has.finalmouseProfiles, ["advanced"]) ? <FinalmouseProfilesCard key="finalmouse-profiles" snapshot={snapshot} /> : null,
     show(has.incott, ["advanced"]) ? <IncottCard key="incott" snapshot={snapshot} /> : null,
     device && show(has.lunafuryReceiverLight, ["advanced"]) ? <LunaFuryReceiverLightCard key="lunafury-receiver-light" snapshot={snapshot} /> : null,
-    device && show(has.dongleLed, ["advanced"]) ? <DongleLedCard key="dongle-led" snapshot={snapshot} /> : null,
+    device && !Array.isArray(status.receiverLedModes) && show(has.dongleLed, ["advanced"]) ? <DongleLedCard key="dongle-led" snapshot={snapshot} /> : null,
     show(has.atkProfile, ["profiles"]) ? <AtkProfileCard key="atk-profile" snapshot={snapshot} /> : null,
     device && show(has.atkReceiver, ["advanced"]) ? <AtkReceiverCard key="atk-receiver" snapshot={snapshot} /> : null,
     show(has.atkF1Dongle, ["advanced"]) ? <AtkDongleCard key="atk-dongle" snapshot={snapshot} /> : null,
@@ -580,6 +580,8 @@ export function Workspace({
     ...lightingCards,
     !powerOverview && show(has.teevolutionDpiLighting, ["lighting"])
       ? <DpiLightingCard key="dpi-indicator" snapshot={snapshot} /> : null,
+    device && Array.isArray(status.receiverLedModes) && show(has.dongleLed, ["lighting"])
+      ? <DongleLedCard key="receiver-leds" snapshot={snapshot} /> : null,
   ].filter((node) => node !== null);
 
   const showProfiles = show(has.profiles, ["profiles"]);

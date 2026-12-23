@@ -199,6 +199,147 @@ export function DongleLedCard({ snapshot }: { snapshot: ControlSnapshot }): Reac
   if (!status) return null;
   const locale = snapshot.preferences.locale;
   const staged = snapshot.pending.keys.includes("dongle-led");
+  if (Array.isArray(status.receiverLedModes)) {
+    const modes = status.receiverLedModes;
+    // Physical dongle order from left to right corresponds to wire indices [2, 1, 0].
+    const slots = [
+      { label: "LED 1", wireIndex: 2 },
+      { label: "LED 2", wireIndex: 1 },
+      { label: "LED 3", wireIndex: 0 },
+    ] as const;
+    const options = [
+      { value: 0, label: t(locale, "adv.ledAlwaysOff") },
+      { value: 1, label: t(locale, "adv.ledConnectionQuality") },
+      { value: 2, label: t(locale, "adv.ledBatteryLevel") },
+      { value: 3, label: t(locale, "adv.ledReportRate") },
+    ];
+    const rateColors: Record<number, string> = {
+      8000: "#00ffff",
+      4000: "#00ff00",
+      2000: "#ff00ff",
+      1000: "#ffa500",
+      500: "#e7e717",
+      250: "#0000ff",
+      125: "#ff0000",
+    };
+    const batteryColor = (status.batteryPercent ?? 100) >= 75
+      ? "#42e81b"
+      : (status.batteryPercent ?? 100) > 25
+        ? "#ead823"
+        : "#f52c17";
+    const activeRateColor = rateColors[status.pollingRateHz ?? 1000] ?? "#ffa500";
+    const slotDotStyle = (mode: number): { background: string; boxShadow?: string } | undefined => (
+      mode === 1
+        ? { background: "linear-gradient(135deg, #42e81b, #f5b020, #f52c17)" }
+        : mode === 2
+          ? { background: batteryColor, boxShadow: `0 0 10px ${batteryColor}` }
+          : mode === 3
+            ? { background: activeRateColor, boxShadow: `0 0 10px ${activeRateColor}` }
+            : undefined
+    );
+    const legendGroups = [
+      {
+        title: t(locale, "adv.ledConnectionQuality"),
+        gradient: "linear-gradient(180deg, #42e81b, #f5b020, #f52c17)",
+        items: [
+          { color: "#42e81b", label: t(locale, "adv.ledSignalGood"), active: false },
+          { color: "#f5b020", label: t(locale, "adv.ledSignalNormal"), active: false },
+          { color: "#f52c17", label: t(locale, "adv.ledSignalPoor"), active: false },
+        ],
+      },
+      {
+        title: t(locale, "adv.ledBatteryLevel"),
+        gradient: "linear-gradient(180deg, #42e81b, #ead823, #f52c17)",
+        items: [
+          { color: "#42e81b", label: "100%", active: false },
+          { color: "#ead823", label: "75%", active: false },
+          { color: "#f52c17", label: "25%", active: false },
+        ],
+      },
+      {
+        title: t(locale, "adv.ledReportRate"),
+        items: [
+          { color: "#00ffff", label: "8000Hz", active: status.pollingRateHz === 8000 },
+          { color: "#00ff00", label: "4000Hz", active: status.pollingRateHz === 4000 },
+          { color: "#ff00ff", label: "2000Hz", active: status.pollingRateHz === 2000 },
+          { color: "#ffa500", label: "1000Hz", active: status.pollingRateHz === 1000 },
+          { color: "#e7e717", label: "500Hz", active: status.pollingRateHz === 500 },
+          { color: "#0000ff", label: "250Hz", active: status.pollingRateHz === 250 },
+          { color: "#ff0000", label: "125Hz", active: status.pollingRateHz === 125 },
+        ],
+      },
+    ];
+    return (
+      <article id="dongle-led-settings" className={`setting-card${staged ? " is-staged" : ""}`} data-pending-key="dongle-led">
+        <div className="setting-heading compact"><div><h2>{t(locale, "adv.dongleLed")}</h2></div></div>
+        <p className="field-note">{t(locale, "adv.dongleLedOrderNote")}</p>
+        <div className="dl-slots">
+          {slots.map(({ label, wireIndex }) => {
+            const mode = modes[wireIndex] ?? 0;
+            const dotStyle = slotDotStyle(mode);
+            return (
+              <div key={wireIndex} className="dl-slot">
+                <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 600 }}>
+                  <span
+                    className="dl-led"
+                    style={dotStyle}
+                    aria-hidden="true"
+                  />
+                  <span>{label}</span>
+                </div>
+                <OptionMenu
+                  id={`receiver-led-${wireIndex + 1}`}
+                  ariaLabel={`${t(locale, "adv.dongleLed")} ${label}`}
+                  options={options}
+                  value={mode}
+                  onChange={(value) => {
+                    const next: [number, number, number] = [modes[0] ?? 0, modes[1] ?? 0, modes[2] ?? 0];
+                    next[wireIndex] = value;
+                    control.applyReceiverLedModes(next);
+                  }}
+                />
+              </div>
+            );
+          })}
+        </div>
+        <div className="dl-legend">
+          {legendGroups.map((group) => (
+            <div key={group.title}>
+              <strong style={{ color: "var(--text-2)" }}>{group.title}</strong>
+              <div style={{ display: "flex", gap: 8 }}>
+                {group.gradient ? (
+                  <span className="dl-bar" style={{ background: group.gradient }} aria-hidden="true" />
+                ) : (
+                  <span className="dl-bar" aria-hidden="true">
+                    {group.items.map((item) => (
+                      <span key={item.label} style={{ background: item.color }} />
+                    ))}
+                  </span>
+                )}
+                <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 3, fontWeight: 550 }}>
+                  {group.items.map((item) => (
+                    <span
+                      key={item.label}
+                      style={item.active ? {
+                        color: "var(--text-1)",
+                        fontWeight: 700,
+                        padding: "1px 6px",
+                        borderRadius: 4,
+                        background: "var(--surface-2)",
+                        boxShadow: `inset 0 0 0 1px ${item.color}`,
+                      } : { color: "var(--text-2)" }}
+                    >
+                      {item.label}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </article>
+    );
+  }
   return (
     <article id="dongle-led-settings" className={`setting-card${staged ? " is-staged" : ""}`} data-pending-key="dongle-led">
       <div className="setting-heading compact">
