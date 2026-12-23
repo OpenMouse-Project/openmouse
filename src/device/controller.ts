@@ -156,6 +156,7 @@ import type { WallhackCurvePoint, WallhackMacroStep } from "@openmouse/protocol/
 import type { XiaomiBinding, XiaomiMacroEvent } from "@openmouse/protocol/xiaomi";
 import { XIAOMI_BUTTON_NAMES, XIAOMI_KEY_COMBOS, XIAOMI_MACRO_EVENT_SIZE } from "@openmouse/protocol/xiaomi";
 import type { LeobogGm3MacroStep } from "@openmouse/protocol/leobog";
+import { macroPlaybackOf, type MacroPlayback } from "./leobog-macro-timing.ts";
 import {
   cloneM2NexProfile,
   loadM2NexProfiles,
@@ -1595,7 +1596,7 @@ export function loadWallhackMacros(): void {
 }
 
 /**
- * Stage one LEOBOG GM3 macro upload.
+ * Stage one macro upload for the LEOBOG GM3 or the original Ninjutso Sora.
  *
  * The device answers no read for macros, so the editor is seeded from the last
  * record this session uploaded rather than from the mouse — there is nothing
@@ -1606,13 +1607,35 @@ export function applyLeobogMacro(slot: number, name: string, steps: LeobogGm3Mac
   stageChange({
     key: `leobog-macro-${slot + 1}`,
     label: `Macro ${slot + 1}`,
-    command: `Save GM3 macro ${slot + 1}`,
-    progress: `Saving GM3 macro ${slot + 1}…`,
+    command: `Save macro ${slot + 1}`,
+    progress: `Saving macro ${slot + 1}…`,
     apply: async () => {
       const client = requireClientMethod("setMacro", "macro uploads") as unknown as {
         setMacro(slot: number, name: string, steps: LeobogGm3MacroStep[]): Promise<unknown>;
       };
       await client.setMacro(slot, name, snapshot);
+    },
+  });
+}
+
+/** Stage how the button bound to a Sora macro slot plays it. */
+export function applyMacroPlayback(slot: number, playback: MacroPlayback): void {
+  stageChange({
+    key: `macro-playback-${slot + 1}`,
+    label: `Macro ${slot + 1}`,
+    command: `Set macro ${slot + 1} playback`,
+    progress: `Setting macro ${slot + 1} playback…`,
+    preview: (status) => {
+      const next = macroPlaybackOf(status)?.slice();
+      if (!next) return;
+      next[slot] = playback;
+      Object.assign(status, { macroPlayback: next });
+    },
+    apply: async () => {
+      const client = requireClientMethod("setMacroPlayback", "macro playback") as unknown as {
+        setMacroPlayback(slot: number, playback: MacroPlayback): Promise<void>;
+      };
+      await client.setMacroPlayback(slot, playback);
     },
   });
 }
@@ -2575,6 +2598,20 @@ export function importProfileKey(rawKey: string): void {
       st("ctl.keyMismatch"),
       st("ctl.mismatchDetail", { brand: payload.brand, name: payload.name }),
     );
+    return;
+  }
+
+  // The generic fields would carry this mouse's assumed defaults as if they were known.
+  const saved = payload.savedSettings;
+  if (typeof saved === "string" && clientHasMethod("restoreSettings")) {
+    stageChange({
+      key: "saved-settings",
+      label: "Saved settings",
+      command: "Restore saved settings",
+      progress: "Restoring saved settings…",
+      apply: () => callClientMethod("restoreSettings", "saved settings", saved),
+    }, { force: true });
+    pushToast("success", st("ctl.keyImported"), st("ctl.keyImportedDetail"));
     return;
   }
 
@@ -5219,6 +5256,12 @@ async function activateClientNow(
       await probeReceiverFirmware(client, status.connectionType);
       await loadNapeKeymap(status.napeLayer ?? editedNapeLayer ?? 1);
       if (isA(client, CM()?.RedragonM719ProHidClient)) {
+        await client.startNotifications(() => {
+          void refreshStatus();
+        }).catch(() => false);
+      }
+      // Its DPI button sends the current DPI and polling rate, which no request can read.
+      if (status.ui?.family === "ninjutso-sora-v1" && "startNotifications" in client) {
         await client.startNotifications(() => {
           void refreshStatus();
         }).catch(() => false);

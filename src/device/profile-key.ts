@@ -38,6 +38,13 @@ export interface ProfileKeyPayload {
   invertScroll?: boolean | null;
   thumbWheelInverted?: boolean | null;
   lighting?: ProfileKeyLighting[];
+  /** The driver's own backup, for a mouse that cannot report its settings (original Ninjutso Sora). */
+  savedSettings?: string;
+}
+
+/** That backup, read this way until the published protocol types carry it. */
+function savedSettingsOf(status: object): string | undefined {
+  return (status as { savedSettings?: string }).savedSettings;
 }
 
 export function buildProfileKeyPayload(status: MouseStatus): ProfileKeyPayload {
@@ -70,6 +77,7 @@ export function buildProfileKeyPayload(status: MouseStatus): ProfileKeyPayload {
     invertScroll: status.invertScroll,
     thumbWheelInverted: status.thumbWheelInverted,
     lighting: lighting.length > 0 ? lighting : undefined,
+    savedSettings: savedSettingsOf(status),
   };
 }
 

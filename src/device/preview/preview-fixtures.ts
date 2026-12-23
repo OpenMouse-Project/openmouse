@@ -1,5 +1,6 @@
 import type { MouseLighting, MouseStatus } from "@openmouse/protocol/drivers/mouse-types";
 import { atkDpiOptionsForSensor } from "@openmouse/protocol/atk";
+import { KMART_M802_BUTTON_ACTIONS, KMART_M802_DEFAULT_BUTTONS, KMART_M802_MACRO_MAX_SLOTS } from "@openmouse/protocol/kmart";
 import { LUNAFURY_BUTTON_ACTIONS } from "@openmouse/protocol/lamzu";
 import { PREVIEW_KEYS, type FixturePreviewMode } from "./preview-modes.ts";
 import { ANGRY_MIAO_FIXTURES } from "../angry-miao/preview-fixtures.ts";
@@ -902,6 +903,43 @@ const FINALMOUSE_SLX = {
   firmware: ["Mouse 8.0.3", "Dongle RF 8.0.3", "Dongle USB 8.0.3"],
 } as MouseStatus;
 
+// As the driver reports it before anything was written: DPI and polling rate are unknown.
+const NINJUTSO_SORA_V1: MouseStatus = {
+  brand: "Ninjutso",
+  name: "Ninjutso Sora",
+  ui: {
+    family: "ninjutso-sora-v1",
+    valuesVerified: false,
+    hideUnsupportedPollingRates: true,
+    hideProcessingCard: true,
+    hideSignalCard: true,
+    showAdvancedSection: true,
+    dpiStageEditor: { maxStages: 4, countEditable: true, minDpi: 50, maxDpi: 26_000, stepDpi: 50 },
+  },
+  batteryPercent: 55,
+  batteryState: "Discharging",
+  dpi: 0,
+  pollingRateHz: 0,
+  supportedPollingRates: [125, 250, 500, 1000],
+  activeProfile: null,
+  connectionType: "Wireless",
+  connectionDetail: "2.4 GHz receiver",
+  liftOffDistance: "Low",
+  supportedLiftOffDistances: ["Low", "High"],
+  debounceMs: 12,
+  sleepTimeout: 180,
+  buttonMappings: { ...KMART_M802_DEFAULT_BUTTONS },
+  buttonOptions: [
+    ...KMART_M802_BUTTON_ACTIONS.map((entry) => entry.label).filter((label) => label !== "Lighting switch"),
+    ...Array.from({ length: KMART_M802_MACRO_MAX_SLOTS }, (_, index) => `Macro ${index + 1}`),
+  ],
+  defaultButtonMappings: { ...KMART_M802_DEFAULT_BUTTONS },
+  leobogMacros: new Array(KMART_M802_MACRO_MAX_SLOTS).fill(null),
+  // Not in the published protocol types yet, so it is spread in.
+  ...{ macroPlayback: Array.from({ length: KMART_M802_MACRO_MAX_SLOTS }, () => ({ mode: "count", count: 1 })) },
+  firmware: ["M108"],
+};
+
 const NINJUTSO: MouseStatus = {
   brand: "Ninjutso",
   name: "Ninjutso Sora V3",
@@ -1340,6 +1378,7 @@ export const PREVIEW_FIXTURES: Record<FixturePreviewMode, PreviewFixture> = {
   finalmouse: { label: "Finalmouse UltralightX", status: FINALMOUSE },
   "finalmouse-slx": { label: "Finalmouse Starlight X", status: FINALMOUSE_SLX },
   ninjutso: { label: "Ninjutso Sora V3", status: NINJUTSO },
+  "ninjutso-sora-v1": { label: "Ninjutso Sora", status: NINJUTSO_SORA_V1 },
   "keychron-g6-he": { label: "Keychron G6 HE 8K", status: {
     brand: "Keychron", name: "Keychron G6 HE 8K", batteryPercent: 82, batteryState: "Discharging",
     dpi: 800, dpiStages: [400, 800, 1600, 3200, 5000], activeDpiStage: 1, pollingRateHz: 8000,

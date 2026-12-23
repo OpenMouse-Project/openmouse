@@ -36,10 +36,7 @@ import {
   xiaomiBindingLabel,
   type XiaomiMacroEvent,
 } from "@openmouse/protocol/xiaomi";
-import {
-  LEOBOG_GM3_MACRO_MAX_STEPS,
-  type LeobogGm3MacroStep,
-} from "@openmouse/protocol/leobog";
+import type { LeobogGm3MacroStep } from "@openmouse/protocol/leobog";
 import { isPulsarProProtocol } from "../../../device/traits";
 import { isNoirKsnakeStatus } from "../../../device/noir.ts";
 import { atkDebounceMinMs } from "./atk-capabilities";
@@ -79,6 +76,9 @@ import {
   leobogMacroInputValue,
   leobogMacroIsMouse,
   leobogMacroIsRelease,
+  leobogMacroLimits,
+  macroPlaybackOf,
+  type MacroPlayback,
 } from "../../../device/leobog-macro-timing.ts";
 import { PULSAR_SLEEP_OPTIONS } from "../../../device/controller";
 import { selectableValues, sleepLabel, sleepParts, sleepTotalSeconds, snapCpiToDevice, valuesWithCurrent, KEYCHRON_SLEEP_MAX_HOURS, KEYCHRON_SLEEP_MAX_SECONDS, KEYCHRON_SLEEP_MIN_SECONDS, type CpiLimits } from "../../../device/options";
@@ -3640,20 +3640,27 @@ function leobogMacroIsKnownInput(step: LeobogGm3MacroStep): boolean {
   return Boolean(LEOBOG_MACRO_KEY_LABELS[step.event.hidUsage]);
 }
 
+const MACRO_PLAYBACK_MODES: ReadonlyArray<readonly [MacroPlayback["mode"], "macro.incottLoopCount" | "macro.incottLoopHold" | "macro.incottLoopAny"]> = [
+  ["count", "macro.incottLoopCount"],
+  ["whileHeld", "macro.incottLoopHold"],
+  ["untilAnyKey", "macro.incottLoopAny"],
+];
+
 /**
- * LEOBOG GM3 macro editor.
+ * Macro editor of the LEOBOG GM3 and the original Ninjutso Sora.
  *
- * The device takes a macro through vendor command `03 00` but serves no read
- * for it, so the slots below hold whatever this session uploaded — never a
- * read of the mouse. Steps are the key and mouse-button records the vendor
- * uploads, in the same `flags | time_ms | code` shape, so a slot can mix both.
+ * Neither device serves a read for its stored macros, so the slots below hold
+ * whatever this session uploaded, never a read of the mouse. Steps are key and
+ * mouse-button records with a delay, so a slot can mix both.
  * Mouse movement and wheel steps are not captured yet and are not offered.
  */
 export function LeobogMacroCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNode {
   const status = snapshot.status;
   const locale = snapshot.preferences.locale;
-  const capable = status?.ui?.family === "leobog-gm3";
+  const limits = leobogMacroLimits(status?.ui?.family);
+  const maxSteps = limits?.maxSteps ?? 0;
   const macros = status?.leobogMacros ?? null;
+  const playbacks = macroPlaybackOf(status);
   const [slot, setSlot] = useState(0);
   const [name, setName] = useState("");
   const [steps, setSteps] = useState<LeobogGm3MacroStep[]>([]);
@@ -3724,7 +3731,7 @@ export function LeobogMacroCard({ snapshot }: { snapshot: ControlSnapshot }): Re
         stepsRef.current,
         event,
         previous === null ? null : at - previous,
-        LEOBOG_GM3_MACRO_MAX_STEPS,
+        maxSteps,
       );
       if (!result.accepted) return false;
       stepsRef.current = result.steps;
@@ -3816,9 +3823,11 @@ export function LeobogMacroCard({ snapshot }: { snapshot: ControlSnapshot }): Re
       window.removeEventListener("mouseup", onMouseUp, true);
       window.removeEventListener("contextmenu", onContextMenu, true);
     };
-  }, [recording]);
+  }, [recording, maxSteps]);
 
-  if (!status || !capable || macros === null) return null;
+  if (!status || !limits || macros === null) return null;
+  // The Sora cannot report macros, so a slot not written from this browser is unknown rather than empty.
+  const playback = playbacks?.[slot];
 
   const startRecording = (): void => {
     recordingLastRef.current = null;
@@ -3828,7 +3837,7 @@ export function LeobogMacroCard({ snapshot }: { snapshot: ControlSnapshot }): Re
     setSteps((current) => current.map((step, at) => (at === index ? next : step)));
   };
   const addStep = (): void => {
-    setSteps((current) => current.length < LEOBOG_GM3_MACRO_MAX_STEPS
+    setSteps((current) => current.length < maxSteps
       ? [...current, { delayMs: 0, event: { type: "keyDown", hidUsage: 0x04 } }]
       : current);
   };
@@ -3862,12 +3871,46 @@ export function LeobogMacroCard({ snapshot }: { snapshot: ControlSnapshot }): Re
                 {t(locale, "macro.option")} {index + 1}
                 {displayText(locale, count
                   ? ` · ${tp(locale, "macro.steps", { n: count })}`
-                  : ` · ${t(locale, "macro.empty")}`)}
+                  : ` · ${t(locale, playbacks && !record ? "kb.notReported" : "macro.empty")}`)}
               </option>
             );
           })}
         </select>
       </label>
+      {playback ? (
+        <div className="ksnake-macro-slot-picker" data-pending-key={`macro-playback-${slot + 1}`}>
+          <label className="ksnake-macro-timing-picker">
+            <span>{t(locale, "macro.incottRepeat")}</span>
+            <select
+              id="macro-playback-select"
+              value={playback.mode}
+              disabled={disabled}
+              onChange={(event) => {
+                const mode = event.currentTarget.value as MacroPlayback["mode"];
+                control.applyMacroPlayback(slot, mode === "count" ? { mode, count: 1 } : { mode });
+              }}
+            >
+              {MACRO_PLAYBACK_MODES.map(([value, label]) => <option key={value} value={value}>{t(locale, label)}</option>)}
+            </select>
+          </label>
+          {playback.mode === "count" ? (
+            <label className="ksnake-macro-timing-picker">
+              <span>{t(locale, "macro.incottTimes")}</span>
+              <input
+                type="number"
+                min={1}
+                max={255}
+                value={playback.count}
+                disabled={disabled}
+                onChange={(event) => control.applyMacroPlayback(slot, {
+                  mode: "count",
+                  count: Math.min(255, Math.max(1, Math.round(Number(event.currentTarget.value)) || 1)),
+                })}
+              />
+            </label>
+          ) : null}
+        </div>
+      ) : null}
       <div
         className={`ksnake-macro-recorder${recording ? " is-recording" : ""}`}
         ref={recorderRef}
@@ -3919,7 +3962,7 @@ export function LeobogMacroCard({ snapshot }: { snapshot: ControlSnapshot }): Re
         </div>
       </div>
       {steps.length === 0 ? (
-        <p className="field-note">{t(locale, "macro.noActions")}</p>
+        <p className="field-note">{t(locale, playbacks && !macros[slot] ? "kb.notReported" : "macro.noActions")}</p>
       ) : (
         <div className="macro-steps">
           {steps.map((step, index) => (
@@ -3978,11 +4021,11 @@ export function LeobogMacroCard({ snapshot }: { snapshot: ControlSnapshot }): Re
                 <input
                   type="number"
                   min={0}
-                  max={65535}
+                  max={limits.maxDelayMs}
                   value={step.delayMs}
                   disabled={disabled}
                   onChange={(event) => updateStep(index, {
-                    delayMs: Math.min(65535, Math.max(0, Number(event.currentTarget.value) || 0)),
+                    delayMs: Math.min(limits.maxDelayMs, Math.max(0, Number(event.currentTarget.value) || 0)),
                     event: { ...step.event },
                   })}
                 />
@@ -4002,7 +4045,7 @@ export function LeobogMacroCard({ snapshot }: { snapshot: ControlSnapshot }): Re
         </div>
       )}
       <div className="setting-action ksnake-macro-actions">
-        <button type="button" onClick={addStep} disabled={disabled || steps.length >= LEOBOG_GM3_MACRO_MAX_STEPS}>
+        <button type="button" onClick={addStep} disabled={disabled || steps.length >= maxSteps}>
           <Plus size={16} strokeWidth={2.2} aria-hidden="true" />
           {t(locale, "macro.whAdd")}
         </button>
