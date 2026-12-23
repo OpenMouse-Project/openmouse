@@ -36,7 +36,7 @@ export function M484KeyDeck({ layout, label, selected, disabled, lockFn, protect
     <div className="keyboard-key-deck">
       <div
         ref={drag.containerRef}
-        className={`m484-key-layout${annotations ? " has-annotations" : ""}${selectMany ? " has-drag-select" : ""}${drag.dragging ? " is-dragging" : ""}`}
+        className={`m484-key-layout${annotations ? " has-annotations" : ""}${selectMany ? " has-drag-select" : ""}`}
         role="group"
         aria-label={label}
         style={{ aspectRatio: `${layout.width} / ${layout.height}` }}

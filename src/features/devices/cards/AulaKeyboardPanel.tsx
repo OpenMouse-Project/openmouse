@@ -270,7 +270,7 @@ function MagneticDeckCard({
       <div className="keyboard-key-deck">
         <div
           ref={drag.containerRef}
-          className={`arbiter-deck has-drag-select${drag.dragging ? " is-dragging" : ""}`}
+          className="arbiter-deck has-drag-select"
           role="group"
           aria-label={t(locale, "kb.aulaTravelTitle")}
           {...drag.handlers}
@@ -624,7 +624,7 @@ function PerKeyRgbCard({
       <div className="keyboard-key-deck">
         <div
           ref={drag.containerRef}
-          className={`arbiter-deck has-drag-select${drag.dragging ? " is-dragging" : ""}`}
+          className="arbiter-deck has-drag-select"
           role="group"
           aria-label={t(locale, "kb.aulaPerKeyTitle")}
           {...drag.handlers}
@@ -1119,7 +1119,7 @@ function HfdMagneticDeckCard({
       <div className="keyboard-key-deck">
         <div
           ref={drag.containerRef}
-          className={`arbiter-deck has-drag-select${drag.dragging ? " is-dragging" : ""}`}
+          className="arbiter-deck has-drag-select"
           role="group"
           aria-label={t(locale, "kb.aulaTravelTitle")}
           {...drag.handlers}
@@ -1648,7 +1648,7 @@ function LightingCards({
         <div className="keyboard-key-deck">
           <div
             ref={drag.containerRef}
-            className={`arbiter-deck has-drag-select${drag.dragging ? " is-dragging" : ""}`}
+            className="arbiter-deck has-drag-select"
             role="group"
             aria-label={t(locale, "kb.aulaPerKeyTitle")}
             {...drag.handlers}

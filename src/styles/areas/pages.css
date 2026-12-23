@@ -196,15 +196,6 @@
 .gamereq-command button:hover { background: var(--btn-hover); color: var(--text-1); }
 .gamereq-dialog .om-dialog-foot { padding: 14px 0 0; margin-top: 2px; }
 .gamereq-dialog .feedback-error { padding: 10px 12px; border-radius: var(--r-sm); color: var(--bad); background: color-mix(in srgb, var(--bad) 8%, transparent); font-size: var(--fs-meta); }
-.gamereq-embed { display: grid; gap: 16px; padding: 18px; border-radius: var(--r-md); background: var(--well); box-shadow: var(--inset-shadow); }
-.gamereq-embed-title { font-size: var(--fs-h2); font-weight: 600; }
-.gamereq-embed-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.gamereq-embed-fields > div { display: grid; align-content: start; gap: 5px; min-width: 0; }
-.gamereq-embed-fields .is-wide { grid-column: 1 / -1; }
-.gamereq-embed-fields span { color: var(--text-3); font-size: var(--fs-meta); }
-.gamereq-embed-fields strong { font-weight: 550; }
-.gamereq-embed-fields code, .gamereq-embed-fields p, .gamereq-embed-fields strong { overflow-wrap: anywhere; }
-.gamereq-embed-footer { display: flex; align-items: center; gap: 6px; font-size: var(--fs-meta); color: var(--text-3); }
 .gamereq-notice { padding: 12px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--warn) 8%, transparent); color: var(--warn); font-size: var(--fs-meta); }
 .whatsnew-dialog { width: 480px; }
 .whatsnew-dialog .om-dialog-head { justify-content: space-between; padding-bottom: 14px; border-bottom: 1px solid var(--line-1); }
@@ -250,7 +241,6 @@
   .game-profile-device-row { flex-wrap: wrap; }
   .games-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .games-bridge-status { white-space: normal; }
-  .gamereq-embed-fields { grid-template-columns: minmax(0, 1fr); }
   .gamereq-dialog .feedback-dialog-inner { padding: 18px; }
   .gamereq-dialog .om-btn, .gamereq-dialog .segmented > button { min-height: 44px; }
   .gamereq-command button, .gamereq-dialog .om-icon-btn { min-width: 44px; min-height: 44px; }

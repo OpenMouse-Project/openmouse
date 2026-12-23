@@ -52,7 +52,7 @@ export function KeychronKeyMap({ kc, locale, keymap, context, showTravel = true,
     <div className="keychron-map">
       <div
         ref={drag.containerRef}
-        className={`keychron-board${onSelectMany ? " has-drag-select" : ""}${drag.dragging ? " is-dragging" : ""}`}
+        className={`keychron-board${onSelectMany ? " has-drag-select" : ""}`}
         role="group"
         aria-label={t(locale, "kb.keychronKeys")}
         style={{ "--kw": layout.width, aspectRatio: `${layout.width} / ${layout.height}` } as CSSProperties}

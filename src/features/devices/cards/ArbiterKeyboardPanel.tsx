@@ -94,7 +94,7 @@ function KeyDeck({ locale, product, table, label, sub, selected, onToggle, onSel
     <div className="keyboard-key-deck">
       <div
         ref={drag.containerRef}
-        className={`arbiter-deck${onSelectMany ? " has-drag-select" : ""}${drag.dragging ? " is-dragging" : ""}`}
+        className={`arbiter-deck${onSelectMany ? " has-drag-select" : ""}`}
         role="group"
         aria-label={ariaLabel}
         {...(onSelectMany ? drag.handlers : undefined)}

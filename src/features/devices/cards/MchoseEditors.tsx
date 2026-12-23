@@ -113,7 +113,7 @@ export function KeyDeck({ locale, layout, label, sub, swatch, depth, muted, sele
     <div className="keyboard-key-deck">
       <div
         ref={drag.containerRef}
-        className={`mchose-deck${onSelectMany ? " has-drag-select" : ""}${drag.dragging ? " is-dragging" : ""}`}
+        className={`mchose-deck${onSelectMany ? " has-drag-select" : ""}`}
         role="group"
         aria-label={ariaLabel}
         {...(onSelectMany ? drag.handlers : undefined)}

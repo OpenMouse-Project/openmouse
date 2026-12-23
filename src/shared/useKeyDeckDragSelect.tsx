@@ -7,6 +7,7 @@ import {
   dragRectFromPoints,
   dragSelectMode,
   mergeDragSelection,
+  pointInRect,
   rectsIntersect,
   type DragRect,
 } from "./key-deck-selection";
@@ -59,7 +60,6 @@ export interface KeyDeckDragSelectOptions<T> {
 
 export interface KeyDeckDragSelectResult {
   containerRef: { current: HTMLDivElement | null };
-  dragging: boolean;
   box: DragRect | null;
   handlers: {
     onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => void;
@@ -80,7 +80,6 @@ export function useKeyDeckDragSelect<T>({
 }: KeyDeckDragSelectOptions<T>): KeyDeckDragSelectResult {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [box, setBox] = useState<DragRect | null>(null);
-  const [dragging, setDragging] = useState(false);
 
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
@@ -92,15 +91,8 @@ export function useKeyDeckDragSelect<T>({
   disabledRef.current = disabled;
 
   const suppressClickRef = useRef(false);
-  const cancelMoveRef = useRef<(() => void) | null>(null);
   const cleanupRef = useRef<(() => void) | null>(null);
   const clearSuppressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    if (disabled) {
-      cancelMoveRef.current?.();
-    }
-  }, [disabled]);
 
   useEffect(() => () => {
     cleanupRef.current?.();
@@ -111,7 +103,7 @@ export function useKeyDeckDragSelect<T>({
   }, []);
 
   const onPointerDown = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
-    if (disabled || event.button !== 0 || event.pointerType === "touch") return;
+    if (disabledRef.current || event.button !== 0 || event.pointerType === "touch") return;
     const container = containerRef.current;
     if (!container) return;
 
@@ -120,28 +112,22 @@ export function useKeyDeckDragSelect<T>({
     const pointerId = event.pointerId;
     const startX = event.clientX;
     const startY = event.clientY;
+    const startKey =
+      event.target instanceof Element
+        ? event.target.closest<HTMLButtonElement>("button[data-key-id]")
+        : null;
     const baseSelection = [...selectedRef.current];
     let lastApplied: readonly T[] = baseSelection;
     let active = false;
-    let dragged = false;
-
-    const cancelMove = () => {
-      window.removeEventListener("pointermove", onMove);
-      cancelMoveRef.current = null;
-      if (active) {
-        active = false;
-        setDragging(false);
-        setBox(null);
-      }
-    };
 
     const finish = () => {
-      cancelMove();
+      window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);
       cleanupRef.current = null;
-      if (dragged) {
-        dragged = false;
+      if (active) {
+        active = false;
+        setBox(null);
         if (clearSuppressTimerRef.current !== null) clearTimeout(clearSuppressTimerRef.current);
         clearSuppressTimerRef.current = setTimeout(() => {
           suppressClickRef.current = false;
@@ -152,18 +138,24 @@ export function useKeyDeckDragSelect<T>({
 
     const onMove = (moveEvent: PointerEvent) => {
       if (moveEvent.pointerId !== pointerId) return;
-      if (disabledRef.current) {
-        cancelMove();
+      if ((moveEvent.buttons & 1) === 0) {
+        finish();
         return;
       }
+      if (disabledRef.current) return;
       const dx = moveEvent.clientX - startX;
       const dy = moveEvent.clientY - startY;
       if (!active) {
         if (Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
+        if (
+          startKey &&
+          startKey.isConnected &&
+          pointInRect(moveEvent.clientX, moveEvent.clientY, startKey.getBoundingClientRect())
+        ) {
+          return;
+        }
         active = true;
-        dragged = true;
         suppressClickRef.current = true;
-        setDragging(true);
       }
 
       const pointerRect = dragRectFromPoints(startX, startY, moveEvent.clientX, moveEvent.clientY);
@@ -208,9 +200,8 @@ export function useKeyDeckDragSelect<T>({
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onUp);
-    cancelMoveRef.current = cancelMove;
     cleanupRef.current = finish;
-  }, [disabled]);
+  }, []);
 
   const onClickCapture = useCallback((event: ReactMouseEvent<HTMLDivElement>) => {
     if (!suppressClickRef.current) return;
@@ -225,7 +216,6 @@ export function useKeyDeckDragSelect<T>({
 
   return {
     containerRef,
-    dragging,
     box,
     handlers: { onPointerDown, onClickCapture },
   };

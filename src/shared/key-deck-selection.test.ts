@@ -7,6 +7,7 @@ import {
   dragRectFromPoints,
   dragSelectMode,
   mergeDragSelection,
+  pointInRect,
   rectsIntersect,
 } from "./key-deck-selection.ts";
 
@@ -16,6 +17,29 @@ test("dragRectFromPoints normalizes drags in every direction", () => {
   assert.deepEqual(dragRectFromPoints(60, 80, 10, 20), { left: 10, top: 20, width: 50, height: 60 });
   assert.deepEqual(dragRectFromPoints(60, 20, 10, 80), { left: 10, top: 20, width: 50, height: 60 });
   assert.deepEqual(dragRectFromPoints(10, 80, 60, 20), { left: 10, top: 20, width: 50, height: 60 });
+});
+
+test("dragRectFromPoints keeps minimum 1px dimensions for straight-line drags", () => {
+  const horizontal = dragRectFromPoints(10, 20, 80, 20);
+  assert.deepEqual(horizontal, { left: 10, top: 20, width: 70, height: 1 });
+  assert.equal(rectsIntersect(horizontal, { left: 30, top: 10, width: 20, height: 30 }), true);
+
+  const vertical = dragRectFromPoints(10, 20, 10, 80);
+  assert.deepEqual(vertical, { left: 10, top: 20, width: 1, height: 60 });
+  assert.equal(rectsIntersect(vertical, { left: 0, top: 40, width: 30, height: 20 }), true);
+
+  assert.deepEqual(dragRectFromPoints(10, 20, 10, 20), { left: 10, top: 20, width: 1, height: 1 });
+});
+
+test("pointInRect includes boundaries and rejects points outside", () => {
+  const rect = { left: 10, top: 20, width: 40, height: 30 };
+  assert.equal(pointInRect(25, 35, rect), true);
+  assert.equal(pointInRect(10, 20, rect), true);
+  assert.equal(pointInRect(50, 50, rect), true);
+  assert.equal(pointInRect(9.9, 35, rect), false);
+  assert.equal(pointInRect(50.1, 35, rect), false);
+  assert.equal(pointInRect(25, 19.9, rect), false);
+  assert.equal(pointInRect(25, 50.1, rect), false);
 });
 
 test("rectsIntersect requires strictly positive overlap on both axes", () => {

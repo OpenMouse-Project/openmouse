@@ -93,7 +93,7 @@ export function SteelSeriesKeyboardPanel({ snapshot }: { snapshot: ControlSnapsh
           <div className="keyboard-key-deck">
             <div
               ref={drag.containerRef}
-              className={`keyboard-matrix has-drag-select${drag.dragging ? " is-dragging" : ""}`}
+              className="keyboard-matrix has-drag-select"
               role="group"
               aria-label={t(locale, "kb.triggerTitle")}
               {...drag.handlers}

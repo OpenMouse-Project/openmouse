@@ -15,9 +15,14 @@ export function dragRectFromPoints(x1: number, y1: number, x2: number, y2: numbe
   return {
     left,
     top,
-    width: Math.abs(x2 - x1),
-    height: Math.abs(y2 - y1),
+    width: Math.max(1, Math.abs(x2 - x1)),
+    height: Math.max(1, Math.abs(y2 - y1)),
   };
+}
+
+/** True when `(x, y)` lies inside or on the boundary of `rect`. */
+export function pointInRect(x: number, y: number, rect: DragRect): boolean {
+  return x >= rect.left && x <= rect.left + rect.width && y >= rect.top && y <= rect.top + rect.height;
 }
 
 /** True when two rectangles overlap with strictly positive area on both axes. */

@@ -41,7 +41,7 @@ export function WootingKeyMap({ snapshot, locale, defaultMm, overrides, rapidTri
     <div className="wooting-map" role="group" aria-label={t(locale, "kb.wootingMap")}>
       <div
         ref={drag.containerRef}
-        className={`wooting-map-body${onSelectMany ? " has-drag-select" : ""}${drag.dragging ? " is-dragging" : ""}`}
+        className={`wooting-map-body${onSelectMany ? " has-drag-select" : ""}`}
         {...(onSelectMany ? drag.handlers : undefined)}
       >
         {onSelectMany ? <KeyDeckDragBox box={drag.box} /> : null}

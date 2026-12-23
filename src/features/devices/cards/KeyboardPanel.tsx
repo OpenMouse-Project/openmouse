@@ -59,7 +59,7 @@ function KeyboardMatrixDeck({
   return (
     <div
       ref={drag.containerRef}
-      className={`keyboard-matrix has-drag-select${drag.dragging ? " is-dragging" : ""}`}
+      className="keyboard-matrix has-drag-select"
       role="group"
       aria-label={ariaLabel}
       {...drag.handlers}
