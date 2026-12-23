@@ -4,6 +4,7 @@ import type { ControlSnapshot } from "../../../device/types";
 import * as control from "../../../device/controller";
 import { displayText, t, tp } from "../../../i18n/index";
 import { OptionMenu, SwitchRow } from "../../../shared/ui";
+import { KeyDeckDragBox, parseNumericKeyId, useKeyDeckDragSelect } from "../../../shared/useKeyDeckDragSelect";
 
 /** Key legends follow the 68 analog slots in the Apex Pro TKL profile, not a presumed host layout. */
 const KEY_LABELS = [
@@ -44,6 +45,12 @@ export function SteelSeriesKeyboardPanel({ snapshot }: { snapshot: ControlSnapsh
   const [colorDraft, setColorDraft] = useState<readonly [string, string, string]>(["", "", ""]);
   const selectedSet = new Set(selection);
   const selected = profile?.keys.filter((key) => selectedSet.has(key.usage)) ?? [];
+  const drag = useKeyDeckDragSelect<number>({
+    disabled: busy,
+    selected: selection,
+    parseKeyId: parseNumericKeyId,
+    onChange: setSelection,
+  });
   const usages = selected.map((key) => key.usage);
   const selectionId = usages.join(",");
   const actuation = commonKeyValue(selected, "tenthsMm");
@@ -84,7 +91,14 @@ export function SteelSeriesKeyboardPanel({ snapshot }: { snapshot: ControlSnapsh
           <small className="setting-note">{t(locale, "kb.steelseriesSelectHint")}</small></div></div>
         {profile ? <>
           <div className="keyboard-key-deck">
-            <div className="keyboard-matrix" role="group" aria-label={t(locale, "kb.triggerTitle")}>
+            <div
+              ref={drag.containerRef}
+              className="keyboard-matrix has-drag-select"
+              role="group"
+              aria-label={t(locale, "kb.triggerTitle")}
+              {...drag.handlers}
+            >
+              <KeyDeckDragBox box={drag.box} />
               {KEY_ROWS.map(({ labels, offset }, rowIndex) => (
                 <div className="keyboard-matrix-row" key={rowIndex} style={{ gridTemplateColumns: `repeat(${labels.length}, minmax(0, 1fr))` }}>
                   {labels.map((label, column) => {
@@ -92,7 +106,7 @@ export function SteelSeriesKeyboardPanel({ snapshot }: { snapshot: ControlSnapsh
                     if (!key) return null;
                     const pressed = selectedSet.has(key.usage);
                     const caption = `${label} · 0x${key.usage.toString(16).padStart(2, "0")}`;
-                    return <button key={key.usage} type="button" className={`keyboard-key${pressed ? " is-selected" : ""}${label.length > 4 ? " is-long" : ""}`}
+                    return <button key={key.usage} data-key-id={key.usage} type="button" className={`keyboard-key${pressed ? " is-selected" : ""}${label.length > 4 ? " is-long" : ""}`}
                       aria-label={displayText(locale, caption)} title={displayText(locale, caption)} aria-pressed={pressed} disabled={busy}
                       onClick={() => setSelection((previous) => previous.includes(key.usage)
                         ? previous.filter((usage) => usage !== key.usage) : [...previous, key.usage])}>{displayText(locale, label)}</button>;

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
+import { KeyDeckDragBox, parseNumericKeyId, useKeyDeckDragSelect } from "../../../shared/useKeyDeckDragSelect";
 import {
   ARBITER_ACTUATION_RANGE,
   ARBITER_LIGHT_EFFECTS,
@@ -69,7 +70,7 @@ function wireKeyName(locale: InterfaceLocale, product: ArbiterProduct, index: nu
   return keyName(locale, key.keyCode);
 }
 
-function KeyDeck({ locale, product, table, label, sub, selected, onToggle, disabled, ariaLabel }: {
+function KeyDeck({ locale, product, table, label, sub, selected, onToggle, onSelectMany, disabled, ariaLabel }: {
   locale: InterfaceLocale;
   product: ArbiterProduct;
   table: ArbiterTable;
@@ -77,13 +78,28 @@ function KeyDeck({ locale, product, table, label, sub, selected, onToggle, disab
   sub?: (key: DeckKey) => string | null;
   selected: ReadonlySet<number>;
   onToggle: (key: DeckKey) => void;
+  onSelectMany?: (wires: number[]) => void;
   disabled: boolean;
   ariaLabel: string;
 }): ReactNode {
   const rows = useMemo(() => deckRows(product, table), [product, table]);
+  const selectedList = useMemo(() => [...selected], [selected]);
+  const drag = useKeyDeckDragSelect<number>({
+    disabled: disabled || !onSelectMany,
+    selected: selectedList,
+    parseKeyId: parseNumericKeyId,
+    onChange: (next) => onSelectMany?.(next),
+  });
   return (
     <div className="keyboard-key-deck">
-      <div className="arbiter-deck" role="group" aria-label={ariaLabel}>
+      <div
+        ref={drag.containerRef}
+        className={`arbiter-deck${onSelectMany ? " has-drag-select" : ""}`}
+        role="group"
+        aria-label={ariaLabel}
+        {...(onSelectMany ? drag.handlers : undefined)}
+      >
+        {onSelectMany ? <KeyDeckDragBox box={drag.box} /> : null}
         {rows.map((keys, index) => {
           const iso = keys.some((key) => key.code === 226);
           return (
@@ -96,6 +112,7 @@ function KeyDeck({ locale, product, table, label, sub, selected, onToggle, disab
                   <button
                     type="button"
                     key={key.matrix}
+                    data-key-id={onSelectMany ? key.wire : undefined}
                     disabled={disabled}
                     className={`keyboard-key arbiter-key${isSelected ? " is-selected" : ""}`}
                     style={{ flexGrow: keyWeight(key.code, iso) }}
@@ -175,7 +192,7 @@ function TravelCard({ locale, arbiter, disabled }: { locale: InterfaceLocale; ar
             locale={locale} product={product} table="travel" disabled={disabled} ariaLabel={t(locale, "kb.arbTravelTitle")}
             label={(key) => arbiterKeyLabel(key.code) ?? tp(locale, "kb.arbCode", { n: key.code })}
             sub={(key) => { const entry = travel[key.wire]; return entry ? `${arbiterTravelToMm(entry.make).toFixed(1)}/${arbiterTravelToMm(entry.break).toFixed(1)}` : null; }}
-            selected={chosen} onToggle={(key) => toggle(key.wire)}
+            selected={chosen} onToggle={(key) => toggle(key.wire)} onSelectMany={setSelected}
           />
           <div className="keyboard-selection-actions">
             <span className="keyboard-selection-count">{tp(locale, "kb.selectedCount", { n: selected.length })}</span>

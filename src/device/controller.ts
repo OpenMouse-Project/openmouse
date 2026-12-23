@@ -4621,6 +4621,24 @@ export function selectKeyboardKey(row: number, col: number): void {
   emit();
 }
 
+export function setKeyboardKeys(keys: readonly { row: number; col: number }[]): void {
+  if (keyboardBusy) return;
+  const valid = new Set(
+    keyboardKeys.filter((key) => key.keycodeName !== null).map((key) => `${key.row}:${key.col}`),
+  );
+  const next: { row: number; col: number }[] = [];
+  const seen = new Set<string>();
+  for (const key of keys) {
+    const id = `${key.row}:${key.col}`;
+    if (!valid.has(id) || seen.has(id)) continue;
+    seen.add(id);
+    next.push({ row: key.row, col: key.col });
+  }
+  keyboardSelectedKeys = next;
+  keyboardSelected = next.length > 0 ? next[0]! : null;
+  emit();
+}
+
 /** Select every key the board reported, for a bulk trigger write. */
 export function selectAllKeyboardKeys(): void {
   if (keyboardBusy) return;
