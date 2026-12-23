@@ -6015,7 +6015,10 @@ export function applyDpiStageCount(count: number): void {
   if (!editor || editor.countEditable !== true) return;
   if (!Number.isInteger(count) || count < 1 || count > editor.maxStages) return;
   if (!("setDpiStageCount" in requireSettingsClient())) return;
-  const currentCount = (latestDeviceStatus ? withPendingChanges(latestDeviceStatus) : null)?.dpiStages?.length ?? count;
+  // The count on the mouse when this is written: a staged backup goes first, other staged edits do not count.
+  const written = structuredClone(latestDeviceStatus!);
+  pendingChanges().find((change) => change.key === SAVED_SETTINGS_KEY)?.preview?.(written);
+  const currentCount = written.dpiStages?.length ?? count;
   if (count < currentCount) {
     for (const change of pendingChanges()) {
       const match = /^dpi-stage(?:-color)?-(\d+)$/.exec(change.key);

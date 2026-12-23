@@ -85,6 +85,17 @@ test("enlarging a one-stage backup keeps the selected stage through later edits"
   assert.ok(pending.pendingChanges().some((change) => change.key === "dpi-active-stage"));
 });
 
+test("revising a staged stage count keeps the write order and a selection that is still valid", () => {
+  const { control } = harness({ status: {
+    ...STATUS, dpiStages: [400], activeDpiStage: 0, ui: { dpiStageEditor: { countEditable: true, maxStages: 4 } },
+  } as never });
+  control.applyDpiStageCount(3);
+  control.applyActiveDpiStage(1);
+  control.applyDpiStageCount(2);
+  // The mouse still has one stage, so the second must exist before it is selected.
+  assert.deepEqual(pending.pendingChangeBatches().map(([change]) => change!.key), ["dpi-stage-count", "dpi-active-stage"]);
+});
+
 test("an invalid backup leaves earlier staged edits untouched", () => {
   const { control, calls } = harness();
   control.applyLiftOffDistance("High");
@@ -95,14 +106,20 @@ test("an invalid backup leaves earlier staged edits untouched", () => {
   assert.equal(control.testToasts().length, 1);
 });
 
-test("an edit staged after a backup is kept and written after it", () => {
-  const { control } = harness();
+test("an edit staged after a backup is kept and written after it", async () => {
+  const { control, calls, scheduled } = harness();
   control.importProfileKey(BACKUP);
   // Matches the mouse now, but not once the backup is on it.
   control.applyPollingRate(1000);
   assert.equal(pending.pendingChangeCount(), 2);
   assert.equal(pending.pendingChangeBatches()[0]![0]!.key, "saved-settings");
   assert.equal(pending.withPendingChanges(structuredClone(STATUS) as never).pollingRateHz, 1000);
+  void control.flashPendingChanges();
+  for (let round = 0; round < 10; round += 1) {
+    for (const callback of scheduled.splice(0)) callback();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  assert.deepEqual(calls, [["restoreSettings", BACKUP_BACKUP], ["setActiveDpiStage", 1], ["setPollingRate", 1000]]);
 });
 
 test("an imported backup waits for Apply with instant flash on", async () => {
