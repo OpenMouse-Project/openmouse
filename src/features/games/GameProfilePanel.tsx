@@ -400,8 +400,7 @@ export function GameProfilePanel({
   const tabs = editing
     ? availableWorkspaceTabs(true, cardAvailability(snapshot), {
       gameProfile: true,
-      hideLighting: (snapshot.deviceStatus != null && isNoirKsnakeStatus(snapshot.deviceStatus))
-        || (snapshot.deviceStatus?.brand === "Attack Shark" && snapshot.deviceStatus?.lighting == null && !snapshot.deviceStatus?.lightingZones?.length),
+      hideLighting: snapshot.deviceStatus != null && isNoirKsnakeStatus(snapshot.deviceStatus),
     }).filter((entry) => GAME_PROFILE_TABS.includes(entry))
     : [];
   const activeTab = tabs.includes(tab) ? tab : tabs[0] ?? "performance";

@@ -553,9 +553,7 @@ export function Workspace({
     show(has.finalmouseProfiles, ["advanced"]) ? <FinalmouseProfilesCard key="finalmouse-profiles" snapshot={snapshot} /> : null,
     show(has.incott, ["advanced"]) ? <IncottCard key="incott" snapshot={snapshot} /> : null,
     device && show(has.lunafuryReceiverLight, ["advanced"]) ? <LunaFuryReceiverLightCard key="lunafury-receiver-light" snapshot={snapshot} /> : null,
-    show(has.teevolutionDpiLighting && status.brand === "Attack Shark", ["advanced"])
-      ? <DpiLightingCard key="dpi-indicator" snapshot={snapshot} /> : null,
-    device && show(has.dongleLed, ["advanced"]) ? <DongleLedCard key="dongle-led" snapshot={snapshot} /> : null,
+    device && !Array.isArray(status.receiverLedModes) && show(has.dongleLed, ["advanced"]) ? <DongleLedCard key="dongle-led" snapshot={snapshot} /> : null,
     show(has.atkProfile, ["profiles"]) ? <AtkProfileCard key="atk-profile" snapshot={snapshot} /> : null,
     device && show(has.atkReceiver, ["advanced"]) ? <AtkReceiverCard key="atk-receiver" snapshot={snapshot} /> : null,
     show(has.atkF1Dongle, ["advanced"]) ? <AtkDongleCard key="atk-dongle" snapshot={snapshot} /> : null,
@@ -580,8 +578,10 @@ export function Workspace({
       : [<LightingCard key="lighting-tab" snapshot={snapshot} variant="tab" zones={lightingZones} {...lightingExtras} />];
   const lighting = [
     ...lightingCards,
-    !powerOverview && show(has.teevolutionDpiLighting && status.brand !== "Attack Shark", ["lighting"])
+    !powerOverview && show(has.teevolutionDpiLighting, ["lighting"])
       ? <DpiLightingCard key="dpi-indicator" snapshot={snapshot} /> : null,
+    device && Array.isArray(status.receiverLedModes) && show(has.dongleLed, ["lighting"])
+      ? <DongleLedCard key="dongle-led" snapshot={snapshot} /> : null,
   ].filter((node) => node !== null);
 
   const showProfiles = show(has.profiles, ["profiles"]);
@@ -773,7 +773,7 @@ export function OverviewPage({
   const tabs = keyboard
     ? availableKeyboardWorkspaceTabs(keyboard.family, keyboard.workspace.vendorStatus?.logitech, m484?.configuration ?? faultedM484?.configuration,
         m484?.writable === true || faultedM484 !== undefined, m484?.writable === true || faultedM484 !== undefined)
-    : availableWorkspaceTabs(status !== null, cardAvailability(snapshot), { hideLighting: (status != null && isNoirKsnakeStatus(status)) || (status?.brand === "Attack Shark" && status?.lighting == null && !status?.lightingZones?.length) });
+    : availableWorkspaceTabs(status !== null, cardAvailability(snapshot), { hideLighting: isNoirKsnakeStatus(status) });
   const workspaceTab = availableWorkspaceTab(snapshot.workspaceTab, tabs);
   const workspaceSnapshot = workspaceTab === snapshot.workspaceTab
     ? snapshot
