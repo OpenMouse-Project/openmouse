@@ -1,0 +1,105 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import ts from "typescript";
+import * as pending from "./pending-changes.ts";
+import * as profileKey from "./profile-key.ts";
+
+const STATUS = {
+  brand: "Ninjutso", name: "Ninjutso Sora", dpi: 800, dpiStages: [400, 800], activeDpiStage: 1,
+  pollingRateHz: 1000, liftOffDistance: "Low", savedSettings: "current",
+};
+const BACKUP = profileKey.encodeProfileKey({
+  ...STATUS, dpi: 3200, dpiStages: [1600, 3200, 6400], pollingRateHz: 500, savedSettings: "backup",
+} as never);
+
+/** Loads the real controller around a fake mouse that keeps its own backup, as in `asus-button-write.test.ts`. */
+function harness({ instantFlash = false } = {}) {
+  pending.clearPendingChanges();
+  const calls: unknown[][] = [];
+  const scheduled: Array<() => void> = [];
+  const mocks = new Map();
+  const control: any = {};
+  const source = readFileSync(new URL("./controller.ts", import.meta.url), "utf8")
+    .replaceAll("import.meta.env", "({ DEV: false })") + `
+export function testSelect(client, status) { clearActiveClients(); active = client; activeDevice = client.device; latestDeviceStatus = status; settingInProgress = false; }
+export function testSetSettingInProgress(value) { settingInProgress = value; }
+export function testToasts() { return toasts; }
+`;
+  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const localStorage = { getItem: () => null };
+  vm.runInNewContext(code, {
+    exports: control, Error, structuredClone, setTimeout, clearTimeout, console, localStorage,
+    __BUILD_CHANNEL__: "stable", __BUILD_ID__: "test", __APP_VERSION__: "test",
+    window: { localStorage, setTimeout: (callback: () => void) => scheduled.push(callback), clearTimeout() {} },
+    require: (name: string) => {
+      if (name.endsWith("pending-changes")) return pending;
+      if (name.endsWith("/profile-key")) return profileKey;
+      if (name.endsWith("interface-preferences")) return { loadInterfacePreferences: () => ({ locale: "en", reducedMotion: false, instantFlash }) };
+      if (name.endsWith("i18n/index")) return { t: (_: string, key: string) => key, tp: (_: string, key: string) => key, displayText: (_: string, text: string) => text };
+      if (!mocks.has(name)) mocks.set(name, new Proxy({}, { get: (target: any, key) => target[key] ??= function () {} }));
+      return mocks.get(name);
+    },
+  });
+  const record = (method: string) => async (value: unknown) => { calls.push([method, value]); };
+  control.testSelect({
+    device: {}, restoreSettings: record("restoreSettings"), setActiveDpiStage: record("setActiveDpiStage"),
+    setPollingRate: record("setPollingRate"), setLiftOffDistance: record("setLiftOffDistance"),
+  }, structuredClone(STATUS));
+  scheduled.length = 0;
+  return { control, calls, scheduled };
+}
+
+test("an imported backup replaces staged edits, shows its known values and restores the active stage", async () => {
+  const { control, calls } = harness();
+  control.applyLiftOffDistance("High");
+  assert.equal(pending.pendingChangeCount(), 1);
+  control.importProfileKey(BACKUP);
+  assert.deepEqual(pending.pendingChanges().map((change) => change.key), ["saved-settings"]);
+
+  const shown = pending.withPendingChanges(structuredClone(STATUS) as never);
+  // The controller runs in its own realm, whose arrays a strict comparison tells apart.
+  assert.deepEqual([shown.dpi, [...shown.dpiStages!], shown.activeDpiStage, shown.pollingRateHz], [3200, [1600, 3200, 6400], 1, 500]);
+  await pending.pendingChanges()[0]!.apply();
+  assert.deepEqual(calls, [["restoreSettings", "backup"], ["setActiveDpiStage", 1]]);
+});
+
+test("an edit staged after a backup is kept and written after it", () => {
+  const { control } = harness();
+  control.importProfileKey(BACKUP);
+  // Matches the mouse now, but not once the backup is on it.
+  control.applyPollingRate(1000);
+  assert.equal(pending.pendingChangeCount(), 2);
+  assert.equal(pending.pendingChangeBatches()[0]![0]!.key, "saved-settings");
+  assert.equal(pending.withPendingChanges(structuredClone(STATUS) as never).pollingRateHz, 1000);
+});
+
+test("an imported backup waits for Apply with instant flash on", async () => {
+  const { control, calls, scheduled } = harness({ instantFlash: true });
+  control.importProfileKey(BACKUP);
+  // Enough rounds for a flash to pause, write and refresh, had one been queued.
+  for (let round = 0; round < 10; round += 1) {
+    for (const callback of scheduled.splice(0)) callback();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  assert.equal(pending.pendingChangeCount(), 1);
+  assert.deepEqual(calls, []);
+});
+
+test("an import during a flash leaves the staged edits alone", () => {
+  const { control } = harness();
+  control.applyLiftOffDistance("High");
+  control.testSetSettingInProgress(true);
+  control.importProfileKey(BACKUP);
+  assert.deepEqual(pending.pendingChanges().map((change) => change.key.includes("saved")), [false]);
+  assert.equal(control.testToasts().length, 0);
+});
+
+test("a key exported with edits staged matches the backup it carries", () => {
+  const { control } = harness();
+  control.applyPollingRate(500);
+  const decoded = profileKey.decodeProfileKey(control.exportProfileKey());
+  assert.ok(decoded.ok);
+  assert.equal(decoded.payload.pollingRateHz, 1000);
+});

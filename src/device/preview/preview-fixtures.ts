@@ -936,7 +936,7 @@ const NINJUTSO_SORA_V1: MouseStatus = {
   defaultButtonMappings: { ...KMART_M802_DEFAULT_BUTTONS },
   leobogMacros: new Array(KMART_M802_MACRO_MAX_SLOTS).fill(null),
   // Not in the published protocol types yet, so it is spread in.
-  ...{ macroPlayback: Array.from({ length: KMART_M802_MACRO_MAX_SLOTS }, () => ({ mode: "count", count: 1 })) },
+  ...{ macroPlayback: new Array(KMART_M802_MACRO_MAX_SLOTS).fill(null) },
   firmware: ["M108"],
 };
 

@@ -43,7 +43,7 @@ export interface ProfileKeyPayload {
 }
 
 /** That backup, read this way until the published protocol types carry it. */
-function savedSettingsOf(status: object): string | undefined {
+export function savedSettingsOf(status: object): string | undefined {
   return (status as { savedSettings?: string }).savedSettings;
 }
 

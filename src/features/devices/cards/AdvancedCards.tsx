@@ -3877,23 +3877,24 @@ export function LeobogMacroCard({ snapshot }: { snapshot: ControlSnapshot }): Re
           })}
         </select>
       </label>
-      {playback ? (
+      {playbacks ? (
         <div className="ksnake-macro-slot-picker" data-pending-key={`macro-playback-${slot + 1}`}>
           <label className="ksnake-macro-timing-picker">
             <span>{t(locale, "macro.incottRepeat")}</span>
             <select
               id="macro-playback-select"
-              value={playback.mode}
+              value={playback?.mode ?? ""}
               disabled={disabled}
               onChange={(event) => {
                 const mode = event.currentTarget.value as MacroPlayback["mode"];
                 control.applyMacroPlayback(slot, mode === "count" ? { mode, count: 1 } : { mode });
               }}
             >
+              {playback ? null : <option value="" disabled>{t(locale, "kb.notReported")}</option>}
               {MACRO_PLAYBACK_MODES.map(([value, label]) => <option key={value} value={value}>{t(locale, label)}</option>)}
             </select>
           </label>
-          {playback.mode === "count" ? (
+          {playback?.mode === "count" ? (
             <label className="ksnake-macro-timing-picker">
               <span>{t(locale, "macro.incottTimes")}</span>
               <input

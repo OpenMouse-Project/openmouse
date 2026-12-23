@@ -138,7 +138,7 @@ import { engravedButtonNumberForProfileSlot } from "../features/buttons/logitech
 import type { MagneticButtonClient } from "@openmouse/protocol/drivers/magnetic";
 import { setCaptureContext } from "../features/capture/capture-context";
 import {
-  decodeProfileKey, encodeProfileKey, profileKeyMatchesDevice, type ProfileKeyPayload,
+  decodeProfileKey, encodeProfileKey, profileKeyMatchesDevice, savedSettingsOf, type ProfileKeyPayload,
 } from "./profile-key";
 import { hasCapturedFactoryProfiles } from "./logitech-factory";
 import { runWLMouseDirect, wlmouseStandardLodMm } from "./wlmouse.ts";
@@ -496,6 +496,8 @@ let deviceListView: "list" | "device" = "list";
 let interfacePreferences = loadInterfacePreferences(localStorage);
 let instantFlashQueued = false;
 let manualFlashBatch = false;
+/** Pending restore of a driver's own backup, imported with a profile key. */
+const SAVED_SETTINGS_KEY = "saved-settings";
 const RIVAL650_BUTTON_MAP_KEY = "rival650-button-map";
 // Set when Apply is clicked while a flash is already writing: the running
 // flash performs one more pass at the end instead of swallowing the click.
@@ -2105,7 +2107,9 @@ function stageChange(change: PendingChange, { force = false } = {}): void {
     }
     // Reset repairs the profile cache too, so it must run even when the current
     // hardware snapshot already appears to match the factory mapping.
+    // Neither does a match count while a backup that may change the value is staged.
     if (!force && change.key !== "ksnake-button-reset" && change.key !== "button-defaults"
+      && !isPendingChange(SAVED_SETTINGS_KEY)
       && matchesDeviceStatus(change)) {
       dropPendingChange(change.key);
       setReadStatus(st("ctl.alreadyMatches", { label: change.label }));
@@ -2113,7 +2117,7 @@ function stageChange(change: PendingChange, { force = false } = {}): void {
     }
     // Once the batch requires Apply, keep it visible through a partial flash
     // or the removal of a button edit until the entire batch is cleared.
-    if (change.key === RIVAL650_BUTTON_MAP_KEY) manualFlashBatch = true;
+    if (change.key === RIVAL650_BUTTON_MAP_KEY || change.key === SAVED_SETTINGS_KEY) manualFlashBatch = true;
     stagePendingChange(change);
     if (gameProfileDraft) {
       emit();
@@ -2135,7 +2139,7 @@ function queueInstantFlash(): void {
     instantFlashQueued = false;
     // The preference can be switched off before this deferred callback runs.
     // In that case leave the change staged for the Apply bar.
-    // The Rival 650 writes a complete mapping and always requires Apply.
+    // The Rival 650 writes a complete mapping and always requires Apply, as does a restored backup.
     if (interfacePreferences.instantFlash && !manualFlashBatch) void flashPendingChanges();
   });
 }
@@ -2569,11 +2573,13 @@ export function applyFriendlyName(name: string): void {
 /**
  * A copy-paste key that captures the settings this module knows a generic
  * `apply*` for. Reflects `latestDeviceStatus` with any pending changes
- * mirrored on top, so a key copied right after staging edits carries them.
+ * mirrored on top, so a key copied right after staging edits carries them,
+ * except for a mouse with its own backup.
  */
 export function exportProfileKey(): string | null {
   if (!latestDeviceStatus) return null;
-  return encodeProfileKey(withPendingChanges(latestDeviceStatus));
+  // A driver's own backup holds flashed values only, so the fields next to it must match it.
+  return encodeProfileKey(savedSettingsOf(latestDeviceStatus) ? latestDeviceStatus : withPendingChanges(latestDeviceStatus));
 }
 
 /**
@@ -2604,12 +2610,38 @@ export function importProfileKey(rawKey: string): void {
   // The generic fields would carry this mouse's assumed defaults as if they were known.
   const saved = payload.savedSettings;
   if (typeof saved === "string" && clientHasMethod("restoreSettings")) {
+    if (settingInProgress) {
+      setReadStatus(st("ctl.waitFlash"));
+      return;
+    }
+    if (gameProfileDraft) {
+      pushToast("error", st("ctl.notInGameProfile"), "Saved settings");
+      return;
+    }
+    // The backup replaces every setting, so edits staged before it have no effect left.
+    clearPendingChanges();
     stageChange({
-      key: "saved-settings",
+      key: SAVED_SETTINGS_KEY,
       label: "Saved settings",
       command: "Restore saved settings",
       progress: "Restoring saved settings…",
-      apply: () => callClientMethod("restoreSettings", "saved settings", saved),
+      // Edits staged after it are written on top of it.
+      priority: -2,
+      preview: (status) => {
+        // Only what the driver reported as known; the rest of the key can be vendor defaults.
+        if (payload.dpiStages?.length) {
+          status.dpiStages = [...payload.dpiStages];
+          status.activeDpiStage = payload.activeDpiStage;
+          status.dpi = payload.dpiStages[payload.activeDpiStage ?? 0] ?? status.dpi;
+        }
+        if (payload.pollingRateHz) status.pollingRateHz = payload.pollingRateHz;
+      },
+      apply: async () => {
+        await callClientMethod("restoreSettings", "saved settings", saved);
+        if (typeof payload.activeDpiStage === "number") {
+          await callClientMethod("setActiveDpiStage", "DPI stage", payload.activeDpiStage);
+        }
+      },
     }, { force: true });
     pushToast("success", st("ctl.keyImported"), st("ctl.keyImportedDetail"));
     return;

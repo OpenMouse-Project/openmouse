@@ -16,8 +16,8 @@ export function leobogMacroLimits(family: string | undefined): { maxSteps: numbe
 export type MacroPlayback = { mode: "count"; count: number } | { mode: "whileHeld" } | { mode: "untilAnyKey" };
 
 /** The per-slot playback setting, or null for a device without one. */
-export function macroPlaybackOf(status: object | null | undefined): MacroPlayback[] | null {
-  return (status as { macroPlayback?: MacroPlayback[] | null } | null | undefined)?.macroPlayback ?? null;
+export function macroPlaybackOf(status: object | null | undefined): Array<MacroPlayback | null> | null {
+  return (status as { macroPlayback?: Array<MacroPlayback | null> | null } | null | undefined)?.macroPlayback ?? null;
 }
 
 /**
