@@ -47,7 +47,7 @@ export class RedragonKeyboardClient implements KeyboardClient {
   async readIdentity(): Promise<KeyboardIdentityView> {
     const { identity, model } = await this.client.readIdentity();
     return {
-      brand: "Redragon", name: model.name, boardId: null, firmwareVersion: identity.firmware,
+      brand: model.brand, name: model.name, boardId: null, firmwareVersion: identity.firmware,
       capabilities: null, appVersion: null, pcbVersion: null, serial: null,
     };
   }
