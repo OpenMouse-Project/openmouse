@@ -236,7 +236,7 @@ function M484SessionPanel({ snapshot, session }: { snapshot: ControlSnapshot; se
           ? <article className="setting-card keyboard-workspace-card">
             <StepperSlider id="m484-anti-shake" label={t(locale, "kb.m484.antiShake")}
               value={keyboard.workspace.m484AntiShake} min={0} max={7} step={1}
-              scale={["0", "", "7"]} formatValue={String} disabled={disabled}
+              scale={["0", "", "7"]} formatValue={String} disabled={disabled || !m484Can(state, "antiShake")}
               onCommit={async value => { await control.runKeyboardCommand({ kind: "m484AntiShake", value }, session); }} />
             <p className="setting-note">{t(locale, "kb.m484.antiShakeHint")}</p>
           </article> : null}
