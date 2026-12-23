@@ -9606,7 +9606,7 @@ export function applyReceiverLedModes(modes: readonly [number, number, number]):
   const next: [number, number, number] = [modes[0], modes[1], modes[2]];
   stageChange({
     key: "dongle-led",
-    label: `${st("adv.dongleLed")} ${next.join("/")}`,
+    label: `${st("adv.dongleLed")} ${[next[2], next[1], next[0]].join("/")}`,
     command: st("adv.dongleLed"),
     progress: `${st("adv.dongleLed")}…`,
     preview: (status) => { status.receiverLedModes = next; },

@@ -28,7 +28,6 @@ import { cardAvailability } from "../devices/cards/availability";
 import { TabIcon, Workspace } from "../devices/OverviewPage";
 import { profileTarget } from "../bridge/useBridgeProfileApplier";
 import { availableWorkspaceTabs } from "../devices/workspace-tabs";
-import { isNoirKsnakeStatus } from "../../device/noir.ts";
 import { gameIdentity, matchesGame, profileApplication, replaceGameProfile, targetActivation } from "./local-applications";
 
 const SAVE_DEBOUNCE_MS = 600;
@@ -398,10 +397,7 @@ export function GameProfilePanel({
 
   const artwork = game.source !== "local" && catalogEntry ? gameArtwork(catalogEntry) : null;
   const tabs = editing
-    ? availableWorkspaceTabs(true, cardAvailability(snapshot), {
-      gameProfile: true,
-      hideLighting: snapshot.deviceStatus != null && isNoirKsnakeStatus(snapshot.deviceStatus),
-    }).filter((entry) => GAME_PROFILE_TABS.includes(entry))
+    ? availableWorkspaceTabs(true, cardAvailability(snapshot), { gameProfile: true }).filter((entry) => GAME_PROFILE_TABS.includes(entry))
     : [];
   const activeTab = tabs.includes(tab) ? tab : tabs[0] ?? "performance";
 

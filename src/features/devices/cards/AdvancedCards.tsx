@@ -228,8 +228,14 @@ export function DongleLedCard({ snapshot }: { snapshot: ControlSnapshot }): Reac
         ? "#ead823"
         : "#f52c17";
     const activeRateColor = rateColors[status.pollingRateHz ?? 1000] ?? "#ffa500";
-    const slotColor = (mode: number): string | undefined => (
-      mode === 1 ? "#42e81b" : mode === 2 ? batteryColor : mode === 3 ? activeRateColor : undefined
+    const slotDotStyle = (mode: number): { background: string; boxShadow?: string } | undefined => (
+      mode === 1
+        ? { background: "linear-gradient(135deg, #42e81b, #f5b020, #f52c17)" }
+        : mode === 2
+          ? { background: batteryColor, boxShadow: `0 0 10px ${batteryColor}` }
+          : mode === 3
+            ? { background: activeRateColor, boxShadow: `0 0 10px ${activeRateColor}` }
+            : undefined
     );
     const legendGroups = [
       {
@@ -270,13 +276,13 @@ export function DongleLedCard({ snapshot }: { snapshot: ControlSnapshot }): Reac
         <div className="dl-slots">
           {slots.map(({ label, wireIndex }) => {
             const mode = modes[wireIndex] ?? 0;
-            const color = slotColor(mode);
+            const dotStyle = slotDotStyle(mode);
             return (
               <div key={wireIndex} className="dl-slot">
                 <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 600 }}>
                   <span
                     className="dl-led"
-                    style={color ? { background: color, boxShadow: `0 0 10px ${color}` } : undefined}
+                    style={dotStyle}
                     aria-hidden="true"
                   />
                   <span>{label}</span>
@@ -315,13 +321,13 @@ export function DongleLedCard({ snapshot }: { snapshot: ControlSnapshot }): Reac
                     <span
                       key={item.label}
                       style={item.active ? {
-                        color: item.color,
+                        color: "var(--text-1)",
                         fontWeight: 700,
                         padding: "1px 6px",
                         borderRadius: 4,
                         background: "var(--surface-2)",
-                        boxShadow: "inset 0 0 0 1px currentColor",
-                      } : { color: item.color }}
+                        boxShadow: `inset 0 0 0 1px ${item.color}`,
+                      } : { color: "var(--text-2)" }}
                     >
                       {item.label}
                     </span>

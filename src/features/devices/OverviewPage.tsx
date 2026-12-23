@@ -581,7 +581,7 @@ export function Workspace({
     !powerOverview && show(has.teevolutionDpiLighting, ["lighting"])
       ? <DpiLightingCard key="dpi-indicator" snapshot={snapshot} /> : null,
     device && Array.isArray(status.receiverLedModes) && show(has.dongleLed, ["lighting"])
-      ? <DongleLedCard key="dongle-led" snapshot={snapshot} /> : null,
+      ? <DongleLedCard key="receiver-leds" snapshot={snapshot} /> : null,
   ].filter((node) => node !== null);
 
   const showProfiles = show(has.profiles, ["profiles"]);
