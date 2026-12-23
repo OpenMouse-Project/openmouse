@@ -16,3 +16,8 @@ export function m484KeyThresholds(key: M484KeySettings, stepMm: number, format: 
   const release = mm(key.rapidReleaseSteps);
   return { actuation, rapid, press, release };
 }
+
+/** Board and vendor database name, leaving out a name the model doesn't have. */
+export function m484BoardId(board: string, databaseName: string | null): string {
+  return [board, databaseName].filter(Boolean).join(" · ");
+}
