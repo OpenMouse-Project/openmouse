@@ -138,7 +138,7 @@ import { engravedButtonNumberForProfileSlot } from "../features/buttons/logitech
 import type { MagneticButtonClient } from "@openmouse/protocol/drivers/magnetic";
 import { setCaptureContext } from "../features/capture/capture-context";
 import {
-  decodeProfileKey, encodeProfileKey, profileKeyMatchesDevice, type ProfileKeyPayload,
+  decodeProfileKey, encodeProfileKey, profileKeyMatchesDevice, savedSettingsOf, type ProfileKeyPayload,
 } from "./profile-key";
 import { hasCapturedFactoryProfiles } from "./logitech-factory";
 import { runWLMouseDirect, wlmouseStandardLodMm } from "./wlmouse.ts";
@@ -156,6 +156,7 @@ import type { WallhackCurvePoint, WallhackMacroStep } from "@openmouse/protocol/
 import type { XiaomiBinding, XiaomiMacroEvent } from "@openmouse/protocol/xiaomi";
 import { XIAOMI_BUTTON_NAMES, XIAOMI_KEY_COMBOS, XIAOMI_MACRO_EVENT_SIZE } from "@openmouse/protocol/xiaomi";
 import type { LeobogGm3MacroStep } from "@openmouse/protocol/leobog";
+import { macroPlaybackOf, type MacroPlayback } from "./leobog-macro-timing.ts";
 import {
   cloneM2NexProfile,
   loadM2NexProfiles,
@@ -495,6 +496,8 @@ let deviceListView: "list" | "device" = "list";
 let interfacePreferences = loadInterfacePreferences(localStorage);
 let instantFlashQueued = false;
 let manualFlashBatch = false;
+/** Pending restore of a driver's own backup, imported with a profile key. */
+const SAVED_SETTINGS_KEY = "saved-settings";
 const RIVAL650_BUTTON_MAP_KEY = "rival650-button-map";
 // Set when Apply is clicked while a flash is already writing: the running
 // flash performs one more pass at the end instead of swallowing the click.
@@ -1595,7 +1598,7 @@ export function loadWallhackMacros(): void {
 }
 
 /**
- * Stage one LEOBOG GM3 macro upload.
+ * Stage one macro upload for the LEOBOG GM3 or the original Ninjutso Sora.
  *
  * The device answers no read for macros, so the editor is seeded from the last
  * record this session uploaded rather than from the mouse — there is nothing
@@ -1606,13 +1609,35 @@ export function applyLeobogMacro(slot: number, name: string, steps: LeobogGm3Mac
   stageChange({
     key: `leobog-macro-${slot + 1}`,
     label: `Macro ${slot + 1}`,
-    command: `Save GM3 macro ${slot + 1}`,
-    progress: `Saving GM3 macro ${slot + 1}…`,
+    command: `Save macro ${slot + 1}`,
+    progress: `Saving macro ${slot + 1}…`,
     apply: async () => {
       const client = requireClientMethod("setMacro", "macro uploads") as unknown as {
         setMacro(slot: number, name: string, steps: LeobogGm3MacroStep[]): Promise<unknown>;
       };
       await client.setMacro(slot, name, snapshot);
+    },
+  });
+}
+
+/** Stage how the button bound to a Sora macro slot plays it. */
+export function applyMacroPlayback(slot: number, playback: MacroPlayback): void {
+  stageChange({
+    key: `macro-playback-${slot + 1}`,
+    label: `Macro ${slot + 1}`,
+    command: `Set macro ${slot + 1} playback`,
+    progress: `Setting macro ${slot + 1} playback…`,
+    preview: (status) => {
+      const next = macroPlaybackOf(status)?.slice();
+      if (!next) return;
+      next[slot] = playback;
+      Object.assign(status, { macroPlayback: next });
+    },
+    apply: async () => {
+      const client = requireClientMethod("setMacroPlayback", "macro playback") as unknown as {
+        setMacroPlayback(slot: number, playback: MacroPlayback): Promise<void>;
+      };
+      await client.setMacroPlayback(slot, playback);
     },
   });
 }
@@ -2082,7 +2107,9 @@ function stageChange(change: PendingChange, { force = false } = {}): void {
     }
     // Reset repairs the profile cache too, so it must run even when the current
     // hardware snapshot already appears to match the factory mapping.
+    // Neither does a match count while a backup that may change the value is staged.
     if (!force && change.key !== "ksnake-button-reset" && change.key !== "button-defaults"
+      && !isPendingChange(SAVED_SETTINGS_KEY)
       && matchesDeviceStatus(change)) {
       dropPendingChange(change.key);
       setReadStatus(st("ctl.alreadyMatches", { label: change.label }));
@@ -2090,7 +2117,7 @@ function stageChange(change: PendingChange, { force = false } = {}): void {
     }
     // Once the batch requires Apply, keep it visible through a partial flash
     // or the removal of a button edit until the entire batch is cleared.
-    if (change.key === RIVAL650_BUTTON_MAP_KEY) manualFlashBatch = true;
+    if (change.key === RIVAL650_BUTTON_MAP_KEY || change.key === SAVED_SETTINGS_KEY) manualFlashBatch = true;
     stagePendingChange(change);
     if (gameProfileDraft) {
       emit();
@@ -2112,7 +2139,7 @@ function queueInstantFlash(): void {
     instantFlashQueued = false;
     // The preference can be switched off before this deferred callback runs.
     // In that case leave the change staged for the Apply bar.
-    // The Rival 650 writes a complete mapping and always requires Apply.
+    // The Rival 650 writes a complete mapping and always requires Apply, as does a restored backup.
     if (interfacePreferences.instantFlash && !manualFlashBatch) void flashPendingChanges();
   });
 }
@@ -2546,11 +2573,13 @@ export function applyFriendlyName(name: string): void {
 /**
  * A copy-paste key that captures the settings this module knows a generic
  * `apply*` for. Reflects `latestDeviceStatus` with any pending changes
- * mirrored on top, so a key copied right after staging edits carries them.
+ * mirrored on top, so a key copied right after staging edits carries them,
+ * except for a mouse with its own backup.
  */
 export function exportProfileKey(): string | null {
   if (!latestDeviceStatus) return null;
-  return encodeProfileKey(withPendingChanges(latestDeviceStatus));
+  // A driver's own backup holds flashed values only, so the fields next to it must match it.
+  return encodeProfileKey(savedSettingsOf(latestDeviceStatus) ? latestDeviceStatus : withPendingChanges(latestDeviceStatus));
 }
 
 /**
@@ -2575,6 +2604,43 @@ export function importProfileKey(rawKey: string): void {
       st("ctl.keyMismatch"),
       st("ctl.mismatchDetail", { brand: payload.brand, name: payload.name }),
     );
+    return;
+  }
+
+  // The generic fields would carry this mouse's assumed defaults as if they were known.
+  const saved = payload.savedSettings;
+  if (typeof saved === "string" && clientHasMethod("restoreSettings")) {
+    if (settingInProgress) {
+      setReadStatus(st("ctl.waitFlash"));
+      return;
+    }
+    if (gameProfileDraft) {
+      pushToast("error", st("ctl.notInGameProfile"), "Saved settings");
+      return;
+    }
+    // The backup replaces every setting, so edits staged before it have no effect left.
+    clearPendingChanges();
+    stageChange({
+      key: SAVED_SETTINGS_KEY,
+      label: "Saved settings",
+      command: "Restore saved settings",
+      progress: "Restoring saved settings…",
+      // Edits staged after it are written on top of it.
+      priority: -2,
+      preview: (status) => {
+        // Only what the driver reported as known; the rest of the key can be vendor defaults.
+        if (payload.dpiStages?.length) {
+          status.dpiStages = [...payload.dpiStages];
+          status.activeDpiStage = Math.min(status.activeDpiStage ?? 0, payload.dpiStages.length - 1);
+          status.dpi = payload.dpiStages[status.activeDpiStage] ?? status.dpi;
+        }
+        if (payload.pollingRateHz) status.pollingRateHz = payload.pollingRateHz;
+      },
+      apply: () => callClientMethod("restoreSettings", "saved settings", saved),
+    }, { force: true });
+    // A change of its own, so the flash checks the mouse again before it and a retry does not repeat the restore.
+    if (typeof payload.activeDpiStage === "number") applyActiveDpiStage(payload.activeDpiStage);
+    pushToast("success", st("ctl.keyImported"), st("ctl.keyImportedDetail"));
     return;
   }
 
@@ -5223,6 +5289,12 @@ async function activateClientNow(
           void refreshStatus();
         }).catch(() => false);
       }
+      // Its DPI button sends the current DPI and polling rate, which no request can read.
+      if (status.ui?.family === "ninjutso-sora-v1" && "startNotifications" in client) {
+        await client.startNotifications(() => {
+          void refreshStatus();
+        }).catch(() => false);
+      }
       if (dm) {
         await dm.startNotifications(() => {
           void refreshStatus();
@@ -5940,13 +6012,21 @@ export function applyDpiStageCount(count: number): void {
   if (!editor || editor.countEditable !== true) return;
   if (!Number.isInteger(count) || count < 1 || count > editor.maxStages) return;
   if (!("setDpiStageCount" in requireSettingsClient())) return;
-  const currentCount = latestDeviceStatus?.dpiStages?.length ?? count;
-  if (count < currentCount) {
-    for (const change of pendingChanges()) {
-      const match = /^dpi-stage(?:-color)?-(\d+)$/.exec(change.key);
-      if (match && Number(match[1]) >= count) dropPendingChange(change.key);
-    }
-    dropPendingChange("dpi-active-stage");
+  if (settingInProgress) {
+    // Refused before the clean-up below, which would remove edits the running flash still needs.
+    setReadStatus(st("ctl.waitFlash"));
+    return;
+  }
+  // The count on the mouse when this is written: a staged backup goes first, other staged edits do not count.
+  const written = structuredClone(latestDeviceStatus!);
+  pendingChanges().find((change) => change.key === SAVED_SETTINGS_KEY)?.preview?.(written);
+  const currentCount = written.dpiStages?.length ?? count;
+  const selected = withPendingChanges(latestDeviceStatus!).activeDpiStage ?? 0;
+  if (count < currentCount || selected >= count) dropPendingChange("dpi-active-stage");
+  // Also when only a staged increase is taken back: the stage will not exist.
+  for (const change of pendingChanges()) {
+    const match = /^dpi-stage(?:-color)?-(\d+)$/.exec(change.key);
+    if (match && Number(match[1]) >= count) dropPendingChange(change.key);
   }
   stageChange({
     key: "dpi-stage-count",

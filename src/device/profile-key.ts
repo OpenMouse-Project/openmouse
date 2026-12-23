@@ -38,6 +38,13 @@ export interface ProfileKeyPayload {
   invertScroll?: boolean | null;
   thumbWheelInverted?: boolean | null;
   lighting?: ProfileKeyLighting[];
+  /** The driver's own backup, for a mouse that cannot report its settings (original Ninjutso Sora). */
+  savedSettings?: string;
+}
+
+/** That backup, read this way until the published protocol types carry it. */
+export function savedSettingsOf(status: object): string | undefined {
+  return (status as { savedSettings?: string }).savedSettings;
 }
 
 export function buildProfileKeyPayload(status: MouseStatus): ProfileKeyPayload {
@@ -70,6 +77,7 @@ export function buildProfileKeyPayload(status: MouseStatus): ProfileKeyPayload {
     invertScroll: status.invertScroll,
     thumbWheelInverted: status.thumbWheelInverted,
     lighting: lighting.length > 0 ? lighting : undefined,
+    savedSettings: savedSettingsOf(status),
   };
 }
 
@@ -106,6 +114,20 @@ export function decodeProfileKey(rawKey: string): DecodeResult {
     || !("brand" in payload) || !("name" in payload)
   ) {
     return { ok: false, error: "This key is from an incompatible OpenMouse version." };
+  }
+  // The driver parses its own backup schema; reject anything that is not even a JSON object here,
+  // before an import can replace staged edits or report success.
+  const saved = (payload as { savedSettings?: unknown }).savedSettings;
+  if (saved !== undefined) {
+    if (typeof saved !== "string") return { ok: false, error: "That doesn't look like a valid profile key." };
+    try {
+      const backup: unknown = JSON.parse(saved);
+      if (typeof backup !== "object" || backup === null || Array.isArray(backup)) {
+        return { ok: false, error: "That doesn't look like a valid profile key." };
+      }
+    } catch {
+      return { ok: false, error: "That doesn't look like a valid profile key." };
+    }
   }
   return { ok: true, payload: payload as ProfileKeyPayload };
 }

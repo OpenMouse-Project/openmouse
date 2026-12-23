@@ -976,6 +976,13 @@ test("LEOBOG GM3 shows the debounce and auto-sleep cards", () => {
   assert.equal(unregistered.debounce, false);
 });
 
+test("Only the GM3 and the original Sora show the shared macro editor", () => {
+  const macros = (family: string) => cardAvailability(snapshot({ status: { ui: { family } } })).leobogMacros;
+  assert.equal(macros("leobog-gm3"), true);
+  assert.equal(macros("ninjutso-sora-v1"), true);
+  assert.equal(macros("ninjutso"), false);
+});
+
 test("Incott macros follow a driver that can bind a button to its own macro", () => {
   const incott = (buttonOptions: string[]) => cardAvailability(snapshot({
     status: {

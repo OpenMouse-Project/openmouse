@@ -1,4 +1,5 @@
 import { selectableValues } from "../../../device/options.ts";
+import { leobogMacroLimits } from "../../../device/leobog-macro-timing.ts";
 import { isPulsarProProtocol } from "../../../device/traits.ts";
 import { isSlxStatus, slxProfiles, slxTmr } from "../../../device/finalmouse-slx.ts";
 import { isNoirKsnakeStatus } from "../../../device/noir.ts";
@@ -249,9 +250,9 @@ function computeCardAvailability(snapshot: ControlSnapshot): CardAvailability {
     wallhackScanning: ui?.family === "wallhack-mouse" && status.sensorScanningMode != null,
     wallhackCurves: status.dynamicSensitivityEnabled != null,
     wallhackMacros: ui?.family === "wallhack-mouse",
-    // The GM3 macro table is write-only, so the editor is always offered; it
-    // starts blank and holds whatever this session uploaded.
-    leobogMacros: ui?.family === "leobog-gm3",
+    // The GM3 and Sora macro tables are write-only, so the editor is always
+    // offered; it starts blank and holds whatever this session uploaded.
+    leobogMacros: leobogMacroLimits(ui?.family) !== null,
     x11Macros: ui?.x11MacroBindings === true,
     powerMode: host && Boolean(status.powerModes?.length),
     profiles: traits.logitech
