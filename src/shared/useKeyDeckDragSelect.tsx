@@ -117,7 +117,6 @@ export function useKeyDeckDragSelect<T>({
         ? event.target.closest<HTMLButtonElement>("button[data-key-id]")
         : null;
     const baseSelection = [...selectedRef.current];
-    let lastApplied: readonly T[] = baseSelection;
     let active = false;
 
     const finish = () => {
@@ -186,8 +185,7 @@ export function useKeyDeckDragSelect<T>({
       }
 
       const next = mergeDragSelection(baseSelection, hits, dragSelectMode(moveEvent));
-      if (!sequencesEqual(lastApplied, next)) {
-        lastApplied = next;
+      if (!sequencesEqual(selectedRef.current, next)) {
         onChangeRef.current(next);
       }
     };
