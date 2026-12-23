@@ -2631,18 +2631,15 @@ export function importProfileKey(rawKey: string): void {
         // Only what the driver reported as known; the rest of the key can be vendor defaults.
         if (payload.dpiStages?.length) {
           status.dpiStages = [...payload.dpiStages];
-          status.activeDpiStage = payload.activeDpiStage;
-          status.dpi = payload.dpiStages[payload.activeDpiStage ?? 0] ?? status.dpi;
+          status.activeDpiStage = Math.min(status.activeDpiStage ?? 0, payload.dpiStages.length - 1);
+          status.dpi = payload.dpiStages[status.activeDpiStage] ?? status.dpi;
         }
         if (payload.pollingRateHz) status.pollingRateHz = payload.pollingRateHz;
       },
-      apply: async () => {
-        await callClientMethod("restoreSettings", "saved settings", saved);
-        if (typeof payload.activeDpiStage === "number") {
-          await callClientMethod("setActiveDpiStage", "DPI stage", payload.activeDpiStage);
-        }
-      },
+      apply: () => callClientMethod("restoreSettings", "saved settings", saved),
     }, { force: true });
+    // A change of its own, so the flash checks the mouse again before it and a retry does not repeat the restore.
+    if (typeof payload.activeDpiStage === "number") applyActiveDpiStage(payload.activeDpiStage);
     pushToast("success", st("ctl.keyImported"), st("ctl.keyImportedDetail"));
     return;
   }
@@ -6015,6 +6012,11 @@ export function applyDpiStageCount(count: number): void {
   if (!editor || editor.countEditable !== true) return;
   if (!Number.isInteger(count) || count < 1 || count > editor.maxStages) return;
   if (!("setDpiStageCount" in requireSettingsClient())) return;
+  if (settingInProgress) {
+    // Refused before the clean-up below, which would remove edits the running flash still needs.
+    setReadStatus(st("ctl.waitFlash"));
+    return;
+  }
   // The count on the mouse when this is written: a staged backup goes first, other staged edits do not count.
   const written = structuredClone(latestDeviceStatus!);
   pendingChanges().find((change) => change.key === SAVED_SETTINGS_KEY)?.preview?.(written);

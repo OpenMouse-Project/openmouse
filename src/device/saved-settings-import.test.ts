@@ -59,18 +59,49 @@ export function testToasts() { return toasts; }
   return { control, calls, scheduled };
 }
 
+/** Applies the staged changes; `duringRestore` runs while the first write is still on its way. */
+async function flash(control: any, scheduled: Array<() => void>, duringRestore?: () => void): Promise<void> {
+  void control.flashPendingChanges();
+  for (let round = 0; round < 20; round += 1) {
+    for (const callback of scheduled.splice(0)) callback();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    if (round === 0) duringRestore?.();
+  }
+}
+
 test("an imported backup replaces staged edits, shows its known values and restores the active stage", async () => {
-  const { control, calls } = harness();
+  const { control, calls, scheduled } = harness();
   control.applyLiftOffDistance("High");
   assert.equal(pending.pendingChangeCount(), 1);
   control.importProfileKey(BACKUP);
-  assert.deepEqual(pending.pendingChanges().map((change) => change.key), ["saved-settings"]);
+  assert.deepEqual(pending.pendingChanges().map((change) => change.key), ["saved-settings", "dpi-active-stage"]);
 
   const shown = pending.withPendingChanges(structuredClone(STATUS) as never);
   // The controller runs in its own realm, whose arrays a strict comparison tells apart.
   assert.deepEqual([shown.dpi, [...shown.dpiStages!], shown.activeDpiStage, shown.pollingRateHz], [3200, [1600, 3200, 6400], 1, 500]);
-  await pending.pendingChanges()[0]!.apply();
+  await flash(control, scheduled);
   assert.deepEqual(calls, [["restoreSettings", BACKUP_BACKUP], ["setActiveDpiStage", 1]]);
+});
+
+test("switching mice during a restore writes nothing to the new one", async () => {
+  const { control, calls, scheduled } = harness();
+  control.importProfileKey(BACKUP);
+  const other: unknown[] = [];
+  await flash(control, scheduled, () => control.testSelect(
+    { device: {}, setActiveDpiStage: async (stage: number) => { other.push(stage); } }, structuredClone(STATUS)));
+  assert.deepEqual(calls, [["restoreSettings", BACKUP_BACKUP]]);
+  assert.deepEqual(other, []);
+});
+
+test("a stage count refused during a flash keeps the staged edits", () => {
+  const { control } = harness({ status: {
+    ...STATUS, dpiStages: [400], activeDpiStage: 0, ui: { dpiStageEditor: { countEditable: true, maxStages: 4 } },
+  } as never });
+  control.applyDpiStageCount(3);
+  control.applyDpiStageValue(2, 1200);
+  control.testSetSettingInProgress(true);
+  control.applyDpiStageCount(1);
+  assert.equal(pending.pendingChangeCount(), 2);
 });
 
 test("enlarging a one-stage backup keeps the selected stage through later edits", () => {
@@ -128,14 +159,10 @@ test("an edit staged after a backup is kept and written after it", async () => {
   control.importProfileKey(BACKUP);
   // Matches the mouse now, but not once the backup is on it.
   control.applyPollingRate(1000);
-  assert.equal(pending.pendingChangeCount(), 2);
+  assert.equal(pending.pendingChangeCount(), 3);
   assert.equal(pending.pendingChangeBatches()[0]![0]!.key, "saved-settings");
   assert.equal(pending.withPendingChanges(structuredClone(STATUS) as never).pollingRateHz, 1000);
-  void control.flashPendingChanges();
-  for (let round = 0; round < 10; round += 1) {
-    for (const callback of scheduled.splice(0)) callback();
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
+  await flash(control, scheduled);
   assert.deepEqual(calls, [["restoreSettings", BACKUP_BACKUP], ["setActiveDpiStage", 1], ["setPollingRate", 1000]]);
 });
 
@@ -147,7 +174,7 @@ test("an imported backup waits for Apply with instant flash on", async () => {
     for (const callback of scheduled.splice(0)) callback();
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
-  assert.equal(pending.pendingChangeCount(), 1);
+  assert.equal(pending.pendingChangeCount(), 2);
   assert.deepEqual(calls, []);
 });
 
