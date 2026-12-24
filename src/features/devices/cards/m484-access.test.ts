@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { m484Can, m484HasDiagnostics } from "./m484-access.ts";
+import { keepM484FaultedStatus, m484Can, m484HasDiagnostics } from "./m484-access.ts";
 import { availableKeyboardWorkspaceTabs } from "../workspace-tabs.ts";
 
 test("an M484 feature is usable only when its own capability is listed", () => {
@@ -21,4 +21,14 @@ test("a W75 with key settings only gets no keymap or diagnostics tab", () => {
     ["overview", "performance", "buttons", "lighting", "advanced"]);
   assert.equal(m484HasDiagnostics({ capabilities: ["travel"] }), false);
   assert.equal(m484HasDiagnostics({ capabilities: ["travel", "rawHall"] }), true);
+});
+
+test("a faulted session keeps the last M484 status only when it lists verified features", () => {
+  const w75 = { capabilities: ["keySettings", "lighting", "pollingRate", "antiShake", "travel", "rawHall", "restore"] };
+  assert.equal(keepM484FaultedStatus(w75), w75);
+  // Kept, but its own list still hides the keymap tab.
+  assert.equal(m484Can(keepM484FaultedStatus(w75), "keymap"), false);
+  assert.equal(keepM484FaultedStatus({ capabilities: [] }), undefined);
+  assert.equal(keepM484FaultedStatus({}), undefined);
+  assert.equal(keepM484FaultedStatus(undefined), undefined);
 });
