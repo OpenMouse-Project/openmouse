@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createM484ManagedKeymap, editM484ManagedAssignment, editM484ManagedFn, addM484ManagedRapidSwitch, m484FactoryKeymap } from "@openmouse/keyboard-protocol/redragon";
-import { m484BindingMark, m484KeyThresholds, m484BoardId } from "./m484-key-display.ts";
+import { m484BindingMark, m484KeyThresholds, m484BoardId, m484FileStem } from "./m484-key-display.ts";
+import { M484_UI_STRINGS } from "../../../i18n/locales/m484-ui.ts";
 
 const identity = { board: "M484", hardwareCode: "22", deviceClass: "KB", makerCode: "FR",
   product: "7272USZAXNHJHERGB", firmware: "V1_13_00", build: "Aug 19 2024 13:42:28" };
@@ -52,4 +53,13 @@ test("Fn annotations use the selected layer and shared advanced records", () => 
 test("the board ID leaves out a missing database name", () => {
   assert.equal(m484BoardId("M484", "M82"), "M484 · M82");
   assert.equal(m484BoardId("M484", null), "M484");
+});
+
+test("M484 file names follow the connected model and keep the K721WRB's names", () => {
+  assert.equal(m484FileStem("Redragon K721WRB"), "redragon-k721wrb");
+  assert.equal(m484FileStem("Wraith W75 V1"), "wraith-w75-v1");
+});
+
+test("the backup error names no particular keyboard", () => {
+  assert.doesNotMatch(M484_UI_STRINGS["kb.m484.backupInvalid"], /K721|Redragon|Wraith/);
 });

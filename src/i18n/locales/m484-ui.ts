@@ -143,5 +143,5 @@ export const M484_UI_STRINGS = {
   "kb.m484.effectFireworks": "Fireworks",
   "kb.m484.backupNote": "Export actuation, rapid trigger, polling and main lighting.",
   "kb.m484.backupConfirm": "Restore actuation, rapid trigger, polling and main lighting? Settings will be read back.",
-  "kb.m484.backupInvalid": "Choose a K721WRB OpenMouse settings file.",
+  "kb.m484.backupInvalid": "Choose an OpenMouse settings file saved from this keyboard model.",
 } as const;

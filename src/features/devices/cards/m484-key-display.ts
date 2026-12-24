@@ -21,3 +21,8 @@ export function m484KeyThresholds(key: M484KeySettings, stepMm: number, format: 
 export function m484BoardId(board: string, databaseName: string | null): string {
   return [board, databaseName].filter(Boolean).join(" · ");
 }
+
+/** A download file name stem for the connected M484 model, e.g. "wraith-w75-v1". */
+export function m484FileStem(modelName: string): string {
+  return modelName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}

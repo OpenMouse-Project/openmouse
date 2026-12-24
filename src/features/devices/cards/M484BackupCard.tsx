@@ -6,6 +6,7 @@ import * as control from "../../../device/controller";
 import { t, type I18nKey } from "../../../i18n/index";
 import { downloadJson } from "../../../shared/download-json";
 import { m484Can } from "./m484-access";
+import { m484FileStem } from "./m484-key-display";
 import type { InterfaceLocale } from "../../settings/interface-preferences";
 
 type ImportResult = { backup: M484SettingsBackup } | { error: I18nKey };
@@ -25,7 +26,7 @@ export function M484BackupCard({ state, locale, session, disabled }: {
     if (!(await control.runKeyboardCommand({ kind: "refresh" }, session)) || control.keyboardSession() !== session) return;
     const live = control.getSnapshot().keyboard?.workspace.vendorStatus?.m484;
     if (live?.configuration.lighting.raw.length === 12) {
-      downloadJson(createM484SettingsBackup(live.identity, live.configuration), "redragon-k721wrb-settings.json");
+      downloadJson(createM484SettingsBackup(live.identity, live.configuration), `${m484FileStem(live.model.name)}-settings.json`);
     }
   };
   const choose = async ({ currentTarget }: ChangeEvent<HTMLInputElement>): Promise<void> => {
