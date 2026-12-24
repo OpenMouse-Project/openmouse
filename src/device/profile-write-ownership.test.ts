@@ -5,6 +5,7 @@ import vm from "node:vm";
 import ts from "typescript";
 import * as pending from "./pending-changes.ts";
 import * as snapshots from "./game-profile-snapshot.ts";
+import * as sharedModels from "./shared-models.ts";
 import * as dpiPresets from "./dpi-presets.ts";
 import * as traits from "./traits.ts";
 
@@ -28,6 +29,7 @@ export function testReport(patch) { latestDeviceStatus = { ...latestDeviceStatus
   const context = { exports, structuredClone, Date: TestDate, Error, __BUILD_CHANNEL__: "stable", __BUILD_ID__: "test", __APP_VERSION__: "test", localStorage, window: { localStorage, setTimeout: (callback: () => void) => { timers.push(callback); return 1; }, clearTimeout() {} }, setTimeout, clearTimeout, console, require: (name: string) => {
     if (name.endsWith("pending-changes")) return pending;
     if (name.endsWith("game-profile-snapshot")) return snapshots;
+    if (name.endsWith("shared-models")) return sharedModels;
     if (name.endsWith("dpi-presets")) return dpiPresets;
     if (name.endsWith("/traits")) return traits;
     if (name.endsWith("interface-preferences")) return { loadInterfacePreferences: () => ({ locale: "en", reducedMotion: false }) };

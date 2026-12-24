@@ -97,7 +97,17 @@ export const GAME_PROFILE_FIELDS = [
 ] as const satisfies readonly (keyof MouseStatus)[];
 
 export type GameProfileField = (typeof GAME_PROFILE_FIELDS)[number];
-export type GameProfileSnapshot = Partial<Pick<MouseStatus, GameProfileField>>;
+export type GameProfileSnapshot = Partial<Pick<MouseStatus, GameProfileField>> & {
+  /** Single DPI intentionally fills the entire hardware table, including hidden slots. */
+  singleDpi?: true;
+};
+
+export function isSingleDpiProfile(profile: GameProfileSnapshot, count: number): boolean {
+  const stages = profile.dpiStages;
+  return profile.singleDpi === true && Array.isArray(stages) && count > 1 && stages.length === count
+    && Number.isInteger(stages[0]) && stages.every((dpi) => dpi === stages[0])
+    && (profile.dpi == null || profile.dpi === stages[0]);
+}
 
 const FIELD_SET: ReadonlySet<string> = new Set(GAME_PROFILE_FIELDS);
 
@@ -144,6 +154,7 @@ export function pickSnapshot(status: MouseStatus, snapshot: GameProfileSnapshot)
 /** Merge per-control namespaces when games switch, not entire device settings. */
 export function mergeSnapshots(base: GameProfileSnapshot, override: GameProfileSnapshot): GameProfileSnapshot {
   const merged = { ...base, ...override };
+  if (override.dpiStages && !override.singleDpi) delete merged.singleDpi;
   if (base.lunafury || override.lunafury) merged.lunafury = { ...base.lunafury, ...override.lunafury };
   return merged;
 }
@@ -162,6 +173,10 @@ export function sanitizeSnapshot(raw: unknown): GameProfileSnapshot {
       const settings = sanitizeLunaFurySettings(value);
       if (Object.keys(settings).length) clean.lunafury = settings;
     } else if (isGameProfileField(field) && value !== undefined) clean[field] = value;
+  }
+  if ((raw as GameProfileSnapshot).singleDpi === true && Array.isArray(clean.dpiStages)) {
+    const profile = { ...clean, singleDpi: true } as GameProfileSnapshot;
+    if (isSingleDpiProfile(profile, clean.dpiStages.length)) return profile;
   }
   return clean as GameProfileSnapshot;
 }

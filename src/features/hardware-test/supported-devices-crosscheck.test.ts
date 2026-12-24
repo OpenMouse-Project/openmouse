@@ -128,7 +128,7 @@ test("M2-NEX resolves by product name since its row pins no PIDs", () => {
 });
 
 test("M2-NEX reporting PID 0x2255 routes to the shared K-snake X11 row", () => {
-  // 0x2255 is pinned only on K-snake X11 (shared OEM PID); the Noir M2-NEX
+  // 0x2255 is shared by the X11 and Shadow X Pro. The Noir M2-NEX
   // row matches by product name. PID wins when the device reports it.
   const result = crosscheckSupportedDevices(
     device({ brand: "Noir Gear", name: "M2-NEX", vendorId: 0xa8a4, productId: 0x2255 }),
@@ -221,4 +221,13 @@ test("statuses other than supported and likely phrase the page row", () => {
 test("detail stays within a single embed field", () => {
   const result = crosscheckSupportedDevices(device({ brand: "ATK", name: "F1 Ultimate" }), "pass");
   assert.ok(result.detail.length <= 300);
+});
+
+test("the selected EvoFox model disambiguates the shared X11 receiver", () => {
+  const result = crosscheckSupportedDevices(
+    device({ brand: "Amkette", name: "EvoFox Shadow X Pro", vendorId: 0xa8a5, productId: 0x2255 }),
+    "pass",
+  );
+  assert.equal(result.pageModel, "Shadow X Pro");
+  assert.equal(result.status, "supported");
 });

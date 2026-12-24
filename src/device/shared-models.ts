@@ -1,8 +1,15 @@
 import type { MouseStatus } from "@openmouse/protocol/drivers/mouse-types";
+import { isNoirKsnakeStatus } from "./noir.ts";
+
+// Two WebHID receivers can have identical descriptors. Only a stable Bridge
+// key can persist a K-snake selection safely across sessions.
+const receiverModels = new WeakMap<object, string>();
+type ModelKey = string | object | null;
 
 export interface SharedFamilyModel {
   readonly name: string;
   readonly brand: MouseStatus["brand"];
+  readonly dpi?: { minDpi: number; maxDpi: number; maxStages: number };
 }
 
 /**
@@ -10,6 +17,13 @@ export interface SharedFamilyModel {
  * distinguish individual retail models. Keyed by `status.ui.family`.
  */
 export const SHARED_FAMILY_MODELS: Readonly<Record<string, readonly SharedFamilyModel[]>> = {
+  // The Shadow X Pro receiver reports "USB Receiver" on the shared X11 PID.
+  // The vendor panel (shadowxpro.yjx2012.com, mouse_info_p6) exposes five
+  // stages even when GET_CONFIG returns a sixth 12000-DPI slot.
+  ksnake: [
+    { name: "K-snake X11", brand: "K-snake" },
+    { name: "EvoFox Shadow X Pro", brand: "Amkette", dpi: { minDpi: 200, maxDpi: 6400, maxStages: 5 } },
+  ],
   "sades-a825": [
     { name: "Sades Kaze", brand: "Sades" },
     { name: "EvoFox Phantom Air", brand: "Amkette" },
@@ -43,9 +57,10 @@ export function sharedModelStorageKey(family: string, deviceRecordKey?: string |
 
 export function loadSelectedDeviceModel(
   family: string | undefined,
-  deviceRecordKey?: string | null,
+  deviceRecordKey?: ModelKey,
 ): string | null {
   if (!family) return null;
+  if (deviceRecordKey && typeof deviceRecordKey === "object") return receiverModels.get(deviceRecordKey) ?? null;
   const key = sharedModelStorageKey(family, deviceRecordKey);
   if (sessionModels.has(key)) return sessionModels.get(key) ?? null;
   const map = readMap();
@@ -55,8 +70,13 @@ export function loadSelectedDeviceModel(
 export function saveSelectedDeviceModel(
   family: string,
   modelName: string | null,
-  deviceRecordKey?: string | null,
+  deviceRecordKey?: ModelKey,
 ): boolean {
+  if (deviceRecordKey && typeof deviceRecordKey === "object") {
+    if (modelName) receiverModels.set(deviceRecordKey, modelName);
+    else receiverModels.delete(deviceRecordKey);
+    return false;
+  }
   const key = sharedModelStorageKey(family, deviceRecordKey);
   try {
     if (typeof localStorage === "undefined") {
@@ -88,13 +108,33 @@ export function resolveSharedFamilyModel(
   return models.find((entry) => entry.name === modelName) ?? null;
 }
 
+export function sharedModelDpiOptions(options: number[], status: MouseStatus | null): number[] {
+  const limits = resolveSharedFamilyModel(status?.ui?.family, status?.name)?.dpi;
+  if (!limits) return options;
+  return options.filter((value) => value >= limits.minDpi && value <= limits.maxDpi);
+}
+
 export function applySharedModelOverride(
   status: MouseStatus | null,
   selectedName: string | null | undefined,
 ): MouseStatus | null {
   if (!status) return null;
   const match = resolveSharedFamilyModel(status.ui?.family, selectedName);
-  if (!match) return status;
+  if (!match || (status.ui?.family === "ksnake" && (status.brand !== "K-snake" || isNoirKsnakeStatus(status)))) return status;
+  const editor = status.ui?.dpiStageEditor;
+  if (match.dpi && editor && status.ui) {
+    // Limit editor rows only. Single DPI and profile rollback need all slots.
+    return {
+      ...status,
+      brand: match.brand,
+      name: match.name,
+      ui: {
+        ...status.ui,
+        defaultDisplayName: match.name,
+        dpiStageEditor: { ...editor, ...match.dpi },
+      },
+    };
+  }
   return {
     ...status,
     brand: match.brand,
