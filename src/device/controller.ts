@@ -6106,6 +6106,17 @@ export function applyActiveDpiStage(stage: number, replay = false): void {
   });
 }
 
+/** Selecting Single can change the profile even when no stage needs a write. */
+export function recordSingleDpiSelection(dpi: number): void {
+  if (!gameProfileDraft || latestDeviceStatus?.ui?.family !== "ksnake") return;
+  const stages = withPendingChanges(latestDeviceStatus).dpiStages;
+  if (!stages || stages.length < 2 || !stages.every((value) => value === dpi)) return;
+  if (gameProfileDraft.singleDpi && gameProfileDraft.touched.has("dpiStages")) return;
+  gameProfileDraft.singleDpi = true;
+  gameProfileDraft.touched.add("dpiStages");
+  emit();
+}
+
 export function applyDpiStageValue(stage: number, rawDpi: number, mode: "editor" | "single" | "restore" = "editor"): void {
   if (!hasActiveClient()) return;
   // A client that can address the axes separately must not take the numeric

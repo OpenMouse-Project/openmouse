@@ -159,14 +159,13 @@ test("Shadow X Pro rejects incompatible game targets but restores the full physi
   assert.deepEqual(pending.pendingChanges().map((change) => change.key), ["dpi-stage-5"]);
 });
 
-function shadowReceiver(control: any, writes: number[][] = []) {
+function shadowReceiver(control: any, writes: number[][] = [], dpiStages = [800, 1200, 1600, 3200, 5000, 12000]) {
   const device = { vendorId: 0xa8a5, productId: 0x2255, productName: "USB Receiver" };
-  const dpiStages = [800, 1200, 1600, 3200, 5000, 12000];
   control.testSelect({
     device,
     async setDpiStageValue(stage: number, dpi: number) { writes.push([stage, dpi]); },
   }, {
-    brand: "K-snake", name: "USB Receiver", dpi: 12000, activeDpiStage: 5,
+    brand: "K-snake", name: "USB Receiver", dpi: dpiStages[5], activeDpiStage: 5,
     dpiStages, pollingRateHz: 500,
     ui: { family: "ksnake", dpiStageEditor: { maxStages: 6, minDpi: 200, maxDpi: 12000, stepDpi: 100 } },
   }, [...dpiStages, 6400]);
@@ -193,6 +192,35 @@ test("Single DPI survives saving, reopening and replaying a game profile with sl
   assert.equal(await control.flashGameProfileSnapshot({ ...saved, dpiStages: [800, 800, 800, 800, 800, 1600] }), "rejected");
   assert.equal(await control.flashGameProfileSnapshot(saved), "written");
   assert.deepEqual(writes, [[1, 800], [2, 800], [3, 800], [4, 800], [5, 800]]);
+});
+
+test("choosing Single after equalizing the visible stages allows later replay to slot six", async () => {
+  const control = harness();
+  shadowReceiver(control, [], [1600, 800, 800, 800, 800, 800]);
+  assert.equal(control.beginGameProfileDraft({}), true);
+  control.applyDpiStageValue(0, 800);
+  assert.equal(control.gameProfileDraftSnapshot().singleDpi, undefined);
+  control.recordSingleDpiSelection(800);
+  assert.deepEqual(pending.pendingChanges().map((change) => change.key), ["dpi-stage-0"]);
+  const saved = snapshots.sanitizeSnapshot(JSON.parse(JSON.stringify(control.gameProfileDraftSnapshot())));
+  assert.equal(saved.singleDpi, true);
+  control.endGameProfileDraft();
+
+  const writes: number[][] = [];
+  shadowReceiver(control, writes, [800, 800, 800, 800, 800, 12000]);
+  control.testFlashWrites();
+  assert.equal(await control.flashGameProfileSnapshot(saved), "written");
+  assert.deepEqual(writes, [[5, 800]]);
+});
+
+test("choosing an already matching Single preset saves the full table without staging writes", () => {
+  const control = harness();
+  shadowReceiver(control, [], Array(6).fill(800));
+  assert.equal(control.beginGameProfileDraft({}), true);
+  control.recordSingleDpiSelection(800);
+  assert.equal(control.gameProfileDraftSnapshot().singleDpi, true);
+  assert.deepEqual(control.gameProfileDraftSnapshot().dpiStages, Array(6).fill(800));
+  assert.deepEqual(pending.pendingChanges(), []);
 });
 
 test("WebHID stage recovery after reload requires explicit receiver confirmation", () => {

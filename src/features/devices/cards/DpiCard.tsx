@@ -179,6 +179,10 @@ function DpiStageEditor({
     if (!singleFillsStages) return control.applyDpiValue(dpi);
     const deviceStages = snapshot.deviceStatus?.dpiStages;
     if (deviceStages && !isUniform(deviceStages) && !control.rememberDpiStagesBeforeSingle(deviceStages)) return false;
+    if (!stagesDifferFrom(dpi)) {
+      control.recordSingleDpiSelection(dpi);
+      return true;
+    }
     (status?.dpiStages ?? []).forEach((value, stage) => {
       if (value !== dpi) control.applyDpiStageValue(stage, dpi, "single");
     });
@@ -228,7 +232,7 @@ function DpiStageEditor({
     setRows(initRows());
     if (singleFillsStages && status?.dpi) {
       const dpi = closestDpiOption(options, status.dpi);
-      if (dpi !== null && stagesDifferFrom(dpi) && applySingleDpi(dpi)) {
+      if (dpi !== null && applySingleDpi(dpi)) {
         setRows((current) => current.map((row) => row.enabled ? { ...row, value: String(dpi) } : row));
       }
     }
