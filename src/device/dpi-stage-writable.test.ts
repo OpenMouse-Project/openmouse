@@ -5,6 +5,7 @@ import vm from "node:vm";
 import ts from "typescript";
 import * as pending from "./pending-changes.ts";
 import * as snapshots from "./game-profile-snapshot.ts";
+import * as sharedModels from "./shared-models.ts";
 import * as dpiPresets from "./dpi-presets.ts";
 
 function harness() {
@@ -13,6 +14,7 @@ function harness() {
   const mocks = new Map();
   const source = readFileSync(new URL("./controller.ts", import.meta.url), "utf8").replaceAll("import.meta.env", "({ DEV: false })") + `
 export function testSelect(client, status, options) { clearActiveClients(); clearPendingChanges(); active = client; activeDevice = client.device; latestDeviceStatus = status ?? { name: "Fixed stages", dpi: 800, dpiStages: [400, 800, 1600], pollingRateHz: 1000, ui: { dpiStageEditor: { maxStages: 3 } } }; dpiOptions = options ?? [400, 800, 1200, 1600, 3200]; }
+export function testModelKey() { return activeDeviceRecordKey(); }
 export function testAxisCapability(status) { return readCapabilities(status).dpiStageAxesWritable; }
 export function testAngleCapability(status) { return readCapabilities(status).angleTuningWritable; }
 `;
@@ -21,6 +23,7 @@ export function testAngleCapability(status) { return readCapabilities(status).an
   const context = { exports, structuredClone, __BUILD_CHANNEL__: "stable", __BUILD_ID__: "test", __APP_VERSION__: "test", localStorage, window: { localStorage, setTimeout: () => 1, clearTimeout() {} }, setTimeout, clearTimeout, console, require: (name: string) => {
     if (name.endsWith("pending-changes")) return pending;
     if (name.endsWith("game-profile-snapshot")) return snapshots;
+    if (name.endsWith("shared-models")) return sharedModels;
     if (name.endsWith("dpi-presets")) return dpiPresets;
     if (name.endsWith("driver-classes")) return { driverModules: () => new Proxy({}, { get: () => function () {} }), ensureDriverModules: async () => ({}) };
     if (name.endsWith("interface-preferences")) return { loadInterfacePreferences: () => ({ locale: "en", reducedMotion: false }) };
@@ -52,6 +55,27 @@ test("a mouse that can rewrite a stage still gets the write", () => {
   control.testSelect({ device: {}, async setDpiStageValue() {} });
   control.applyDpiStageValue(1, 1200);
   assert.deepEqual(pending.pendingChanges().map((change) => change.key), ["dpi-stage-1"]);
+});
+
+test("Shadow X Pro selection limits staged writes without changing the shared driver", () => {
+  const control = harness();
+  control.testSelect({ device: {}, async setDpi() {}, async setDpiStageValue() {}, async setActiveDpiStage() {} }, {
+    brand: "K-snake", name: "USB Receiver", dpi: 800, activeDpiStage: 0,
+    dpiStages: [800, 1200, 1600, 3200, 5000, 12000], pollingRateHz: 500,
+    ui: { family: "ksnake", dpiStageEditor: { maxStages: 6, minDpi: 200, maxDpi: 12000, stepDpi: 100 } },
+  }, [200, 800, 6400, 6500, 12000]);
+  const key = control.testModelKey();
+  sharedModels.saveSelectedDeviceModel("ksnake", "EvoFox Shadow X Pro", key);
+  try {
+    control.applyActiveDpiStage(5);
+    control.applyDpiStageValue(5, 800);
+    assert.equal(control.applyDpiValue(6500), false);
+    assert.deepEqual(pending.pendingChanges(), []);
+    assert.equal(control.applyDpiValue(6400), true);
+  } finally {
+    sharedModels.saveSelectedDeviceModel("ksnake", null, key);
+  }
+  assert.equal(control.applyDpiValue(12000), true);
 });
 
 test("DPI values use the range of the pending active stage", () => {
