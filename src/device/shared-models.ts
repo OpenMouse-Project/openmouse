@@ -1,4 +1,10 @@
 import type { MouseStatus } from "@openmouse/protocol/drivers/mouse-types";
+import { isNoirKsnakeStatus } from "./noir.ts";
+
+// Two WebHID receivers can have identical descriptors. Only a stable Bridge
+// key can persist a K-snake selection safely across sessions.
+const receiverModels = new WeakMap<object, string>();
+type ModelKey = string | object | null;
 
 export interface SharedFamilyModel {
   readonly name: string;
@@ -51,9 +57,10 @@ export function sharedModelStorageKey(family: string, deviceRecordKey?: string |
 
 export function loadSelectedDeviceModel(
   family: string | undefined,
-  deviceRecordKey?: string | null,
+  deviceRecordKey?: ModelKey,
 ): string | null {
   if (!family) return null;
+  if (deviceRecordKey && typeof deviceRecordKey === "object") return receiverModels.get(deviceRecordKey) ?? null;
   const key = sharedModelStorageKey(family, deviceRecordKey);
   if (sessionModels.has(key)) return sessionModels.get(key) ?? null;
   const map = readMap();
@@ -63,8 +70,13 @@ export function loadSelectedDeviceModel(
 export function saveSelectedDeviceModel(
   family: string,
   modelName: string | null,
-  deviceRecordKey?: string | null,
+  deviceRecordKey?: ModelKey,
 ): boolean {
+  if (deviceRecordKey && typeof deviceRecordKey === "object") {
+    if (modelName) receiverModels.set(deviceRecordKey, modelName);
+    else receiverModels.delete(deviceRecordKey);
+    return true;
+  }
   const key = sharedModelStorageKey(family, deviceRecordKey);
   try {
     if (typeof localStorage === "undefined") {
@@ -108,11 +120,10 @@ export function applySharedModelOverride(
 ): MouseStatus | null {
   if (!status) return null;
   const match = resolveSharedFamilyModel(status.ui?.family, selectedName);
-  if (!match || (status.ui?.family === "ksnake" && status.brand !== "K-snake")) return status;
+  if (!match || (status.ui?.family === "ksnake" && (status.brand !== "K-snake" || isNoirKsnakeStatus(status)))) return status;
   const editor = status.ui?.dpiStageEditor;
   if (match.dpi && editor && status.ui) {
-    // Only narrow the view. Keep the raw table intact for read-modify-write
-    // and retain the actual active index if the sixth slot is selected.
+    // Limit editor rows only. Single DPI and profile rollback need all slots.
     return {
       ...status,
       brand: match.brand,
@@ -122,7 +133,6 @@ export function applySharedModelOverride(
         defaultDisplayName: match.name,
         dpiStageEditor: { ...editor, ...match.dpi },
       },
-      dpiStages: status.dpiStages?.slice(0, match.dpi.maxStages),
     };
   }
   return {

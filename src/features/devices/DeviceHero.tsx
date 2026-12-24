@@ -156,7 +156,7 @@ export function CurrentSetupPanel({ snapshot }: { snapshot: ControlSnapshot }): 
   const status = snapshot.status;
   if (!status) return null;
   const locale = snapshot.preferences.locale;
-  const stages = Array.isArray(status.dpiStages) ? status.dpiStages.filter((value) => value > 0) : [];
+  const stages = Array.isArray(status.dpiStages) ? status.dpiStages.slice(0, status.ui?.dpiStageEditor?.maxStages).filter((value) => value > 0) : [];
   const activeStage = typeof status.activeDpiStage === "number" ? status.activeDpiStage : -1;
   const maxRate = status.supportedPollingRates?.length ? Math.max(...status.supportedPollingRates) : null;
   const spare = status.spareBattery ?? null;
@@ -167,7 +167,7 @@ export function CurrentSetupPanel({ snapshot }: { snapshot: ControlSnapshot }): 
       label: t(locale, "ov.sensitivity"),
       value: status.dpi.toLocaleString(),
       unit: "DPI",
-      sub: stages.length > 1 && activeStage >= 0 ? tp(locale, "ov.stageOf", { n: activeStage + 1, total: stages.length }) : undefined,
+      sub: stages.length > 1 && activeStage >= 0 && activeStage < stages.length ? tp(locale, "ov.stageOf", { n: activeStage + 1, total: stages.length }) : undefined,
     });
   }
   if (status.pollingRateHz > 0) {

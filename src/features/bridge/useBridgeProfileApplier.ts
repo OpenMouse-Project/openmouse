@@ -93,7 +93,7 @@ export function useBridgeProfileApplier(snapshot: ControlSnapshot): void {
         const prior = priorSettings.current;
         if (!prior) return;
         writing.current = operation;
-        void control.flashGameProfileSnapshot(prior, owner).then((result) => {
+        void control.flashGameProfileSnapshot(prior, owner, null).then((result) => {
           if (!current() || (result !== "written" && result !== "unchanged")) return;
           appliedSignature.current = null;
           priorSettings.current = null;
@@ -116,7 +116,7 @@ export function useBridgeProfileApplier(snapshot: ControlSnapshot): void {
       const toWrite = mergeSnapshots(priorSettings.current ?? {}, target);
 
       writing.current = operation;
-      void control.flashGameProfileSnapshot(toWrite, owner).then((result) => {
+      void control.flashGameProfileSnapshot(toWrite, owner, target).then((result) => {
         if (!current() || result === "busy" || result === "stale") return;
         priorSettings.current = prior;
         if (result !== "written" && result !== "unchanged") {

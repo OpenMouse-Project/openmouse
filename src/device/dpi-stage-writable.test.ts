@@ -14,7 +14,7 @@ function harness() {
   const mocks = new Map();
   const source = readFileSync(new URL("./controller.ts", import.meta.url), "utf8").replaceAll("import.meta.env", "({ DEV: false })") + `
 export function testSelect(client, status, options) { clearActiveClients(); clearPendingChanges(); active = client; activeDevice = client.device; latestDeviceStatus = status ?? { name: "Fixed stages", dpi: 800, dpiStages: [400, 800, 1600], pollingRateHz: 1000, ui: { dpiStageEditor: { maxStages: 3 } } }; dpiOptions = options ?? [400, 800, 1200, 1600, 3200]; }
-export function testModelKey() { return activeDeviceRecordKey(); }
+export function testModelKey() { return modelKey("ksnake"); }
 export function testAxisCapability(status) { return readCapabilities(status).dpiStageAxesWritable; }
 export function testAngleCapability(status) { return readCapabilities(status).angleTuningWritable; }
 `;
@@ -123,4 +123,29 @@ test("axis editing is exposed only when the device reports that capability", () 
     "a temporary config read failure does not erase the model capability");
   assert.equal(control.testAxisCapability({ supportsSeparateDpiAxes: false }), true,
     "other manufacturers retain the existing method-based capability");
+});
+
+test("Shadow X Pro rejects incompatible game targets but restores the full physical table", async () => {
+  const control = harness();
+  const writes: number[][] = [];
+  const device = { vendorId: 0xa8a5, productId: 0x2255, productName: "USB Receiver" };
+  control.testSelect({
+    device,
+    async setDpiStageValue(stage: number, dpi: number) { writes.push([stage, dpi]); },
+    async setActiveDpiStage(stage: number) { writes.push([stage]); },
+  }, {
+    brand: "K-snake", name: "USB Receiver", dpi: 800, activeDpiStage: 0,
+    dpiStages: [800, 800, 800, 800, 800, 800], pollingRateHz: 500,
+    ui: { family: "ksnake", dpiStageEditor: { maxStages: 6, minDpi: 200, maxDpi: 12000, stepDpi: 100 } },
+  }, [200, 800, 1600, 6400, 12000]);
+  sharedModels.saveSelectedDeviceModel("ksnake", "EvoFox Shadow X Pro", device);
+  assert.equal(await control.flashGameProfileSnapshot({ activeDpiStage: 5 }), "failed");
+  assert.equal(await control.flashGameProfileSnapshot({ dpi: 12000 }), "failed");
+  assert.deepEqual(pending.pendingChanges(), []);
+  control.applyGameProfileSnapshot({ dpiStages: [800, 800, 800, 800, 800, 12000], activeDpiStage: 5 }, true);
+  for (const change of pending.pendingChanges()) await change.apply();
+  assert.deepEqual(writes, [[5, 12000], [5]]);
+  pending.clearPendingChanges();
+  control.applyDpiStageValue(5, 1600, "single");
+  assert.deepEqual(pending.pendingChanges().map((change) => change.key), ["dpi-stage-5"]);
 });

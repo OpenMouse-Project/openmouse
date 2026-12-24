@@ -350,7 +350,8 @@ function SharedModelCard({ snapshot }: {
   const family = snapshot.status?.ui?.family;
   const models = family ? SHARED_FAMILY_MODELS[family] : undefined;
   if (!family || !models?.length) return null;
-  if (family === "ksnake" && snapshot.status?.brand !== "K-snake" && snapshot.status?.brand !== "Amkette") return null;
+  if (family === "ksnake" && (isNoirKsnakeStatus(snapshot.status)
+    || (snapshot.status?.brand !== "K-snake" && snapshot.status?.brand !== "Amkette"))) return null;
   const locale = snapshot.preferences.locale;
   const selected = snapshot.selectedDeviceModel ?? "";
   return (

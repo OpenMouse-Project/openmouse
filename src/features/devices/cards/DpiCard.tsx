@@ -183,7 +183,7 @@ function DpiStageEditor({
     const deviceStages = snapshot.deviceStatus?.dpiStages;
     if (deviceStages && !isUniform(deviceStages)) control.rememberDpiStagesBeforeSingle(deviceStages);
     (status?.dpiStages ?? []).forEach((value, stage) => {
-      if (value !== dpi) control.applyDpiStageValue(stage, dpi);
+      if (value !== dpi) control.applyDpiStageValue(stage, dpi, "single");
     });
   };
 
@@ -192,7 +192,7 @@ function DpiStageEditor({
     const stages = status?.dpiStages;
     if (!backup || !stages || backup.length !== stages.length || !isUniform(stages)) return;
     backup.forEach((dpi, stage) => {
-      if (stages[stage] !== dpi) control.applyDpiStageValue(stage, dpi);
+      if (stages[stage] !== dpi) control.applyDpiStageValue(stage, dpi, "restore");
     });
   };
   // A table the driver cannot write is inert: no value edits, no active-stage
@@ -505,7 +505,7 @@ function DpiStageEditor({
           ? t(locale, "dpi.slotReadonly")
           : t(locale, "dpi.editorCountNote")
         : fixedStageCount
-          ? tp(locale, "dpi.editorFixedNote", { total: status?.dpiStages?.length ?? 0 })
+          ? tp(locale, "dpi.editorFixedNote", { total: Math.min(rowCap, status?.dpiStages?.length ?? 0) })
           : mode === "stage"
             ? t(locale, "dpi.editorCountNote")
             : singleFillsStages
