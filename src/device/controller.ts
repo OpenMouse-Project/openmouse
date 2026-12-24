@@ -100,6 +100,7 @@ import {
   applySharedModelOverride,
   loadSelectedDeviceModel,
   saveSelectedDeviceModel,
+  sharedModelDpiOptions,
 } from "./shared-models";
 import {
   DEFAULT_INTERFACE_PREFERENCES,
@@ -812,7 +813,7 @@ function buildSnapshot(): ControlSnapshot {
     interfaceSettingsOpen,
     workspaceTab: activeWorkspaceTab,
     deviceView: deviceListView,
-    dpiOptions,
+    dpiOptions: sharedModelDpiOptions(dpiOptions, status),
     customDpiEditing,
     customDpiText,
     onboardProfiles,
@@ -5877,9 +5878,17 @@ export function startCustomDpi(): void {
   emit();
 }
 
+function stagedDpiStatus(): MouseStatus | null {
+  if (!latestDeviceStatus) return null;
+  return applySharedModelOverride(
+    withPendingChanges(latestDeviceStatus),
+    loadSelectedDeviceModel(latestDeviceStatus.ui?.family, activeDeviceRecordKey()),
+  );
+}
+
 function activeDpiOptions(): number[] {
-  const stagedStatus = latestDeviceStatus ? withPendingChanges(latestDeviceStatus) : null;
-  return dpiOptionsForStage(dpiOptions, stagedStatus, stagedStatus?.activeDpiStage);
+  const status = stagedDpiStatus();
+  return dpiOptionsForStage(sharedModelDpiOptions(dpiOptions, status), status, status?.activeDpiStage);
 }
 
 export function setCustomDpiText(value: string): void {
@@ -6009,7 +6018,7 @@ export function applyDpiStageColor(stage: number, color: string): void {
 
 export function applyActiveDpiStage(stage: number): void {
   if (!hasActiveClient()) return;
-  const stages = latestDeviceStatus ? withPendingChanges(latestDeviceStatus).dpiStages : undefined;
+  const stages = stagedDpiStatus()?.dpiStages;
   if (!stages || !Number.isInteger(stage) || stage < 0 || stage >= stages.length) return;
   stageChange({
     key: "dpi-active-stage",
@@ -6039,10 +6048,10 @@ export function applyDpiStageValue(stage: number, rawDpi: number): void {
   // on the Redgear X13 Pro) skips the value: a game profile or profile key
   // then still applies the rest instead of failing at flash time.
   if (!clientHasMethod("setDpiStageValue")) return;
-  const stagedStatus = latestDeviceStatus ? withPendingChanges(latestDeviceStatus) : null;
-  const stages = stagedStatus?.dpiStages ?? latestDeviceStatus?.dpiStages;
+  const stagedStatus = stagedDpiStatus();
+  const stages = stagedStatus?.dpiStages;
   if (!stages || !Number.isInteger(stage) || stage < 0 || stage >= stages.length) return;
-  const options = dpiOptionsForStage(dpiOptions, stagedStatus, stage);
+  const options = dpiOptionsForStage(sharedModelDpiOptions(dpiOptions, stagedStatus), stagedStatus, stage);
   const dpi = closestDpiOption(options, rawDpi) ?? rawDpi;
   if (!options.includes(dpi)) {
     setReadStatus(st("ctl.dpiNotSupported", { dpi: rawDpi.toLocaleString() }));

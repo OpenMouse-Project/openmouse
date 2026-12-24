@@ -350,6 +350,7 @@ function SharedModelCard({ snapshot }: {
   const family = snapshot.status?.ui?.family;
   const models = family ? SHARED_FAMILY_MODELS[family] : undefined;
   if (!family || !models?.length) return null;
+  if (family === "ksnake" && snapshot.status?.brand !== "K-snake" && snapshot.status?.brand !== "Amkette") return null;
   const locale = snapshot.preferences.locale;
   const selected = snapshot.selectedDeviceModel ?? "";
   return (
@@ -365,6 +366,7 @@ function SharedModelCard({ snapshot }: {
         <div className="setting-control">
           <OptionMenu
             id="shared-device-model-select"
+            disabled={family === "ksnake" && (snapshot.pending.busy || snapshot.pending.keys.some((key) => key.startsWith("dpi")))}
             ariaLabel={t(locale, "dev.modelLabel")}
             options={[
               { value: "", label: t(locale, "dev.modelAuto") },
