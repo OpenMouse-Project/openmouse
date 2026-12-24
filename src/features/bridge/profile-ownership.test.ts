@@ -132,9 +132,12 @@ test("a rejected setter keeps originals when the hardware may have changed befor
 test("a rejected DPI target is retried without announcing a successful apply", async () => {
   const h = harness();
   h.notify();
-  h.calls[0].resolve("failed");
+  h.calls[0].resolve("rejected");
   await settle();
   assert.equal(h.toasts.length, 0);
+  h.render(1200);
+  h.notify(false);
+  assert.equal(h.calls.length, 1, "no restore after a rejected target");
   h.notify();
   assert.equal(h.calls.length, 2);
   assert.equal((h.calls[1].snapshot as any).dpi, 1600);

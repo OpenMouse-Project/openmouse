@@ -181,16 +181,17 @@ function DpiStageEditor({
       return;
     }
     const deviceStages = snapshot.deviceStatus?.dpiStages;
-    if (deviceStages && !isUniform(deviceStages)) control.rememberDpiStagesBeforeSingle(deviceStages);
+    if (deviceStages && !isUniform(deviceStages) && !control.rememberDpiStagesBeforeSingle(deviceStages)) return;
     (status?.dpiStages ?? []).forEach((value, stage) => {
       if (value !== dpi) control.applyDpiStageValue(stage, dpi, "single");
     });
   };
 
   const restoreStagesBeforeSingle = (): void => {
-    const backup = control.dpiStagesBeforeSingle();
     const stages = status?.dpiStages;
-    if (!backup || !stages || backup.length !== stages.length || !isUniform(stages)) return;
+    if (!stages || !isUniform(stages)) return;
+    const backup = control.dpiStagesBeforeSingle();
+    if (!backup || backup.length !== stages.length) return;
     backup.forEach((dpi, stage) => {
       if (stages[stage] !== dpi) control.applyDpiStageValue(stage, dpi, "restore");
     });
@@ -228,7 +229,7 @@ function DpiStageEditor({
     editedStages.current.clear();
     setRows(initRows());
     if (singleFillsStages && status?.dpi) {
-      const dpi = stageEditor?.stageLimits ? closestDpiOption(options, status.dpi) : status.dpi;
+      const dpi = closestDpiOption(options, status.dpi);
       if (dpi !== null && stagesDifferFrom(dpi)) {
         setRows((current) => current.map((row) => row.enabled ? { ...row, value: String(dpi) } : row));
         applySingleDpi(dpi);

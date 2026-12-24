@@ -75,7 +75,7 @@ export function saveSelectedDeviceModel(
   if (deviceRecordKey && typeof deviceRecordKey === "object") {
     if (modelName) receiverModels.set(deviceRecordKey, modelName);
     else receiverModels.delete(deviceRecordKey);
-    return true;
+    return false;
   }
   const key = sharedModelStorageKey(family, deviceRecordKey);
   try {

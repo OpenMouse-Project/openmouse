@@ -83,6 +83,7 @@ import {
 } from "./pending-changes";
 import {
   draftProfileSnapshot,
+  isSingleDpiProfile,
   editableProfileFields,
   matchingProfileFields,
   mergeSnapshots,
@@ -466,6 +467,7 @@ let gameProfileDraft: {
   owner: GameProfileOwner;
   stash: PendingStash;
   touched: Set<string>;
+  singleDpi?: boolean;
   rates: { wireless?: number; wired?: number };
   held: Pick<MouseStatus, "hostButtons" | "hostBunnyHopMs">;
 } | null = null;
@@ -475,9 +477,11 @@ let latestReceiverFirmware: { interfaceId: string; mcus: Array<{ mcu: number; ve
 const deviceStatuses = new Map<HIDDevice, MouseStatus>();
 
 /** Store a device's status, and remember its mouse's name for the next visit. */
-function recordDeviceStatus(device: HIDDevice, status: MouseStatus): void {
+function recordDeviceStatus(device: HIDDevice, status: MouseStatus, displayName = status.name): void {
   deviceStatuses.set(device, status);
-  rememberDeviceName(device, status.name);
+  // A session-only label must never leak to a different generic receiver.
+  const sessionOnly = status.ui?.family === "ksnake" && typeof modelKey("ksnake", device) === "object";
+  rememberDeviceName(device, sessionOnly ? status.name : displayName);
 }
 
 let latestDiagnosticsSnapshot: Record<string, unknown> | null = null;
@@ -2249,6 +2253,9 @@ export function gameProfileDraftSnapshot(): GameProfileSnapshot {
   if (!gameProfileDraft || !latestDeviceStatus) return {};
   const preview = withPendingChanges(latestDeviceStatus);
   const snapshot = draftProfileSnapshot(latestDeviceStatus, preview, gameProfileDraft.touched);
+  if (gameProfileDraft.singleDpi && isSingleDpiProfile({ ...snapshot, singleDpi: true }, latestDeviceStatus.dpiStages?.length ?? 0)) {
+    snapshot.singleDpi = true;
+  }
   // The rate of the connection the mouse is not on can never be flashed, so the draft keeps both itself.
   delete snapshot.pollingRateWirelessHz;
   delete snapshot.pollingRateWiredHz;
@@ -2263,6 +2270,7 @@ export function resetGameProfileDraft(snapshot: GameProfileSnapshot): void {
   if (!gameProfileDraft) return;
   clearPendingChanges();
   gameProfileDraft.touched = new Set();
+  gameProfileDraft.singleDpi = false;
   gameProfileDraft.rates = {};
   gameProfileDraft.held = {};
   openGameProfileDraft(snapshot);
@@ -2304,7 +2312,7 @@ export async function flashGameProfileSnapshot(
   owner: GameProfileOwner | null = getGameProfileOwner(),
   // Bridge may combine a new target with fields restored from the prior game.
   target: GameProfileSnapshot | null = snapshot,
-): Promise<"written" | "unchanged" | "busy" | "stale" | "failed" | "partial"> {
+): Promise<"rejected" | "written" | "unchanged" | "busy" | "stale" | "failed" | "partial"> {
   if (!isGameProfileOwner(owner)) return "stale";
   if (gameProfileDraft || settingInProgress || !latestDeviceStatus) return "busy";
   // Reject incompatible saved targets before staging any part of the profile.
@@ -2316,14 +2324,15 @@ export async function flashGameProfileSnapshot(
     const options = sharedModelDpiOptions(dpiOptions, status);
     const stages = status.dpiStages ?? [];
     const max = limits.maxStages;
+    const single = target && isSingleDpiProfile(target, stages.length);
     if (target && (
       (target.activeDpiStage != null && target.activeDpiStage >= max)
       || (target.dpi != null && target.dpi !== status.dpi && !options.includes(target.dpi))
-      || target.dpiStages?.some((dpi, i) => dpi !== stages[i] && (i >= max || !options.includes(dpi)))
-    )) return "failed";
+      || target.dpiStages?.some((dpi, i) => dpi !== stages[i] && ((i >= max && !single) || !options.includes(dpi)))
+    )) return "rejected";
     if ((snapshot.activeDpiStage != null && (!Number.isInteger(snapshot.activeDpiStage) || snapshot.activeDpiStage < 0 || snapshot.activeDpiStage >= stages.length))
       || (snapshot.dpi != null && !dpiOptions.includes(snapshot.dpi))
-      || snapshot.dpiStages?.some((dpi, i) => i >= stages.length || !dpiOptions.includes(dpi))) return "failed";
+      || snapshot.dpiStages?.some((dpi, i) => i >= stages.length || !dpiOptions.includes(dpi))) return "rejected";
   }
   const stash = stashEverything();
   try {
@@ -2661,7 +2670,8 @@ export function applyGameProfileSnapshot(snapshot: GameProfileSnapshot, replay =
       if (stageEditor.countEditable === true && s.dpiStages.length !== status.dpiStages.length) {
         applyDpiStageCount(s.dpiStages.length);
       }
-      s.dpiStages.forEach((value, stage) => applyDpiStageValue(stage, value, replay ? "restore" : "editor"));
+      const mode = replay ? "restore" : isSingleDpiProfile(s, status.dpiStages.length) ? "single" : "editor";
+      s.dpiStages.forEach((value, stage) => applyDpiStageValue(stage, value, mode));
     } else if (s.dpi != null) {
       applyDpiValue(s.dpi, undefined, replay);
     }
@@ -3759,7 +3769,9 @@ function modelKey(family: string | undefined, device = activeDevice) {
 export function setDeviceModel(family: string, modelName: string | null): void {
   const recordKey = modelKey(family);
   const saved = saveSelectedDeviceModel(family, modelName, recordKey);
-  if (!saved && !prefsSaveWarned) {
+  if (!saved && recordKey && typeof recordKey === "object") {
+    if (modelName) pushToast("warning", st("dev.modelCard"), st("dev.modelSession"));
+  } else if (!saved && !prefsSaveWarned) {
     prefsSaveWarned = true;
     pushToast("warning", "Settings will not be saved", "This browser blocked storage, so the change applies until reload.");
   }
@@ -3773,7 +3785,7 @@ export function setDeviceModel(family: string, modelName: string | null): void {
     const charging = batteryMode(withPending.batteryState) === "charging" ? "⚡" : "";
     setPageTitle(battery === null ? withPending.name : `${charging}${battery}% - ${withPending.name}`);
     if (activeDevice) {
-      recordDeviceStatus(activeDevice, latestDeviceStatus);
+      recordDeviceStatus(activeDevice, latestDeviceStatus, effective.name);
       const detail = `${effective.brand} · ${connectionText(interfacePreferences.locale, connectionLink(effective), "ctl.connected")}`;
       const profileDeviceId = `${latestDeviceStatus.brand}:${latestDeviceStatus.name}`;
       const profileDeviceName = latestDeviceStatus.name;
@@ -4226,7 +4238,7 @@ function applyStatusInner(deviceStatus: MouseStatus, statusKey?: string): void {
   // status poll, racing the content above which just rendered from this status.
   // Only the open entry's name follows the status, e.g. a receiver whose mouse comes back.
   if (activeDevice) {
-    recordDeviceStatus(activeDevice, deviceStatus);
+    recordDeviceStatus(activeDevice, deviceStatus, effectiveStatus.name);
     const detail = `${effectiveStatus.brand} · ${connectionText(interfacePreferences.locale, connectionLink(effectiveStatus), "ctl.connected")}`;
     const profileDeviceId = `${deviceStatus.brand}:${deviceStatus.name}`;
     const profileDeviceName = deviceStatus.name;
@@ -4433,21 +4445,36 @@ const receiverStageBackups = new WeakMap<HIDDevice, number[]>();
 export function dpiStagesBeforeSingle(): number[] | null {
   const key = baselineKey();
   if (!key) return null;
-  return (typeof key === "string" ? singleDpiBackups()[key] : receiverStageBackups.get(key)) ?? null;
+  if (typeof key === "string") return singleDpiBackups()[key] ?? null;
+  const known = receiverStageBackups.get(key);
+  if (known) return known;
+  // Descriptor matches are recovery candidates only. Keep distinct tables
+  // for identical receivers, including the legacy descriptor-only backup.
+  const id = deviceStorageKey(key);
+  for (const [name, values] of Object.entries(singleDpiBackups()).reverse()) {
+    if (name !== id && !name.startsWith(id + "#dpi:")) continue;
+    if (!Array.isArray(values) || values.length !== latestDeviceStatus?.dpiStages?.length
+      || !values.every((dpi) => dpiOptions.includes(dpi))) continue;
+    if (window.confirm(st("dpi.restoreReceiver", { values: values.join(" / ") }))) {
+      receiverStageBackups.set(key, values);
+      return values;
+    }
+  }
+  return null;
 }
 
-export function rememberDpiStagesBeforeSingle(stages: readonly number[]): void {
+export function rememberDpiStagesBeforeSingle(stages: readonly number[]): boolean {
   const key = baselineKey();
-  if (!key) return;
-  if (typeof key !== "string") {
-    receiverStageBackups.set(key, [...stages]);
-    return;
-  }
+  if (!key) return false;
+  const id = typeof key === "string" ? key : deviceStorageKey(key) + "#dpi:" + stages.join(",");
   try {
-    const backups = { ...singleDpiBackups(), [key]: [...stages] };
+    const backups = { ...singleDpiBackups(), [id]: [...stages] };
     localStorage.setItem(SINGLE_DPI_BACKUP_STORAGE_KEY, JSON.stringify(backups));
   } catch {
+    if (typeof key !== "string" && !window.confirm(st("dpi.temporaryBackup"))) return false;
   }
+  if (typeof key !== "string") receiverStageBackups.set(key, [...stages]);
+  return true;
 }
 
 async function waitForControllerIdle(): Promise<void> {
@@ -6104,6 +6131,7 @@ export function applyDpiStageValue(stage: number, rawDpi: number, mode: "editor"
     emit();
     return;
   }
+  if (gameProfileDraft && stagedStatus?.ui?.family === "ksnake") gameProfileDraft.singleDpi = mode === "single";
   stageChange({
     key: `dpi-stage-${stage}`,
     label: `Stage ${stage + 1} · ${dpi.toLocaleString()} DPI`,

@@ -117,7 +117,7 @@ export function useBridgeProfileApplier(snapshot: ControlSnapshot): void {
 
       writing.current = operation;
       void control.flashGameProfileSnapshot(toWrite, owner, target).then((result) => {
-        if (!current() || result === "busy" || result === "stale") return;
+        if (!current() || result === "busy" || result === "stale" || result === "rejected") return;
         priorSettings.current = prior;
         if (result !== "written" && result !== "unchanged") {
           appliedSignature.current = null;

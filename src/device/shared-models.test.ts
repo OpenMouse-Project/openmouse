@@ -149,7 +149,7 @@ test("Shadow X Pro limits the editor without changing the receiver configuration
 test("identical WebHID receivers have independent model selections", () => {
   const a = { vendorId: 0xa8a5, productId: 0x2255, productName: "USB Receiver" };
   const b = { ...a };
-  saveSelectedDeviceModel("ksnake", "EvoFox Shadow X Pro", a);
+  assert.equal(saveSelectedDeviceModel("ksnake", "EvoFox Shadow X Pro", a), false);
   assert.equal(loadSelectedDeviceModel("ksnake", b), null);
   saveSelectedDeviceModel("ksnake", "K-snake X11", b);
   saveSelectedDeviceModel("ksnake", null, b);
