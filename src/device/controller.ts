@@ -806,6 +806,7 @@ function buildSnapshot(): ControlSnapshot {
     deviceRecordsRevision,
     deviceArtwork: deviceArtwork(status),
     settingInProgress,
+    refreshInProgress,
     atkR1SePlusPairingAvailable: isVxeR1SePlusReceiver(activeDevice),
     receiverFirmware: latestReceiverFirmware,
     preferences: interfacePreferences,

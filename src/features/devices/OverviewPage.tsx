@@ -352,7 +352,10 @@ function SharedModelCard({ snapshot }: {
   if (!family || !models?.length) return null;
   const locale = snapshot.preferences.locale;
   const selected = snapshot.selectedDeviceModel ?? "";
-  const disabled = snapshot.settingInProgress || snapshot.pending.busy || snapshot.settingsPending;
+  const disabled = snapshot.settingInProgress
+    || snapshot.pending.busy
+    || snapshot.settingsPending
+    || snapshot.refreshInProgress === true;
   return (
     <section id="shared-device-model-settings" className="om-panel">
       <div className="om-panel-head">
