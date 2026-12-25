@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, Keyboard, X } from "lucide-react";
+import { ArrowDown, ArrowUp, X } from "lucide-react";
 import { applyX11Macro } from "../../../device/controller";
 import type { ControlSnapshot } from "../../../device/types";
 import {
@@ -155,7 +155,6 @@ export function X11MacroCard({ snapshot }: { snapshot: ControlSnapshot }): React
   return (
     <article className="setting-card" id="x11-macro-settings" data-pending-key={buttons.map((value) => `button-${value}`).join(" ")}>
       <div className="setting-heading">
-        <Keyboard aria-hidden="true" size={18} />
         <div><h2>{t(locale, "macro.build")}</h2><p className="ksnake-macro-lead">{t(locale, "macro.incottLead")}</p></div>
       </div>
       <div className="ksnake-macro-recorder-tools incott-macro-library">

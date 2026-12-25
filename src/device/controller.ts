@@ -8152,6 +8152,10 @@ const MAINTENANCE = {
 export type MaintenanceAction = keyof typeof MAINTENANCE;
 
 function maintenanceAvailable(action: MaintenanceAction): boolean {
+  if (action === "resetProfile" && latestDeviceStatus?.ui?.family === "attackshark"
+    && (latestDeviceStatus.deepSleepMinutes == null || latestDeviceStatus.liftOffDistance == null)) {
+    return false;
+  }
   return clientWithMethod(action) !== null && (action !== "clearPairing" || finalmouseClient()?.isSlx !== false);
 }
 

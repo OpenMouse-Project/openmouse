@@ -1,5 +1,4 @@
 import { useRef, useState, type ReactNode } from "react";
-import { Keyboard } from "lucide-react";
 import { applyX11Shortcut } from "../../../device/controller";
 import { x11MacroKeyboardUsage, x11MacroUsageName } from "../../../device/x11-macros";
 import type { ControlSnapshot } from "../../../device/types";
@@ -18,8 +17,7 @@ export function X11ShortcutCard({ snapshot }: { snapshot: ControlSnapshot }): Re
   return (
     <article className="setting-card" data-pending-key={buttons.map((name) => `button-${name}`).join(" ")}>
       <div className="setting-heading">
-        <Keyboard aria-hidden="true" size={18} />
-        <h2>{t(locale, "prof.keyboardShortcut")}</h2>
+        <div><h2>{t(locale, "prof.keyboardShortcut")}</h2></div>
       </div>
       <label className="ksnake-macro-step-field">
         <span>{t(locale, "macro.whButton")}</span>
