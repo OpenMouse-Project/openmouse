@@ -7968,15 +7968,23 @@ export async function refreshKeychronReceiver(): Promise<void> {
   if (!client || refreshInProgress || settingInProgress || activationInProgress) return;
   const device = activeDevice;
   refreshInProgress = true;
+  let emitted = false;
   try {
     const status = await client.readStatus();
     if (activeSettingsClient() !== client || activeDevice !== device) return;
+    emitted = true;
     applyStatus(status);
   }
   catch (error) {
-    if (activeSettingsClient() === client && activeDevice === device) toastForError("Receiver", error);
+    if (activeSettingsClient() === client && activeDevice === device) {
+      emitted = true;
+      toastForError("Receiver", error);
+    }
   }
-  finally { refreshInProgress = false; }
+  finally {
+    refreshInProgress = false;
+    if (emitted) emit();
+  }
 }
 
 function maybeLoadX11ConnectionSettings(): void {
@@ -9985,6 +9993,7 @@ async function refreshStatus(): Promise<MouseStatus | null> {
   refreshInProgress = true;
   markHidActivity(BACKGROUND, { transient: true });
   let result: MouseStatus | null = null;
+  let emitted = false;
   try {
     const dm = dmClient();
     const status = dm && client === dm ? await dm.readStatus(true) : await client.readStatus();
@@ -10000,6 +10009,7 @@ async function refreshStatus(): Promise<MouseStatus | null> {
         capabilities = readCapabilities(status);
         dpiOptions = await client.getDpiOptions();
       }
+      emitted = true;
       applyStatus(status, key);
     }
     result = status;
@@ -10007,9 +10017,10 @@ async function refreshStatus(): Promise<MouseStatus | null> {
     lastRenderedStatusKey = null;
     deviceStatusText = st("ctl.waitingRefresh");
     readStatus = error instanceof Error ? error.message : st("ctl.unableRefresh");
-    emit();
+    emitted = true;
   } finally {
     refreshInProgress = false;
+    if (emitted) emit();
   }
   maybeLoadX11ConnectionSettings();
   return result;
