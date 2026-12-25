@@ -3725,6 +3725,7 @@ function saveInterfacePreferences(): void {
 }
 
 export function setDeviceModel(family: string, modelName: string | null): void {
+  if (settingInProgress || refreshInProgress || activationInProgress) return;
   const recordKey = activeDeviceRecordKey();
   const saved = saveSelectedDeviceModel(family, modelName, recordKey);
   if (!saved && !prefsSaveWarned) {
