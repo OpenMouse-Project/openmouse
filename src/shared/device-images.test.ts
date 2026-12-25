@@ -439,6 +439,16 @@ test("an A7 V3 name is not swallowed by the A7 V2 fallback", () => {
   assert.equal(deviceImage(null, "MCHOSE A7 V2 Ultra+"), CDN + "mchose-a7-v2.png");
 });
 
+test("the original MCHOSE A7 Ultra gets its own render", () => {
+  // The wired 5253:0011 link and the 5253:1020 receiver both report "MCHOSE A7 Ultra".
+  assert.equal(deviceImage(dev(0x5253, 0x0011), "MCHOSE A7 Ultra"), CDN + "mchose-a7-ultra.png");
+  assert.equal(deviceImage(dev(0x5253, 0x1020), "MCHOSE A7 Ultra"), CDN + "mchose-a7-ultra.png");
+  // The V2/V3 Ultra models are different shells and keep their own renders; A7X Ultra has none yet.
+  assert.equal(deviceImage(null, "MCHOSE A7 V2 Ultra+"), CDN + "mchose-a7-v2.png");
+  assert.equal(deviceImage(null, "MCHOSE A7 V3 Ultra+"), CDN + "mchose-a7-v3.png");
+  assert.equal(deviceImage(null, "MCHOSE A7X Ultra"), CDN + "unknown-device.png");
+});
+
 test("Ninjutso Sora V2/V3 and TEN family resolve by name", () => {
   assert.equal(deviceImage(null, "Ninjutso Sora V2"), CDN + "ninjutso-sora-v2.png");
   assert.equal(deviceImage(null, "Ninjutso Sora V3"), CDN + "ninjutso-sora-v3.png");
