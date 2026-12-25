@@ -5,7 +5,7 @@ import {
   captureKeyboard, hidTraffic, isMark, markHidActivity, releaseKeyboard, startHidCapture,
   type HidLogEntry, type HidMark, type HidTrafficEntry,
 } from "./hid-diagnostics.ts";
-import { keyboardErrorText, loadKeyboardFrameRules, shownTraffic, type ActiveKeyboard } from "./keyboard-diagnostics.ts";
+import { hideKeyboardSlot, keyboardErrorText, loadKeyboardFrameRules, shownTraffic, type ActiveKeyboard } from "./keyboard-diagnostics.ts";
 import { KEYBOARD_FRAME_RULES } from "./keyboard-frame-rules.ts";
 
 const vectors = JSON.parse(readFileSync(new URL("../../test/fixtures/keyboard-frame-vectors.json", import.meta.url), "utf8")) as
@@ -44,9 +44,11 @@ for (const [family, cases] of Object.entries(vectors)) {
     test(`${family}: ${name}`, () => {
       const filter = KEYBOARD_FRAME_RULES[family as keyof typeof KEYBOARD_FRAME_RULES]();
       for (const line of frames) {
-        const [dir, reportId, expected, ...hex] = line.split(" ");
-        const bytes = pad(hex.filter(Boolean).map((value) => Number.parseInt(value, 16)));
-        const allowed = Math.min(filter({ dir: dir as HidTrafficEntry["dir"], reportId: Number(reportId), bytes }), bytes.length);
+        const [report, reportId, expected, ...hex] = line.split(" ");
+        const [dir, length = family === "via" || family === "keychron" ? 32 : REPORT_LENGTH] = report.split("/");
+        const bytes = pad(hex.filter(Boolean).map((value) => Number.parseInt(value, 16)), Number(length));
+        const result = filter({ dir: dir as HidTrafficEntry["dir"], reportId: Number(reportId), bytes });
+        const allowed = Math.min(typeof result === "number" ? result : result[0], bytes.length);
         assert.equal(allowed, Number(expected) < 0 ? bytes.length : Math.min(Number(expected), bytes.length), line);
       }
     });
@@ -184,4 +186,35 @@ test("recording ties frames to the keyboard and keeps a fast stream from filling
   assert.equal(frames.filter((entry) => entry.dir === "IN").at(-1)?.repeated, true);
   assert.deepEqual(frames.filter((entry) => entry.dir === "OUT").map((entry) => entry.keyboard), ["mchose", "mchose", null]);
   assert.deepEqual(hidTraffic(asDevice(mouse)).filter((entry): entry is HidTrafficEntry => !isMark(entry)).map((entry) => entry.keyboard), [null]);
+});
+
+test("a checksum over hidden bytes is masked", () => {
+  const profiles = [0xaa, 0x04, 0x00, 0xc4, 0x38, 0, 0, 0, 0, 0x02, 0, 0x01, 0x02, 0x03];
+  const mchose = (values: readonly number[]) => lines([frame("IN", values, { bytes: pad(values), keyboard: "mchose" })])[0];
+  assert.equal(mchose([...profiles, ...secret]), "AA 04 00 ** 38 00 00 00 00 02 00 01 02 03 [50B hidden]");
+  assert.equal(mchose(profiles), "AA 04 00 C4 38 00 00 00 00 02 00 01 02 03 [50B hidden]");
+  const name = [0x5c, 0x22, 0x80, 0xa8, 0, 0x26, ...Array<number>(32).fill(0x68)];
+  assert.equal(lines([frame("IN", name, { bytes: pad(name), keyboard: "kochi" })])[0], "5C 22 80 ** 00 26 [58B hidden]");
+});
+
+test("a mouse file hides a keyboard on the same receiver", async () => {
+  const receiver = { vendorId: 0x046d, productId: 0xc547 } as HIDDevice;
+  const long = (dir: "OUT" | "IN", slot: number, values: readonly number[]) =>
+    frame(dir, [], { reportId: 0x11, bytes: pad([slot, ...values], 19), device: receiver, keyboard: null });
+  const unit = [0x68, 0x75, 0x6e, 0x74];
+  const log = (slot: number) => [
+    long("OUT", slot, [0, 0x0b, 0, 3]), long("IN", slot, [0, 0x0b, 2]),
+    long("OUT", slot, [2, 0x0b]), long("IN", slot, [2, 0x0b, 2, ...unit]),
+  ];
+  const key = frame("IN", [], { reportId: 0x20, bytes: pad([2, 0x0b, 0x28], 15), device: receiver, keyboard: null });
+  const entries = [...log(1), ...log(2), long("IN", 2, [5, 0, 0, 0x0b, 0x28]), key];
+  const before = lines(entries);
+  assert.equal(before.filter((line) => line.includes("68 75 6E 74")).length, 2);
+  hideKeyboardSlot([receiver], 2);
+  await loadKeyboardFrameRules();
+  const after = lines(entries);
+  assert.deepEqual(after.slice(0, 4), before.slice(0, 4));
+  assert.equal(after.slice(4).some((line) => line.includes("68 75") || line.includes("0B 28")), false);
+  assert.equal(after[7], "02 02 0B 02 [15B hidden]");
+  assert.equal(after.at(-1), "[15B hidden]");
 });

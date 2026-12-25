@@ -2,7 +2,7 @@ import type { HidTrafficEntry } from "./hid-diagnostics.ts";
 import type { KeyboardClient } from "./keyboard-client.ts";
 
 export type KeyboardFrame = Pick<HidTrafficEntry, "dir" | "reportId" | "bytes">;
-export type KeyboardFrameFilter = (frame: KeyboardFrame) => number;
+export type KeyboardFrameFilter = (frame: KeyboardFrame) => number | readonly [shown: number, masked: number];
 
 export const KEYBOARD_FRAME_RULES: Record<KeyboardClient["family"], () => KeyboardFrameFilter> = {
   via: () => {
@@ -15,7 +15,7 @@ export const KEYBOARD_FRAME_RULES: Record<KeyboardClient["family"], () => Keyboa
     const lighting: Record<number, number> = { 0x0101: 4, 0x0102: 4, 0x0201: 4, 0x0202: 4, 0x0203: 4, 0x0204: 5, 0x0301: 4, 0x0302: 4, 0x0303: 4, 0x0304: 5 };
     let protocol = 0;
     return ({ dir, reportId, bytes }) => {
-      if (reportId !== 0 || (dir !== "OUT" && dir !== "IN")) return 0;
+      if (reportId !== 0 || bytes.length !== 32 || (dir !== "OUT" && dir !== "IN")) return 0;
       const [command = 0, first = 0, second = 0, size = 0] = bytes;
       if (dir === "IN" && command === 0x01) protocol = first * 256 + second;
       if (command === 0x02 || command === 0x03) return values[first] ?? 0;
@@ -40,7 +40,7 @@ export const KEYBOARD_FRAME_RULES: Record<KeyboardClient["family"], () => Keyboa
     let version = 0;
     let nameStart = 0;
     return ({ dir, reportId, bytes }) => {
-      if (reportId !== 0 || (dir !== "OUT" && dir !== "IN")) return 0;
+      if (reportId !== 0 || bytes.length !== 32 || (dir !== "OUT" && dir !== "IN")) return 0;
       const [command = 0, sub = 0, third = 0, fourth = 0, fifth = 0, sixth = 0] = bytes;
       if (command === 0x12) return 4 + Math.min(fourth, 28);
       if (command === 0xff) return dir === "IN" ? 1 : 0;
@@ -99,7 +99,8 @@ export const KEYBOARD_FRAME_RULES: Record<KeyboardClient["family"], () => Keyboa
       if (dir !== "IN" || group !== 0x80) return 0;
       if (modes.has(answered)) return length === 4 && bytes[7] === 0xff ? 8 : 0;
       if (answered !== 0x26 || length < 34) return 0;
-      return productName.every((byte, index) => bytes[6 + index] === byte) ? 14 : 6;
+      const shown = productName.every((byte, index) => bytes[6 + index] === byte) ? 14 : 6;
+      return bytes[3 + length] === 0 ? shown : [shown, 3];
     };
   },
 
@@ -262,7 +263,8 @@ export const KEYBOARD_FRAME_RULES: Record<KeyboardClient["family"], () => Keyboa
       if (flag !== (dir === "OUT" ? 0x55 : 0xaa)) return 0;
       if (hidden.has(command)) return 2;
       if (!safe.has(command) || size > 56) return 0;
-      return 8 + Math.min(size, documented.get(command) ?? size);
+      const shown = 8 + Math.min(size, documented.get(command) ?? size);
+      return bytes.subarray(shown).some((byte) => byte !== 0) ? [shown, 3] : shown;
     };
   },
 
@@ -281,9 +283,9 @@ export const KEYBOARD_FRAME_RULES: Record<KeyboardClient["family"], () => Keyboa
     const bodyLimit = (body: Uint8Array, dir: string): number => {
       const command = body[0] ?? 0;
       if (hidden.has(command)) return 1;
-      const limit = tables.has(command)
-        ? 6 + Math.min(body[5] ?? 0, 56)
-        : lengths.get(command * 256 + (body[1] ?? 0)) ?? 0;
+      const declared = 6 + Math.min(body[5] ?? 0, 56);
+      const known = lengths.get(command * 256 + (body[1] ?? 0)) ?? 0;
+      const limit = tables.has(command) ? declared : (command & 0x7f) === 0x04 ? Math.min(known, declared) : known;
       return dir === "IN" && command < 0x80 ? Math.min(limit, 6) : limit;
     };
     const open = new Map<string, { seq: number; index: number; limit: number }>();
@@ -394,7 +396,7 @@ export const KEYBOARD_FRAME_RULES: Record<KeyboardClient["family"], () => Keyboa
         return commas === (page === 0 ? 5 : 1) ? 5 + text.length : 5;
       }
       if (page !== 0) return 0;
-      if (command === 0x21) return magneticReplies.get(`${size}:${sub}`) ?? 0;
+      if (command === 0x21) return size === 2 && sub === 4 && bytes[8] !== 0 ? 8 : magneticReplies.get(`${size}:${sub}`) ?? 0;
       if (command === 0x01) return 5;
       if (command === 0x02 || command === 0x0a) {
         return size >= 4 && bytes[size + 1] === 0xa5 && bytes[size + 2] === 0x5a ? 5 + size : 0;
@@ -517,19 +519,28 @@ export const KEYBOARD_FRAME_RULES: Record<KeyboardClient["family"], () => Keyboa
         if (!harmless) clean = false;
         last = command;
         if (command === 0x16) return 2;
+        if (command === 0x89 && !clean) return 1;
         return harmless || privateReads.has(command) ? Infinity : 0;
       }
-      if (dir !== "GET") return 0;
       const shown = replies.get(last);
-      if (shown === undefined) return clean && (last === 0x89 || last === 0xe5) ? Infinity : 0;
-      const known = clean || (last === 0x8f && second === 0xba && third === 0x05);
-      clean = command === last;
-      if (!clean || !known) return 0;
+      if (dir !== "GET" || shown === undefined) return 0;
+      const identified = last === 0x8f && second === 0xba && third === 0x05;
+      clean = command === last && (identified || (clean && last !== 0x8f));
+      if (!clean) return 0;
       return last === 0x91 && second !== 0 ? 1 : shown;
     };
   },
 
   "attackshark-r82": () => {
+    const models = new Set([2844, 2902]);
+    const isTravelPage = (bytes: Uint8Array): boolean => bytes.every((byte, index) => index % 2 === 0 || byte < 4);
+    const isKeymapPage = (bytes: Uint8Array): boolean => bytes.every((byte, index) => {
+      const kind = bytes[index & ~3] ?? 0;
+      const column = index & 3;
+      if (column === 0) return byte < 16;
+      if (column === 3) return kind === 0 ? byte === 0 : byte < 16;
+      return column === 2 || kind === 0 || byte < 128;
+    });
     let last = -1;
     let clean = false;
     return ({ dir, reportId, bytes }) => {
@@ -543,8 +554,12 @@ export const KEYBOARD_FRAME_RULES: Record<KeyboardClient["family"], () => Keyboa
         return harmless ? Infinity : 0;
       }
       if (dir !== "GET") return 0;
-      if (last !== 0x8f && last !== 0x84) return clean && (last === 0x8a || last === 0xe5) ? Infinity : 0;
-      clean = command === last;
+      if (last === 0x8a || last === 0xe5) {
+        return clean && (last === 0x8a ? isKeymapPage(bytes) : isTravelPage(bytes)) ? Infinity : 0;
+      }
+      const sum = bytes.subarray(0, 8).reduce((total, byte) => total + byte, 0) & 0xff;
+      clean = command === last
+        && (last === 0x8f ? models.has(second + third * 256) : last === 0x84 && second < 4 && sum === 0xff);
       if (!clean) return 0;
       if (last === 0x84) return 2;
       return bytes.subarray(3, 7).every((byte) => byte === 0) ? 9 : 3;

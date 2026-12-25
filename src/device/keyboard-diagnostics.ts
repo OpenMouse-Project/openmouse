@@ -2,9 +2,20 @@ import { isMark, maskBytes, type HidLogEntry, type HidMark, type HidTrafficEntry
 import type { KeyboardFrameFilter } from "./keyboard-frame-rules.ts";
 
 let rules: Partial<Record<string, () => KeyboardFrameFilter>> = {};
+const keyboardSlots = new WeakMap<HIDDevice, Set<number>>();
 
 export async function loadKeyboardFrameRules(): Promise<void> {
   rules = (await import("./keyboard-frame-rules.ts")).KEYBOARD_FRAME_RULES;
+}
+
+export function hideKeyboardSlot(devices: readonly HIDDevice[], slot: number): void {
+  for (const device of devices) keyboardSlots.set(device, new Set(keyboardSlots.get(device)).add(slot));
+  void loadKeyboardFrameRules().catch(() => undefined);
+}
+
+function isMouseFrame({ reportId, bytes }: HidTrafficEntry, slots: ReadonlySet<number>): boolean {
+  const slot = bytes[0] ?? 0;
+  return (reportId === 0x10 || reportId === 0x11) && slot >= 1 && slot <= 6 && !slots.has(slot);
 }
 
 export interface ActiveKeyboard {
@@ -49,7 +60,9 @@ export function shownTraffic(entries: readonly HidLogEntry[], keyboard: ActiveKe
       rows.push(mark);
       continue;
     }
-    const family = entry.keyboard ?? keyboard?.family ?? null;
+    const tagged = entry.keyboard ?? keyboard?.family ?? null;
+    const slots = tagged === null ? keyboardSlots.get(entry.device) : undefined;
+    const family = slots ? "logitech" : tagged;
     if (family === null) {
       previous = null;
       rows.push(entry);
@@ -60,11 +73,18 @@ export function shownTraffic(entries: readonly HidLogEntry[], keyboard: ActiveKe
     let filter = perFamily.get(family);
     if (!filter) perFamily.set(family, filter = rules[family]?.() ?? (() => 0));
     const total = entry.bytes.length;
-    const allowed = Math.max(0, filter(entry));
+    const result = filter(entry);
+    if (slots && isMouseFrame(entry, slots)) {
+      previous = null;
+      rows.push(entry);
+      continue;
+    }
+    const [limit, masked] = typeof result === "number" ? [result, -1] : result;
+    const allowed = Math.max(0, limit);
     const hidden = allowed < total;
-    const text = hidden
-      ? `${allowed > 0 ? `${maskBytes(entry.bytes.slice(0, allowed))} ` : ""}[${total - allowed}B hidden]`
-      : maskBytes(entry.bytes);
+    const visible = maskBytes(hidden ? entry.bytes.slice(0, allowed) : entry.bytes)
+      .split(" ").map((byte, index) => index === masked ? "**" : byte).join(" ");
+    const text = hidden ? `${allowed > 0 ? `${visible} ` : ""}[${total - allowed}B hidden]` : visible;
     if (hidden && previous && !entry.error && previous.text === text && previous.source.device === entry.device
       && previous.source.dir === entry.dir && previous.source.reportId === entry.reportId) {
       repeats.add(previous.shown);
