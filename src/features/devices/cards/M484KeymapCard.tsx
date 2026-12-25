@@ -14,6 +14,7 @@ import { OptionMenu } from "../../../shared/ui";
 import type { InterfaceLocale } from "../../settings/interface-preferences";
 
 import { m484KeyboardUsagesFor, mediaKnobActions } from "./m484-assignment-picker";
+import { m484FileStem } from "./m484-key-display";
 import { M484KeyDeck, type M484KeyAnnotation } from "./M484KeyDeck";
 import { M484SpecialEditor, M484_SPECIAL_LABELS } from "./M484SpecialEditor";
 import { M484AssignmentPicker } from "./M484AssignmentPicker";
@@ -319,7 +320,7 @@ export function M484KeymapCard({ identity, model, locale, disabled, session, fnM
               applyAuthorization.current = null; setDraft(clean); setSpecialMode(false);
             }}>{t(locale, "kb.m484.resetDraft")}</button>
           <button type="button" className="om-btn is-sm" disabled={operation !== null}
-            onClick={() => downloadJson(draft, "redragon-k721wrb-managed-keymap.json")}>
+            onClick={() => downloadJson(draft, `${m484FileStem(model.name)}-managed-keymap.json`)}>
             {t(locale, "kb.m484.saveDraft")}
           </button>
         </> : <button type="button" className="om-btn is-sm" disabled={locked} onClick={() => { applyAuthorization.current = null; setDraft(displayed ?? clean, submittedBaseline); setSpecialMode(false); }}>{t(locale, "kb.m484.startDraft")}</button>}
@@ -335,7 +336,7 @@ export function M484KeymapCard({ identity, model, locale, disabled, session, fnM
               setDraft(journal.target, journal.target); setSpecialMode(false);
             }}>{t(locale, "kb.m484.keymapOpenSaved")}</button> : null}
           <button type="button" className="om-btn is-sm" disabled={operation !== null}
-            onClick={() => downloadJson(journal, "redragon-k721wrb-recovery-journal.json")}>{t(locale, "kb.m484.keymapSaveJournal")}</button>
+            onClick={() => downloadJson(journal, `${m484FileStem(model.name)}-recovery-journal.json`)}>{t(locale, "kb.m484.keymapSaveJournal")}</button>
           <button type="button" className="om-btn is-sm" disabled={locked || storageFailed}
             onClick={() => void submit(true)}>{t(locale, recoveryNeedsRemoval ? "kb.m484.rsSafeRecovery" : journal.previous ? "kb.m484.keymapRecover" : "kb.m484.keymapRecoverClean")}</button>
         </div>

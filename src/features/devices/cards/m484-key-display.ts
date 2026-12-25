@@ -1,4 +1,4 @@
-import { inspectM484ManagedBinding, M484_TRIGGER_MODE, type M484BindingMark, type M484ManagedKeymap, type M484KeySettings, type M484KeymapLayer } from "@openmouse/keyboard-protocol/redragon";
+import { identifyM484Model, inspectM484ManagedBinding, M484_TRIGGER_MODE, type M484BindingMark, type M484Identity, type M484ManagedKeymap, type M484KeySettings, type M484KeymapLayer } from "@openmouse/keyboard-protocol/redragon";
 
 /** Only classify a known host image, never inferred onboard assignments. */
 export function m484BindingMark(image: M484ManagedKeymap, factory: Uint8Array, index: number, layer: M484KeymapLayer = "base"): M484BindingMark {
@@ -25,4 +25,9 @@ export function m484BoardId(board: string, databaseName: string | null): string 
 /** A download file name stem for the connected M484 model, e.g. "wraith-w75-v1". */
 export function m484FileStem(modelName: string): string {
   return modelName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+
+/** File stem for a saved image's catalog model; "m484" if the identity names none. */
+export function m484IdentityFileStem(identity: M484Identity): string {
+  return m484FileStem(identifyM484Model(identity)?.name ?? "M484");
 }

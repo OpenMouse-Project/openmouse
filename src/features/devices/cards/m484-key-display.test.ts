@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createM484ManagedKeymap, editM484ManagedAssignment, editM484ManagedFn, addM484ManagedRapidSwitch, m484FactoryKeymap } from "@openmouse/keyboard-protocol/redragon";
-import { m484BindingMark, m484KeyThresholds, m484BoardId, m484FileStem } from "./m484-key-display.ts";
+import { m484BindingMark, m484KeyThresholds, m484BoardId, m484FileStem, m484IdentityFileStem } from "./m484-key-display.ts";
 import { M484_UI_STRINGS } from "../../../i18n/locales/m484-ui.ts";
 
 const identity = { board: "M484", hardwareCode: "22", deviceClass: "KB", makerCode: "FR",
@@ -62,4 +62,11 @@ test("M484 file names follow the connected model and keep the K721WRB's names", 
 
 test("the backup error names no particular keyboard", () => {
   assert.doesNotMatch(M484_UI_STRINGS["kb.m484.backupInvalid"], /K721|Redragon|Wraith/);
+});
+
+test("a saved image's identity names its download even with no keyboard connected", () => {
+  const w75 = { board: "M484", hardwareCode: "22", deviceClass: "KB", makerCode: "ML", product: "GM081XHERGB", firmware: "V1.13.12", build: "Apr  9 2025 14:22:32" };
+  assert.equal(m484IdentityFileStem(w75), "wraith-w75-v1");
+  assert.equal(m484IdentityFileStem({ ...w75, makerCode: "FR", product: "7272USZAXNHJHERGB" }), "redragon-k721wrb");
+  assert.equal(m484IdentityFileStem({ ...w75, product: "UNKNOWN" }), "m484");
 });

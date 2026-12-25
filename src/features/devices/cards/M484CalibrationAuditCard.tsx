@@ -122,7 +122,7 @@ export function M484CalibrationAuditCard({ state, locale, session, disabled }: {
       ...summarizeM484TravelExercise(result.audit, result.expected),
       events: result.audit.events, dropped: result.audit.dropped,
       timestampSource: "browser-receipt-relative-ms",
-    }, "redragon-k721wrb-travel-audit.json");
+    }, `${m484FileStem(state.model.name)}-travel-audit.json`);
   };
   const locked = running || disabled;
   const observations = summary ? summary.observed : [];
