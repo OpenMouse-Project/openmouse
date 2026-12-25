@@ -772,7 +772,7 @@ export function OverviewPage({
   const faultedM484 = keyboard?.faulted ? keyboard.workspace.m484FaultedStatus : undefined;
   const tabs = keyboard
     ? availableKeyboardWorkspaceTabs(keyboard.family, keyboard.workspace.vendorStatus?.logitech, m484?.configuration ?? faultedM484?.configuration,
-        m484?.writable === true || faultedM484 !== undefined, m484?.writable === true || faultedM484 !== undefined)
+        m484?.writable === true || faultedM484 !== undefined)
     : availableWorkspaceTabs(status !== null, cardAvailability(snapshot), { hideLighting: isNoirKsnakeStatus(status) });
   const workspaceTab = availableWorkspaceTab(snapshot.workspaceTab, tabs);
   const workspaceSnapshot = workspaceTab === snapshot.workspaceTab
@@ -814,7 +814,7 @@ export function OverviewPage({
               {status === null && snapshot.keyboard !== null ? (
                 <>
                   <KeyboardPanel snapshot={workspaceSnapshot} />
-                  {workspaceTab === "overview" ? <Diagnostics snapshot={workspaceSnapshot} /> : null}
+                  {workspaceTab === "advanced" ? <Diagnostics snapshot={workspaceSnapshot} /> : null}
                 </>
               ) : (
                 <Workspace snapshot={workspaceSnapshot} onOpenCapture={onOpenCapture} onShareProfile={onShareProfile} />

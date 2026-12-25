@@ -186,6 +186,21 @@ test("recording ties frames to the keyboard and keeps a fast stream from filling
   assert.equal(frames.filter((entry) => entry.dir === "IN").at(-1)?.repeated, true);
   assert.deepEqual(frames.filter((entry) => entry.dir === "OUT").map((entry) => entry.keyboard), ["mchose", "mchose", null]);
   assert.deepEqual(hidTraffic(asDevice(mouse)).filter((entry): entry is HidTrafficEntry => !isMark(entry)).map((entry) => entry.keyboard), [null]);
+
+  captureKeyboard("via", keyboard);
+  markHidActivity("Set key", { keyboard: true });
+  const held = async (): Promise<void> => {
+    markHidActivity("Background refresh", { transient: true, keyboard: true });
+    await (keyboard as unknown as HIDDevice).sendReport(0, Uint8Array.of(2, 3));
+    keyboard.listener?.({ reportId: 0, data: new DataView(Uint8Array.of(2, 3, 0x40).buffer) });
+  };
+  await held();
+  const once = hidTraffic(asDevice(keyboard)).length;
+  for (let index = 0; index < 11_000; index += 1) await held();
+  const polled = hidTraffic(asDevice(keyboard));
+  assert.equal(polled.length, once);
+  assert.equal(polled.some((entry) => isMark(entry) && entry.label === "Read keyboard status"), true);
+  releaseKeyboard(keyboard);
 });
 
 test("a checksum over hidden bytes is masked", () => {

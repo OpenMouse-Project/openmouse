@@ -67,7 +67,7 @@ export function Diagnostics({
       id="device-debug-details"
       className="device-data"
       role="tabpanel"
-      aria-labelledby={`workspace-tab-${keyboard ? "overview" : "advanced"}`}
+      aria-labelledby="workspace-tab-advanced"
       aria-label={t(locale, "diag.deviceDiag")}
     >
       <Collapsible
