@@ -20,6 +20,7 @@ export interface HidTrafficEntry {
   at: number;
   error: string | null;
   device: HIDDevice;
+  keyboard: string | null;
 }
 
 export interface HidMark {
@@ -39,6 +40,11 @@ export const isMark = (entry: HidLogEntry): entry is HidMark => "label" in entry
 const MAX_ENTRIES = 10_000;
 const entries: HidLogEntry[] = [];
 let capturing = false;
+let capturedKeyboard: string | null = null;
+
+export function setCapturedKeyboard(family: string | null): void {
+  capturedKeyboard = family;
+}
 
 function toBytes(data: unknown): Uint8Array {
   if (data instanceof ArrayBuffer) return new Uint8Array(data.slice(0));
@@ -63,6 +69,7 @@ function record(
     at: started,
     error: error instanceof Error ? error.message : error ? String(error) : null,
     device,
+    keyboard: capturedKeyboard,
   });
 }
 
@@ -206,6 +213,23 @@ export function markHidActivity(label: string, options: { failed?: boolean; tran
   if (transient) dropTrailingTransient();
   if (entries.length >= MAX_ENTRIES) entries.shift();
   entries.push({ label, detail, failed, transient, at: performance.now() });
+}
+
+export function maskBytes(bytes: Uint8Array): string {
+  const hide = new Set<number>();
+  let run = -1;
+  for (let i = 0; i <= bytes.length; i += 1) {
+    const printable = i < bytes.length && bytes[i] >= 0x20 && bytes[i] <= 0x7e;
+    if (printable && run < 0) run = i;
+    if (!printable && run >= 0) {
+      if (i - run >= 6) for (let j = run; j < i; j += 1) hide.add(j);
+      run = -1;
+    }
+  }
+  let end = bytes.length;
+  while (end > 8 && bytes[end - 1] === 0) end -= 1;
+  const shown = Array.from(bytes.slice(0, end), (byte, i) => hide.has(i) ? "**" : formatHex(byte)).join(" ");
+  return end < bytes.length ? `${shown}  (${bytes.length}B)` : shown;
 }
 
 export function hidTraffic(device?: HIDDevice | null): HidLogEntry[] {

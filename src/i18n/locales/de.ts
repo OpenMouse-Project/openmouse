@@ -965,6 +965,7 @@ export const de: Record<I18nKey, string> = {
   "diag.diagnostics": "Diagnose",
   "diag.deviceDiag": "Gerätediagnose",
   "diag.download": "Diagnose herunterladen",
+  "diag.keyboardPrivacy": "Tastendrücke, Makro-Inhalte und die Seriennummer sind nicht in der Datei enthalten.",
   "diag.verifyFormat": "Profilformat überprüfen",
   "diag.reads": "Lesevorgänge",
   "diag.rawSnapshot": "Roh-Snapshot",

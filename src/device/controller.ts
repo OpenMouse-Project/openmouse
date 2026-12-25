@@ -65,7 +65,8 @@ import {
   encodeRazerLayoutAction,
 } from "../features/buttons/logitech-razer-presets";
 import { lunaFuryLightningPriority, stageLunaFuryProfile } from "./lunafury-profile.ts";
-import { formatHex, hidTraffic, isMark, markHidActivity, startHidCapture, type HidTrafficEntry } from "./hid-diagnostics";
+import { formatHex, hidTraffic, isMark, markHidActivity, setCapturedKeyboard, startHidCapture, type HidTrafficEntry } from "./hid-diagnostics";
+import { keyboardErrorText, loadKeyboardFrameRules, shownTraffic } from "./keyboard-diagnostics";
 import {
   clearPendingChanges,
   dropPendingChange,
@@ -3878,7 +3879,8 @@ function activeDeviceFacts(): { vendorId: number; productId: number; brand: stri
 
 function recordDiagnosticError(error: unknown, fallback: string, report = true): void {
   if (report) track("device_error", { ...deviceProps(activeDeviceFacts()), ...scrubError(error) });
-  lastDiagnosticError = diagnosticErrorMessage(error, fallback);
+  const message = diagnosticErrorMessage(error, fallback);
+  lastDiagnosticError = activeKeyboard ? keyboardErrorText(message) : message;
   markHidActivity(lastDiagnosticError, { failed: true });
   renderDeviceDiagnostics(latestDiagnosticStatus);
 }
@@ -3979,6 +3981,56 @@ function renderDeviceDiagnostics(status: MouseStatus | null): void {
   emit();
 }
 
+function keyboardDiagnostics(
+  keyboard: KeyboardClient,
+  identity: KeyboardIdentityView | null,
+  polling: KeyboardPollingView | null,
+): { overview: Array<[string, string]>; snapshot: Record<string, unknown> } {
+  const { device } = keyboard;
+  const overview: Array<[string, string]> = [
+    ["Driver", `${keyboard.brand} · ${keyboard.family}`],
+    ["Firmware", identity?.firmwareVersion ?? "Not reported"],
+    ["VID / PID", `0x${formatHex(device.vendorId, 4)} / 0x${formatHex(device.productId, 4)}`],
+    ["Build", BUILD_LABEL],
+    ["Last command", lastDiagnosticCommand ?? "None"],
+  ];
+  if (lastDiagnosticError) overview.push(["Last error", lastDiagnosticError]);
+  return {
+    overview,
+    snapshot: {
+      app: { build: BUILD_LABEL, userAgent: navigator.userAgent },
+      driver: {
+        brand: keyboard.brand,
+        family: keyboard.family,
+        readOk: identity !== null,
+        faulted: keyboard.faulted === true,
+        description: describeHidDevice(device),
+      },
+      webhid: {
+        productName: device.productName || null,
+        vendorId: `0x${formatHex(device.vendorId, 4)}`,
+        productId: `0x${formatHex(device.productId, 4)}`,
+        opened: device.opened,
+        collections: device.collections.map(serializeCollection),
+      },
+      keyboard: identity ? {
+        name: identity.name,
+        firmwareVersion: identity.firmwareVersion,
+        appVersion: identity.appVersion,
+        pcbVersion: identity.pcbVersion,
+        boardId: identity.boardId,
+        serial: identity.serial ? "(masked)" : null,
+        polling,
+      } : null,
+      diagnostics: { lastCommand: lastDiagnosticCommand, lastError: lastDiagnosticError },
+    },
+  };
+}
+
+function refreshKeyboardDiagnostics(client: KeyboardClient): void {
+  if (activeKeyboard === client) renderDeviceDiagnostics(null);
+}
+
 /** Builds (and caches) the diagnostic snapshot regardless of whether the
     diagnostics panel is open, so support attachments work on demand. */
 function collectDiagnosticsSnapshot(status: MouseStatus | null): {
@@ -3986,6 +4038,11 @@ function collectDiagnosticsSnapshot(status: MouseStatus | null): {
   snapshot: Record<string, unknown>;
 } | null {
   const device = activeDevice;
+  if (activeKeyboard) {
+    const collected = keyboardDiagnostics(activeKeyboard, keyboardIdentity, keyboardPolling);
+    latestDiagnosticsSnapshot = collected.snapshot;
+    return collected;
+  }
   if (!device && !status && !lastDiagnosticError) return null;
   const driver = status
     ? (status.ui?.family ? `${status.brand} · ${status.ui.family}` : status.brand)
@@ -4026,25 +4083,8 @@ function collectDiagnosticsSnapshot(status: MouseStatus | null): {
   return { overview, snapshot: collected };
 }
 
-function maskBytes(bytes: Uint8Array): string {
-  const hide = new Set<number>();
-  let run = -1;
-  for (let i = 0; i <= bytes.length; i += 1) {
-    const printable = i < bytes.length && bytes[i] >= 0x20 && bytes[i] <= 0x7e;
-    if (printable && run < 0) run = i;
-    if (!printable && run >= 0) {
-      if (i - run >= 6) for (let j = run; j < i; j += 1) hide.add(j);
-      run = -1;
-    }
-  }
-  let end = bytes.length;
-  while (end > 8 && bytes[end - 1] === 0) end -= 1;
-  const shown = Array.from(bytes.slice(0, end), (byte, i) => hide.has(i) ? "**" : formatHex(byte)).join(" ");
-  return end < bytes.length ? `${shown}  (${bytes.length}B)` : shown;
-}
-
 function renderReadTable(): string {
-  const rows = hidTraffic(activeDevice);
+  const { rows, text } = shownTraffic(hidTraffic(activeDevice), activeKeyboard?.family ?? null);
   if (!rows.length) return "Nothing yet. Change a setting to see what gets sent.";
 
   const base = rows[0].at;
@@ -4069,7 +4109,7 @@ function renderReadTable(): string {
     lines.push(`${stamp(group.at)} ${group.failed ? "!" : ">"} ${group.label}`);
     if (group.detail) lines.push(`${stamp(group.at)}     ${group.detail}`);
     for (const row of group.items) {
-      const outcome = row.error ? `FAILED ${row.error}` : maskBytes(row.bytes);
+      const outcome = row.error ? `FAILED ${row.error}` : text(row);
       lines.push(`${stamp(row.at)}     ${row.dir.padEnd(4)} id ${row.reportId} ${String(row.ms).padStart(4)}ms  ${outcome}`);
     }
   }
@@ -4077,7 +4117,7 @@ function renderReadTable(): string {
 }
 
 function diagnosticsLog(): object[] {
-  const rows = hidTraffic(activeDevice);
+  const { rows, text } = shownTraffic(hidTraffic(activeDevice), activeKeyboard?.family ?? null);
   if (rows.length === 0) return [];
   const base = rows[0].at;
   const seconds = (at: number): number => Number(((at - base) / 1000).toFixed(3));
@@ -4089,7 +4129,7 @@ function diagnosticsLog(): object[] {
       dir: row.dir,
       reportId: row.reportId,
       ms: row.ms,
-      bytes: maskBytes(row.bytes),
+      bytes: text(row),
       error: row.error,
     });
 }
@@ -4097,7 +4137,7 @@ function diagnosticsLog(): object[] {
 /** Returns exactly the diagnostic object shown for consent before an upload. */
 export function supportDiagnosticBundle(): Record<string, unknown> | null {
   if (!activeDevice) return null;
-  if (!latestDiagnosticsSnapshot) collectDiagnosticsSnapshot(latestDiagnosticStatus);
+  if (activeKeyboard || !latestDiagnosticsSnapshot) collectDiagnosticsSnapshot(latestDiagnosticStatus);
   if (!latestDiagnosticsSnapshot) return null;
   const rows = hidTraffic(activeDevice);
   return {
@@ -4115,6 +4155,7 @@ function diagnosticsFileName(): string {
 }
 
 export function downloadDiagnostics(): void {
+  if (activeKeyboard) collectDiagnosticsSnapshot(null);
   if (!latestDiagnosticsSnapshot) return;
   const name = diagnosticsFileName();
   const rows = hidTraffic(activeDevice);
@@ -4657,6 +4698,7 @@ export function isM484PreviewSession(session: unknown): boolean {
 export async function paintLogitechZones(session: unknown, colors: Extract<KeyboardCommand, { kind: "logitechLiveZones" }>["colors"], wake = true): Promise<void> {
   const client = activeKeyboard;
   if (client?.family !== "logitech" || client !== session) throw new Error("The Logitech keyboard is no longer active.");
+  markHidActivity(BACKGROUND, { transient: true });
   await client.command({ kind: "logitechLiveZones", colors, wake });
 }
 
@@ -4666,7 +4708,11 @@ export async function runKeyboardCommand(command: KeyboardCommand, session?: unk
   if (!client || keyboardBusy || (session !== undefined && client !== session)) return false;
   const telemetry = command.kind === "keychronKeyTravel" || command.kind === "m484Travel" || command.kind === "m484RawHall" || command.kind === "m484CalibrateAll";
   keyboardBusy = true;
-  if (!telemetry) keyboardStatusText = st("kb.applying");
+  if (telemetry) markHidActivity(BACKGROUND, { transient: true });
+  else {
+    keyboardStatusText = st("kb.applying");
+    recordDiagnosticCommand(`Keyboard: ${command.kind}`);
+  }
   emit();
   try {
     const update = await client.command(command);
@@ -4698,6 +4744,7 @@ export async function runKeyboardCommand(command: KeyboardCommand, session?: unk
     return true;
   } catch (error) {
     if (activeKeyboard !== client) return false;
+    recordDiagnosticError(error, st("kb.readFailed"), false);
     const recovered = client.recoveredWorkspace?.();
     if (recovered) {
       const previous = keyboardWorkspace.vendorStatus?.m484 ?? keyboardWorkspace.m484FaultedStatus;
@@ -4716,7 +4763,11 @@ export async function runKeyboardCommand(command: KeyboardCommand, session?: unk
     keyboardStatusText = error instanceof Error ? error.message : st("kb.readFailed");
     return false;
   } finally {
-    if (activeKeyboard === client) { keyboardBusy = false; emit(); }
+    if (activeKeyboard === client) {
+      keyboardBusy = false;
+      if (!telemetry) refreshKeyboardDiagnostics(client);
+      emit();
+    }
   }
 }
 
@@ -4785,6 +4836,7 @@ export function watchKeyboardKeys(listener: (report: KeyboardKeyReport) => void,
 export async function probeKeyboardKeys(): Promise<readonly number[] | null> {
   const client = activeKeyboard;
   if (!client?.probeKeys || keyboardBusy) return null;
+  markHidActivity(BACKGROUND, { transient: true });
   try {
     const keys = await client.probeKeys();
     return activeKeyboard === client ? keys : null;
@@ -4801,6 +4853,7 @@ export async function applyKeyboardPolling(hz: number): Promise<void> {
   keyboardStatusText = st("kb.applying");
   emit();
   try {
+    recordDiagnosticCommand(`Keyboard: set polling rate to ${hz} Hz`);
     const polling = await client.setPollingRate(hz);
     if (activeKeyboard !== client) return;
     keyboardPolling = polling;
@@ -4808,10 +4861,11 @@ export async function applyKeyboardPolling(hz: number): Promise<void> {
     pushToast("success", st("kb.pollingApplied"), st("kb.pollingDetail", { hz: hz.toLocaleString() }));
   } catch (error) {
     if (activeKeyboard !== client) return;
+    recordDiagnosticError(error, st("kb.pollingFailed"), false);
     keyboardStatusText = error instanceof Error ? error.message : st("kb.pollingFailed");
     toastForError(st("kb.pollingFailed"), error);
   } finally {
-    if (activeKeyboard === client) { keyboardBusy = false; emit(); }
+    if (activeKeyboard === client) { keyboardBusy = false; refreshKeyboardDiagnostics(client); emit(); }
   }
 }
 
@@ -4831,6 +4885,7 @@ export async function applyKeyboardTrigger(patch: KeyboardTriggerPatch): Promise
   keyboardStatusText = st("kb.applying");
   emit();
   try {
+    recordDiagnosticCommand(`Keyboard: write trigger settings to ${targets.length} keys`);
     for (const target of targets) {
       const settings = await client.writeTrigger(target.row, target.col, patch);
       if (activeKeyboard !== client) return;
@@ -4842,10 +4897,11 @@ export async function applyKeyboardTrigger(patch: KeyboardTriggerPatch): Promise
     pushToast("success", st("kb.triggerApplied"), st("kb.triggerAppliedDetail", { n: targets.length }));
   } catch (error) {
     if (activeKeyboard !== client) return;
+    recordDiagnosticError(error, st("kb.triggerFailed"), false);
     keyboardStatusText = error instanceof Error ? error.message : st("kb.triggerFailed");
     toastForError(st("kb.triggerFailed"), error);
   } finally {
-    if (activeKeyboard === client) { keyboardBusy = false; emit(); }
+    if (activeKeyboard === client) { keyboardBusy = false; refreshKeyboardDiagnostics(client); emit(); }
   }
 }
 
@@ -5119,6 +5175,7 @@ async function activateClientNow(
   latestDeviceStatus = null;
   clearActiveClients();
   clearActiveKeyboard();
+  setCapturedKeyboard(null);
   if (switchingDevice) {
     onboardProfiles = null;
     editedNapeLayer = null;
@@ -5268,6 +5325,8 @@ async function activateKeyboardClientNow(client: KeyboardClient, manualDeparture
   if (closing) await closing;
   activeDevice = client.device;
   activeKeyboard = client;
+  setCapturedKeyboard(client.family);
+  void loadKeyboardFrameRules().then(() => refreshKeyboardDiagnostics(client), () => undefined);
   recordDiagnosticCommand("Read keyboard status");
   activeWorkspaceTab = "overview";
   deviceStatusText = st("ctl.connected");
@@ -5280,6 +5339,7 @@ async function activateKeyboardClientNow(client: KeyboardClient, manualDeparture
     keyboardIdentity = await client.readIdentity();
     keyboardPolling = client.readPolling ? await client.readPolling() : null;
   } catch (error) {
+    recordDiagnosticError(error, st("kb.readFailed"), false);
     // A shared receiver with a mouse behind it: a Logitech receiver answers
     // "no supported keyboard paired" and its own interface opens as the mouse;
     // a Keychron Link-KM's mouse sits on another interface of the receiver.
@@ -5370,10 +5430,12 @@ async function loadKeyboardTrigger(client: KeyboardClient): Promise<void> {
     keyboardStatusText = null;
   } catch (error) {
     if (activeKeyboard !== client) return;
+    recordDiagnosticError(error, st("kb.readFailed"), false);
     keyboardStatusText = error instanceof Error ? error.message : st("kb.readFailed");
   } finally {
     if (activeKeyboard === client) {
       keyboardBusy = false;
+      refreshKeyboardDiagnostics(client);
       emit();
     }
   }

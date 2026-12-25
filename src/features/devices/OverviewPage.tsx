@@ -812,7 +812,10 @@ export function OverviewPage({
           >
             <div className="om-device-body" role="tabpanel" aria-labelledby={`workspace-tab-${workspaceTab}`}>
               {status === null && snapshot.keyboard !== null ? (
-                <KeyboardPanel snapshot={workspaceSnapshot} />
+                <>
+                  <KeyboardPanel snapshot={workspaceSnapshot} />
+                  {workspaceTab === "overview" ? <Diagnostics snapshot={workspaceSnapshot} /> : null}
+                </>
               ) : (
                 <Workspace snapshot={workspaceSnapshot} onOpenCapture={onOpenCapture} onShareProfile={onShareProfile} />
               )}
