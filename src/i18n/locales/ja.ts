@@ -965,6 +965,7 @@ export const ja: Record<I18nKey, string> = {
   "diag.diagnostics": "診断",
   "diag.deviceDiag": "デバイス診断",
   "diag.download": "診断情報をダウンロード",
+  "diag.keyboardPrivacy": "キー入力、マクロの内容、シリアル番号はファイルに含まれません。",
   "diag.verifyFormat": "プロファイル形式を確認",
   "diag.reads": "読み取り",
   "diag.rawSnapshot": "生スナップショット",

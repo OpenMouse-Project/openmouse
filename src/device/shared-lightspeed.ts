@@ -6,6 +6,7 @@ import {
   type LogitechReceiverLink,
   type LogitechReceiverTrace,
 } from "@openmouse/protocol/drivers/logitech/shared-receiver";
+import { hideKeyboardSlot } from "./keyboard-diagnostics.ts";
 import { receiverKey } from "./mouse-receivers.ts";
 
 const LIGHTSPEED_RECEIVER = 0xc547;
@@ -114,11 +115,16 @@ class ReceiverSession {
     }
   }
 
+  private hideSlot(index: number): void {
+    hideKeyboardSlot([this.primary, ...this.interfaces], index);
+  }
+
   private async probe(index: number, retry = false): Promise<void> {
     const probe = new AbortController();
     this.probes.set(index, probe);
     try {
       const pairing = await this.receiver.readPairingSlot(index, probe.signal);
+      if (pairing?.kind === "keyboard") this.hideSlot(index);
       let identity = probe.signal.aborted ? null : await this.receiver.discover(index, probe.signal);
       if (!identity && retry && !probe.signal.aborted) {
         identity = await this.receiver.discover(index, probe.signal);
@@ -131,6 +137,7 @@ class ReceiverSession {
       const modelIds = [...new Set([...(identity?.modelIds ?? []), ...(wpid ? [wpid] : [])])];
       const keyboardId = wpid && LOGITECH_KEYBOARD_PRODUCTS.has(wpid)
         ? wpid : modelIds.find(id => LOGITECH_KEYBOARD_PRODUCTS.has(id));
+      if (keyboardId !== undefined) this.hideSlot(index);
       const knownMouse = pairing?.kind === "mouse" && wpid === G502_X_PLUS_WPID;
       const kind = keyboardId !== undefined ? "keyboard" : identity?.hasDpi || knownMouse ? "mouse" : null;
       const online = kind === "mouse" ? identity?.hasDpi === true : identity !== null;

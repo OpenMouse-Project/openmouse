@@ -964,6 +964,7 @@ export const ar: Record<I18nKey, string> = {
   "diag.diagnostics": "التشخيصات",
   "diag.deviceDiag": "تشخيصات الجهاز",
   "diag.download": "تنزيل التشخيصات",
+  "diag.keyboardPrivacy": "لا يتضمن الملف ضغطات المفاتيح ولا محتوى الماكرو ولا الرقم التسلسلي.",
   "diag.verifyFormat": "التحقق من صيغة الملف",
   "diag.reads": "القراءات",
   "diag.rawSnapshot": "لقطة خام",
