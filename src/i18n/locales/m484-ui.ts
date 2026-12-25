@@ -127,6 +127,7 @@ export const M484_UI_STRINGS = {
   "kb.m484.keymapSaved": "Last submitted draft, not a readback. This record is shared by keyboards of the same model and firmware. Verify it belongs to your keyboard.",
   "kb.m484.keymapPending": "Upload incomplete or unconfirmed. Reconnect if needed, then recover the previous draft.{reset}",
   "kb.m484.keymapResetHint": " {shortcut} restores factory typing.",
+  "kb.m484.keyboardResetHint": " Holding {shortcut} for {seconds} seconds restores factory typing and also resets lighting, polling rate and anti-shake; per-key actuation is kept.",
   "kb.m484.keymapSubmitted": "Applied and acknowledged by the keyboard. Assignments are stored locally, not read back.",
   "kb.m484.keymapRecoveryConfirm": "Replace all onboard assignments with the previous submitted draft or factory defaults? This is not a hardware backup. Verify the connected keyboard.",
   "kb.m484.keymapConfirm": "Replace all onboard assignments with this draft? Existing mappings not in the draft will be lost and cannot be read back. Keep another input device available.{reset} Routine edits in this session will not ask again.",

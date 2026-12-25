@@ -87,7 +87,8 @@ export function M484KeymapCard({ identity, model, locale, disabled, session, fnM
     return () => window.removeEventListener("storage", refresh);
   }, [session, operation]);
   const locked = disabled || operation !== null;
-  const resetHint = m484ResetHint(model.keymapResetShortcut, t(locale, "kb.m484.keymapResetHint"));
+  const resetHint = m484ResetHint(model.keymapReset,
+    { keymap: t(locale, "kb.m484.keymapResetHint"), keyboard: t(locale, "kb.m484.keyboardResetHint") });
   const factory = m484FactoryKeymap(identity);
   if (!factory) return null;
   const actions: { action: M484OrdinaryAction; label: string }[] = [

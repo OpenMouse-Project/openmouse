@@ -77,9 +77,11 @@ test("keymap upload copy names a reset shortcut only for a model that has one", 
     assert.doesNotMatch(M484_UI_STRINGS[key], /Fn\+Esc/);
     assert.match(M484_UI_STRINGS[key], /\{reset\}/);
   }
-  const hint = M484_UI_STRINGS["kb.m484.keymapResetHint"];
-  assert.equal(m484ResetHint("Fn+Esc", hint), " Fn+Esc restores factory typing.");
-  assert.equal(m484ResetHint(null, hint), "");
+  const hints = { keymap: M484_UI_STRINGS["kb.m484.keymapResetHint"], keyboard: M484_UI_STRINGS["kb.m484.keyboardResetHint"] };
+  assert.equal(m484ResetHint({ shortcut: "Fn+Esc", holdSeconds: 0, resetsSettings: false }, hints), " Fn+Esc restores factory typing.");
+  assert.equal(m484ResetHint({ shortcut: "Fn+Space", holdSeconds: 3, resetsSettings: true }, hints),
+    " Holding Fn+Space for 3 seconds restores factory typing and also resets lighting, polling rate and anti-shake; per-key actuation is kept.");
+  assert.equal(m484ResetHint(null, hints), "");
 });
 
 test("detached recovery drafts are labelled with their own model", () => {

@@ -1,4 +1,4 @@
-import { identifyM484Model, inspectM484ManagedBinding, M484_TRIGGER_MODE, type M484BindingMark, type M484Identity, type M484ManagedKeymap, type M484KeySettings, type M484KeymapLayer } from "@openmouse/keyboard-protocol/redragon";
+import { identifyM484Model, inspectM484ManagedBinding, M484_TRIGGER_MODE, type M484BindingMark, type M484Identity, type M484KeymapReset, type M484ManagedKeymap, type M484KeySettings, type M484KeymapLayer } from "@openmouse/keyboard-protocol/redragon";
 
 /** Only classify a known host image, never inferred onboard assignments. */
 export function m484BindingMark(image: M484ManagedKeymap, factory: Uint8Array, index: number, layer: M484KeymapLayer = "base"): M484BindingMark {
@@ -38,6 +38,8 @@ export function m484IdentityFileStem(identity: M484Identity): string {
 }
 
 /** The reset-shortcut sentence for upload copy; empty when the model has no known shortcut. */
-export function m484ResetHint(shortcut: string | null, hint: string): string {
-  return shortcut ? hint.replace("{shortcut}", shortcut) : "";
+export function m484ResetHint(reset: M484KeymapReset | null, hints: { keymap: string; keyboard: string }): string {
+  if (!reset) return "";
+  return (reset.resetsSettings ? hints.keyboard : hints.keymap)
+    .replace("{shortcut}", reset.shortcut).replace("{seconds}", String(reset.holdSeconds));
 }
