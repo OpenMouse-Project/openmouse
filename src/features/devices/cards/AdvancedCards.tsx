@@ -415,7 +415,7 @@ export function DebounceCard({ snapshot }: { snapshot: ControlSnapshot }): React
           disabled: offered != null && !offered.includes(ms),
         }))}
         value={status.debounceMs}
-        disabled={status.debounceMs === null || status.debounceMs === undefined || snapshot.settingsPending}
+        disabled={status.debounceMs === null || status.debounceMs === undefined || snapshot.settingInProgress || snapshot.settingsPending}
         onChange={(next) => control.applyPulsarValue("debounce", next)}
       />
     </article>
