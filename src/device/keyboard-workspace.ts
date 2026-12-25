@@ -44,9 +44,9 @@ export interface KeyboardWorkspace {
   /** Keychron Hall-effect state; set only while the experimental flag is on. */
   keychron?: KeychronWorkspace | null;
   via?: ViaWorkspace | null;
-  /** R82 HE actuation in raw 0.005 mm firmware counts, one value per slot. */
+  /** Attack Shark actuation in raw firmware counts, one value per slot. */
   attackSharkActuation?: readonly number[] | null;
-  /** R82 HE per-key release point in raw 0.005 mm firmware counts. */
+  /** Attack Shark per-key release point in raw firmware counts. */
   attackSharkRelease?: readonly number[] | null;
   /** Whether the most recent release-point read failed. */
   attackSharkReleaseReadFailed?: boolean | null;
