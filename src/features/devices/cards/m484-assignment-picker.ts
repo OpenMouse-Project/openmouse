@@ -1,12 +1,32 @@
-import { isM484ManagedOrdinaryAction, REDRAGON_K721WRB_LAYOUT, type M484OrdinaryAction } from "@openmouse/keyboard-protocol/redragon";
+import {
+  isM484ManagedOrdinaryAction, REDRAGON_K721WRB_LAYOUT, type M484Layout, type M484OrdinaryAction, type M484RotaryAction,
+} from "@openmouse/keyboard-protocol/redragon";
 import { assignmentGroups } from "../../../shared/assignment-search.ts";
 
-/** Shared physical-key and extended function-key catalog for ordinary and advanced assignments. */
-export const m484KeyboardUsages = [
-  ...REDRAGON_K721WRB_LAYOUT.keys.flatMap(key => key.factoryUsage === null ? []
-    : [{ value: key.factoryUsage, label: key.label, code: key.code }]),
-  ...Array.from({ length: 12 }, (_, i) => ({ value: 0x68 + i, label: `F${13 + i}`, code: `F${13 + i}` })),
-];
+export interface M484KeyboardUsage { value: number; label: string; code: string }
+
+const layoutUsages = (layout: M484Layout): M484KeyboardUsage[] => layout.keys.flatMap(key => key.factoryUsage === null ? []
+  : [{ value: key.factoryUsage, label: key.label, code: key.code }]);
+
+/**
+ * Keyboard outputs for ordinary and advanced assignments on one model: its own
+ * keys, then any K721WRB key output it lacks (so a board without Insert can
+ * still assign Insert), then F13-F24.
+ */
+export function m484KeyboardUsagesFor(layout: M484Layout): M484KeyboardUsage[] {
+  const own = layoutUsages(layout);
+  const present = new Set(own.map(usage => usage.value));
+  return [
+    ...own,
+    ...layoutUsages(REDRAGON_K721WRB_LAYOUT).filter(usage => !present.has(usage.value)),
+    ...Array.from({ length: 12 }, (_, i) => ({ value: 0x68 + i, label: `F${13 + i}`, code: `F${13 + i}` })),
+  ];
+}
+
+/** The knob's editable media actions; empty for a model without a configurable knob. */
+export function mediaKnobActions(actions: readonly M484RotaryAction[]): readonly M484RotaryAction[] {
+  return actions.filter(action => action.mode === "media");
+}
 
 export const m484AssignmentCategories = [
   "letters", "numbers", "function", "symbols", "navigation", "modifiers", "media", "mouse", "other",

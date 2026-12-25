@@ -5,14 +5,11 @@ import { t, type I18nKey } from "../../../i18n/index";
 import { OptionMenu } from "../../../shared/ui";
 import type { InterfaceLocale } from "../../settings/interface-preferences";
 import { M484DksEditor } from "./M484DksEditor";
-import { m484KeyboardUsages } from "./m484-assignment-picker";
+import type { M484KeyboardUsage } from "./m484-assignment-picker";
 
 type Special = Extract<M484ManagedAssignment, { kind: "macro" | "mt" | "dks" | "tgl" }>;
 type Kind = Special["kind"];
-const keys = [
-  ...m484KeyboardUsages,
-  { value: 0xe7, label: "R-Win", code: "MetaRight" },
-];
+const rightWin: M484KeyboardUsage = { value: 0xe7, label: "R-Win", code: "MetaRight" };
 export const M484_SPECIAL_LABELS: Record<Kind, I18nKey> = {
   macro: "kb.m484.macroOnce", mt: "kb.m484.modTap", dks: "kb.m484.dks", tgl: "kb.m484.toggleKey",
 };
@@ -27,12 +24,15 @@ function initial(kind: Kind): Special {
 }
 
 /** Local form only. Saving stages a validated complete image; Apply is separate. */
-export function M484SpecialEditor({ existing, disabled, locale, stage }: {
+export function M484SpecialEditor({ existing, disabled, locale, stage, usages }: {
   existing: Special | undefined;
+  /** The connected model's keyboard outputs. */
+  usages: readonly M484KeyboardUsage[];
   disabled: boolean;
   locale: InterfaceLocale;
   stage: (value: Special) => boolean;
 }): ReactNode {
+  const keys = [...usages, rightWin];
   const [value, setValue] = useState<Special>(existing ?? initial("mt"));
   const [recording, setRecording] = useState(false);
   const buffer = useRef<M484MacroEvent[]>([]);

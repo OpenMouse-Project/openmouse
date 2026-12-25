@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ChangeEvent, type ReactNode } from "react";
 import {
   createM484ManagedKeymap, parseM484ManagedKeymap, editM484ManagedAssignment, editM484ManagedFn, validateM484ManagedFn, readM484ManagedSpecial,
-  readM484ManagedRapidSwitch, removeM484ManagedRapidSwitch, hasM484ManagedRapidSwitch, validateM484ManagedInstallation, removeM484UnverifiedAssignments, inspectM484ManagedBinding, isM484ManagedOrdinaryAction, K721WRB_ROTARY_ACTIONS,
+  readM484ManagedRapidSwitch, removeM484ManagedRapidSwitch, hasM484ManagedRapidSwitch, validateM484ManagedInstallation, removeM484UnverifiedAssignments, inspectM484ManagedBinding, isM484ManagedOrdinaryAction,
   M484_KEYMAP_PLANE_SIZE, m484FactoryKeymap,
-  REDRAGON_K721WRB_LAYOUT, type M484Identity, type M484OrdinaryAction, type M484ManagedKeymap, type M484ManagedAssignment,
+  type M484Identity, type M484Model, type M484OrdinaryAction, type M484ManagedKeymap, type M484ManagedAssignment,
 } from "@openmouse/keyboard-protocol/redragon";
 import * as control from "../../../device/controller";
 import { m484DraftSession } from "../../../device/m484-draft-session";
@@ -13,12 +13,11 @@ import { downloadJson } from "../../../shared/download-json";
 import { OptionMenu } from "../../../shared/ui";
 import type { InterfaceLocale } from "../../settings/interface-preferences";
 
-import { m484KeyboardUsages } from "./m484-assignment-picker";
+import { m484KeyboardUsagesFor, mediaKnobActions } from "./m484-assignment-picker";
 import { M484KeyDeck, type M484KeyAnnotation } from "./M484KeyDeck";
 import { M484SpecialEditor, M484_SPECIAL_LABELS } from "./M484SpecialEditor";
 import { M484AssignmentPicker } from "./M484AssignmentPicker";
 
-const keyboardActions = m484KeyboardUsages.map(({ value, label }) => ({ action: { kind: "keyboard", usage: value } as const, label }));
 const mediaActions: readonly [number, I18nKey][] = [
   [0x10, "prof.volUp"], [0x11, "prof.volDown"], [0x12, "prof.mute"], [0x13, "map.playPause"],
   [0x14, "prof.nextTrack"], [0x15, "prof.prevTrack"], [0x16, "map.stop"],
@@ -30,7 +29,6 @@ const mouseActions = [
 const knobLabels = {
   press: "kb.m484.knobPress", clockwise: "kb.m484.directionClockwise", counterclockwise: "kb.m484.directionCounterclockwise",
 } as const;
-const mediaKnob = K721WRB_ROTARY_ACTIONS.filter(action => action.mode === "media");
 function actionId(action: M484OrdinaryAction): string {
   switch (action.kind) {
     case "disabled": return "disabled";
@@ -43,9 +41,13 @@ function actionId(action: M484OrdinaryAction): string {
 }
 const format = "openmouse-m484-base-draft-v1";
 
-export function M484KeymapCard({ identity, locale, disabled, session, fnMask }: {
-  identity: M484Identity; locale: InterfaceLocale; disabled: boolean; session: object; fnMask: readonly number[];
+export function M484KeymapCard({ identity, model, locale, disabled, session, fnMask }: {
+  identity: M484Identity; model: M484Model; locale: InterfaceLocale; disabled: boolean; session: object; fnMask: readonly number[];
 }): ReactNode {
+  const layout = model.layout;
+  const usages = m484KeyboardUsagesFor(layout);
+  const keyboardActions = usages.map(({ value, label }) => ({ action: { kind: "keyboard", usage: value } as const, label }));
+  const mediaKnob = mediaKnobActions(model.rotaryActions);
   const [layer, setLayer] = useState<"base" | "fn">("base");
   const store = m484DraftSession(session);
   const { draft, baseline, operation } = useSyncExternalStore(store.subscribe, store.getSnapshot);
@@ -126,7 +128,7 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask }: 
     return { lines: [{ text: label || t(locale, "kb.m484.remapMark"), tone: "accent" }],
       description: label ? `${t(locale, "kb.m484.bindingRemapped")}: ${label}` : t(locale, "kb.m484.bindingRemapped"), custom: true };
   };
-  if (annotations) for (const key of REDRAGON_K721WRB_LAYOUT.keys) {
+  if (annotations) for (const key of layout.keys) {
     if (key.factoryUsage !== null) annotations.set(key.index, describe(key.index));
   }
   const knobChanges = displayed && !fnLayer ? mediaKnob.filter(knob => describe(knob.index).custom) : [];
@@ -135,7 +137,7 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask }: 
     description: knobChanges.length ? knobChanges.map(knob => `${t(locale, knobLabels[knob.action])}: ${describe(knob.index).description}`).join("; ") : t(locale, "kb.default"),
     custom: knobChanges.length > 0,
   } : undefined;
-  const physical = REDRAGON_K721WRB_LAYOUT.keys.some(key => key.index === index && key.factoryUsage !== null);
+  const physical = layout.keys.some(key => key.index === index && key.factoryUsage !== null);
   const pick = (next: number) => { select(next); setSpecialMode(false); setEditFailed(false); };
   const edit = (assignment: M484ManagedAssignment | "factory"): boolean => {
     if (!draft || locked || store.getSnapshot().operation) return false;
@@ -259,13 +261,13 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask }: 
         {(["base", "fn"] as const).map(next => <button key={next} type="button" className="om-btn is-sm" aria-pressed={layer === next} disabled={locked}
           onClick={() => {
             setLayer(next);
-            const first = REDRAGON_K721WRB_LAYOUT.keys.find(key => key.factoryUsage !== null && (next === "base" || !protectedIndices.has(key.index)));
+            const first = layout.keys.find(key => key.factoryUsage !== null && (next === "base" || !protectedIndices.has(key.index)));
             pick(first?.index ?? 0);
           }}>{t(locale, next === "base" ? "kb.m484.baseLayer" : "kb.arbLayerFn")}</button>)}
       </div>
       {fnLayer ? <p className="setting-note">{t(locale, "kb.m484.fnHint")}</p> : null}
-      <M484KeyDeck layout={REDRAGON_K721WRB_LAYOUT} label={t(locale, "kb.mchRemapTitle")}
-        selected={new Set([index])} select={pick} selectKnob={fnLayer ? undefined : () => pick(16)} disabled={locked} lockFn protectedIndices={fnLayer ? protectedIndices : undefined}
+      <M484KeyDeck layout={layout} label={t(locale, "kb.mchRemapTitle")} knobIndices={mediaKnob.map(knob => knob.index)}
+        selected={new Set([index])} select={pick} selectKnob={fnLayer || !mediaKnob.length ? undefined : () => pick(mediaKnob[0]!.index)} disabled={locked} lockFn protectedIndices={fnLayer ? protectedIndices : undefined}
         annotations={annotations} knobAnnotation={knobAnnotation} />
       {displayed ? <p className="setting-note">{t(locale, "kb.m484.bindingLegend")}</p> : null}
       {knobSelected ? <div className="keyboard-selection-actions" role="group" aria-label={t(locale, "kb.m484.knobMedia")}>
@@ -282,10 +284,10 @@ export function M484KeymapCard({ identity, locale, disabled, session, fnMask }: 
           onClick={() => { setSpecialMode(true); }}>{t(locale, "kb.m484.specialKind")}</button>
       </div> : null}
       {pair ? <div className="keyboard-fields">
-        <p className="setting-note">{t(locale, "kb.m484.rapidSwitch")}: {pair.keys.map(key => REDRAGON_K721WRB_LAYOUT.keys.find(item => item.index === key.index)?.label).join(" + ")}</p>
+        <p className="setting-note">{t(locale, "kb.m484.rapidSwitch")}: {pair.keys.map(key => layout.keys.find(item => item.index === key.index)?.label).join(" + ")}</p>
         <p className="setting-note">{t(locale, "kb.m484.rapidSwitchHint")}</p>
         <button type="button" className="om-btn is-sm" disabled={locked || !draft} onClick={removePair}>{t(locale, "kb.m484.rapidSwitchRemove")}</button>
-      </div> : physical && !fnBlocked && draft && specialMode ? <M484SpecialEditor key={layer + ":" + index + ":" + JSON.stringify(special)} existing={special}
+      </div> : physical && !fnBlocked && draft && specialMode ? <M484SpecialEditor key={layer + ":" + index + ":" + JSON.stringify(special)} existing={special} usages={usages}
         locale={locale} disabled={locked} stage={assignment => {
           if (!edit(assignment)) return false;
           setSpecialMode(false);

@@ -262,7 +262,7 @@ function M484SessionPanel({ snapshot, session }: { snapshot: ControlSnapshot; se
         {m484Can(state, "rawHall") && m484Can(state, "travel")
           ? <M484CalibrationAuditCard state={state} locale={locale} session={session} disabled={disabled} /> : null}
       </> : null}
-      {workspaceTab === "buttons" && state && m484Can(state, "keymap") ? <M484KeymapCard identity={state.identity} fnMask={state.configuration.fnMask} locale={locale} disabled={disabled || !m484Can(liveState, "keymap")} session={session} /> : null}
+      {workspaceTab === "buttons" && state && m484Can(state, "keymap") ? <M484KeymapCard identity={state.identity} model={state.model} fnMask={state.configuration.fnMask} locale={locale} disabled={disabled || !m484Can(liveState, "keymap")} session={session} /> : null}
       {workspaceTab === "lighting" && state
         ? <M484LightingCard state={state} locale={locale} session={session} disabled={disabled || !m484Can(state, "lighting")} /> : null}
     </section>
