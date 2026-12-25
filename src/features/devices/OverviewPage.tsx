@@ -93,7 +93,7 @@ import { X11ShortcutCard } from "./cards/X11ShortcutCard";
 import { cardAvailability } from "./cards/availability";
 import { TeevolutionProfileCard } from "./cards/teevolution/ProfileCard";
 import { deviceImage } from "../../shared/device-images";
-import { SHARED_FAMILY_MODELS } from "../../device/shared-models";
+import { SHARED_FAMILY_MODELS, sharedModelFamilyOf } from "../../device/shared-models";
 import { BatteryIcon, OptionMenu } from "../../shared/ui";
 import { BatteryHistoryPanel, CurrentSetupPanel, DeviceHero } from "./DeviceHero";
 import { DevicesHome } from "./DevicesHome";
@@ -347,7 +347,7 @@ export function DeviceShowcaseSidebar({ snapshot }: { snapshot: ControlSnapshot 
 function SharedModelCard({ snapshot }: {
   snapshot: ControlSnapshot;
 }): ReactNode {
-  const family = snapshot.status?.ui?.family;
+  const family = sharedModelFamilyOf(snapshot.status);
   const models = family ? SHARED_FAMILY_MODELS[family] : undefined;
   if (!family || !models?.length) return null;
   const locale = snapshot.preferences.locale;
