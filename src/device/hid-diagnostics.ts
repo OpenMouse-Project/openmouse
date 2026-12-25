@@ -60,16 +60,20 @@ function toBytes(data: unknown): Uint8Array {
   return new Uint8Array();
 }
 
+function capturedFamily(device: HIDDevice): string | null {
+  return captured && captured.device.vendorId === device.vendorId && captured.device.productId === device.productId
+    ? captured.family : null;
+}
+
 function record(
   device: HIDDevice,
+  keyboard: string | null,
   dir: HidTrafficEntry["dir"],
   reportId: number,
   data: unknown,
   started: number,
   error?: unknown,
 ): void {
-  const keyboard = captured && captured.device.vendorId === device.vendorId && captured.device.productId === device.productId
-    ? captured.family : null;
   const last = entries.at(-1);
   const streaming = keyboard !== null && dir === "IN" && !error && last !== undefined && !isMark(last)
     && last.dir === "IN" && last.error === null && last.device === device && last.reportId === reportId;
@@ -111,12 +115,12 @@ export function startHidCapture(): void {
       if (!watched.has(this)) {
         watched.add(this);
         this.addEventListener("inputreport", (event) => {
-          record(this, "IN", event.reportId, event.data, performance.now());
+          record(this, capturedFamily(this), "IN", event.reportId, event.data, performance.now());
         });
       }
       return result;
     } catch (error) {
-      record(this, "GET", 0, null, started, error);
+      record(this, capturedFamily(this), "GET", 0, null, started, error);
       markHidActivity(`WebHID open failed: ${describeHidDevice(this)}`, { failed: true });
       throw error;
     }
@@ -129,7 +133,7 @@ export function startHidCapture(): void {
       markHidActivity(`WebHID close: ${describeHidDevice(this)}`);
       return result;
     } catch (error) {
-      record(this, "GET", 0, null, started, error);
+      record(this, capturedFamily(this), "GET", 0, null, started, error);
       markHidActivity(`WebHID close failed: ${describeHidDevice(this)}`, { failed: true });
       throw error;
     }
@@ -137,36 +141,39 @@ export function startHidCapture(): void {
 
   proto.sendReport = async function (this: HIDDevice, reportId: number, data: BufferSource) {
     const started = performance.now();
+    const keyboard = capturedFamily(this);
     try {
       const result = await rawSend.call(this, reportId, data);
-      record(this, "OUT", reportId, data, started);
+      record(this, keyboard, "OUT", reportId, data, started);
       return result;
     } catch (error) {
-      record(this, "OUT", reportId, data, started, error);
+      record(this, keyboard, "OUT", reportId, data, started, error);
       throw error;
     }
   };
 
   proto.sendFeatureReport = async function (this: HIDDevice, reportId: number, data: BufferSource) {
     const started = performance.now();
+    const keyboard = capturedFamily(this);
     try {
       const result = await rawSetFeature.call(this, reportId, data);
-      record(this, "SET", reportId, data, started);
+      record(this, keyboard, "SET", reportId, data, started);
       return result;
     } catch (error) {
-      record(this, "SET", reportId, data, started, error);
+      record(this, keyboard, "SET", reportId, data, started, error);
       throw error;
     }
   };
 
   proto.receiveFeatureReport = async function (this: HIDDevice, reportId: number) {
     const started = performance.now();
+    const keyboard = capturedFamily(this);
     try {
       const view = await rawGetFeature.call(this, reportId);
-      record(this, "GET", reportId, view, started);
+      record(this, keyboard, "GET", reportId, view, started);
       return view;
     } catch (error) {
-      record(this, "GET", reportId, null, started, error);
+      record(this, keyboard, "GET", reportId, null, started, error);
       throw error;
     }
   };

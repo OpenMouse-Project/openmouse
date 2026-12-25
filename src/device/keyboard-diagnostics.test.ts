@@ -110,10 +110,11 @@ test("a keyboard file leaves out what was done with a mouse earlier", () => {
   const session = [
     mark('Rename the mouse to "Max Mustermann 1984"', { keyboard: false }),
     mark("Read device status", { keyboard: false }),
+    mark("Bridge device scan completed", { keyboard: false, detail: "Board (VID 0x3434 PID 0xe20; hid-34340e20-1a2b3c4d)" }),
     mark("Read keyboard status"),
   ];
   assert.deepEqual(lines(session, via), ["Read keyboard status"]);
-  assert.equal(lines(session).length, 3);
+  assert.equal(lines(session).length, 4);
 });
 
 test("a keyboard file names no other connected device", () => {
@@ -171,8 +172,9 @@ test("recording ties frames to the keyboard and keeps a fast stream from filling
   }
   await (mouse as unknown as HIDDevice).sendReport(0, Uint8Array.of(2));
   releaseKeyboard(mouse);
-  await (keyboard as unknown as HIDDevice).sendReport(0, Uint8Array.of(3));
+  const pending = (keyboard as unknown as HIDDevice).sendReport(0, Uint8Array.of(3));
   releaseKeyboard(keyboard);
+  await pending;
   await (keyboard as unknown as HIDDevice).sendReport(0, Uint8Array.of(4));
 
   const entries = hidTraffic(asDevice(keyboard));

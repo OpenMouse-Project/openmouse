@@ -4017,7 +4017,7 @@ function keyboardDiagnostics(
         collections: device.collections.map(serializeCollection),
       },
       keyboard: identity ? {
-        name: identity.name,
+        name: keyboard.family === "via" ? device.productName || "VIA keyboard" : identity.name,
         firmwareVersion: identity.firmwareVersion,
         appVersion: identity.appVersion,
         pcbVersion: identity.pcbVersion,
