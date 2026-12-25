@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createM484ManagedKeymap, editM484ManagedAssignment, editM484ManagedFn, addM484ManagedRapidSwitch, m484FactoryKeymap } from "@openmouse/keyboard-protocol/redragon";
-import { m484BindingMark, m484KeyThresholds, m484BoardId, m484FileStem, m484IdentityFileStem } from "./m484-key-display.ts";
+import { m484BindingMark, m484KeyThresholds, m484BoardId, m484FileStem, m484IdentityFileStem, m484IdentityModelName, m484ResetHint } from "./m484-key-display.ts";
 import { M484_UI_STRINGS } from "../../../i18n/locales/m484-ui.ts";
 
 const identity = { board: "M484", hardwareCode: "22", deviceClass: "KB", makerCode: "FR",
@@ -69,4 +69,20 @@ test("a saved image's identity names its download even with no keyboard connecte
   assert.equal(m484IdentityFileStem(w75), "wraith-w75-v1");
   assert.equal(m484IdentityFileStem({ ...w75, makerCode: "FR", product: "7272USZAXNHJHERGB" }), "redragon-k721wrb");
   assert.equal(m484IdentityFileStem({ ...w75, product: "UNKNOWN" }), "m484");
+  assert.equal(m484IdentityModelName(w75), "Wraith W75 V1");
+});
+
+test("keymap upload copy names a reset shortcut only for a model that has one", () => {
+  for (const key of ["kb.m484.keymapConfirm", "kb.m484.keymapPending"] as const) {
+    assert.doesNotMatch(M484_UI_STRINGS[key], /Fn\+Esc/);
+    assert.match(M484_UI_STRINGS[key], /\{reset\}/);
+  }
+  const hint = M484_UI_STRINGS["kb.m484.keymapResetHint"];
+  assert.equal(m484ResetHint("Fn+Esc", hint), " Fn+Esc restores factory typing.");
+  assert.equal(m484ResetHint(null, hint), "");
+});
+
+test("detached recovery drafts are labelled with their own model", () => {
+  assert.match(M484_UI_STRINGS["kb.m484.recoveryEntry"], /^\{model\} · /);
+  assert.doesNotMatch(M484_UI_STRINGS["kb.m484.recoveryEntry"], /K721|Redragon/);
 });

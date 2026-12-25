@@ -30,7 +30,7 @@ const Superstrike = lazy(() => import("../superstrike/Superstrike").then((m) => 
 import { ButtonMap, buttonMapAvailable } from "../buttons/ButtonMap";
 import { DpiCard } from "./cards/DpiCard";
 import { KeyboardPanel } from "./cards/KeyboardPanel";
-import { m484IdentityFileStem } from "./cards/m484-key-display";
+import { m484IdentityFileStem, m484IdentityModelName } from "./cards/m484-key-display";
 import { FirmwareCard } from "./cards/FirmwareCard";
 import { AngleTuningCard, DynamicSensitivityCard, LiftOffCard, LightforceCard, PollingCard, SensorCard, SensorScanningCard, hasLiftOff } from "./cards/PerformanceCards";
 import { LightingCard } from "./cards/LightingCard";
@@ -745,7 +745,7 @@ function M484RecoveryCard(): ReactNode {
     <div className="setting-heading"><div><h2>{t(locale, "kb.m484.recoveryTitle")}</h2>
       <p className="setting-note">{t(locale, "kb.m484.recoveryHint")}</p></div></div>
     {drafts.map(({ id, image, recordedAt }) => <div key={id} className="keyboard-selection-actions">
-      <span>{tp(locale, "kb.m484.recoveryEntry", { firmware: image.identity.firmware, time: new Date(recordedAt).toLocaleString(locale) })}</span>
+      <span>{tp(locale, "kb.m484.recoveryEntry", { model: m484IdentityModelName(image.identity), firmware: image.identity.firmware, time: new Date(recordedAt).toLocaleString(locale) })}</span>
       <button type="button" className="om-btn is-sm" onClick={() =>
         downloadJson(image, `${m484IdentityFileStem(image.identity)}-recovery-${id}.json`)}>{t(locale, "kb.m484.saveDraft")}</button>
       <button type="button" className="om-btn is-sm" onClick={() => {

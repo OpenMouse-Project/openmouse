@@ -74,6 +74,7 @@ test("an uncatalogued W75 build rejects every M484 write command", async () => {
   await assert.rejects(w75.command({ kind: "m484KeySettings", indices: [2], patch: { actuationSteps: 10 } }), /verified firmware/);
   await assert.rejects(w75.command({ kind: "m484Polling", hz: 1000 }), /verified firmware/);
   await assert.rejects(w75.command({ kind: "m484AntiShake", value: 3 }), /verified firmware/);
+  await assert.rejects(w75.command({ kind: "m484ManagedKeymap", image: {} as never, authorization: "replace-both-maps-and-banks" } as never), /verified firmware/);
   await w75.close();
 });
 

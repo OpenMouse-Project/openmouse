@@ -27,7 +27,17 @@ export function m484FileStem(modelName: string): string {
   return modelName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
 
+/** A saved image's catalog model name; "M484" if the identity names none. */
+export function m484IdentityModelName(identity: M484Identity): string {
+  return identifyM484Model(identity)?.name ?? "M484";
+}
+
 /** File stem for a saved image's catalog model; "m484" if the identity names none. */
 export function m484IdentityFileStem(identity: M484Identity): string {
-  return m484FileStem(identifyM484Model(identity)?.name ?? "M484");
+  return m484FileStem(m484IdentityModelName(identity));
+}
+
+/** The reset-shortcut sentence for upload copy; empty when the model has no known shortcut. */
+export function m484ResetHint(shortcut: string | null, hint: string): string {
+  return shortcut ? hint.replace("{shortcut}", shortcut) : "";
 }

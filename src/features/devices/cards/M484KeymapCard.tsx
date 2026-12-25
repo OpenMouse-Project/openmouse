@@ -8,13 +8,13 @@ import {
 import * as control from "../../../device/controller";
 import { m484DraftSession } from "../../../device/m484-draft-session";
 import { beginM484KeymapUpload, finishM484KeymapUpload, readM484KeymapJournal, m484PreviewJournalStorage, canReuseM484ApplyAuthorization, type M484ApplyAuthorization, type M484KeymapJournal } from "../../../device/m484-keymap-journal";
-import { t, type I18nKey } from "../../../i18n/index";
+import { t, tp, type I18nKey } from "../../../i18n/index";
 import { downloadJson } from "../../../shared/download-json";
 import { OptionMenu } from "../../../shared/ui";
 import type { InterfaceLocale } from "../../settings/interface-preferences";
 
 import { m484KeyboardUsagesFor, mediaKnobActions } from "./m484-assignment-picker";
-import { m484FileStem } from "./m484-key-display";
+import { m484FileStem, m484ResetHint } from "./m484-key-display";
 import { M484KeyDeck, type M484KeyAnnotation } from "./M484KeyDeck";
 import { M484SpecialEditor, M484_SPECIAL_LABELS } from "./M484SpecialEditor";
 import { M484AssignmentPicker } from "./M484AssignmentPicker";
@@ -87,6 +87,7 @@ export function M484KeymapCard({ identity, model, locale, disabled, session, fnM
     return () => window.removeEventListener("storage", refresh);
   }, [session, operation]);
   const locked = disabled || operation !== null;
+  const resetHint = m484ResetHint(model.keymapResetShortcut, t(locale, "kb.m484.keymapResetHint"));
   const factory = m484FactoryKeymap(identity);
   if (!factory) return null;
   const actions: { action: M484OrdinaryAction; label: string }[] = [
@@ -187,7 +188,8 @@ export function M484KeymapCard({ identity, model, locale, disabled, session, fnM
         validateM484ManagedFn(target, fnMask);
         validateM484ManagedInstallation(target);
         if ((recover || !canReuseM484ApplyAuthorization(applyAuthorization.current, session, saved))
-          && !window.confirm(t(locale, recover && recoveryNeedsRemoval ? "kb.m484.rsSafeRecoveryConfirm" : recover ? "kb.m484.keymapRecoveryConfirm" : "kb.m484.keymapConfirm"))) return;
+          && !window.confirm(recover ? t(locale, recoveryNeedsRemoval ? "kb.m484.rsSafeRecoveryConfirm" : "kb.m484.keymapRecoveryConfirm")
+            : tp(locale, "kb.m484.keymapConfirm", { reset: resetHint }))) return;
         applyAuthorization.current = null;
         const pending = beginM484KeymapUpload(journalStorage(), identity, target, recover);
         setJournal(pending);
@@ -328,7 +330,7 @@ export function M484KeymapCard({ identity, model, locale, disabled, session, fnM
         <input ref={inputRef} type="file" accept=".json,application/json" hidden disabled={locked} onChange={event => void openDraft(event)} />
       </div>
       {journal ? <>
-        {journal.status === "pending" ? <p className="setting-note" role="status">{t(locale, "kb.m484.keymapPending")}</p> : null}
+        {journal.status === "pending" ? <p className="setting-note" role="status">{tp(locale, "kb.m484.keymapPending", { reset: resetHint })}</p> : null}
         <div className="keyboard-selection-actions">
           {journal.status === "submitted" ? <button type="button" className="om-btn is-sm" disabled={locked}
             onClick={() => {
