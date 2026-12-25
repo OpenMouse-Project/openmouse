@@ -18,6 +18,7 @@ import {
   atkMacroBindingStartType,
   atkMacroSlotState,
   atkSensorModes,
+  atkShowsUnlistedMacro,
   atkSupportsMacroBindings,
   atkVisibleButtons,
 } from "./atk-capabilities";
@@ -409,8 +410,8 @@ export function AtkButtonCard({ snapshot }: { snapshot: ControlSnapshot }): Reac
                   void control.applyAtkR1ButtonAction(mapping.id, value);
                 }}
               >
-                {selection === "" ? (
-                  <option value="" disabled>{atkAssignmentLabel(mapping, __uiLocale)}</option>
+                {selection === "" || atkShowsUnlistedMacro(mapping.keyClass, macroBindings) ? (
+                  <option value={selection} disabled>{atkAssignmentLabel(mapping, __uiLocale)}</option>
                 ) : null}
                 {ATK_R1_BUTTON_ACTIONS.map((action) => (
                   <option key={action.id} value={action.id}>
@@ -972,7 +973,9 @@ export function AtkSensorCard({ snapshot }: { snapshot: ControlSnapshot }): Reac
 
 export function AtkDongleCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNode {
   const __uiLocale = useUiLocale();
-  const dongleLight = snapshot.status?.atkDongleLight ?? (snapshot.status?.atkSensorMode != null ? 2 : null);
+  const reported = snapshot.status?.atkDongleLight;
+  if (reported === undefined) return null;
+  const dongleLight = reported ?? (snapshot.status?.atkSensorMode != null ? 2 : null);
   if (dongleLight == null) return null;
   return (
     <article id="atk-dongle-light" className="setting-card">

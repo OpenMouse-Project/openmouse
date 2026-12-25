@@ -6,10 +6,12 @@ import {
   ATK_R1_MACRO_START_TYPES,
 } from "@openmouse/protocol/atk";
 import {
+  atkDebounceIsRange,
   atkDebounceMinMs,
   atkMacroBindingStartType,
   atkMacroSlotState,
   atkSensorModes,
+  atkShowsUnlistedMacro,
   atkVisibleButtons,
 } from "./atk-capabilities.ts";
 
@@ -64,4 +66,19 @@ test("macro slot summaries distinguish unread slots from confirmed-empty slots",
   assert.equal(atkMacroSlotState(undefined), "unread");
   assert.equal(atkMacroSlotState([]), "empty");
   assert.equal(atkMacroSlotState([{ kind: "key-down" }]), "steps");
+});
+
+test("the debounce slider is only for drivers that accept every step", () => {
+  assert.equal(atkDebounceIsRange(undefined), true);
+  assert.equal(atkDebounceIsRange(Array.from({ length: 21 }, (_, ms) => ms)), true);
+  assert.equal(atkDebounceIsRange(Array.from({ length: 20 }, (_, index) => index + 1)), true);
+  // F1 Pro Max: picking 3 ms on a slider would be rejected by the driver.
+  assert.equal(atkDebounceIsRange([0, 1, 2, 4, 8, 15, 20]), false);
+});
+
+test("a macro button keeps its own entry when macros cannot be picked", () => {
+  // Without it the select falls back to its first option, "Disabled".
+  assert.equal(atkShowsUnlistedMacro(ATK_BUTTON_CLASS.macro, false), true);
+  assert.equal(atkShowsUnlistedMacro(ATK_BUTTON_CLASS.macro, true), false);
+  assert.equal(atkShowsUnlistedMacro(ATK_BUTTON_CLASS.mouse, false), false);
 });
