@@ -1141,3 +1141,16 @@ test("the AQIRYS reset card waits for a driver that can reset", () => {
   assert.equal(cardAvailability(snapshot({ status: { brand, supportedLiftOffDistances: ["Medium", "High"] } })).aqirysReset, true);
   assert.equal(cardAvailability(snapshot({ status: { supportedLiftOffDistances: ["Low", "High"] } })).aqirysReset, false);
 });
+
+test("the ATK dongle light card needs a receiver whose light the driver can set", () => {
+  const brand = "ATK" as const;
+  const gate = (status: Partial<MouseStatus>) => cardAvailability(snapshot({ status: { brand, atkSensorMode: 1, ...status } }));
+  // F1 Ultimate: write-only light, reported as null until it is set.
+  assert.equal(gate({ atkDongleLight: null }).atkF1Dongle, true);
+  assert.equal(gate({ atkDongleLight: 3 }).atkF1Dongle, true);
+  // F1 Pro Max receiver and a wired A9 Ultimate: sensor modes, but no such light.
+  assert.equal(gate({ atkDongleLight: undefined }).atkF1Dongle, false);
+  assert.equal(gate({ atkDongleLight: undefined }).atkF1Sensor, true);
+  // Every other ATK mouse reports null without having the light.
+  assert.equal(gate({ atkSensorMode: null, atkDongleLight: null }).atkF1Dongle, false);
+});
