@@ -1,10 +1,15 @@
-import { isMark, maskBytes, type HidLogEntry, type HidTrafficEntry } from "./hid-diagnostics.ts";
+import { isMark, maskBytes, type HidLogEntry, type HidMark, type HidTrafficEntry } from "./hid-diagnostics.ts";
 import type { KeyboardFrameFilter } from "./keyboard-frame-rules.ts";
 
 let rules: Partial<Record<string, () => KeyboardFrameFilter>> = {};
 
 export async function loadKeyboardFrameRules(): Promise<void> {
   rules = (await import("./keyboard-frame-rules.ts")).KEYBOARD_FRAME_RULES;
+}
+
+export interface ActiveKeyboard {
+  readonly family: string;
+  readonly device: Pick<HIDDevice, "vendorId" | "productId">;
 }
 
 export interface ShownTraffic {
@@ -15,42 +20,61 @@ export interface ShownTraffic {
 export function keyboardErrorText(message: string): string {
   return message
     .replace(/\b(?:(?:0x)?[0-9a-f]{2}\b[\s,:]*){4,}|\b(?:0x)?[0-9a-f]{9,}\b/gi, "[bytes hidden]")
-    .replace(/"[^"]*"|“[^”]*”/g, "[text hidden]");
+    .replace(/"[\s\S]*"|“[\s\S]*”/g, "[text hidden]");
 }
 
-export function shownTraffic(entries: readonly HidLogEntry[], activeFamily: string | null): ShownTraffic {
+function keyboardMark(mark: HidMark, { device }: ActiveKeyboard): HidMark | null {
+  if (!mark.label.startsWith("WebHID ")) {
+    return mark.keyboard
+      ? { ...mark, label: keyboardErrorText(mark.label), detail: mark.detail && keyboardErrorText(mark.detail) }
+      : null;
+  }
+  const own = `(VID 0x${device.vendorId.toString(16)} PID 0x${device.productId.toString(16)};`;
+  if (mark.label.includes("(VID 0x") && !mark.label.includes(own)) return null;
+  if (!mark.detail?.includes("(VID 0x")) return mark;
+  return { ...mark, detail: mark.detail.split(" · ").map((part) => part.includes(own) ? part : "other device").join(" · ") };
+}
+
+export function shownTraffic(entries: readonly HidLogEntry[], keyboard: ActiveKeyboard | null): ShownTraffic {
   const filters = new Map<HIDDevice, Map<string, KeyboardFrameFilter>>();
   const texts = new Map<HidTrafficEntry, string>();
+  const repeats = new Set<HidTrafficEntry>();
   const rows: HidLogEntry[] = [];
-  let previous: { row: HidTrafficEntry; text: string } | null = null;
-  for (const row of entries) {
-    const family = isMark(row) ? null : row.keyboard ?? activeFamily;
-    if (isMark(row) || family === null) {
+  let previous: { source: HidTrafficEntry; shown: HidTrafficEntry; text: string } | null = null;
+  for (const entry of entries) {
+    if (isMark(entry)) {
+      const mark = keyboard ? keyboardMark(entry, keyboard) : entry;
+      if (!mark) continue;
       previous = null;
-      rows.push(row);
+      rows.push(mark);
       continue;
     }
-    let perFamily = filters.get(row.device);
-    if (!perFamily) filters.set(row.device, perFamily = new Map());
+    const family = entry.keyboard ?? keyboard?.family ?? null;
+    if (family === null) {
+      previous = null;
+      rows.push(entry);
+      continue;
+    }
+    let perFamily = filters.get(entry.device);
+    if (!perFamily) filters.set(entry.device, perFamily = new Map());
     let filter = perFamily.get(family);
     if (!filter) perFamily.set(family, filter = rules[family]?.() ?? (() => 0));
-    const total = row.bytes.length;
-    const allowed = Math.max(0, filter(row));
-    if (allowed >= total) {
-      previous = null;
-      texts.set(row, maskBytes(row.bytes));
-      rows.push(row);
+    const total = entry.bytes.length;
+    const allowed = Math.max(0, filter(entry));
+    const hidden = allowed < total;
+    const text = hidden
+      ? `${allowed > 0 ? `${maskBytes(entry.bytes.slice(0, allowed))} ` : ""}[${total - allowed}B hidden]`
+      : maskBytes(entry.bytes);
+    if (hidden && previous && !entry.error && previous.text === text && previous.source.device === entry.device
+      && previous.source.dir === entry.dir && previous.source.reportId === entry.reportId) {
+      repeats.add(previous.shown);
       continue;
     }
-    const text = `${allowed > 0 ? `${maskBytes(row.bytes.slice(0, allowed))} ` : ""}[${total - allowed}B hidden]`;
-    if (previous && !row.error && previous.text === text && previous.row.device === row.device
-      && previous.row.dir === row.dir && previous.row.reportId === row.reportId) {
-      texts.set(previous.row, `${text} repeated`);
-      continue;
-    }
-    previous = row.error ? null : { row, text };
-    texts.set(row, text);
-    rows.push(row);
+    const shown = entry.error ? { ...entry, error: keyboardErrorText(entry.error) } : entry;
+    if (entry.repeated) repeats.add(shown);
+    texts.set(shown, text);
+    rows.push(shown);
+    previous = hidden && !entry.error ? { source: entry, shown, text } : null;
   }
-  return { rows, text: (row) => texts.get(row) ?? maskBytes(row.bytes) };
+  return { rows, text: (row) => `${texts.get(row) ?? maskBytes(row.bytes)}${repeats.has(row) ? " repeated" : ""}` };
 }

@@ -21,6 +21,7 @@ export interface HidTrafficEntry {
   error: string | null;
   device: HIDDevice;
   keyboard: string | null;
+  repeated: boolean;
 }
 
 export interface HidMark {
@@ -29,6 +30,7 @@ export interface HidMark {
   failed: boolean;
   transient: boolean;
   at: number;
+  keyboard: boolean;
 }
 
 export type HidLogEntry = HidTrafficEntry | HidMark;
@@ -38,12 +40,18 @@ export const isMark = (entry: HidLogEntry): entry is HidMark => "label" in entry
 // Keep enough history to cover permission, enumeration, first status read, and
 // a tester's follow-up setting changes in one downloadable session trace.
 const MAX_ENTRIES = 10_000;
+const MAX_STREAM_ENTRIES = 32;
 const entries: HidLogEntry[] = [];
 let capturing = false;
-let capturedKeyboard: string | null = null;
+let captured: { family: string; device: Pick<HIDDevice, "vendorId" | "productId"> } | null = null;
+let streamLength = 0;
 
-export function setCapturedKeyboard(family: string | null): void {
-  capturedKeyboard = family;
+export function captureKeyboard(family: string, device: Pick<HIDDevice, "vendorId" | "productId">): void {
+  captured = { family, device };
+}
+
+export function releaseKeyboard(device: Pick<HIDDevice, "vendorId" | "productId">): void {
+  if (captured?.device === device) captured = null;
 }
 
 function toBytes(data: unknown): Uint8Array {
@@ -60,6 +68,14 @@ function record(
   started: number,
   error?: unknown,
 ): void {
+  const keyboard = captured && captured.device.vendorId === device.vendorId && captured.device.productId === device.productId
+    ? captured.family : null;
+  const last = entries.at(-1);
+  const streaming = keyboard !== null && dir === "IN" && !error && last !== undefined && !isMark(last)
+    && last.dir === "IN" && last.error === null && last.device === device && last.reportId === reportId;
+  streamLength = streaming ? streamLength + 1 : 1;
+  const repeated = streamLength > MAX_STREAM_ENTRIES;
+  if (repeated) entries.pop();
   if (entries.length >= MAX_ENTRIES) entries.shift();
   entries.push({
     dir,
@@ -69,7 +85,8 @@ function record(
     at: started,
     error: error instanceof Error ? error.message : error ? String(error) : null,
     device,
-    keyboard: capturedKeyboard,
+    keyboard,
+    repeated,
   });
 }
 
@@ -208,11 +225,11 @@ function dropTrailingTransient(): void {
   if (mark.transient && !mark.failed) entries.splice(index);
 }
 
-export function markHidActivity(label: string, options: { failed?: boolean; transient?: boolean; detail?: string } = {}): void {
-  const { failed = false, transient = false, detail = null } = options;
+export function markHidActivity(label: string, options: { failed?: boolean; transient?: boolean; detail?: string; keyboard?: boolean } = {}): void {
+  const { failed = false, transient = false, detail = null, keyboard = false } = options;
   if (transient) dropTrailingTransient();
   if (entries.length >= MAX_ENTRIES) entries.shift();
-  entries.push({ label, detail, failed, transient, at: performance.now() });
+  entries.push({ label, detail, failed, transient, at: performance.now(), keyboard });
 }
 
 export function maskBytes(bytes: Uint8Array): string {

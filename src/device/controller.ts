@@ -65,7 +65,7 @@ import {
   encodeRazerLayoutAction,
 } from "../features/buttons/logitech-razer-presets";
 import { lunaFuryLightningPriority, stageLunaFuryProfile } from "./lunafury-profile.ts";
-import { formatHex, hidTraffic, isMark, markHidActivity, setCapturedKeyboard, startHidCapture, type HidTrafficEntry } from "./hid-diagnostics";
+import { captureKeyboard, formatHex, hidTraffic, isMark, markHidActivity, releaseKeyboard, startHidCapture, type HidTrafficEntry } from "./hid-diagnostics";
 import { keyboardErrorText, loadKeyboardFrameRules, shownTraffic } from "./keyboard-diagnostics";
 import {
   clearPendingChanges,
@@ -3865,7 +3865,7 @@ function diagnosticErrorMessage(error: unknown, fallback: string): string {
 
 function recordDiagnosticCommand(command: string): void {
   lastDiagnosticCommand = command;
-  markHidActivity(command);
+  markHidActivity(command, { keyboard: activeKeyboard !== null });
   lastDiagnosticError = null;
   renderDeviceDiagnostics(latestDiagnosticStatus);
 }
@@ -3877,11 +3877,14 @@ function activeDeviceFacts(): { vendorId: number; productId: number; brand: stri
     : undefined;
 }
 
+const recordedKeyboardErrors = new WeakSet<Error>();
+
 function recordDiagnosticError(error: unknown, fallback: string, report = true): void {
   if (report) track("device_error", { ...deviceProps(activeDeviceFacts()), ...scrubError(error) });
+  if (error instanceof Error && recordedKeyboardErrors.has(error)) return;
   const message = diagnosticErrorMessage(error, fallback);
   lastDiagnosticError = activeKeyboard ? keyboardErrorText(message) : message;
-  markHidActivity(lastDiagnosticError, { failed: true });
+  markHidActivity(lastDiagnosticError, { failed: true, keyboard: activeKeyboard !== null });
   renderDeviceDiagnostics(latestDiagnosticStatus);
 }
 
@@ -4084,7 +4087,7 @@ function collectDiagnosticsSnapshot(status: MouseStatus | null): {
 }
 
 function renderReadTable(): string {
-  const { rows, text } = shownTraffic(hidTraffic(activeDevice), activeKeyboard?.family ?? null);
+  const { rows, text } = shownTraffic(hidTraffic(activeDevice), activeKeyboard);
   if (!rows.length) return "Nothing yet. Change a setting to see what gets sent.";
 
   const base = rows[0].at;
@@ -4117,7 +4120,7 @@ function renderReadTable(): string {
 }
 
 function diagnosticsLog(): object[] {
-  const { rows, text } = shownTraffic(hidTraffic(activeDevice), activeKeyboard?.family ?? null);
+  const { rows, text } = shownTraffic(hidTraffic(activeDevice), activeKeyboard);
   if (rows.length === 0) return [];
   const base = rows[0].at;
   const seconds = (at: number): number => Number(((at - base) / 1000).toFixed(3));
@@ -4698,7 +4701,7 @@ export function isM484PreviewSession(session: unknown): boolean {
 export async function paintLogitechZones(session: unknown, colors: Extract<KeyboardCommand, { kind: "logitechLiveZones" }>["colors"], wake = true): Promise<void> {
   const client = activeKeyboard;
   if (client?.family !== "logitech" || client !== session) throw new Error("The Logitech keyboard is no longer active.");
-  markHidActivity(BACKGROUND, { transient: true });
+  if (!keyboardBusy) markHidActivity(BACKGROUND, { transient: true, keyboard: true });
   await client.command({ kind: "logitechLiveZones", colors, wake });
 }
 
@@ -4708,11 +4711,10 @@ export async function runKeyboardCommand(command: KeyboardCommand, session?: unk
   if (!client || keyboardBusy || (session !== undefined && client !== session)) return false;
   const telemetry = command.kind === "keychronKeyTravel" || command.kind === "m484Travel" || command.kind === "m484RawHall" || command.kind === "m484CalibrateAll";
   keyboardBusy = true;
-  if (telemetry) markHidActivity(BACKGROUND, { transient: true });
-  else {
-    keyboardStatusText = st("kb.applying");
-    recordDiagnosticCommand(`Keyboard: ${command.kind}`);
-  }
+  const polled = telemetry && command.kind !== "m484CalibrateAll";
+  if (!telemetry) keyboardStatusText = st("kb.applying");
+  if (polled || command.kind === "refresh") markHidActivity(BACKGROUND, { transient: true, keyboard: true });
+  else recordDiagnosticCommand(`Keyboard: ${command.kind}`);
   emit();
   try {
     const update = await client.command(command);
@@ -4744,7 +4746,8 @@ export async function runKeyboardCommand(command: KeyboardCommand, session?: unk
     return true;
   } catch (error) {
     if (activeKeyboard !== client) return false;
-    recordDiagnosticError(error, st("kb.readFailed"), false);
+    const problem = keyboardErrorText(diagnosticErrorMessage(error, st("kb.readFailed")));
+    if (!polled || problem !== lastDiagnosticError) recordDiagnosticError(error, st("kb.readFailed"), false);
     const recovered = client.recoveredWorkspace?.();
     if (recovered) {
       const previous = keyboardWorkspace.vendorStatus?.m484 ?? keyboardWorkspace.m484FaultedStatus;
@@ -4765,7 +4768,7 @@ export async function runKeyboardCommand(command: KeyboardCommand, session?: unk
   } finally {
     if (activeKeyboard === client) {
       keyboardBusy = false;
-      if (!telemetry) refreshKeyboardDiagnostics(client);
+      if (!polled) refreshKeyboardDiagnostics(client);
       emit();
     }
   }
@@ -4836,7 +4839,7 @@ export function watchKeyboardKeys(listener: (report: KeyboardKeyReport) => void,
 export async function probeKeyboardKeys(): Promise<readonly number[] | null> {
   const client = activeKeyboard;
   if (!client?.probeKeys || keyboardBusy) return null;
-  markHidActivity(BACKGROUND, { transient: true });
+  markHidActivity(BACKGROUND, { transient: true, keyboard: true });
   try {
     const keys = await client.probeKeys();
     return activeKeyboard === client ? keys : null;
@@ -4944,7 +4947,7 @@ function clearActiveKeyboard(): Promise<void> | undefined {
   const keyboard = activeKeyboard;
   const orphan = existingM484DraftSession(keyboard)?.close();
   activeKeyboard = null;
-  const closing = keyboard?.close().catch(() => undefined);
+  const closing = keyboard?.close().catch(() => undefined).then(() => releaseKeyboard(keyboard.device));
   keyboardIdentity = null;
   keyboardWorkspace = emptyKeyboardWorkspace();
   keyboardPolling = null;
@@ -5175,7 +5178,6 @@ async function activateClientNow(
   latestDeviceStatus = null;
   clearActiveClients();
   clearActiveKeyboard();
-  setCapturedKeyboard(null);
   if (switchingDevice) {
     onboardProfiles = null;
     editedNapeLayer = null;
@@ -5325,7 +5327,7 @@ async function activateKeyboardClientNow(client: KeyboardClient, manualDeparture
   if (closing) await closing;
   activeDevice = client.device;
   activeKeyboard = client;
-  setCapturedKeyboard(client.family);
+  captureKeyboard(client.family, client.device);
   void loadKeyboardFrameRules().then(() => refreshKeyboardDiagnostics(client), () => undefined);
   recordDiagnosticCommand("Read keyboard status");
   activeWorkspaceTab = "overview";
@@ -5340,6 +5342,7 @@ async function activateKeyboardClientNow(client: KeyboardClient, manualDeparture
     keyboardPolling = client.readPolling ? await client.readPolling() : null;
   } catch (error) {
     recordDiagnosticError(error, st("kb.readFailed"), false);
+    if (error instanceof Error) recordedKeyboardErrors.add(error);
     // A shared receiver with a mouse behind it: a Logitech receiver answers
     // "no supported keyboard paired" and its own interface opens as the mouse;
     // a Keychron Link-KM's mouse sits on another interface of the receiver.
@@ -5349,6 +5352,7 @@ async function activateKeyboardClientNow(client: KeyboardClient, manualDeparture
       : await siblingMouseClient(client.device, await authorizedHidDevices()).catch(() => null);
     if (receiverMouse) {
       await client.close().catch(() => undefined);
+      releaseKeyboard(client.device);
       keyboardBusy = false;
       keyboardStatusText = null;
       activeKeyboard = null;
@@ -5368,6 +5372,7 @@ async function activateKeyboardClientNow(client: KeyboardClient, manualDeparture
       return;
     }
     await client.close().catch(() => undefined);
+    releaseKeyboard(client.device);
     keyboardBusy = false;
     keyboardStatusText = null;
     activeKeyboard = null;
