@@ -83,9 +83,9 @@ test("the W75 reads anti-shake and refuses the features it has not verified", as
   const refreshed = await w75.command({ kind: "refresh" });
   assert.equal(refreshed.m484AntiShake, 2);
   const capabilities: readonly string[] = refreshed.vendorStatus!.m484!.capabilities;
-  assert.equal(capabilities.includes("keymap"), false);
+  // Keymaps passed their trials on the W75; calibration did not run.
+  assert.equal(capabilities.includes("keymap"), true);
   assert.equal(capabilities.includes("calibration"), false);
-  await assert.rejects(w75.command({ kind: "m484ManagedKeymap", image: {} as never, authorization: "replace-both-maps-and-banks" } as never), /verified firmware/);
   await assert.rejects(w75.command({ kind: "m484CalibrateAll", authorization: "experimental-all-key-calibration",
     signal: new AbortController().signal, listener: () => undefined, onResult: () => undefined } as never), /verified firmware/);
   await w75.close();

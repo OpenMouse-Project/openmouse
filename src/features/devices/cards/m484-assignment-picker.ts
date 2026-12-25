@@ -23,6 +23,11 @@ export function m484KeyboardUsagesFor(layout: M484Layout): M484KeyboardUsage[] {
   ];
 }
 
+/** Default deep DKS point: 3.6 mm, or 0.2 mm short of a measured full press. */
+export function m484DksDefaultDeepMm(measuredFullPressMm: number | null): number {
+  return measuredFullPressMm === null ? 3.6 : Math.min(3.6, Math.round((measuredFullPressMm - 0.2) * 10) / 10);
+}
+
 /** The knob's editable media actions; empty for a model without a configurable knob. */
 export function mediaKnobActions(actions: readonly M484RotaryAction[]): readonly M484RotaryAction[] {
   return actions.filter(action => action.mode === "media");

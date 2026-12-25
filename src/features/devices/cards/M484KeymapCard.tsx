@@ -287,7 +287,7 @@ export function M484KeymapCard({ identity, model, locale, disabled, session, fnM
         <p className="setting-note">{t(locale, "kb.m484.rapidSwitch")}: {pair.keys.map(key => layout.keys.find(item => item.index === key.index)?.label).join(" + ")}</p>
         <p className="setting-note">{t(locale, "kb.m484.rapidSwitchHint")}</p>
         <button type="button" className="om-btn is-sm" disabled={locked || !draft} onClick={removePair}>{t(locale, "kb.m484.rapidSwitchRemove")}</button>
-      </div> : physical && !fnBlocked && draft && specialMode ? <M484SpecialEditor key={layer + ":" + index + ":" + JSON.stringify(special)} existing={special} usages={usages}
+      </div> : physical && !fnBlocked && draft && specialMode ? <M484SpecialEditor key={layer + ":" + index + ":" + JSON.stringify(special)} existing={special} usages={usages} measuredFullPressMm={model.measuredFullPressMm}
         locale={locale} disabled={locked} stage={assignment => {
           if (!edit(assignment)) return false;
           setSpecialMode(false);
