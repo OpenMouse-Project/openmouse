@@ -100,6 +100,7 @@ import {
   applySharedModelOverride,
   loadSelectedDeviceModel,
   saveSelectedDeviceModel,
+  sharedModelFamilyOf,
 } from "./shared-models";
 import {
   DEFAULT_INTERFACE_PREFERENCES,
@@ -756,7 +757,7 @@ function buildSnapshot(): ControlSnapshot {
   const rawStatus = previewStatus?.ui?.family === "steelseries-rival650" && clientHasMethod("updateVerifiedButtonsMapping")
     ? rival650ButtonStatus(previewStatus)
     : previewStatus;
-  const selectedDeviceModel = loadSelectedDeviceModel(rawStatus?.ui?.family, activeDeviceRecordKey());
+  const selectedDeviceModel = loadSelectedDeviceModel(sharedModelFamilyOf(rawStatus), activeDeviceRecordKey());
   const effectiveDeviceStatus = applySharedModelOverride(deviceStatus, selectedDeviceModel);
   const status = applySharedModelOverride(rawStatus, selectedDeviceModel);
   const devices = status
@@ -805,6 +806,7 @@ function buildSnapshot(): ControlSnapshot {
     deviceRecordsRevision,
     deviceArtwork: deviceArtwork(status),
     settingInProgress,
+    refreshInProgress,
     atkR1SePlusPairingAvailable: isVxeR1SePlusReceiver(activeDevice),
     receiverFirmware: latestReceiverFirmware,
     preferences: interfacePreferences,
@@ -2692,6 +2694,7 @@ export function applyGameProfileSnapshot(snapshot: GameProfileSnapshot): void {
   }
   if (s.debounceMs != null) applyPulsarValue("debounce", s.debounceMs);
   if (s.sleepTimeout != null) applyPulsarValue("sleep", s.sleepTimeout);
+  if (s.deepSleepMinutes != null) applyDeepSleep(s.deepSleepMinutes);
   if (s.trackingTrajectory) applyTrackingTrajectory(s.trackingTrajectory);
   if (s.lowBatteryWarning != null) applyLowPowerThreshold(s.lowBatteryWarning);
   const pulsarPro = isA(pulsarClient(), CM()?.PulsarProHidClient);
@@ -3723,16 +3726,42 @@ function saveInterfacePreferences(): void {
 }
 
 export function setDeviceModel(family: string, modelName: string | null): void {
+  if (settingInProgress || refreshInProgress || activationInProgress) return;
   const recordKey = activeDeviceRecordKey();
   const saved = saveSelectedDeviceModel(family, modelName, recordKey);
   if (!saved && !prefsSaveWarned) {
     prefsSaveWarned = true;
     pushToast("warning", "Settings will not be saved", "This browser blocked storage, so the change applies until reload.");
   }
+  const client = active;
+  if (client && "setSharedModel" in client && typeof (client as { setSharedModel?: unknown }).setSharedModel === "function") {
+    (client as { setSharedModel: (model: string | null) => void }).setSharedModel(modelName || null);
+    if (!settingInProgress && !refreshInProgress && !activationInProgress) {
+      const device = activeDevice;
+      refreshInProgress = true;
+      emit();
+      void (async () => {
+        try {
+          const status = await client.readStatus();
+          if (active !== client || activeDevice !== device) return;
+          dpiOptions = await client.getDpiOptions();
+          recordDeviceStatus(client.device, status);
+          capabilities = readCapabilities(status);
+          applyStatus(status);
+        } catch (error) {
+          if (active === client && activeDevice === device) toastForError(st("ctl.reading", { name: modelName || statusNameForClient(client) }), error);
+        } finally {
+          refreshInProgress = false;
+          emit();
+        }
+      })();
+      return;
+    }
+  }
   if (latestDeviceStatus) {
     const effective = applySharedModelOverride(
       latestDeviceStatus,
-      loadSelectedDeviceModel(latestDeviceStatus.ui?.family, recordKey),
+      loadSelectedDeviceModel(sharedModelFamilyOf(latestDeviceStatus), recordKey),
     ) ?? latestDeviceStatus;
     const withPending = withPendingChanges(effective);
     const battery = withPending.batteryPercent;
@@ -4171,7 +4200,7 @@ function applyStatusInner(deviceStatus: MouseStatus, statusKey?: string): void {
   latestDiagnosticStatus = deviceStatus;
   const effectiveStatus = applySharedModelOverride(
     deviceStatus,
-    loadSelectedDeviceModel(deviceStatus.ui?.family, activeDeviceRecordKey()),
+    loadSelectedDeviceModel(sharedModelFamilyOf(deviceStatus), activeDeviceRecordKey()),
   ) ?? deviceStatus;
   // Battery samples are recorded at device-update cadence; renders read the
   // cache via batteryDetail instead of touching storage on every frame.
@@ -4292,7 +4321,7 @@ async function sidebarEntries(groups: HIDDevice[][]): Promise<SidebarDevice[]> {
     const entryKey = persistableDeviceKey(device) ?? deviceStorageKey(device);
     const status = applySharedModelOverride(
       rawEntryStatus ?? null,
-      loadSelectedDeviceModel(rawEntryStatus?.ui?.family, entryKey),
+      loadSelectedDeviceModel(sharedModelFamilyOf(rawEntryStatus), entryKey),
     );
     // A mouse not opened since the reload keeps the name it last reported,
     // rather than its receiver's ("SCYROX 8K Dongle", "USB Receiver").
@@ -5095,6 +5124,17 @@ async function readReceiverRegisterF1(
   };
 }
 
+function applySavedSharedModelToClient(client: SupportedClient): void {
+  const modelFamily = (client as { getSharedModelFamily?: () => string | null }).getSharedModelFamily?.();
+  if (!modelFamily) return;
+  const key = activeDevice === client.device
+    ? activeDeviceRecordKey()
+    : (persistableDeviceKey(client.device) ?? deviceStorageKey(client.device));
+  (client as { setSharedModel?: (model: string | null) => void }).setSharedModel?.(
+    loadSelectedDeviceModel(modelFamily, key),
+  );
+}
+
 /** Activate a mouse client and remember it as the preferred device. */
 /**
  * `rememberReceiver: false` connects a receiver's mouse without recording it:
@@ -5161,6 +5201,7 @@ async function activateClientNow(
     if (pulsarClient() !== null) {
       await showPulsarExplorer(client as PulsarClient);
     } else {
+      applySavedSharedModelToClient(client);
       const status = await client.readStatus();
       // A receiver that also carries a keyboard interface answered without a
       // mouse behind it: it is a keyboard dongle (a Keychron Link exposes
@@ -7927,15 +7968,23 @@ export async function refreshKeychronReceiver(): Promise<void> {
   if (!client || refreshInProgress || settingInProgress || activationInProgress) return;
   const device = activeDevice;
   refreshInProgress = true;
+  let emitted = false;
   try {
     const status = await client.readStatus();
     if (activeSettingsClient() !== client || activeDevice !== device) return;
+    emitted = true;
     applyStatus(status);
   }
   catch (error) {
-    if (activeSettingsClient() === client && activeDevice === device) toastForError("Receiver", error);
+    if (activeSettingsClient() === client && activeDevice === device) {
+      emitted = true;
+      toastForError("Receiver", error);
+    }
   }
-  finally { refreshInProgress = false; }
+  finally {
+    refreshInProgress = false;
+    if (emitted) emit();
+  }
 }
 
 function maybeLoadX11ConnectionSettings(): void {
@@ -8103,6 +8152,10 @@ const MAINTENANCE = {
 export type MaintenanceAction = keyof typeof MAINTENANCE;
 
 function maintenanceAvailable(action: MaintenanceAction): boolean {
+  if (action === "resetProfile" && latestDeviceStatus?.ui?.family === "attackshark"
+    && (latestDeviceStatus.deepSleepMinutes == null || latestDeviceStatus.liftOffDistance == null)) {
+    return false;
+  }
   return clientWithMethod(action) !== null && (action !== "clearPairing" || finalmouseClient()?.isSlx !== false);
 }
 
@@ -9944,6 +9997,7 @@ async function refreshStatus(): Promise<MouseStatus | null> {
   refreshInProgress = true;
   markHidActivity(BACKGROUND, { transient: true });
   let result: MouseStatus | null = null;
+  let emitted = false;
   try {
     const dm = dmClient();
     const status = dm && client === dm ? await dm.readStatus(true) : await client.readStatus();
@@ -9959,6 +10013,7 @@ async function refreshStatus(): Promise<MouseStatus | null> {
         capabilities = readCapabilities(status);
         dpiOptions = await client.getDpiOptions();
       }
+      emitted = true;
       applyStatus(status, key);
     }
     result = status;
@@ -9966,9 +10021,10 @@ async function refreshStatus(): Promise<MouseStatus | null> {
     lastRenderedStatusKey = null;
     deviceStatusText = st("ctl.waitingRefresh");
     readStatus = error instanceof Error ? error.message : st("ctl.unableRefresh");
-    emit();
+    emitted = true;
   } finally {
     refreshInProgress = false;
+    if (emitted) emit();
   }
   maybeLoadX11ConnectionSettings();
   return result;

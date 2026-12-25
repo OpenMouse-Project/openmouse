@@ -139,7 +139,7 @@ html, body { background: var(--ink-1); }
   min-width: 0; height: 100%;
   overflow: hidden;
 }
-.om-content { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scroll-behavior: smooth; }
+.om-content { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; scroll-behavior: smooth; }
 .om-page { width: 100%; max-width: calc(var(--content-w) + 2 * var(--page-x)); margin-inline: auto; padding: var(--page-top) var(--page-x) 120px; display: grid; gap: var(--panel-gap); align-content: start; }
 
 .om-page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding-bottom: 2px; }
