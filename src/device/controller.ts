@@ -4140,7 +4140,7 @@ function diagnosticsLog(): object[] {
 /** Returns exactly the diagnostic object shown for consent before an upload. */
 export function supportDiagnosticBundle(): Record<string, unknown> | null {
   if (!activeDevice) return null;
-  if (activeKeyboard || !latestDiagnosticsSnapshot) collectDiagnosticsSnapshot(latestDiagnosticStatus);
+  collectDiagnosticsSnapshot(latestDiagnosticStatus);
   if (!latestDiagnosticsSnapshot) return null;
   const rows = hidTraffic(activeDevice);
   return {

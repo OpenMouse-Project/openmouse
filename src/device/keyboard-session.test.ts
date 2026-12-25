@@ -11,13 +11,16 @@ function harness() {
   const mocks = new Map();
   const source = readFileSync(new URL("./controller.ts", import.meta.url), "utf8").replaceAll("import.meta.env", "({ DEV: false })") + `
 export function testKeyboard(client) { activeKeyboard = client; keyboardBusy = false; }
+export function testDevice(device) { activeDevice = device; }
 `;
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const localStorage = { getItem: () => null };
-  const context = { exports, structuredClone, __BUILD_CHANNEL__: "stable", __BUILD_ID__: "test", __APP_VERSION__: "test", localStorage, window: { localStorage, setTimeout: () => 1, clearTimeout() {} }, setTimeout, clearTimeout, console, require: (name: string) => {
+  const context = { exports, structuredClone, navigator: { userAgent: "test" }, performance, __BUILD_CHANNEL__: "stable", __BUILD_ID__: "test", __APP_VERSION__: "test", localStorage, window: { localStorage, setTimeout: () => 1, clearTimeout() {} }, setTimeout, clearTimeout, console, require: (name: string) => {
     if (name.endsWith("pending-changes")) return pending;
     if (name.endsWith("game-profile-snapshot")) return snapshots;
     if (name.endsWith("interface-preferences")) return { loadInterfacePreferences: () => ({ locale: "en", reducedMotion: false }) };
+    if (name.endsWith("hid-diagnostics")) return { hidTraffic: () => [], markHidActivity() {}, formatHex: (value: number) => value.toString(16) };
+    if (name.endsWith("keyboard-diagnostics")) return { shownTraffic: () => ({ rows: [], text: () => "" }) };
     if (name.endsWith("i18n/index")) return { t: (_locale: string, key: string) => key, tp: (_locale: string, key: string) => key };
     if (!mocks.has(name)) mocks.set(name, new Proxy({}, { get: (target: any, key) => target[key] ??= function () {} }));
     return mocks.get(name);
@@ -45,4 +48,18 @@ test("a keyboard command bound to a session never reaches a different keyboard",
   control.testKeyboard(first.client);
   assert.equal(await control.runKeyboardCommand({ kind: "mchoseCalibrate", step: "end" }, session), true);
   assert.deepEqual(first.sent, ["end"]);
+});
+
+test("diagnostics for a mouse never carry the keyboard that was open before it", () => {
+  const control = harness();
+  const device = (productName: string, productId: number) => ({ productName, vendorId: 0x3151, productId, opened: true, collections: [] });
+  const board = device("Old keyboard", 0x502d);
+  control.testDevice(board);
+  control.testKeyboard({ brand: "Attack Shark", family: "attackshark-r82", device: board });
+  assert.equal(control.supportDiagnosticBundle().webhid.productName, "Old keyboard");
+  control.testKeyboard(null);
+  control.testDevice(device("New mouse", 0x1234));
+  const bundle = JSON.stringify(control.supportDiagnosticBundle());
+  assert.match(bundle, /New mouse/);
+  assert.doesNotMatch(bundle, /Old keyboard|attackshark-r82/);
 });
