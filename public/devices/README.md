@@ -306,6 +306,17 @@ package:
   MCHOSE publishes only `A7V3Pro_*` renders and the four V3 models share a
   shell, so one image covers the family. **Needs a maintainer upload**, and
   carries the same unresolved licensing question.
+- `mchose-a7-ultra.png` — MCHOSE A7 Ultra (the original A7 shell; wired
+  `5253:0011` / `5253:1011`, receiver `5253:1020`), render from MCHOSE's own
+  M HUB configurator
+  (`https://cdn.mchose.com.cn/configCenter/assets/img/mouse/A7_white.png`).
+  Transparent 504×952 PNG. The driver reports "MCHOSE A7 Ultra" over both the
+  cable and the receiver, so the name rule in `src/shared/device-images.ts`
+  covers both; it does not match the A7 V2 Ultra, A7 V3 Ultra+ or A7X Ultra.
+  **Needs a maintainer upload**, the mapping is already in place and falls
+  back to the placeholder until then. Vendor product art, not yet cleared for
+  licensing, so treat it as a request rather than an approved asset. Requested
+  in discussions #1638, #1727 and #1746.
 
 - `dareu-a950-pro-mg.png` — **needs a maintainer upload.** The mapping covers
   the A950 PRO Mg mouse (`0x260d:0x1117`) and dedicated receiver
