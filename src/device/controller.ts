@@ -3738,6 +3738,7 @@ export function setDeviceModel(family: string, modelName: string | null): void {
     if (!settingInProgress && !refreshInProgress && !activationInProgress) {
       const device = activeDevice;
       refreshInProgress = true;
+      emit();
       void (async () => {
         try {
           const status = await client.readStatus();
@@ -3750,6 +3751,7 @@ export function setDeviceModel(family: string, modelName: string | null): void {
           if (active === client && activeDevice === device) toastForError(st("ctl.reading", { name: modelName || statusNameForClient(client) }), error);
         } finally {
           refreshInProgress = false;
+          emit();
         }
       })();
       return;

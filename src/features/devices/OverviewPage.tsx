@@ -352,6 +352,7 @@ function SharedModelCard({ snapshot }: {
   if (!family || !models?.length) return null;
   const locale = snapshot.preferences.locale;
   const selected = snapshot.selectedDeviceModel ?? "";
+  const disabled = snapshot.settingInProgress || snapshot.pending.busy || snapshot.settingsPending;
   return (
     <section id="shared-device-model-settings" className="om-panel">
       <div className="om-panel-head">
@@ -366,6 +367,7 @@ function SharedModelCard({ snapshot }: {
           <OptionMenu
             id="shared-device-model-select"
             ariaLabel={t(locale, "dev.modelLabel")}
+            disabled={disabled}
             options={[
               { value: "", label: t(locale, "dev.modelAuto") },
               ...models.map((entry) => ({ value: entry.name, label: entry.name })),
