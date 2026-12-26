@@ -232,7 +232,7 @@ export const SUPPORTED_DEVICES: readonly SupportedDeviceEntry[] = [
   { brand: "Corsair", model: "Sabre V2 Pro Ultralight", status: "driver" },
   { brand: "Corsair", model: "Scimitar Elite Wireless SE", status: "driver" },
   { brand: "Corsair", model: "M65 RGB Elite", status: "driver" },
-  { brand: "Corsair", model: "Scimitar RGB Elite", status: "driver" },
+  { brand: "Corsair", model: "Scimitar RGB Elite", status: "supported", pids: [0x1be3] },
   { brand: "Corsair", model: "Ironclaw RGB", status: "driver" },
   { brand: "Corsair", model: "Ironclaw RGB Wireless", status: "pr", pids: [0x1b4c, 0x1b66, 0x1bdc] },
   { brand: "Glorious", model: "Model O 2 PRO", status: "supported", pids: [0x2019, 0x2033] },
