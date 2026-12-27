@@ -128,7 +128,7 @@ Already implemented in `D:\Projects\openmouse\src\device\dareu-keyboard.ts`:
 - `LIGHTING.EFFECT` (`3/2`), `LIGHTING.BRIGHTNESS` (`3/3`) for region `1` (backlight) and region `4` (sidelight)
 
 **Next candidates to reverse-engineer from `tgdevice.js?v=1.3.26` & implement in OpenMouse:**
-1. **`CustomEffectList` mismatch check**: `0101.json` lists effect IDs `24, 25, 27, 28` for region 1 (backlight), which are not yet in `DAREU_LIGHT_EFFECTS` in `dareu-keyboard.ts` (currently stops at `22`).
+1. **`CustomEffectList` mismatch check**: `0101.json` lists effect IDs `24, 25, 27, 28` for region 1 (backlight) — implemented in `DAREU_LIGHT_EFFECTS` and `CUSTOM_COLOR_EFFECTS`.
 2. **`GetWinMacMode`** (read Win/Mac switch state — observed `device.WinMacMode: 0`).
 3. **`GetSOCDStatus` / `SetSOCDStatus`** (if supported by firmware).
 4. **Key remapping & defaults**: `GetKeysFunction` / `SetKeyAssign` / `SetKeyAssignDefault` + the 83-key layout from `0101.json`.

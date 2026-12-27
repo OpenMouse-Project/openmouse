@@ -207,29 +207,33 @@ function RegionCard({
       <form className="dareu-stack" onSubmit={submit}>
         <div className="dareu-led-preview" aria-hidden="true">
           <div
-            className={`dareu-led-preview-bar${
-              effect === 2
-                ? " is-breathe"
-                : effect === 5 || effect === 20 || effect === 21 || effect === 22
-                  ? flag !== 0
-                    ? " is-wave-rev"
-                    : " is-wave"
-                  : ""
-            }`}
-            style={{
-              opacity: effect === 0 ? 0 : Math.max(0.12, brightnessPct / 100),
-              background:
-                effect === 0
-                  ? "transparent"
-                  : region.regionId === 4 || rainbow || effect === 20 || effect === 3
-                    ? "linear-gradient(90deg, var(--bad), var(--warn), var(--ok), var(--info), var(--accent), var(--bad))"
-                    : colorHex,
-              animationDuration:
-                effect === 2 || effect === 5 || effect === 20 || effect === 21 || effect === 22
-                  ? `${speed === 3 ? 1.4 : speed === 2 ? 2.6 : 4.2}s`
-                  : undefined,
-            }}
-          />
+            className="dareu-led-preview-scale"
+            style={{ opacity: effect === 0 ? 0 : Math.max(0.12, brightnessPct / 100) }}
+          >
+            <div
+              className={`dareu-led-preview-bar${
+                effect === 2
+                  ? " is-breathe"
+                  : effect === 5 || effect === 20 || effect === 21 || effect === 22
+                    ? flag !== 0
+                      ? " is-wave-rev"
+                      : " is-wave"
+                    : ""
+              }`}
+              style={{
+                background:
+                  effect === 0
+                    ? "transparent"
+                    : region.regionId === 4 || rainbow || effect === 20 || effect === 3
+                      ? "linear-gradient(90deg, var(--bad), var(--warn), var(--ok), var(--info), var(--accent), var(--bad))"
+                      : colorHex,
+                animationDuration:
+                  effect === 2 || effect === 5 || effect === 20 || effect === 21 || effect === 22
+                    ? `${speed === 3 ? 1.4 : speed === 2 ? 2.6 : 4.2}s`
+                    : undefined,
+              }}
+            />
+          </div>
           <span className="dareu-led-preview-label">
             {EFFECT_NAME_BY_ID.get(effect) ?? `Effect #${effect}`} · {effect === 0 ? "Off" : `${brightnessPct}%`}
           </span>
@@ -992,6 +996,9 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
     if (!isRecording) return;
     let lastTs = lastRecTime || performance.now();
     const onDown = (e: globalThis.KeyboardEvent): void => {
+      if (e.target instanceof HTMLButtonElement && (e.code === "Tab" || e.code === "Enter" || e.code === "Space")) {
+        return;
+      }
       const usage = CODE_TO_HID_USAGE[e.code];
       if (usage === undefined || e.repeat) return;
       e.preventDefault();
@@ -1006,6 +1013,9 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
       );
     };
     const onUp = (e: globalThis.KeyboardEvent): void => {
+      if (e.target instanceof HTMLButtonElement && (e.code === "Tab" || e.code === "Enter" || e.code === "Space")) {
+        return;
+      }
       const usage = CODE_TO_HID_USAGE[e.code];
       if (usage === undefined) return;
       e.preventDefault();
@@ -1243,8 +1253,9 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                       <button
                         type="button"
                         className={`om-btn${isSel ? " is-primary" : ""}`}
-                        disabled={busy}
+                        disabled={busy || isSel}
                         onClick={() => {
+                          if (isSel) return;
                           setSelectedMacroId(m.id);
                           setDraftEvents(m.events);
                         }}

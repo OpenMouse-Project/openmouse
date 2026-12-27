@@ -133,6 +133,7 @@ export type DareuMacroEvent =
 export interface DareuMacroInfo {
   id: number;
   name: string;
+  nameKnown?: boolean;
   sizeBytes: number;
   events: DareuMacroEvent[];
 }
@@ -677,16 +678,22 @@ export class DareuKeyboardClient implements KeyboardClient {
   }
 
   private async readMacros(): Promise<DareuMacroInfo[]> {
-    const idsRaw = await this.getMultiPacket(0, CMD_CLASS.MACRO, MACRO_CMD.ID_LIST, [], 1).catch(() => new Uint8Array(0));
+    const idsRaw = await this.getMultiPacket(0, CMD_CLASS.MACRO, MACRO_CMD.ID_LIST, [], 1);
     const ids = Array.from(idsRaw).filter((id) => id !== 0);
     const list: DareuMacroInfo[] = [];
     for (const id of ids) {
-      const nameBytes = await this.getMultiPacket(0, CMD_CLASS.MACRO, MACRO_CMD.NAME, [id], 1).catch(() => new Uint8Array(0));
-      const decoded = nameBytes.length ? new TextDecoder().decode(nameBytes).replace(/\0+$/g, "").trim() : "";
+      let decoded = "";
+      try {
+        const nameBytes = await this.getMultiPacket(0, CMD_CLASS.MACRO, MACRO_CMD.NAME, [id], 1);
+        decoded = nameBytes.length ? new TextDecoder().decode(nameBytes).replace(/\0+$/g, "").trim() : "";
+      } catch {
+        decoded = "";
+      }
       const memBytes = await this.getMultiPacket(0, CMD_CLASS.MACRO, MACRO_CMD.MEMORY, [id], 2);
       list.push({
         id,
         name: decoded || `Macro ${id}`,
+        nameKnown: decoded.length > 0,
         sizeBytes: memBytes.length,
         events: decodeDareuMacroEvents(memBytes),
       });
@@ -834,17 +841,24 @@ export class DareuKeyboardClient implements KeyboardClient {
       const allocLen = Math.max(encoded.length, 1);
       // Recreate slot with exact payload length so firmware allocates enough flash for MCO_CMD_MEMORY.
       await this.transact(0, CMD_CLASS.MACRO, MACRO_CMD.DELETE | SET_CMD, 0, [command.id]).catch(() => undefined);
-      await this.transact(3, CMD_CLASS.MACRO, MACRO_CMD.CREATE | SET_CMD, 0, [
-        command.id,
-        (allocLen >> 8) & 0xff,
-        allocLen & 0xff,
-      ]);
-      if (existing?.name) {
-        const nameBytes = new TextEncoder().encode(existing.name);
-        await this.setMultiPacket(0, CMD_CLASS.MACRO, MACRO_CMD.NAME, [command.id], nameBytes, 1);
-      }
-      if (encoded.length > 0) {
-        await this.setMultiPacket(0, CMD_CLASS.MACRO, MACRO_CMD.MEMORY, [command.id], encoded, 2);
+      try {
+        await this.transact(3, CMD_CLASS.MACRO, MACRO_CMD.CREATE | SET_CMD, 0, [
+          command.id,
+          (allocLen >> 8) & 0xff,
+          allocLen & 0xff,
+        ]);
+        if (existing?.name && existing.nameKnown !== false) {
+          const nameBytes = new TextEncoder().encode(existing.name);
+          await this.setMultiPacket(0, CMD_CLASS.MACRO, MACRO_CMD.NAME, [command.id], nameBytes, 1);
+        }
+        if (encoded.length > 0) {
+          await this.setMultiPacket(0, CMD_CLASS.MACRO, MACRO_CMD.MEMORY, [command.id], encoded, 2);
+        }
+      } catch (err) {
+        if (this.lastWorkspace) {
+          this.lastWorkspace = { ...this.lastWorkspace, macros: [] };
+        }
+        throw err;
       }
       const macros = await this.readMacros();
       const next: DareuWorkspace = { ...base, macros };

@@ -60,9 +60,11 @@ public class DareuMiniBridge {
 
   static bool IsDevicePresent() {
     lock (hidLock) {
-      if (hidHandle != new IntPtr(-1)) return true;
       IntPtr h = CreateFile(devicePath, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, IntPtr.Zero, OPEN_EXISTING, 0, IntPtr.Zero);
-      if (h == new IntPtr(-1)) return false;
+      if (h == new IntPtr(-1)) {
+        CloseHid();
+        return false;
+      }
       CloseHandle(h);
       return true;
     }
@@ -156,10 +158,30 @@ public class DareuMiniBridge {
     SendWsFrame(ns, Encoding.UTF8.GetBytes(json));
   }
 
-  static string HandleRequest(JavaScriptSerializer ser, Dictionary<string, object> req) {
+  static readonly object clientOwnerLock = new object();
+  static TcpClient activeOwner = null;
+
+  static string HandleRequest(JavaScriptSerializer ser, Dictionary<string, object> req, TcpClient client) {
     int id = req.ContainsKey("id") ? Convert.ToInt32(req["id"]) : 0;
     string type = req.ContainsKey("type") ? Convert.ToString(req["type"]) : "";
     try {
+      if (type == "open") {
+        lock (clientOwnerLock) {
+          if (activeOwner != null && activeOwner != client && activeOwner.Connected) {
+            return ser.Serialize(new Dictionary<string, object> { { "id", id }, { "ok", false }, { "error", "Device busy (owned by another tab)." } });
+          }
+          activeOwner = client;
+        }
+        lock (hidLock) { EnsureOpen(); }
+        return ser.Serialize(new Dictionary<string, object> { { "id", id }, { "ok", true } });
+      }
+      if (type == "close") {
+        lock (clientOwnerLock) {
+          if (activeOwner == client) activeOwner = null;
+        }
+        lock (hidLock) { CloseHid(); }
+        return ser.Serialize(new Dictionary<string, object> { { "id", id }, { "ok", true } });
+      }
       if (type == "list") {
         var vendorList = new List<int>();
         if (req.ContainsKey("vendorIds") && req["vendorIds"] is System.Collections.IEnumerable) {
@@ -187,14 +209,6 @@ public class DareuMiniBridge {
         }
         return ser.Serialize(new Dictionary<string, object> { { "id", id }, { "ok", true }, { "devices", devices } });
       }
-      if (type == "open") {
-        lock (hidLock) { EnsureOpen(); }
-        return ser.Serialize(new Dictionary<string, object> { { "id", id }, { "ok", true } });
-      }
-      if (type == "close") {
-        lock (hidLock) { CloseHid(); }
-        return ser.Serialize(new Dictionary<string, object> { { "id", id }, { "ok", true } });
-      }
       if (type == "listen" || type == "unlisten") {
         return ser.Serialize(new Dictionary<string, object> { { "id", id }, { "ok", true } });
       }
@@ -212,6 +226,7 @@ public class DareuMiniBridge {
           EnsureOpen();
           if (!HidD_SetFeature(hidHandle, buf, buf.Length)) {
             int err = Marshal.GetLastWin32Error();
+            CloseHid();
             throw new Exception("HidD_SetFeature failed err=" + err);
           }
         }
@@ -225,6 +240,7 @@ public class DareuMiniBridge {
           EnsureOpen();
           if (!HidD_GetFeature(hidHandle, buf, buf.Length)) {
             int err = Marshal.GetLastWin32Error();
+            CloseHid();
             throw new Exception("HidD_GetFeature failed err=" + err);
           }
         }
@@ -291,12 +307,18 @@ public class DareuMiniBridge {
         if (frame == null) break;
         if (frame.Length == 0) continue;
         var dict = ser.Deserialize<Dictionary<string, object>>(frame);
-        string reply = HandleRequest(ser, dict);
+        string reply = HandleRequest(ser, dict, client);
         SendWsFrame(ns, Encoding.UTF8.GetBytes(reply));
       }
     } catch (Exception ex) {
       Console.WriteLine("[Bridge] Client closed: " + ex.Message);
     } finally {
+      lock (clientOwnerLock) {
+        if (activeOwner == client) {
+          activeOwner = null;
+          lock (hidLock) { CloseHid(); }
+        }
+      }
       try { client.Close(); } catch {}
     }
   }

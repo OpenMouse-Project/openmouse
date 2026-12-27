@@ -165,11 +165,13 @@
   background: var(--well);
   box-shadow: var(--inset-shadow);
   box-sizing: border-box;
+  overflow-x: auto;
 }
 
 .dareu-board {
   position: relative;
   width: 100%;
+  min-width: 560px;
   aspect-ratio: 635 / 251;
 }
 
@@ -254,6 +256,17 @@
 
 .dareu-knob-icon.is-selected {
   color: var(--accent);
+}
+
+.dareu-key.is-selected:focus-visible,
+.dareu-swatch.is-active:focus-visible {
+  box-shadow: var(--focus);
+}
+
+.dareu-led-preview-scale {
+  position: absolute;
+  inset: 0;
+  transition: opacity var(--t-base) var(--ease);
 }
 
 .dareu-key-sub {

@@ -109,7 +109,10 @@ export const BUDGET_BYTES: Record<string, number> = {
   // brings CSS to 214,480 bytes.
   // 2026-12-08: Redragon M913 button editor and macro library (#1709) bring
   // CSS to 223,066 bytes.
-  ".css": 230_000,
+  // 2026-12-27: Dareu EK75 PRO support (dareu-keyboard.ts, dareu-ek75-layout.ts,
+  // DareuKeyboardPanel.tsx, dareu-keyboard.css, dareu-0046-bridge.ps1):
+  // measured 238,402 bytes CSS, 6,442,078 bytes JS, main 2,260,879 bytes.
+  ".css": 245_000,
   // 2026-12-03: shared LIGHTSPEED (#1651) plus the G915 X TKL editor (#1724)
   // measured 4,805,489 bytes of JS together; main 1,726,831 bytes.
   // 2026-12-06: the ROG Harpe Ace Mini brings the .js total to 5,159,614, still
@@ -134,7 +137,7 @@ export const BUDGET_BYTES: Record<string, number> = {
   // 2026-12-13: @openmouse/keyboard-protocol 1.20.2 -> 1.21.0 and AULA MINI60HE
   // MAX workspace, lazy panel (18.20 kB), and i18n keys add 49,216 bytes of JS
   // (6,053,642 -> 6,102,858 bytes; main stays at 2,135,955 inside 2,150,000).
-  ".js": 6_400_000,
+  ".js": 6_500_000,
 };
 
 // main-*.js measured 1,511,619 bytes right after the split (posthog ~377 kB
@@ -163,7 +166,7 @@ export const BUDGET_BYTES: Record<string, number> = {
 // 2026-12-12: protocol 0.81.0 drivers referenced from main grow it 49,660
 // bytes (1,980,387 -> 2,030,047).
 // 2026-12-12: #1812 with #1971, #1995 and #2006 measured main at 2,093,156 bytes.
-export const MAIN_CHUNK_BUDGET_BYTES = 2_250_000;
+export const MAIN_CHUNK_BUDGET_BYTES = 2_280_000;
 
 export const ASSETS = join("dist", "assets");
 
