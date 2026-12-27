@@ -36,7 +36,7 @@ test("Razer and Logitech mice cannot acquire keyboard controls from a shared HID
   assert.equal(createKeyboardClient(device(0x3151, 0x5029, 0xffff, 0x0002)), null);
 });
 
-test("R82 HE refresh reads actuation and apply writes all slots with read-back", async () => {
+function attackSharkFake(model: number, firmware: number) {
   const reports: Uint8Array[] = [];
   const actuation = Array.from({ length: 128 }, () => 300);
   const hid = {
@@ -68,12 +68,16 @@ test("R82 HE refresh reads actuation and apply writes all slots with read-back",
           reply[index * 2 + 1] = count >>> 8;
         }
       } else {
-        reply.set([0x8f, 0x1c, 0x0b, 0, 0, 0, 0x07, 0x05]);
+        reply.set([0x8f, model & 0xff, model >>> 8, 0, 0, 0, 0, firmware & 0xff, firmware >>> 8]);
       }
       return new DataView(reply.buffer);
     },
   } as unknown as HIDDevice;
-  const client = new AttackSharkR82KeyboardClient(hid);
+  return { client: new AttackSharkR82KeyboardClient(hid), reports };
+}
+
+test("R82 HE refresh reads actuation and apply writes all slots with read-back", async () => {
+  const { client, reports } = attackSharkFake(2844, 0x0507);
   const initial = await client.command({ kind: "refresh" });
   assert.ok(initial.attackSharkActuation?.every((value) => value === 300));
 
@@ -82,4 +86,20 @@ test("R82 HE refresh reads actuation and apply writes all slots with read-back",
   const writes = reports.filter((frame) => frame[0] === 0x65);
   assert.equal(writes.length, 5);
   assert.equal(writes.at(-1)?.[4], 1);
+});
+
+test("X68 HE settings stay locked while the page only knows the R82 HE travel scale", async () => {
+  const { client, reports } = attackSharkFake(2902, 0x0314);
+  assert.equal((await client.readIdentity()).name, "Attack Shark X68 HE");
+  for (const command of [
+    { kind: "refresh" },
+    { kind: "attackSharkReadKeymap" },
+    { kind: "attackSharkReadRelease" },
+    { kind: "attackSharkSetActuation", count: 300 },
+    { kind: "attackSharkSetKeyActuation", slot: 9, count: 300 },
+    { kind: "attackSharkSetKeyRelease", slot: 9, count: 300 },
+  ] as const) {
+    await assert.rejects(client.command(command), /can't read or change the settings of the Attack Shark X68 HE yet/);
+  }
+  assert.ok(reports.every((frame) => frame[0] === 0x8f));
 });

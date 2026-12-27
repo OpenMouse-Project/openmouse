@@ -4,9 +4,14 @@ import {
   ATTACK_SHARK_R82_HE_PRODUCT_ID,
   ATTACK_SHARK_VENDOR_ID,
 } from "@openmouse/keyboard-protocol/attackshark";
+import type { KeyboardStatus } from "@openmouse/keyboard-protocol/drivers";
 import type { KeyboardClient } from "./keyboard-client.ts";
 import type { KeyboardCommand, KeyboardWorkspace } from "./keyboard-workspace.ts";
 import type { KeyboardIdentityView } from "./types.ts";
+
+const R82_COUNTS_PER_MM = 200;
+
+type AttackSharkStatus = KeyboardStatus & { attackshark?: { countsPerMm: number } | null };
 
 /** The HID implementation stays lazy and exposes identity plus actuation controls. */
 export class AttackSharkR82KeyboardClient implements KeyboardClient {
@@ -58,8 +63,11 @@ export class AttackSharkR82KeyboardClient implements KeyboardClient {
 
   async command(command: KeyboardCommand): Promise<Partial<KeyboardWorkspace>> {
     const driver = await this.driver();
+    const vendorStatus: AttackSharkStatus = await driver.readStatus();
+    if (vendorStatus.attackshark && vendorStatus.attackshark.countsPerMm !== R82_COUNTS_PER_MM) {
+      throw new Error(`OpenMouse can't read or change the settings of the ${vendorStatus.name} yet.`);
+    }
     if (command.kind === "refresh") {
-      const vendorStatus = await driver.readStatus();
       const attackSharkActuation = await driver.readActuationTravel();
       try {
         const attackSharkRelease = await driver.readReleaseTravel();
