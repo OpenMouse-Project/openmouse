@@ -2181,6 +2181,7 @@ export function revertPendingChanges(): void {
     dropStaleNapeAssignments();
     setReadStatus(st("ctl.discarded"));
   });
+  flushPendingDeviceModel();
 }
 
 // A draft change is kept only if applyGameProfileSnapshot can reproduce it
@@ -3850,7 +3851,7 @@ function rememberSelectedDeviceModel(family: string, modelName: string | null, r
 }
 
 function flushPendingDeviceModel(): void {
-  if (!pendingDeviceModel || settingInProgress || refreshInProgress || activationInProgress) return;
+  if (!pendingDeviceModel || settingInProgress || refreshInProgress || activationInProgress || hasPendingChanges()) return;
   const pending = pendingDeviceModel;
   pendingDeviceModel = null;
   // Keep the identity check: applying the choice to a replacement mouse would be incorrect.
@@ -3864,6 +3865,13 @@ function flushPendingDeviceModel(): void {
 
 export function setDeviceModel(family: string, modelName: string | null): void {
   if (settingInProgress) return;
+  // Staged writes capture the active model's protocol. Switching models first
+  // would leave Apply calling a callback the new model cannot run.
+  if (hasPendingChanges()) {
+    setReadStatus(st("prof.ops.pendingBlock"));
+    emit();
+    return;
+  }
   if (refreshInProgress || activationInProgress) {
     const recordKey = activeDeviceRecordKey();
     pendingDeviceModel = { family, modelName, device: activeDevice, recordKey };
@@ -10862,6 +10870,7 @@ export function start(): void {
     if (!isPendingChange("hi-res-scroll")) stagedHiRes = null;
     if (!isPendingChange("invert-scroll")) stagedInvertScroll = null;
     emit();
+    if (!hasPendingChanges()) flushPendingDeviceModel();
   });
 
   if (previewMode === "superstrike") {

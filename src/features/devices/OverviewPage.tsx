@@ -356,6 +356,7 @@ function SharedModelCard({ snapshot }: {
   const selected = snapshot.selectedDeviceModel ?? "";
   const disabled = snapshot.settingInProgress
     || snapshot.pending.busy
+    || snapshot.pending.count > 0
     || snapshot.activationInProgress === true;
   return (
     <section id="shared-device-model-settings" className="om-panel">

@@ -20,6 +20,16 @@ export function testSetSettingInProgress(value) {
   settingInProgress = value;
   if (!value) flushPendingDeviceModel();
 }
+export function testStagePending() {
+  stagePendingChange({
+    key: "deep-sleep",
+    label: "Deep sleep",
+    command: "Deep sleep",
+    progress: "Deep sleep",
+    preview: (status) => { status.deepSleepMinutes = 12; },
+    apply: async () => {},
+  });
+}
 `;
   const code = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -219,4 +229,58 @@ test("a queued model is not applied to a replacement mouse", async () => {
   await refresh;
   assert.equal(selected, undefined);
   await waitFor(() => control.getSnapshot().refreshInProgress === false);
+});
+
+test("a model change is refused while a deep-sleep edit is staged", async () => {
+  const control = controllerHarness();
+  let selected: string | null | undefined;
+  const client = {
+    device: {},
+    readStatus: async () => status,
+    getDpiOptions: async () => [800, 1600],
+    setSharedModel: (model: string | null) => { selected = model; },
+  };
+  control.testSelect(client, { ...status, deepSleepMinutes: 10 });
+  control.testStagePending();
+  try {
+    assert.equal(control.getSnapshot().pending.count, 1);
+    control.setDeviceModel("attackshark-1d57", "Attack Shark R1");
+    assert.equal(selected, undefined);
+  } finally {
+    pending.clearPendingChanges();
+  }
+});
+
+test("a queued model waits until staged edits are discarded", async () => {
+  const control = controllerHarness();
+  let finish: (value: typeof status) => void = () => {};
+  const reading = new Promise<typeof status>((resolve) => { finish = resolve; });
+  let reads = 0;
+  let selected: string | null | undefined;
+  const client = {
+    device: {},
+    readStatus: async () => {
+      reads += 1;
+      return reads === 1 ? reading : status;
+    },
+    getDpiOptions: async () => [800, 1600],
+    setSharedModel: (model: string | null) => { selected = model; },
+  };
+  control.testSelect(client, { ...status, deepSleepMinutes: 10 });
+
+  const refresh = control.refreshDeviceStatus();
+  control.setDeviceModel("attackshark-1d57", "Attack Shark X3");
+  control.testStagePending();
+  try {
+    finish(status);
+    await refresh;
+    assert.equal(selected, undefined);
+
+    control.revertPendingChanges();
+    assert.equal(selected, "Attack Shark X3");
+    await waitFor(() => control.getSnapshot().refreshInProgress === false && control.getSnapshot().dpiOptions?.length === 2);
+    assert.deepEqual([...control.getSnapshot().dpiOptions], [800, 1600]);
+  } finally {
+    pending.clearPendingChanges();
+  }
 });
