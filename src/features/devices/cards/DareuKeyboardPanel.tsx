@@ -1282,7 +1282,7 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
             </div>
           ) : (
             <p className="setting-note">
-              {displayText(locale, " No macros loaded yet. Click &quot;Read from keyboard&quot; or create a new macro above. ")}</p>
+              {displayText(locale, 'No macros loaded yet. Click "Read from keyboard" or create a new macro above.')}</p>
           )}
 
           {selectedMacro ? (
@@ -1585,7 +1585,7 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                   ))}
                 </div>
               ) : (
-                <small className="setting-note">{displayText(locale, "Add steps or click &quot;Record live&quot; above, then click &quot;Save to keyboard&quot;.")}</small>
+                <small className="setting-note">{displayText(locale, 'Add steps or click "Record live" above, then click "Save to keyboard".')}</small>
               )}
             </div>
           ) : null}
@@ -1647,7 +1647,7 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
       <article className="setting-card" hidden={snapshot.workspaceTab !== "advanced"}>
         <div className="setting-heading">
           <div>
-            <h2>{displayText(locale, "Power &amp; Sleep")}</h2>
+            <h2>{displayText(locale, "Power & Sleep")}</h2>
             <small className="setting-note">{displayText(locale, "Wireless auto-sleep timeout")}</small>
           </div>
         </div>
