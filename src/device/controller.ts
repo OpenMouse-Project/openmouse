@@ -8148,7 +8148,10 @@ export async function refreshKeychronReceiver(): Promise<void> {
   }
   finally {
     refreshInProgress = false;
-    if (emitted) emit();
+    // applyStatus emits while the busy flag is still set. An unchanged poll
+    // does not emit, so a snapshot published during the read would otherwise
+    // keep refreshInProgress true and leave the model selector disabled.
+    if (emitted || snapshot?.refreshInProgress === true) emit();
   }
 }
 
@@ -10189,7 +10192,7 @@ async function refreshStatus(): Promise<MouseStatus | null> {
     emitted = true;
   } finally {
     refreshInProgress = false;
-    if (emitted) emit();
+    if (emitted || snapshot?.refreshInProgress === true) emit();
   }
   maybeLoadX11ConnectionSettings();
   return result;
