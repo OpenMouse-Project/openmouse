@@ -498,7 +498,7 @@ test("AULA MINI60HE MAX USB and 2.4 GHz receiver route to AulaHfdKeyboardClient"
   }
   assert.ok(HID_FILTERS.some((f) => f.vendorId === AULA_HFD_VENDOR_ID && f.productId === AULA_HFD_MINI60_HE_MAX_USB_PID));
   assert.ok(HID_FILTERS.some((f) => f.vendorId === AULA_HFD_VENDOR_ID && f.productId === AULA_HFD_MINI60_HE_MAX_RECEIVER_PID));
-  assert.deepEqual(availableKeyboardWorkspaceTabs("aula-hfd"), ["overview", "performance", "buttons", "lighting"]);
+  assert.deepEqual(availableKeyboardWorkspaceTabs("aula-hfd"), ["overview", "performance", "buttons", "lighting", "advanced"]);
 });
 
 test("AulaHfdKeyboardClient reads workspace and applies verified commands", async () => {

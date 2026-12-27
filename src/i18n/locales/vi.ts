@@ -906,6 +906,7 @@ export const vi: Record<I18nKey, string> = {
   "diag.diagnostics": "Chẩn đoán",
   "diag.deviceDiag": "Chẩn đoán thiết bị",
   "diag.download": "Tải dữ liệu chẩn đoán",
+  "diag.keyboardPrivacy": "Tệp không chứa các phím đã nhấn, nội dung macro và số sê-ri.",
   "diag.verifyFormat": "Xác minh định dạng profile",
   "diag.reads": "Dữ liệu đọc",
   "diag.rawSnapshot": "Snapshot thô",

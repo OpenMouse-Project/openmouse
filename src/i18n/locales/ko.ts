@@ -965,6 +965,7 @@ export const ko: Record<I18nKey, string> = {
   "diag.diagnostics": "진단",
   "diag.deviceDiag": "장치 진단",
   "diag.download": "진단 정보 다운로드",
+  "diag.keyboardPrivacy": "키 입력, 매크로 내용, 일련번호는 파일에 포함되지 않습니다.",
   "diag.verifyFormat": "프로필 형식 확인",
   "diag.reads": "읽기",
   "diag.rawSnapshot": "원시 스냅샷",

@@ -1037,6 +1037,7 @@ const en = {
   "diag.diagnostics": "Diagnostics",
   "diag.deviceDiag": "Device diagnostics",
   "diag.download": "Download diagnostics",
+  "diag.keyboardPrivacy": "Key presses, macro contents and the serial number are left out of the file.",
   "diag.verifyFormat": "Verify profile format",
   "diag.reads": "Reads",
   "diag.rawSnapshot": "Raw snapshot",
