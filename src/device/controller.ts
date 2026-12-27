@@ -56,7 +56,8 @@ import {
   type Rival650ButtonDraft,
 } from "./rival650-buttons.ts";
 import { forgetMouseReceiver, persistableDeviceKey, receiverKey, rememberMouseReceiver } from "./mouse-receivers";
-import { rememberDeviceName, rememberedDeviceName } from "./device-names";
+import { rememberDeviceName, rememberedDeviceName, sidebarKeyboardBrand } from "./device-names";
+import { keepM484FaultedStatus } from "../features/devices/cards/m484-access";
 import { lunafurySettingLabel, lunafurySettingPriority } from "./lunafury-labels.ts";
 import {
   decodeLogitechPersistentAction,
@@ -4387,7 +4388,7 @@ async function sidebarEntries(groups: HIDDevice[][]): Promise<SidebarDevice[]> {
         name: connected && keyboardIdentity
           ? keyboardIdentity.name
           : (device.productName || keyboard.name),
-        detail: `${keyboard.brand} · ${slot?.isOnline === false ? st("ctl.notConnected") : connected ? st("ctl.connected") : st("kb.available")}`,
+        detail: `${sidebarKeyboardBrand(keyboard.brand, connected ? keyboardIdentity : null)} · ${slot?.isOnline === false ? st("ctl.notConnected") : connected ? st("ctl.connected") : st("kb.available")}`,
         selected,
         vendorId: device.vendorId,
         productId: device.productId,
@@ -4835,7 +4836,7 @@ export async function runKeyboardCommand(command: KeyboardCommand, session?: unk
     if (recovered) {
       const previous = keyboardWorkspace.vendorStatus?.m484 ?? keyboardWorkspace.m484FaultedStatus;
       keyboardWorkspace = { ...keyboardWorkspace, ...recovered,
-        m484FaultedStatus: client.family === "redragon" && client.faulted && previous?.writable ? previous : undefined };
+        m484FaultedStatus: client.family === "redragon" && client.faulted ? keepM484FaultedStatus(previous) : undefined };
     }
     if (command.kind === "attackSharkSetKeyRelease") {
       keyboardWorkspace = { ...keyboardWorkspace, attackSharkRelease: null };

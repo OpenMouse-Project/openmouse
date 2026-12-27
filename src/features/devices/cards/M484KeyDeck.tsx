@@ -1,10 +1,6 @@
 import { useMemo, type ReactNode } from "react";
-import { K721WRB_ROTARY_ACTIONS, type REDRAGON_K721WRB_LAYOUT } from "@openmouse/keyboard-protocol/redragon";
+import type { M484Layout } from "@openmouse/keyboard-protocol/redragon";
 import { KeyDeckDragBox, parseNumericKeyId, useKeyDeckDragSelect } from "../../../shared/useKeyDeckDragSelect";
-
-const mediaKnobIndices = K721WRB_ROTARY_ACTIONS.filter(action => action.mode === "media").map(action => action.index);
-
-type KeyboardLayout = typeof REDRAGON_K721WRB_LAYOUT;
 
 export interface M484KeyAnnotation {
   lines: readonly { text: string; tone?: "accent" | "muted" }[];
@@ -12,8 +8,10 @@ export interface M484KeyAnnotation {
   custom?: boolean;
 }
 
-export function M484KeyDeck({ layout, label, selected, disabled, lockFn, protectedIndices, select, selectMany, selectKnob, annotations, knobAnnotation }: {
-  layout: KeyboardLayout;
+export function M484KeyDeck({ layout, label, selected, disabled, lockFn, protectedIndices, select, selectMany, selectKnob, annotations, knobAnnotation, knobIndices = [] }: {
+  layout: M484Layout;
+  /** Keymap slots of the knob's editable actions, highlighted while one is selected. */
+  knobIndices?: readonly number[];
   label: string;
   selected: ReadonlySet<number>;
   disabled: boolean;
@@ -52,8 +50,8 @@ export function M484KeyDeck({ layout, label, selected, disabled, lockFn, protect
           const title = annotation ? `${key.label}: ${annotation.description}` : key.label;
           const detail = annotation?.lines.map((line, i) => <span key={i} className={`m484-key-detail${line.tone ? " is-" + line.tone : ""}`}>{line.text}</span>);
           if (key.shape === "knob" && selectKnob) return <button type="button" key={key.index}
-            className={`keyboard-key m484-key-knob${mediaKnobIndices.some(index => selected.has(index)) ? " is-selected" : ""}${annotation?.custom ? " has-custom-binding" : ""}`}
-            disabled={disabled} style={position} aria-label={title} aria-pressed={mediaKnobIndices.some(index => selected.has(index))} title={title} onClick={selectKnob}><span>{"◉"}</span>{detail}</button>;
+            className={`keyboard-key m484-key-knob${knobIndices.some(index => selected.has(index)) ? " is-selected" : ""}${annotation?.custom ? " has-custom-binding" : ""}`}
+            disabled={disabled} style={position} aria-label={title} aria-pressed={knobIndices.some(index => selected.has(index))} title={title} onClick={selectKnob}><span>{"◉"}</span>{detail}</button>;
           if (key.shape === "knob") return <span key={key.index} className="keyboard-key m484-key-knob" style={position}
             role="img" aria-label={key.label} title={key.label}>{"◉"}</span>;
           return (
