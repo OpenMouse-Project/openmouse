@@ -66,7 +66,8 @@ import {
   encodeRazerLayoutAction,
 } from "../features/buttons/logitech-razer-presets";
 import { lunaFuryLightningPriority, stageLunaFuryProfile } from "./lunafury-profile.ts";
-import { formatHex, hidTraffic, isMark, markHidActivity, startHidCapture, type HidTrafficEntry } from "./hid-diagnostics";
+import { captureKeyboard, formatHex, hidTraffic, isMark, markHidActivity, releaseKeyboard, startHidCapture, type HidTrafficEntry } from "./hid-diagnostics";
+import { keyboardErrorText, loadKeyboardFrameRules, shownTraffic } from "./keyboard-diagnostics";
 import {
   clearPendingChanges,
   dropPendingChange,
@@ -139,7 +140,7 @@ import { engravedButtonNumberForProfileSlot } from "../features/buttons/logitech
 import type { MagneticButtonClient } from "@openmouse/protocol/drivers/magnetic";
 import { setCaptureContext } from "../features/capture/capture-context";
 import {
-  decodeProfileKey, encodeProfileKey, profileKeyMatchesDevice, type ProfileKeyPayload,
+  decodeProfileKey, encodeProfileKey, profileKeyMatchesDevice, savedSettingsOf, type ProfileKeyPayload,
 } from "./profile-key";
 import { hasCapturedFactoryProfiles } from "./logitech-factory";
 import { runWLMouseDirect, wlmouseStandardLodMm } from "./wlmouse.ts";
@@ -157,6 +158,7 @@ import type { WallhackCurvePoint, WallhackMacroStep } from "@openmouse/protocol/
 import type { XiaomiBinding, XiaomiMacroEvent } from "@openmouse/protocol/xiaomi";
 import { XIAOMI_BUTTON_NAMES, XIAOMI_KEY_COMBOS, XIAOMI_MACRO_EVENT_SIZE } from "@openmouse/protocol/xiaomi";
 import type { LeobogGm3MacroStep } from "@openmouse/protocol/leobog";
+import { macroPlaybackOf, type MacroPlayback } from "./leobog-macro-timing.ts";
 import {
   cloneM2NexProfile,
   loadM2NexProfiles,
@@ -496,6 +498,8 @@ let deviceListView: "list" | "device" = "list";
 let interfacePreferences = loadInterfacePreferences(localStorage);
 let instantFlashQueued = false;
 let manualFlashBatch = false;
+/** Pending restore of a driver's own backup, imported with a profile key. */
+const SAVED_SETTINGS_KEY = "saved-settings";
 const RIVAL650_BUTTON_MAP_KEY = "rival650-button-map";
 // Set when Apply is clicked while a flash is already writing: the running
 // flash performs one more pass at the end instead of swallowing the click.
@@ -1596,7 +1600,7 @@ export function loadWallhackMacros(): void {
 }
 
 /**
- * Stage one LEOBOG GM3 macro upload.
+ * Stage one macro upload for the LEOBOG GM3 or the original Ninjutso Sora.
  *
  * The device answers no read for macros, so the editor is seeded from the last
  * record this session uploaded rather than from the mouse — there is nothing
@@ -1607,13 +1611,35 @@ export function applyLeobogMacro(slot: number, name: string, steps: LeobogGm3Mac
   stageChange({
     key: `leobog-macro-${slot + 1}`,
     label: `Macro ${slot + 1}`,
-    command: `Save GM3 macro ${slot + 1}`,
-    progress: `Saving GM3 macro ${slot + 1}…`,
+    command: `Save macro ${slot + 1}`,
+    progress: `Saving macro ${slot + 1}…`,
     apply: async () => {
       const client = requireClientMethod("setMacro", "macro uploads") as unknown as {
         setMacro(slot: number, name: string, steps: LeobogGm3MacroStep[]): Promise<unknown>;
       };
       await client.setMacro(slot, name, snapshot);
+    },
+  });
+}
+
+/** Stage how the button bound to a Sora macro slot plays it. */
+export function applyMacroPlayback(slot: number, playback: MacroPlayback): void {
+  stageChange({
+    key: `macro-playback-${slot + 1}`,
+    label: `Macro ${slot + 1}`,
+    command: `Set macro ${slot + 1} playback`,
+    progress: `Setting macro ${slot + 1} playback…`,
+    preview: (status) => {
+      const next = macroPlaybackOf(status)?.slice();
+      if (!next) return;
+      next[slot] = playback;
+      Object.assign(status, { macroPlayback: next });
+    },
+    apply: async () => {
+      const client = requireClientMethod("setMacroPlayback", "macro playback") as unknown as {
+        setMacroPlayback(slot: number, playback: MacroPlayback): Promise<void>;
+      };
+      await client.setMacroPlayback(slot, playback);
     },
   });
 }
@@ -2083,7 +2109,9 @@ function stageChange(change: PendingChange, { force = false } = {}): void {
     }
     // Reset repairs the profile cache too, so it must run even when the current
     // hardware snapshot already appears to match the factory mapping.
+    // Neither does a match count while a backup that may change the value is staged.
     if (!force && change.key !== "ksnake-button-reset" && change.key !== "button-defaults"
+      && !isPendingChange(SAVED_SETTINGS_KEY)
       && matchesDeviceStatus(change)) {
       dropPendingChange(change.key);
       setReadStatus(st("ctl.alreadyMatches", { label: change.label }));
@@ -2091,7 +2119,7 @@ function stageChange(change: PendingChange, { force = false } = {}): void {
     }
     // Once the batch requires Apply, keep it visible through a partial flash
     // or the removal of a button edit until the entire batch is cleared.
-    if (change.key === RIVAL650_BUTTON_MAP_KEY) manualFlashBatch = true;
+    if (change.key === RIVAL650_BUTTON_MAP_KEY || change.key === SAVED_SETTINGS_KEY) manualFlashBatch = true;
     stagePendingChange(change);
     if (gameProfileDraft) {
       emit();
@@ -2113,7 +2141,7 @@ function queueInstantFlash(): void {
     instantFlashQueued = false;
     // The preference can be switched off before this deferred callback runs.
     // In that case leave the change staged for the Apply bar.
-    // The Rival 650 writes a complete mapping and always requires Apply.
+    // The Rival 650 writes a complete mapping and always requires Apply, as does a restored backup.
     if (interfacePreferences.instantFlash && !manualFlashBatch) void flashPendingChanges();
   });
 }
@@ -2547,11 +2575,13 @@ export function applyFriendlyName(name: string): void {
 /**
  * A copy-paste key that captures the settings this module knows a generic
  * `apply*` for. Reflects `latestDeviceStatus` with any pending changes
- * mirrored on top, so a key copied right after staging edits carries them.
+ * mirrored on top, so a key copied right after staging edits carries them,
+ * except for a mouse with its own backup.
  */
 export function exportProfileKey(): string | null {
   if (!latestDeviceStatus) return null;
-  return encodeProfileKey(withPendingChanges(latestDeviceStatus));
+  // A driver's own backup holds flashed values only, so the fields next to it must match it.
+  return encodeProfileKey(savedSettingsOf(latestDeviceStatus) ? latestDeviceStatus : withPendingChanges(latestDeviceStatus));
 }
 
 /**
@@ -2576,6 +2606,43 @@ export function importProfileKey(rawKey: string): void {
       st("ctl.keyMismatch"),
       st("ctl.mismatchDetail", { brand: payload.brand, name: payload.name }),
     );
+    return;
+  }
+
+  // The generic fields would carry this mouse's assumed defaults as if they were known.
+  const saved = payload.savedSettings;
+  if (typeof saved === "string" && clientHasMethod("restoreSettings")) {
+    if (settingInProgress) {
+      setReadStatus(st("ctl.waitFlash"));
+      return;
+    }
+    if (gameProfileDraft) {
+      pushToast("error", st("ctl.notInGameProfile"), "Saved settings");
+      return;
+    }
+    // The backup replaces every setting, so edits staged before it have no effect left.
+    clearPendingChanges();
+    stageChange({
+      key: SAVED_SETTINGS_KEY,
+      label: "Saved settings",
+      command: "Restore saved settings",
+      progress: "Restoring saved settings…",
+      // Edits staged after it are written on top of it.
+      priority: -2,
+      preview: (status) => {
+        // Only what the driver reported as known; the rest of the key can be vendor defaults.
+        if (payload.dpiStages?.length) {
+          status.dpiStages = [...payload.dpiStages];
+          status.activeDpiStage = Math.min(status.activeDpiStage ?? 0, payload.dpiStages.length - 1);
+          status.dpi = payload.dpiStages[status.activeDpiStage] ?? status.dpi;
+        }
+        if (payload.pollingRateHz) status.pollingRateHz = payload.pollingRateHz;
+      },
+      apply: () => callClientMethod("restoreSettings", "saved settings", saved),
+    }, { force: true });
+    // A change of its own, so the flash checks the mouse again before it and a retry does not repeat the restore.
+    if (typeof payload.activeDpiStage === "number") applyActiveDpiStage(payload.activeDpiStage);
+    pushToast("success", st("ctl.keyImported"), st("ctl.keyImportedDetail"));
     return;
   }
 
@@ -3865,7 +3932,7 @@ function diagnosticErrorMessage(error: unknown, fallback: string): string {
 
 function recordDiagnosticCommand(command: string): void {
   lastDiagnosticCommand = command;
-  markHidActivity(command);
+  markHidActivity(command, { keyboard: activeKeyboard !== null });
   lastDiagnosticError = null;
   renderDeviceDiagnostics(latestDiagnosticStatus);
 }
@@ -3877,10 +3944,14 @@ function activeDeviceFacts(): { vendorId: number; productId: number; brand: stri
     : undefined;
 }
 
+const recordedKeyboardErrors = new WeakSet<Error>();
+
 function recordDiagnosticError(error: unknown, fallback: string, report = true): void {
   if (report) track("device_error", { ...deviceProps(activeDeviceFacts()), ...scrubError(error) });
-  lastDiagnosticError = diagnosticErrorMessage(error, fallback);
-  markHidActivity(lastDiagnosticError, { failed: true });
+  if (error instanceof Error && recordedKeyboardErrors.has(error)) return;
+  const message = diagnosticErrorMessage(error, fallback);
+  lastDiagnosticError = activeKeyboard ? keyboardErrorText(message) : message;
+  markHidActivity(lastDiagnosticError, { failed: true, keyboard: activeKeyboard !== null });
   renderDeviceDiagnostics(latestDiagnosticStatus);
 }
 
@@ -3980,6 +4051,56 @@ function renderDeviceDiagnostics(status: MouseStatus | null): void {
   emit();
 }
 
+function keyboardDiagnostics(
+  keyboard: KeyboardClient,
+  identity: KeyboardIdentityView | null,
+  polling: KeyboardPollingView | null,
+): { overview: Array<[string, string]>; snapshot: Record<string, unknown> } {
+  const { device } = keyboard;
+  const overview: Array<[string, string]> = [
+    ["Driver", `${keyboard.brand} · ${keyboard.family}`],
+    ["Firmware", identity?.firmwareVersion ?? "Not reported"],
+    ["VID / PID", `0x${formatHex(device.vendorId, 4)} / 0x${formatHex(device.productId, 4)}`],
+    ["Build", BUILD_LABEL],
+    ["Last command", lastDiagnosticCommand ?? "None"],
+  ];
+  if (lastDiagnosticError) overview.push(["Last error", lastDiagnosticError]);
+  return {
+    overview,
+    snapshot: {
+      app: { build: BUILD_LABEL, userAgent: navigator.userAgent },
+      driver: {
+        brand: keyboard.brand,
+        family: keyboard.family,
+        readOk: identity !== null,
+        faulted: keyboard.faulted === true,
+        description: describeHidDevice(device),
+      },
+      webhid: {
+        productName: device.productName || null,
+        vendorId: `0x${formatHex(device.vendorId, 4)}`,
+        productId: `0x${formatHex(device.productId, 4)}`,
+        opened: device.opened,
+        collections: device.collections.map(serializeCollection),
+      },
+      keyboard: identity ? {
+        name: keyboard.family === "via" ? device.productName || "VIA keyboard" : identity.name,
+        firmwareVersion: identity.firmwareVersion,
+        appVersion: identity.appVersion,
+        pcbVersion: identity.pcbVersion,
+        boardId: identity.boardId,
+        serial: identity.serial ? "(masked)" : null,
+        polling,
+      } : null,
+      diagnostics: { lastCommand: lastDiagnosticCommand, lastError: lastDiagnosticError },
+    },
+  };
+}
+
+function refreshKeyboardDiagnostics(client: KeyboardClient): void {
+  if (activeKeyboard === client) renderDeviceDiagnostics(null);
+}
+
 /** Builds (and caches) the diagnostic snapshot regardless of whether the
     diagnostics panel is open, so support attachments work on demand. */
 function collectDiagnosticsSnapshot(status: MouseStatus | null): {
@@ -3987,6 +4108,11 @@ function collectDiagnosticsSnapshot(status: MouseStatus | null): {
   snapshot: Record<string, unknown>;
 } | null {
   const device = activeDevice;
+  if (activeKeyboard) {
+    const collected = keyboardDiagnostics(activeKeyboard, keyboardIdentity, keyboardPolling);
+    latestDiagnosticsSnapshot = collected.snapshot;
+    return collected;
+  }
   if (!device && !status && !lastDiagnosticError) return null;
   const driver = status
     ? (status.ui?.family ? `${status.brand} · ${status.ui.family}` : status.brand)
@@ -4027,25 +4153,8 @@ function collectDiagnosticsSnapshot(status: MouseStatus | null): {
   return { overview, snapshot: collected };
 }
 
-function maskBytes(bytes: Uint8Array): string {
-  const hide = new Set<number>();
-  let run = -1;
-  for (let i = 0; i <= bytes.length; i += 1) {
-    const printable = i < bytes.length && bytes[i] >= 0x20 && bytes[i] <= 0x7e;
-    if (printable && run < 0) run = i;
-    if (!printable && run >= 0) {
-      if (i - run >= 6) for (let j = run; j < i; j += 1) hide.add(j);
-      run = -1;
-    }
-  }
-  let end = bytes.length;
-  while (end > 8 && bytes[end - 1] === 0) end -= 1;
-  const shown = Array.from(bytes.slice(0, end), (byte, i) => hide.has(i) ? "**" : formatHex(byte)).join(" ");
-  return end < bytes.length ? `${shown}  (${bytes.length}B)` : shown;
-}
-
 function renderReadTable(): string {
-  const rows = hidTraffic(activeDevice);
+  const { rows, text } = shownTraffic(hidTraffic(activeDevice), activeKeyboard);
   if (!rows.length) return "Nothing yet. Change a setting to see what gets sent.";
 
   const base = rows[0].at;
@@ -4070,7 +4179,7 @@ function renderReadTable(): string {
     lines.push(`${stamp(group.at)} ${group.failed ? "!" : ">"} ${group.label}`);
     if (group.detail) lines.push(`${stamp(group.at)}     ${group.detail}`);
     for (const row of group.items) {
-      const outcome = row.error ? `FAILED ${row.error}` : maskBytes(row.bytes);
+      const outcome = row.error ? `FAILED ${row.error}` : text(row);
       lines.push(`${stamp(row.at)}     ${row.dir.padEnd(4)} id ${row.reportId} ${String(row.ms).padStart(4)}ms  ${outcome}`);
     }
   }
@@ -4078,7 +4187,7 @@ function renderReadTable(): string {
 }
 
 function diagnosticsLog(): object[] {
-  const rows = hidTraffic(activeDevice);
+  const { rows, text } = shownTraffic(hidTraffic(activeDevice), activeKeyboard);
   if (rows.length === 0) return [];
   const base = rows[0].at;
   const seconds = (at: number): number => Number(((at - base) / 1000).toFixed(3));
@@ -4090,7 +4199,7 @@ function diagnosticsLog(): object[] {
       dir: row.dir,
       reportId: row.reportId,
       ms: row.ms,
-      bytes: maskBytes(row.bytes),
+      bytes: text(row),
       error: row.error,
     });
 }
@@ -4098,7 +4207,7 @@ function diagnosticsLog(): object[] {
 /** Returns exactly the diagnostic object shown for consent before an upload. */
 export function supportDiagnosticBundle(): Record<string, unknown> | null {
   if (!activeDevice) return null;
-  if (!latestDiagnosticsSnapshot) collectDiagnosticsSnapshot(latestDiagnosticStatus);
+  collectDiagnosticsSnapshot(latestDiagnosticStatus);
   if (!latestDiagnosticsSnapshot) return null;
   const rows = hidTraffic(activeDevice);
   return {
@@ -4116,6 +4225,7 @@ function diagnosticsFileName(): string {
 }
 
 export function downloadDiagnostics(): void {
+  if (activeKeyboard) collectDiagnosticsSnapshot(null);
   if (!latestDiagnosticsSnapshot) return;
   const name = diagnosticsFileName();
   const rows = hidTraffic(activeDevice);
@@ -4622,6 +4732,24 @@ export function selectKeyboardKey(row: number, col: number): void {
   emit();
 }
 
+export function setKeyboardKeys(keys: readonly { row: number; col: number }[]): void {
+  if (keyboardBusy) return;
+  const valid = new Set(
+    keyboardKeys.filter((key) => key.keycodeName !== null).map((key) => `${key.row}:${key.col}`),
+  );
+  const next: { row: number; col: number }[] = [];
+  const seen = new Set<string>();
+  for (const key of keys) {
+    const id = `${key.row}:${key.col}`;
+    if (!valid.has(id) || seen.has(id)) continue;
+    seen.add(id);
+    next.push({ row: key.row, col: key.col });
+  }
+  keyboardSelectedKeys = next;
+  keyboardSelected = next.length > 0 ? next[0]! : null;
+  emit();
+}
+
 /** Select every key the board reported, for a bulk trigger write. */
 export function selectAllKeyboardKeys(): void {
   if (keyboardBusy) return;
@@ -4658,6 +4786,7 @@ export function isM484PreviewSession(session: unknown): boolean {
 export async function paintLogitechZones(session: unknown, colors: Extract<KeyboardCommand, { kind: "logitechLiveZones" }>["colors"], wake = true): Promise<void> {
   const client = activeKeyboard;
   if (client?.family !== "logitech" || client !== session) throw new Error("The Logitech keyboard is no longer active.");
+  if (!keyboardBusy) markHidActivity(BACKGROUND, { transient: true, keyboard: true });
   await client.command({ kind: "logitechLiveZones", colors, wake });
 }
 
@@ -4667,7 +4796,10 @@ export async function runKeyboardCommand(command: KeyboardCommand, session?: unk
   if (!client || keyboardBusy || (session !== undefined && client !== session)) return false;
   const telemetry = command.kind === "keychronKeyTravel" || command.kind === "m484Travel" || command.kind === "m484RawHall" || command.kind === "m484CalibrateAll";
   keyboardBusy = true;
+  const polled = telemetry && command.kind !== "m484CalibrateAll";
   if (!telemetry) keyboardStatusText = st("kb.applying");
+  if (polled || command.kind === "refresh") markHidActivity(BACKGROUND, { transient: true, keyboard: true });
+  else recordDiagnosticCommand(`Keyboard: ${command.kind}`);
   emit();
   try {
     const update = await client.command(command);
@@ -4699,6 +4831,8 @@ export async function runKeyboardCommand(command: KeyboardCommand, session?: unk
     return true;
   } catch (error) {
     if (activeKeyboard !== client) return false;
+    const problem = keyboardErrorText(diagnosticErrorMessage(error, st("kb.readFailed")));
+    if (!polled || problem !== lastDiagnosticError) recordDiagnosticError(error, st("kb.readFailed"), false);
     const recovered = client.recoveredWorkspace?.();
     if (recovered) {
       const previous = keyboardWorkspace.vendorStatus?.m484 ?? keyboardWorkspace.m484FaultedStatus;
@@ -4717,7 +4851,11 @@ export async function runKeyboardCommand(command: KeyboardCommand, session?: unk
     keyboardStatusText = error instanceof Error ? error.message : st("kb.readFailed");
     return false;
   } finally {
-    if (activeKeyboard === client) { keyboardBusy = false; emit(); }
+    if (activeKeyboard === client) {
+      keyboardBusy = false;
+      if (!polled) refreshKeyboardDiagnostics(client);
+      emit();
+    }
   }
 }
 
@@ -4786,6 +4924,7 @@ export function watchKeyboardKeys(listener: (report: KeyboardKeyReport) => void,
 export async function probeKeyboardKeys(): Promise<readonly number[] | null> {
   const client = activeKeyboard;
   if (!client?.probeKeys || keyboardBusy) return null;
+  markHidActivity(BACKGROUND, { transient: true, keyboard: true });
   try {
     const keys = await client.probeKeys();
     return activeKeyboard === client ? keys : null;
@@ -4802,6 +4941,7 @@ export async function applyKeyboardPolling(hz: number): Promise<void> {
   keyboardStatusText = st("kb.applying");
   emit();
   try {
+    recordDiagnosticCommand(`Keyboard: set polling rate to ${hz} Hz`);
     const polling = await client.setPollingRate(hz);
     if (activeKeyboard !== client) return;
     keyboardPolling = polling;
@@ -4809,10 +4949,11 @@ export async function applyKeyboardPolling(hz: number): Promise<void> {
     pushToast("success", st("kb.pollingApplied"), st("kb.pollingDetail", { hz: hz.toLocaleString() }));
   } catch (error) {
     if (activeKeyboard !== client) return;
+    recordDiagnosticError(error, st("kb.pollingFailed"), false);
     keyboardStatusText = error instanceof Error ? error.message : st("kb.pollingFailed");
     toastForError(st("kb.pollingFailed"), error);
   } finally {
-    if (activeKeyboard === client) { keyboardBusy = false; emit(); }
+    if (activeKeyboard === client) { keyboardBusy = false; refreshKeyboardDiagnostics(client); emit(); }
   }
 }
 
@@ -4832,6 +4973,7 @@ export async function applyKeyboardTrigger(patch: KeyboardTriggerPatch): Promise
   keyboardStatusText = st("kb.applying");
   emit();
   try {
+    recordDiagnosticCommand(`Keyboard: write trigger settings to ${targets.length} keys`);
     for (const target of targets) {
       const settings = await client.writeTrigger(target.row, target.col, patch);
       if (activeKeyboard !== client) return;
@@ -4843,10 +4985,11 @@ export async function applyKeyboardTrigger(patch: KeyboardTriggerPatch): Promise
     pushToast("success", st("kb.triggerApplied"), st("kb.triggerAppliedDetail", { n: targets.length }));
   } catch (error) {
     if (activeKeyboard !== client) return;
+    recordDiagnosticError(error, st("kb.triggerFailed"), false);
     keyboardStatusText = error instanceof Error ? error.message : st("kb.triggerFailed");
     toastForError(st("kb.triggerFailed"), error);
   } finally {
-    if (activeKeyboard === client) { keyboardBusy = false; emit(); }
+    if (activeKeyboard === client) { keyboardBusy = false; refreshKeyboardDiagnostics(client); emit(); }
   }
 }
 
@@ -4889,7 +5032,7 @@ function clearActiveKeyboard(): Promise<void> | undefined {
   const keyboard = activeKeyboard;
   const orphan = existingM484DraftSession(keyboard)?.close();
   activeKeyboard = null;
-  const closing = keyboard?.close().catch(() => undefined);
+  const closing = keyboard?.close().catch(() => undefined).then(() => releaseKeyboard(keyboard.device));
   keyboardIdentity = null;
   keyboardWorkspace = emptyKeyboardWorkspace();
   keyboardPolling = null;
@@ -5224,6 +5367,12 @@ async function activateClientNow(
           void refreshStatus();
         }).catch(() => false);
       }
+      // Its DPI button sends the current DPI and polling rate, which no request can read.
+      if (status.ui?.family === "ninjutso-sora-v1" && "startNotifications" in client) {
+        await client.startNotifications(() => {
+          void refreshStatus();
+        }).catch(() => false);
+      }
       if (dm) {
         await dm.startNotifications(() => {
           void refreshStatus();
@@ -5269,6 +5418,8 @@ async function activateKeyboardClientNow(client: KeyboardClient, manualDeparture
   if (closing) await closing;
   activeDevice = client.device;
   activeKeyboard = client;
+  captureKeyboard(client.family, client.device);
+  void loadKeyboardFrameRules().then(() => refreshKeyboardDiagnostics(client), () => undefined);
   recordDiagnosticCommand("Read keyboard status");
   activeWorkspaceTab = "overview";
   deviceStatusText = st("ctl.connected");
@@ -5281,6 +5432,8 @@ async function activateKeyboardClientNow(client: KeyboardClient, manualDeparture
     keyboardIdentity = await client.readIdentity();
     keyboardPolling = client.readPolling ? await client.readPolling() : null;
   } catch (error) {
+    recordDiagnosticError(error, st("kb.readFailed"), false);
+    if (error instanceof Error) recordedKeyboardErrors.add(error);
     // A shared receiver with a mouse behind it: a Logitech receiver answers
     // "no supported keyboard paired" and its own interface opens as the mouse;
     // a Keychron Link-KM's mouse sits on another interface of the receiver.
@@ -5290,6 +5443,7 @@ async function activateKeyboardClientNow(client: KeyboardClient, manualDeparture
       : await siblingMouseClient(client.device, await authorizedHidDevices()).catch(() => null);
     if (receiverMouse) {
       await client.close().catch(() => undefined);
+      releaseKeyboard(client.device);
       keyboardBusy = false;
       keyboardStatusText = null;
       activeKeyboard = null;
@@ -5309,6 +5463,7 @@ async function activateKeyboardClientNow(client: KeyboardClient, manualDeparture
       return;
     }
     await client.close().catch(() => undefined);
+    releaseKeyboard(client.device);
     keyboardBusy = false;
     keyboardStatusText = null;
     activeKeyboard = null;
@@ -5371,10 +5526,12 @@ async function loadKeyboardTrigger(client: KeyboardClient): Promise<void> {
     keyboardStatusText = null;
   } catch (error) {
     if (activeKeyboard !== client) return;
+    recordDiagnosticError(error, st("kb.readFailed"), false);
     keyboardStatusText = error instanceof Error ? error.message : st("kb.readFailed");
   } finally {
     if (activeKeyboard === client) {
       keyboardBusy = false;
+      refreshKeyboardDiagnostics(client);
       emit();
     }
   }
@@ -5941,13 +6098,21 @@ export function applyDpiStageCount(count: number): void {
   if (!editor || editor.countEditable !== true) return;
   if (!Number.isInteger(count) || count < 1 || count > editor.maxStages) return;
   if (!("setDpiStageCount" in requireSettingsClient())) return;
-  const currentCount = latestDeviceStatus?.dpiStages?.length ?? count;
-  if (count < currentCount) {
-    for (const change of pendingChanges()) {
-      const match = /^dpi-stage(?:-color)?-(\d+)$/.exec(change.key);
-      if (match && Number(match[1]) >= count) dropPendingChange(change.key);
-    }
-    dropPendingChange("dpi-active-stage");
+  if (settingInProgress) {
+    // Refused before the clean-up below, which would remove edits the running flash still needs.
+    setReadStatus(st("ctl.waitFlash"));
+    return;
+  }
+  // The count on the mouse when this is written: a staged backup goes first, other staged edits do not count.
+  const written = structuredClone(latestDeviceStatus!);
+  pendingChanges().find((change) => change.key === SAVED_SETTINGS_KEY)?.preview?.(written);
+  const currentCount = written.dpiStages?.length ?? count;
+  const selected = withPendingChanges(latestDeviceStatus!).activeDpiStage ?? 0;
+  if (count < currentCount || selected >= count) dropPendingChange("dpi-active-stage");
+  // Also when only a staged increase is taken back: the stage will not exist.
+  for (const change of pendingChanges()) {
+    const match = /^dpi-stage(?:-color)?-(\d+)$/.exec(change.key);
+    if (match && Number(match[1]) >= count) dropPendingChange(change.key);
   }
   stageChange({
     key: "dpi-stage-count",

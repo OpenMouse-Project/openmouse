@@ -1,11 +1,8 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { displayText, t } from "../../../i18n/index";
+import { displayText, t, tp } from "../../../i18n/index";
+import { attackSharkCount, attackSharkMm } from "../../../device/attackshark-r82-keyboard";
 import * as control from "../../../device/controller";
 import type { ControlSnapshot } from "../../../device/types";
-
-function formatMm(count: number): string {
-  return `${(count * 0.005).toFixed(3)} mm`;
-}
 
 function keyLabel(kind: number, usage: number, text: (key: string) => string, keyText: (key: string) => string): string {
   if (kind === 0) {
@@ -40,6 +37,12 @@ export function AttackSharkKeyboardPanel({ snapshot }: { snapshot: ControlSnapsh
   const locale = snapshot.preferences.locale;
   const text = (key: string) => displayText(locale, t(locale, `kb.${key}` as Parameters<typeof t>[1]));
   const keyText = (key: string) => displayText(locale, t(locale, `key.${key}` as Parameters<typeof t>[1]));
+  const status = keyboard.workspace.vendorStatus;
+  const scale = status?.attackshark ?? null;
+  const toMm = (count: number | undefined): string => scale && count !== undefined ? attackSharkMm(count, scale) : "";
+  const formatMm = (count: number): string => `${toMm(count)} mm`;
+  const rangeMm = (count: number): string => locale === "es" ? toMm(count).replace(".", ",") : toMm(count);
+  const travelInput = scale ? { min: scale.minCount / scale.countsPerMm, max: scale.maxCount / scale.countsPerMm, step: 1 / scale.countsPerMm } : {};
   const values = keyboard.workspace.attackSharkActuation ?? null;
   const releaseValues = keyboard.workspace.attackSharkRelease ?? null;
   const keymap = keyboard.workspace.attackSharkKeymap ?? null;
@@ -51,10 +54,10 @@ export function AttackSharkKeyboardPanel({ snapshot }: { snapshot: ControlSnapsh
   const [selectedSlot, setSelectedSlot] = useState("");
   const [keyDraft, setKeyDraft] = useState("");
   const [releaseDraft, setReleaseDraft] = useState("");
-  const isSelectableSlot = (slot: number): boolean => !keymap || (keymap[slot]?.kind === 0 && keymap[slot]?.usage > 0);
+  const isSelectableSlot = (slot: number): boolean => !keymap || (keymap[slot]?.kind === 0 && keymap[slot]?.usage > 0 && !(scale?.model === "x68he" && slot % 6 === 0));
 
   useEffect(() => {
-    setDraft(uniform && first !== undefined ? (first * 0.005).toFixed(3) : "");
+    setDraft(uniform ? toMm(first) : "");
   }, [values, first, uniform]);
 
   useEffect(() => {
@@ -64,52 +67,55 @@ export function AttackSharkKeyboardPanel({ snapshot }: { snapshot: ControlSnapsh
   const selectedSlotIsSelectable = selectedSlot !== "" && isSelectableSlot(Number(selectedSlot));
   const selectedValue = selectedSlot !== "" ? values?.[Number(selectedSlot)] : undefined;
   useEffect(() => {
-    setKeyDraft(selectedValue !== undefined ? (selectedValue * 0.005).toFixed(3) : "");
+    setKeyDraft(toMm(selectedValue));
   }, [selectedSlot, selectedValue]);
 
   const selectedRelease = selectedSlot !== "" ? releaseValues?.[Number(selectedSlot)] : undefined;
   useEffect(() => {
-    setReleaseDraft(selectedRelease !== undefined ? (selectedRelease * 0.005).toFixed(3) : "");
+    setReleaseDraft(toMm(selectedRelease));
   }, [selectedSlot, selectedRelease]);
 
   const submit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
-    const mm = Number(draft);
-    if (!Number.isFinite(mm) || mm < 0.1 || mm > 3.3) return;
-    const count = Math.round(mm / 0.005);
-    if (Math.abs(count * 0.005 - mm) > 0.000001) return;
+    const count = scale && attackSharkCount(Number(draft), scale);
+    if (count === null) return;
     void control.applyKeyboardCommand({ kind: "attackSharkSetActuation", count });
   };
 
   const submitKey = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
     const slot = Number(selectedSlot);
-    const mm = Number(keyDraft);
-    if (selectedSlot === "" || !Number.isInteger(slot) || slot < 0 || slot >= 128 || !isSelectableSlot(slot) || !Number.isFinite(mm) || mm < 0.1 || mm > 3.3) return;
-    const count = Math.round(mm / 0.005);
-    if (Math.abs(count * 0.005 - mm) > 0.000001) return;
+    const count = scale && attackSharkCount(Number(keyDraft), scale);
+    if (selectedSlot === "" || !Number.isInteger(slot) || slot < 0 || slot >= 128 || !isSelectableSlot(slot) || count === null) return;
     void control.applyKeyboardCommand({ kind: "attackSharkSetKeyActuation", slot, count });
   };
 
   const submitRelease = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
     const slot = Number(selectedSlot);
-    const mm = Number(releaseDraft);
-    if (selectedSlot === "" || !Number.isInteger(slot) || slot < 0 || slot >= 128 || !isSelectableSlot(slot) || !Number.isFinite(mm) || mm < 0.1 || mm > 3.3) return;
-    const count = Math.round(mm / 0.005);
-    if (Math.abs(count * 0.005 - mm) > 0.000001) return;
+    const count = scale && attackSharkCount(Number(releaseDraft), scale);
+    if (selectedSlot === "" || !Number.isInteger(slot) || slot < 0 || slot >= 128 || !isSelectableSlot(slot) || count === null) return;
     void control.applyKeyboardCommand({ kind: "attackSharkSetKeyRelease", slot, count });
   };
 
   const busy = keyboard.trigger.busy;
+  const statusOutput = keyboard.trigger.statusText ? <output className="keyboard-status" role="status">{displayText(locale, keyboard.trigger.statusText)}</output> : null;
+  if (status && !scale) return (
+    <section className="keyboard-panel" data-workspace-host role="tabpanel" aria-labelledby={`workspace-tab-${snapshot.workspaceTab}`}>
+      {statusOutput}
+      <article className="setting-card keyboard-identity-card">
+        <div className="setting-heading"><div><h2>{keyboard.name}</h2><small className="setting-note">{displayText(locale, status.ui?.statusNote)}</small></div></div>
+      </article>
+    </section>
+  );
   return (
     <section className="keyboard-panel" data-workspace-host role="tabpanel" aria-labelledby={`workspace-tab-${snapshot.workspaceTab}`}>
-      {keyboard.trigger.statusText ? <output className="keyboard-status" role="status">{displayText(locale, keyboard.trigger.statusText)}</output> : null}
+      {statusOutput}
       <article className="setting-card keyboard-identity-card" hidden={snapshot.workspaceTab !== "overview"}>
-        <div className="setting-heading"><div><h2>{keyboard.name}</h2><small className="setting-note">{text("r82IdentityNote")}</small></div></div>
+        <div className="setting-heading"><div><h2>{keyboard.name}</h2><small className="setting-note">{tp(locale, "kb.r82IdentityNote", { name: keyboard.name })}</small></div></div>
       </article>
       <article className="setting-card" hidden={snapshot.workspaceTab !== "performance"}>
-        <div className="setting-heading"><div><h2>{text("r82ActuationTitle")}</h2><small className="setting-note">{text("r82ActuationRange")}</small></div></div>
+        <div className="setting-heading"><div><h2>{text("r82ActuationTitle")}</h2><small className="setting-note">{scale ? tp(locale, "kb.r82ActuationRange", { min: rangeMm(scale.minCount), max: rangeMm(scale.maxCount), step: rangeMm(1) }) : null}</small></div></div>
         <p className="keyboard-status" role="status">
           {current ? `${text("r82ActuationCurrent")}: ${current}` : complete ? text("r82ActuationMixed") : text("r82ActuationUnavailable")}
         </p>
@@ -148,7 +154,7 @@ export function AttackSharkKeyboardPanel({ snapshot }: { snapshot: ControlSnapsh
                 <select required value={selectedSlot} onChange={(event) => setSelectedSlot(event.currentTarget.value)} disabled={busy}>
                   <option value="">{text("r82KeyChoose")}</option>
                   {keymap
-                    ? keymap.map((entry, index) => entry.kind === 0 && entry.usage > 0
+                    ? keymap.map((entry, index) => isSelectableSlot(index)
                       ? <option key={index} value={index}>{keyLabel(entry.kind, entry.usage, text, keyText)} · {index + 1}</option>
                       : null)
                     : Array.from({ length: 128 }, (_, index) => <option key={index} value={index}>{index + 1}</option>)}
@@ -156,7 +162,7 @@ export function AttackSharkKeyboardPanel({ snapshot }: { snapshot: ControlSnapsh
               </label>
               <label className="keyboard-field">
                 <span>{text("r82KeyActuationInput")}</span>
-                <input type="number" min="0.1" max="3.3" step="0.005" required value={keyDraft} onChange={(event) => setKeyDraft(event.currentTarget.value)} disabled={busy || !complete || !selectedSlotIsSelectable} />
+                <input type="number" {...travelInput} required value={keyDraft} onChange={(event) => setKeyDraft(event.currentTarget.value)} disabled={busy || !complete || !selectedSlotIsSelectable} />
               </label>
             </div>
             <button type="submit" className="om-btn is-primary" disabled={busy || !complete || !selectedSlotIsSelectable || keyDraft === ""}>{text("r82ApplyThisKey")}</button>
@@ -166,7 +172,7 @@ export function AttackSharkKeyboardPanel({ snapshot }: { snapshot: ControlSnapsh
             <form className="keyboard-fields" onSubmit={submitRelease}>
               <label className="keyboard-field">
                 <span>{text("r82KeyReleaseInput")}</span>
-                <input type="number" min="0.1" max="3.3" step="0.005" required value={releaseDraft} onChange={(event) => setReleaseDraft(event.currentTarget.value)} disabled={busy || !selectedSlotIsSelectable} />
+                <input type="number" {...travelInput} required value={releaseDraft} onChange={(event) => setReleaseDraft(event.currentTarget.value)} disabled={busy || !selectedSlotIsSelectable} />
               </label>
               <button type="submit" className="om-btn is-primary" disabled={busy || !selectedSlotIsSelectable || releaseDraft === ""}>{text("r82ApplyThisKey")}</button>
               <small className="setting-note setting-note-warning">{text("r82KeyWriteNotice")}</small>
@@ -176,7 +182,7 @@ export function AttackSharkKeyboardPanel({ snapshot }: { snapshot: ControlSnapsh
         <form className="keyboard-inline-form" onSubmit={submit}>
           <label className="keyboard-field">
             <span>{text("r82ActuationInput")}</span>
-            <input type="number" min="0.1" max="3.3" step="0.005" required value={draft} onChange={(event) => setDraft(event.currentTarget.value)} disabled={busy || !complete} />
+            <input type="number" {...travelInput} required value={draft} onChange={(event) => setDraft(event.currentTarget.value)} disabled={busy || !complete} />
           </label>
           <button type="submit" className="om-btn is-primary" disabled={busy || !complete || draft === ""}>{text("r82ActuationApply")}</button>
           <button type="button" className="om-btn" disabled={busy} onClick={() => void control.applyKeyboardCommand({ kind: "refresh" })}>{text("r82ActuationRefresh")}</button>

@@ -1,17 +1,28 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { KEYBOARD_FRAME_RULES } from "../../device/keyboard-frame-rules.ts";
 import type { CardAvailability } from "./cards/availability.ts";
 import { availableKeyboardWorkspaceTabs, availableWorkspaceTab, availableWorkspaceTabs, receiverPanel } from "./workspace-tabs.ts";
 
+test("every keyboard has an Advanced tab for its diagnostics", () => {
+  const families = Object.keys(KEYBOARD_FRAME_RULES);
+  assert.ok(families.length > 15);
+  for (const family of families) {
+    const tabs = availableKeyboardWorkspaceTabs(family);
+    assert.equal(tabs.filter((tab) => tab === "advanced").length, 1, family);
+    assert.equal(tabs[0], "overview", family);
+  }
+});
+
 test("HB68 exposes only system mode; Wooting exposes key tuning and global settings", () => {
-  assert.deepEqual(availableKeyboardWorkspaceTabs("kochi"), ["overview"]);
-  assert.deepEqual(availableKeyboardWorkspaceTabs("arbiter"), ["overview", "performance", "buttons", "lighting"]);
-  assert.deepEqual(availableKeyboardWorkspaceTabs("aula"), ["overview", "performance", "buttons", "lighting"]);
-  assert.deepEqual(availableKeyboardWorkspaceTabs("attackshark"), ["overview", "performance", "lighting", "macro"]);
+  assert.deepEqual(availableKeyboardWorkspaceTabs("kochi"), ["overview", "advanced"]);
+  assert.deepEqual(availableKeyboardWorkspaceTabs("arbiter"), ["overview", "performance", "buttons", "lighting", "advanced"]);
+  assert.deepEqual(availableKeyboardWorkspaceTabs("aula"), ["overview", "performance", "buttons", "lighting", "advanced"]);
+  assert.deepEqual(availableKeyboardWorkspaceTabs("attackshark"), ["overview", "performance", "lighting", "macro", "advanced"]);
   assert.equal(availableWorkspaceTab("performance", availableKeyboardWorkspaceTabs("kochi")), "overview");
   assert.deepEqual(availableKeyboardWorkspaceTabs("keychron"), ["overview", "performance", "buttons", "profiles", "advanced"]);
-  assert.deepEqual(availableKeyboardWorkspaceTabs("attackshark-r82"), ["overview", "performance"]);
+  assert.deepEqual(availableKeyboardWorkspaceTabs("attackshark-r82"), ["overview", "performance", "advanced"]);
   assert.equal(availableWorkspaceTab("lighting", availableKeyboardWorkspaceTabs("keychron")), "overview");
   assert.equal(availableWorkspaceTab("advanced", availableKeyboardWorkspaceTabs("keychron")), "advanced");
   assert.deepEqual(availableKeyboardWorkspaceTabs("wooting"), ["overview", "performance", "lighting", "profiles", "advanced"]);
@@ -23,15 +34,15 @@ test("HB68 exposes only system mode; Wooting exposes key tuning and global setti
 
 test("Logitech performance tabs follow the controls read from the keyboard", () => {
   const noPerformance = { pollingRateHz: null, supportedPollingRates: [], analog: null };
-  assert.deepEqual(availableKeyboardWorkspaceTabs("logitech"), ["overview", "lighting"]);
+  assert.deepEqual(availableKeyboardWorkspaceTabs("logitech"), ["overview", "lighting", "advanced"]);
   const unavailableTabs = availableKeyboardWorkspaceTabs("logitech", noPerformance);
-  assert.deepEqual(unavailableTabs, ["overview", "lighting"]);
+  assert.deepEqual(unavailableTabs, ["overview", "lighting", "advanced"]);
   assert.equal(availableWorkspaceTab("performance", unavailableTabs), "overview");
 
   const rates = { ...noPerformance, supportedPollingRates: [125, 1000] };
   assert.ok(!availableKeyboardWorkspaceTabs("logitech", { ...rates, pollingRateHz: 500 }).includes("performance"));
   assert.deepEqual(availableKeyboardWorkspaceTabs("logitech", { ...rates, pollingRateHz: 1000 }), [
-    "overview", "performance", "lighting",
+    "overview", "performance", "lighting", "advanced",
   ]);
 
   for (const analog of [
@@ -43,23 +54,17 @@ test("Logitech performance tabs follow the controls read from the keyboard", () 
 });
 
 test("M484 tabs appear only after live settings are available", () => {
-  assert.deepEqual(availableKeyboardWorkspaceTabs("redragon"), ["overview"]);
+  assert.deepEqual(availableKeyboardWorkspaceTabs("redragon"), ["overview", "advanced"]);
   const color = { r: 0, g: 0, b: 0 };
   const lighting = {
     enabled: false, effect: 2, brightness: 0, speed: 3, direction: 0, colorMode: 0,
     foreground: color, background: color, raw: [],
   };
-  assert.deepEqual(availableKeyboardWorkspaceTabs("redragon", undefined, { lighting, keys: [] }), ["overview", "lighting"]);
+  assert.deepEqual(availableKeyboardWorkspaceTabs("redragon", undefined, { lighting, keys: [] }), ["overview", "lighting", "advanced"]);
   const keys = [{ index: 46, mode: 0, actuationSteps: 5, secondaryActuationSteps: 5, rapidPressSteps: 1, rapidReleaseSteps: 2 }];
-  assert.deepEqual(availableKeyboardWorkspaceTabs("redragon", undefined, { lighting, keys }), ["overview", "performance", "lighting"]);
+  assert.deepEqual(availableKeyboardWorkspaceTabs("redragon", undefined, { lighting, keys }), ["overview", "performance", "lighting", "advanced"]);
   assert.deepEqual(availableKeyboardWorkspaceTabs("redragon", undefined, { lighting, keys }, true),
-    ["overview", "performance", "buttons", "lighting"]);
-  assert.deepEqual(availableKeyboardWorkspaceTabs("redragon", undefined, { lighting, keys }, true, true),
     ["overview", "performance", "buttons", "lighting", "advanced"]);
-  assert.deepEqual(availableKeyboardWorkspaceTabs("redragon", undefined, { lighting, keys }, false, true),
-    ["overview", "performance", "lighting", "advanced"]);
-  assert.ok(!availableKeyboardWorkspaceTabs("redragon", undefined, { lighting, keys: [] }, false, true).includes("advanced"));
-  assert.ok(!availableKeyboardWorkspaceTabs("redragon", undefined, undefined, false, true).includes("advanced"));
 });
 
 function availability(enabled: Partial<CardAvailability>): CardAvailability {

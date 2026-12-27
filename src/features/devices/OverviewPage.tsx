@@ -98,7 +98,7 @@ import { SHARED_FAMILY_MODELS } from "../../device/shared-models";
 import { BatteryIcon, OptionMenu } from "../../shared/ui";
 import { BatteryHistoryPanel, CurrentSetupPanel, DeviceHero } from "./DeviceHero";
 import { DevicesHome } from "./DevicesHome";
-import { m484Can, m484HasDiagnostics } from "./cards/m484-access";
+import { m484Can } from "./cards/m484-access";
 import { availableKeyboardWorkspaceTabs, availableWorkspaceTab, availableWorkspaceTabs, receiverPanel } from "./workspace-tabs";
 
 const IncottMacroCard = lazy(() => import("./cards/IncottMacroCard").then(({ IncottMacroCard }) => ({ default: IncottMacroCard })));
@@ -774,7 +774,7 @@ export function OverviewPage({
   const faultedM484 = keyboard?.faulted ? keyboard.workspace.m484FaultedStatus : undefined;
   const tabs = keyboard
     ? availableKeyboardWorkspaceTabs(keyboard.family, keyboard.workspace.vendorStatus?.logitech, m484?.configuration ?? faultedM484?.configuration,
-        m484Can(m484 ?? faultedM484, "keymap"), m484HasDiagnostics(m484 ?? faultedM484))
+        m484Can(m484 ?? faultedM484, "keymap"))
     : availableWorkspaceTabs(status !== null, cardAvailability(snapshot), { hideLighting: isNoirKsnakeStatus(status) });
   const workspaceTab = availableWorkspaceTab(snapshot.workspaceTab, tabs);
   const workspaceSnapshot = workspaceTab === snapshot.workspaceTab
@@ -814,7 +814,10 @@ export function OverviewPage({
           >
             <div className="om-device-body" role="tabpanel" aria-labelledby={`workspace-tab-${workspaceTab}`}>
               {status === null && snapshot.keyboard !== null ? (
-                <KeyboardPanel snapshot={workspaceSnapshot} />
+                <>
+                  <KeyboardPanel snapshot={workspaceSnapshot} />
+                  {workspaceTab === "advanced" ? <Diagnostics snapshot={workspaceSnapshot} /> : null}
+                </>
               ) : (
                 <Workspace snapshot={workspaceSnapshot} onOpenCapture={onOpenCapture} onShareProfile={onShareProfile} />
               )}

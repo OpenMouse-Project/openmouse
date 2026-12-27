@@ -9,6 +9,7 @@ import * as control from "../../../device/controller";
 import type { ControlSnapshot, KeyboardTriggerKey } from "../../../device/types";
 import { t, tp } from "../../../i18n/index";
 import { RateSlider, StepperSlider } from "../../../shared/ui";
+import { KeyDeckDragBox, useKeyDeckDragSelect } from "../../../shared/useKeyDeckDragSelect";
 const AttackSharkExtraCards = lazy(() => import("./AttackSharkExtraCards").then(({ AttackSharkExtraCards }) => ({ default: AttackSharkExtraCards })));
 const RedragonKeyboardPanel = lazy(() => import("./RedragonKeyboardPanel").then(({ RedragonKeyboardPanel }) => ({ default: RedragonKeyboardPanel })));
 const KeychronKeyboardPanel = lazy(() => import("./KeychronKeyboardPanel").then(({ KeychronKeyboardPanel }) => ({ default: KeychronKeyboardPanel })));
@@ -30,6 +31,43 @@ const DEAD_ZONE = { min: 0, max: 3.9, step: 0.1, scale: ["0", "", "3.9"] as cons
 
 function millimetres(value: number): string {
   return `${value.toFixed(3)} mm`;
+}
+
+function KeyboardMatrixDeck({
+  ariaLabel,
+  disabled,
+  selectedIds,
+  children,
+}: {
+  ariaLabel: string;
+  disabled: boolean;
+  selectedIds: readonly string[];
+  children: ReactNode;
+}): ReactNode {
+  const drag = useKeyDeckDragSelect<string>({
+    disabled,
+    selected: selectedIds,
+    parseKeyId: (raw) => (raw ? raw : null),
+    onChange: (ids) => {
+      const refs = ids.flatMap((id) => {
+        const [row, col] = id.split(":").map(Number);
+        return Number.isInteger(row) && Number.isInteger(col) ? [{ row: row!, col: col! }] : [];
+      });
+      control.setKeyboardKeys(refs);
+    },
+  });
+  return (
+    <div
+      ref={drag.containerRef}
+      className="keyboard-matrix has-drag-select"
+      role="group"
+      aria-label={ariaLabel}
+      {...drag.handlers}
+    >
+      <KeyDeckDragBox box={drag.box} />
+      {children}
+    </div>
+  );
 }
 
 /**
@@ -137,7 +175,11 @@ export function KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): Reac
         </div>
 
         <div className="keyboard-key-deck">
-        <div className="keyboard-matrix" role="group" aria-label={t(locale, "kb.triggerTitle")}>
+        <KeyboardMatrixDeck
+          ariaLabel={t(locale, "kb.triggerTitle")}
+          disabled={busy}
+          selectedIds={[...selectedSet]}
+        >
           {trigger.matrix.map((row, rowIndex) => {
             const visible = row.some((_keycode, colIndex) =>
               trigger.keys.some((key) => key.row === rowIndex && key.col === colIndex && key.keycodeName !== null));
@@ -174,6 +216,7 @@ export function KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): Reac
                 return (
                   <button
                     type="button"
+                    data-key-id={`${rowIndex}:${colIndex}`}
                     disabled={busy}
                     key={colIndex}
                     className={`keyboard-key${isSelected ? " is-selected" : ""}${label.length > 4 ? " is-long" : ""}`}
@@ -190,7 +233,7 @@ export function KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): Reac
               </div>
             );
           })}
-        </div>
+        </KeyboardMatrixDeck>
 
         <div className="keyboard-selection-actions">
           <span className="keyboard-selection-count">{tp(locale, "kb.selectedCount", { n: trigger.selectedKeys.length })}</span>

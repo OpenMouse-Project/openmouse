@@ -953,6 +953,7 @@ export const tr: Record<I18nKey, string> = {
   "diag.diagnostics": "Tanılama",
   "diag.deviceDiag": "Cihaz tanılama",
   "diag.download": "Tanılama verilerini indir",
+  "diag.keyboardPrivacy": "Tuş basışları, makro içerikleri ve seri numarası dosyaya eklenmez.",
   "diag.verifyFormat": "Profil biçimini doğrula",
   "diag.reads": "Okumalar",
   "diag.rawSnapshot": "Ham anlık görüntü",

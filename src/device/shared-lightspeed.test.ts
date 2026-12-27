@@ -11,6 +11,7 @@ import {
   SharedLightspeedDevice,
 } from "./shared-lightspeed.ts";
 import { rememberMouseReceiver } from "./mouse-receivers.ts";
+import { loadKeyboardFrameRules, shownTraffic } from "./keyboard-diagnostics.ts";
 
 const mouse = { wpid: 0x4099, usb: 0xc095, kind: 2, name: "G502 X PLUS", battery: 62, online: true };
 const keyboard = { wpid: 0x40b6, usb: 0xc357, kind: 1, name: "G915 X LIGHTSPEED TKL", battery: 78, online: true };
@@ -24,6 +25,7 @@ class FakeLightspeed extends EventTarget implements HIDDevice {
   opened = false;
   opens = 0;
   closes = 0;
+  pairingSilent = false;
   openMouseTransport?: "bridge";
   key?: string;
   collections = [{
@@ -58,6 +60,7 @@ class FakeLightspeed extends EventTarget implements HIDDevice {
     this.sent.push({ id, body: data.slice() });
     const [index, feature, address, high, low] = data;
     if (index === 0xff && feature === 0x83 && address === 0xb5) {
+      if (this.pairingSilent) return;
       const paired = this.slots[high - 0x1f];
       if (!paired) this.emitReport(0x10, [index, 0x8f, feature], [address, 2]);
       else this.emitReport(0x11, [index, feature, address], [high, 0, 0, paired.wpid >> 8, paired.wpid & 255, 0, 0, paired.kind]);
@@ -278,3 +281,19 @@ test("C547 removes a previously listed keyboard after an unsupported device repl
   assert.equal(await retrySharedLightspeedDevice(before), false);
   assert.deepEqual(await logical([receiver]), []);
 });
+
+for (const pairingSilent of [false, true]) {
+  test(`a mouse file hides an unsupported keyboard${pairingSilent ? " when the receiver does not name its kind" : ""}`, async (t) => {
+    t.after(closeSharedLightspeedReceivers);
+    const receiver = Object.assign(new FakeLightspeed({ 1: { ...mouse }, 2: { ...unknown } }), { pairingSilent });
+    assert.deepEqual((await logical([receiver])).map(({ slot, kind }) => [slot, kind]), [[1, "mouse"]]);
+    await loadKeyboardFrameRules();
+    const { rows, text } = shownTraffic([1, 2].map((slot) => ({
+      dir: "IN", reportId: 0x11, bytes: Uint8Array.from([slot, 2, 0, 2, 0x4b, 0x42, 0x37, 0x91]),
+      ms: 0, at: slot, error: null, device: receiver, keyboard: null, repeated: false,
+    })), null);
+    assert.deepEqual(rows.map((row) => "label" in row ? row.label : text(row)), [
+      "01 02 00 02 4B 42 37 91", "[8B hidden]",
+    ]);
+  });
+}

@@ -965,6 +965,7 @@ export const zh: Record<I18nKey, string> = {
   "diag.diagnostics": "诊断",
   "diag.deviceDiag": "设备诊断",
   "diag.download": "下载诊断信息",
+  "diag.keyboardPrivacy": "文件不包含按键记录、宏内容和序列号。",
   "diag.verifyFormat": "验证配置文件格式",
   "diag.reads": "读取记录",
   "diag.rawSnapshot": "原始快照",
