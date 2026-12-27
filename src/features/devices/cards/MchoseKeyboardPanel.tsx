@@ -19,7 +19,7 @@ import type { MchoseKeyTravel, MchoseKeyTravelUpdate, MchoseSettings } from "@op
 import * as control from "../../../device/controller";
 import type { MchoseWorkspace } from "../../../device/mchose-workspace";
 import { MCHOSE_CALIBRATION_PENDING } from "../../../device/mchose-colors";
-import { mchoseProfileFile, mchoseProfileFileName, parseMchoseProfileFile, type MchoseProfileFile } from "../../../device/mchose-profile-file";
+import { mchosePrecisions, mchoseProfileFile, mchoseProfileFileName, parseMchoseProfileFile, type MchoseProfileFile } from "../../../device/mchose-profile-file";
 import type { ControlSnapshot } from "../../../device/types";
 import type { InterfaceLocale } from "../../settings/interface-preferences";
 import { displayText, t, tp } from "../../../i18n/index";
@@ -423,7 +423,7 @@ function TravelCard({ locale, mchose, disabled }: { locale: InterfaceLocale; mch
             options={[{ value: "actuation", label: t(locale, "kb.travel") }, { value: "rapid", label: t(locale, "kb.rapidGroup") }, { value: "dead", label: t(locale, "kb.deadGroup") }]} />
           <KeyDeck locale={locale} layout={layout} disabled={disabled} ariaLabel={t(locale, "kb.mchTravelTitle")}
             label={(key) => deckLabel(mchose, key)} sub={(key) => { const entry = travel[key.index]; return entry ? keySummary(entry, view) : null; }}
-            depth={(key) => Math.min(1, (pressed.get(key.index) ?? 0) / mchoseModel(mchose.product.productId)!.fullTravel)} selected={chosen} onToggle={toggle} />
+            depth={(key) => Math.min(1, (pressed.get(key.index) ?? 0) / mchoseModel(mchose.product.productId)!.fullTravel)} selected={chosen} onToggle={toggle} onSelectMany={setSelected} />
           <div className="keyboard-selection-actions">
             <span className="keyboard-selection-count">{tp(locale, "kb.selectedCount", { n: selected.length })}</span>
             <button type="button" className="om-btn is-sm" disabled={disabled} onClick={() => setSelected(layout.map((key) => key.index))}>{t(locale, "kb.selectAll")}</button>
@@ -454,7 +454,7 @@ function TravelCard({ locale, mchose, disabled }: { locale: InterfaceLocale; mch
                 {PRECISION_FIELDS.map(([field, label]) => (
                   <div className="keyboard-field" key={field}><span>{t(locale, label)}</span>
                     <OptionMenu id={`mchose-${field}`} ariaLabel={t(locale, label)} value={anchor[field]} disabled={disabled || !mchose.settings?.tachyonMode}
-                      options={PRECISIONS.map((entry) => ({ value: entry.value, label: displayText(locale, entry.label) }))}
+                      options={PRECISIONS.filter((entry) => entry.value === anchor[field] || mchosePrecisions(mchoseModel(mchose.product.productId)).includes(entry.value)).map((entry) => ({ value: entry.value, label: displayText(locale, entry.label) }))}
                       onChange={(value) => void apply(() => ({ [field]: value }))} /></div>
                 ))}
                 {mchose.settings?.tachyonMode ? null : <small className="setting-note">{t(locale, "kb.mchPrecisionBerserk")}</small>}

@@ -964,6 +964,7 @@ export const ru: Record<I18nKey, string> = {
   "diag.diagnostics": "Диагностика",
   "diag.deviceDiag": "Диагностика устройства",
   "diag.download": "Скачать диагностику",
+  "diag.keyboardPrivacy": "Нажатия клавиш, содержимое макросов и серийный номер не попадают в файл.",
   "diag.verifyFormat": "Проверить формат профиля",
   "diag.reads": "Чтения",
   "diag.rawSnapshot": "Сырой снимок",

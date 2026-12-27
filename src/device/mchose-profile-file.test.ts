@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { MCHOSE_ACE68_LAYOUT, MCHOSE_PRODUCTS, decodeMchoseDks, decodeMchoseKeyTravel } from "@openmouse/keyboard-protocol/mchose";
 import type { MchoseWorkspace } from "./mchose-workspace.ts";
-import { mchoseKeymapChanges, mchoseProfileFile, mchoseProfileFileName, mchoseTravelRestore, parseMchoseProfileFile } from "./mchose-profile-file.ts";
+import { checkMchoseTravel, mchoseKeymapChanges, mchosePrecisions, mchoseProfileFile, mchoseProfileFileName, mchoseTravelRestore, parseMchoseProfileFile } from "./mchose-profile-file.ts";
 
 const none = { type: 0, code1: 0, code2: 0 };
 const workspace = (): MchoseWorkspace => ({
@@ -44,6 +44,24 @@ test("a saved profile reads back for the same keyboard only", () => {
   assert.throws(() => parseMchoseProfileFile("not json", file.productId), { message: "not-profile" });
   assert.throws(() => parseMchoseProfileFile(JSON.stringify({ ...file, travel: [] }), file.productId), { message: "not-profile" });
   assert.equal(mchoseProfileFile({ ...workspace(), settings: null }), null, "nothing to save before the profile is read");
+});
+
+test("a profile with a precision the keyboard lacks is refused before anything is written", () => {
+  const file = mchoseProfileFile(workspace())!;
+  const withPrecision = (index: number, field: "pressPrecision" | "releasePrecision", value: number) =>
+    ({ ...file, travel: file.travel.map((key, n) => (n === index ? { ...key, [field]: value } : key)) });
+  const used = MCHOSE_ACE68_LAYOUT[3]!.index;
+  const unused = file.travel.findIndex((_, index) => !MCHOSE_ACE68_LAYOUT.some((key) => key.index === index));
+  const coarse = { precisions: [0, 1] };
+  assert.deepEqual(mchosePrecisions(coarse), [0, 1]);
+  assert.deepEqual(mchosePrecisions({}), [0, 1, 2]);
+  assert.deepEqual(mchosePrecisions(null), [0, 1, 2]);
+  for (const field of ["pressPrecision", "releasePrecision"] as const) {
+    assert.throws(() => checkMchoseTravel(withPrecision(used, field, 2), MCHOSE_ACE68_LAYOUT, coarse), /Nothing was changed/);
+    checkMchoseTravel(withPrecision(used, field, 1), MCHOSE_ACE68_LAYOUT, coarse);
+    checkMchoseTravel(withPrecision(used, field, 2), MCHOSE_ACE68_LAYOUT, {});
+    checkMchoseTravel(withPrecision(unused, field, 2), MCHOSE_ACE68_LAYOUT, coarse);
+  }
 });
 
 test("restoring writes only what differs and every travel field", () => {

@@ -79,3 +79,8 @@ export function rememberDeviceName(device: HIDDevice, name: string | null | unde
 export function resetDeviceNamesForTests(): void {
   names = null;
 }
+
+/** A listed keyboard's brand, replaced by the connected model's own once identified. */
+export function sidebarKeyboardBrand(listedBrand: string, identity: { brand: string } | null): string {
+  return identity?.brand || listedBrand;
+}

@@ -314,7 +314,7 @@ export const SUPPORTED_DEVICES: readonly SupportedDeviceEntry[] = [
   { brand: "Ninjutso", model: "Sora V2", status: "supported", pids: [0xae11, 0xae12, 0xae13, 0xae14, 0xae15, 0xae16] },
   { brand: "Ninjutso", model: "Sora V3", status: "supported", pids: [0xe010] },
   { brand: "Ninjutso", model: "TEN", status: "supported", pids: [0xe020, 0xea01] },
-  { brand: "Ninjutso", model: "Sora", status: "likely" },
+  { brand: "Ninjutso", model: "Sora", status: "supported", pids: [0x5b2f] },
   { brand: "Teevolution", model: "Terra Pro", status: "supported", pids: [0xf520, 0xf523, 0xf5bb, 0xf522] },
   { brand: "WALLHACK", model: "M-001", status: "supported", pids: [0x1110, 0x807] },
   { brand: "Finalmouse", model: "Starlight-12 / ULX", status: "supported", pids: [0x100] },
