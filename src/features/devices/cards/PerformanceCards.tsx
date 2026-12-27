@@ -530,8 +530,8 @@ export function DynamicSensitivityCard({ snapshot }: { snapshot: ControlSnapshot
   const enabled = status.dynamicSensitivityEnabled === true;
   const mode = status.dynamicSensitivityMode ?? "classic";
   const curves = snapshot.wallhackCurves;
-  const curveStaged = snapshot.pending.keys.includes("wallhack-curve");
-  const staged = curveStaged || snapshot.pending.keys.some((key) => key === "wallhack-dynsens" || key === "wallhack-dynsens-mode");
+  const stagedCurve = snapshot.stagedCustomCurve;
+  const staged = snapshot.pending.keys.some((key) => key === "wallhack-dynsens" || key === "wallhack-dynsens-mode" || key === "wallhack-curve");
   const busy = snapshot.settingsPending || snapshot.wallhackCurvesLoading;
   const isRazer = status.ui?.family === "razer";
   const maxSpeed = isRazer ? 105 : 280;
@@ -548,12 +548,16 @@ export function DynamicSensitivityCard({ snapshot }: { snapshot: ControlSnapshot
   }, [curves, snapshot.wallhackCurvesLoading, snapshot.wallhackCurvesError, status.dynamicSensitivityEnabled]);
 
   useEffect(() => {
-    if (!curveStaged) setDraft(null);
-  }, [curves === null, curveStaged]);
+    setDraft(null);
+  }, [curves === null]);
 
-  const customPoints = draft ?? curves?.custom ?? null;
+  useEffect(() => {
+    if (stagedCurve) setDraft(null);
+  }, [stagedCurve]);
+
+  const customPoints = draft ?? stagedCurve ?? curves?.custom ?? null;
   const updateDraftPoint = (index: number, field: "speed" | "gain", value: number): void => {
-    const base = (draft ?? curves?.custom ?? []).map((point) => ({ ...point }));
+    const base = (customPoints ?? []).map((point) => ({ ...point }));
     while (base.length < 5) base.push({ speed: 0, gain: 1 });
     base[index] = { ...base[index]!, [field]: value };
     setDraft(base);

@@ -21,8 +21,8 @@ function nodes(node: any): any[] {
 function harness() {
   let draft: { value: unknown } | null = null;
   let tree: any;
-  let staged = false;
-  const effects: Array<{ run: () => void; deps: unknown[] }> = [];
+  let staged: Point[] | null = null;
+  let effects: Array<{ run: () => void; deps: unknown[] }> = [];
   let index = 0;
   const curves: Point[][] = [];
   const card: any = {};
@@ -55,7 +55,7 @@ function harness() {
       snapshot: {
         status: { dynamicSensitivityEnabled: true, dynamicSensitivityMode: "custom" },
         preferences: { locale: "en" }, pending: { keys: staged ? ["wallhack-curve"] : [] }, settingsPending: false,
-        wallhackCurves: { custom: saved }, wallhackCurvesLoading: false, wallhackCurvesError: null,
+        stagedCustomCurve: staged, wallhackCurves: { custom: saved }, wallhackCurvesLoading: false, wallhackCurvesError: null,
       },
     });
   };
@@ -68,7 +68,8 @@ function harness() {
   return {
     curves,
     gains: () => nodes(tree).filter((node) => node.props?.["aria-label"]?.startsWith("perf.dynSensGain")).map((node) => node.props.value),
-    stage(value: boolean) { staged = value; render(); },
+    stage(points: Point[] | null) { staged = points; render(); },
+    remount() { draft = null; effects = []; render(); },
     type(label: string, value: number) {
       nodes(tree).find((node) => node.props?.["aria-label"] === label).props.onChange({ currentTarget: { value: String(value) } });
       render();
@@ -89,8 +90,32 @@ test("saving a custom curve keeps every point edited since the last save", () =>
 test("a staged curve stays visible, and reverting it shows the curve on the mouse again", () => {
   const h = harness();
   h.type("perf.dynSensGain 1", 1.5);
-  h.stage(true);
+  h.save();
+  h.stage(h.curves[0]!);
   assert.deepEqual(h.gains(), [1.5, 1.2, 1.4, 1.6, 1.8]);
-  h.stage(false);
+  h.stage(null);
   assert.deepEqual(h.gains(), [1, 1.2, 1.4, 1.6, 1.8]);
+});
+
+test("a staged curve survives leaving the tab, and the next edit builds on it", () => {
+  const h = harness();
+  h.type("perf.dynSensGain 1", 1.5);
+  h.save();
+  h.stage(h.curves[0]!);
+  h.remount();
+  assert.deepEqual(h.gains(), [1.5, 1.2, 1.4, 1.6, 1.8]);
+  h.type("perf.dynSensGain 2", 2);
+  h.save();
+  assert.deepEqual(h.curves[1]!.map((point) => point.gain), [1.5, 2, 1.4, 1.6, 1.8]);
+});
+
+test("an edit made after saving stays when the staged curve is written or refused", () => {
+  const h = harness();
+  h.type("perf.dynSensGain 1", 1.5);
+  h.save();
+  assert.deepEqual(h.gains(), [1.5, 1.2, 1.4, 1.6, 1.8]);
+  h.stage(h.curves[0]!);
+  h.type("perf.dynSensGain 2", 2);
+  h.stage(null);
+  assert.deepEqual(h.gains(), [1.5, 2, 1.4, 1.6, 1.8]);
 });
