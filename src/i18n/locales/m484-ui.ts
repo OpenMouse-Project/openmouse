@@ -23,6 +23,7 @@ export const M484_UI_STRINGS = {
   "kb.m484.fnProtected": "This key has a reserved Fn shortcut.",
   "kb.m484.fnDefault": "No Fn assignment.",
   "kb.m484.fnHint": "Edit or clear Fn assignments. Unassigned editable keys have no Fn output. Reserved shortcuts and the knob cannot be reassigned on this layer.",
+  "kb.m484.fnHintNoKnob": "Edit or clear Fn assignments. Unassigned editable keys have no Fn output. Reserved shortcuts cannot be reassigned on this layer.",
   "kb.m484.clearFnAssignment": "Clear Fn assignment",
   "kb.m484.disabledAssignment": "Disabled",
   "kb.m484.mouse1": "Mouse 1 (Left click)",

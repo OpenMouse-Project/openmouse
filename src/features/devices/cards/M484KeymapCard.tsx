@@ -269,7 +269,7 @@ export function M484KeymapCard({ identity, model, locale, disabled, session, fnM
             pick(first?.index ?? 0);
           }}>{t(locale, next === "base" ? "kb.m484.baseLayer" : "kb.arbLayerFn")}</button>)}
       </div>
-      {fnLayer ? <p className="setting-note">{t(locale, "kb.m484.fnHint")}</p> : null}
+      {fnLayer ? <p className="setting-note">{t(locale, mediaKnob.length ? "kb.m484.fnHint" : "kb.m484.fnHintNoKnob")}</p> : null}
       <M484KeyDeck layout={layout} label={t(locale, "kb.mchRemapTitle")} knobIndices={mediaKnob.map(knob => knob.index)}
         selected={new Set([index])} select={pick} selectKnob={fnLayer || !mediaKnob.length ? undefined : () => pick(mediaKnob[0]!.index)} disabled={locked} lockFn protectedIndices={fnLayer ? protectedIndices : undefined}
         annotations={annotations} knobAnnotation={knobAnnotation} />
