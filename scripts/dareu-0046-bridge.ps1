@@ -172,7 +172,14 @@ public class DareuMiniBridge {
           }
           activeOwner = client;
         }
-        lock (hidLock) { EnsureOpen(); }
+        try {
+          lock (hidLock) { EnsureOpen(); }
+        } catch {
+          lock (clientOwnerLock) {
+            if (activeOwner == client) activeOwner = null;
+          }
+          throw;
+        }
         return ser.Serialize(new Dictionary<string, object> { { "id", id }, { "ok", true } });
       }
       if (type == "close") {
@@ -300,6 +307,7 @@ public class DareuMiniBridge {
       byte[] respBytes = Encoding.UTF8.GetBytes(resp);
       ns.Write(respBytes, 0, respBytes.Length);
       ns.Flush();
+      ns.ReadTimeout = Timeout.Infinite;
       Console.WriteLine("[Bridge] Client connected.");
       var ser = new JavaScriptSerializer();
       while (client.Connected) {

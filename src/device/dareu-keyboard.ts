@@ -128,7 +128,8 @@ export type DareuMacroEvent =
   | { kind: "keyDown"; usage: number }
   | { kind: "keyUp"; usage: number }
   | { kind: "mouse"; mask: number }
-  | { kind: "delay"; ms: number };
+  | { kind: "delay"; ms: number }
+  | { kind: "raw"; bytes: number[] };
 
 export interface DareuMacroInfo {
   id: number;
@@ -156,6 +157,8 @@ export function encodeDareuMacroEvents(events: readonly DareuMacroEvent[]): Uint
       } else {
         bytes.push(12, (ms >> 16) & 0xff, (ms >> 8) & 0xff, ms & 0xff);
       }
+    } else if (ev.kind === "raw") {
+      bytes.push(...ev.bytes.map((b) => b & 0xff));
     }
   }
   return new Uint8Array(bytes);
@@ -185,15 +188,20 @@ export function decodeDareuMacroEvents(raw: Uint8Array): DareuMacroEvent[] {
     } else if (t === 12 && i + 3 < raw.length) {
       events.push({ kind: "delay", ms: (raw[i + 1]! << 16) | (raw[i + 2]! << 8) | raw[i + 3]! });
       i += 4;
-    } else if (t === 2 || t === 6 || t === 7 || t === 15 || t === 16) {
+    } else if ((t === 2 || t === 6 || t === 7 || t === 15 || t === 16) && i + 1 < raw.length) {
+      events.push({ kind: "raw", bytes: Array.from(raw.subarray(i, i + 2)) });
       i += 2;
-    } else if (t === 8 || t === 9) {
+    } else if ((t === 8 || t === 9) && i + 2 < raw.length) {
+      events.push({ kind: "raw", bytes: Array.from(raw.subarray(i, i + 3)) });
       i += 3;
-    } else if (t === 3 || t === 13) {
+    } else if ((t === 3 || t === 13) && i + 4 < raw.length) {
+      events.push({ kind: "raw", bytes: Array.from(raw.subarray(i, i + 5)) });
       i += 5;
-    } else if (t === 14) {
+    } else if (t === 14 && i + 5 < raw.length) {
+      events.push({ kind: "raw", bytes: Array.from(raw.subarray(i, i + 6)) });
       i += 6;
     } else {
+      events.push({ kind: "raw", bytes: Array.from(raw.subarray(i)) });
       break;
     }
   }
@@ -826,7 +834,7 @@ export class DareuKeyboardClient implements KeyboardClient {
       await this.setMultiPacket(0, CMD_CLASS.MACRO, MACRO_CMD.NAME, [command.id], encoded, 1);
       const macros = await this.readMacros();
       // Keep UI updated even if firmware ignores name read-back.
-      const patched = macros.map((m) => (m.id === command.id ? { ...m, name: cleanName } : m));
+      const patched = macros.map((m) => (m.id === command.id ? { ...m, name: cleanName, nameKnown: true } : m));
       const next: DareuWorkspace = { ...base, macros: patched };
       this.lastWorkspace = next;
       return { dareu: next };

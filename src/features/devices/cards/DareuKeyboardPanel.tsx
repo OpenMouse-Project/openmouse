@@ -1039,10 +1039,10 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
   );
 
   useEffect(() => {
-    if (selectedMacro) {
-      setDraftEvents(selectedMacro.events);
+    if (snapshot.workspaceTab !== "macro" || dareu?.connectionMode === "2.4g" || !selectedMacro) {
+      setIsRecording(false);
     }
-  }, [selectedMacro?.id, selectedMacro?.sizeBytes]);
+  }, [snapshot.workspaceTab, dareu?.connectionMode, selectedMacro]);
 
   const nextMacroId = useMemo(() => {
     const used = new Set((dareu?.macros ?? []).map((m) => m.id));
@@ -1517,6 +1517,10 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                             {ev.mask === 0
                               ? "Mouse Release"
                               : `Mouse Down (${ev.mask === 1 ? "Left" : ev.mask === 2 ? "Right" : ev.mask === 4 ? "Middle" : ev.mask === 8 ? "Back" : "Fwd"})`}
+                          </span>
+                        ) : ev.kind === "raw" ? (
+                          <span style={{ fontFamily: "var(--font-mono)", color: "var(--text-3)" }}>
+                            {displayText(locale, `Raw event (${ev.bytes.length} B)`)}
                           </span>
                         ) : (
                           <span style={{ fontFamily: "var(--font-mono)", color: ev.kind === "keyDown" ? "var(--ok)" : "var(--text-2)" }}>
