@@ -97,6 +97,18 @@ test("switching DPI acceleration on and picking a curve keeps both changes", () 
   assert.deepEqual(h.staged(), ["wallhack-dynsens", "wallhack-dynsens-mode"]);
 });
 
+test("a saved custom curve is staged and written to the mouse", async () => {
+  const curve = [0, 25, 50, 75, 105].map((speed) => ({ speed, gain: 1.25 }));
+  const written: unknown[] = [];
+  const h = razerHarness({ name: "Razer Basilisk V4 Pro", dynamicSensitivityEnabled: true, dynamicSensitivityMode: "custom" }, {
+    setCustomCurve: async (points: typeof curve) => { written.push(structuredClone(points)); return points; },
+  });
+  h.control.applyCustomCurve(curve);
+  assert.deepEqual(h.staged(), ["wallhack-curve"]);
+  await pending.pendingChanges()[0]!.apply();
+  assert.deepEqual(written, [curve]);
+});
+
 test("a device list entry keeps pointing at its device when the groups shift", () => {
   const h = razerHarness({ name: "Razer Basilisk V4 Pro" });
   const [wired, receiver, keyboard] = [{ id: "wired" }, { id: "receiver" }, { id: "keyboard" }];

@@ -1527,11 +1527,6 @@ export function applyCustomCurve(points: WallhackCurvePoint[]): void {
     label: "Custom DPI acceleration curve",
     command: "Write custom DPI acceleration curve",
     progress: "Writing custom DPI acceleration curve…",
-    preview: (status) => {
-      if (status.dynamicSensitivityCurves) {
-        status.dynamicSensitivityCurves = { ...status.dynamicSensitivityCurves, custom: snapshot.map((p) => ({ ...p })) };
-      }
-    },
     apply: async () => {
       const client = dynamicSensitivityClient();
       if (!client) throw new Error(st("ctl.gone"));
