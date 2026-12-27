@@ -23,6 +23,16 @@ export function atkDebounceMinMs(features: AtkCatalogFeatures): 0 | 1 {
   return features?.noZeroKeyDebounce === true ? 1 : 0;
 }
 
+/** A slider fits drivers that accept every millisecond, not ATK HUB's short list (0, 1, 2, 4, 8, 15, 20). */
+export function atkDebounceIsRange(options: readonly number[] | null | undefined): boolean {
+  return !options?.length || options.length === Math.max(...options) - Math.min(...options) + 1;
+}
+
+/** Whether a button plays a macro that this connection can show but not pick from a list. */
+export function atkShowsUnlistedMacro(keyClass: number, macroBindings: boolean): boolean {
+  return keyClass === ATK_BUTTON_CLASS.macro && !macroBindings;
+}
+
 export function atkVisibleButtons<T extends { id: string }>(
   buttons: readonly T[] | undefined,
   features: AtkCatalogFeatures,

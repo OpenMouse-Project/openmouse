@@ -42,7 +42,7 @@ import {
 } from "@openmouse/protocol/leobog";
 import { isPulsarProProtocol } from "../../../device/traits";
 import { isNoirKsnakeStatus } from "../../../device/noir.ts";
-import { atkDebounceMinMs } from "./atk-capabilities";
+import { atkDebounceIsRange, atkDebounceMinMs } from "./atk-capabilities";
 import {
   RIVAL650_ACTION_LABELS,
   RIVAL650_BUTTON_LABELS,
@@ -361,8 +361,9 @@ export function DebounceCard({ snapshot }: { snapshot: ControlSnapshot }): React
   const locale = snapshot.preferences.locale;
   // F1 Ultimate mirrors the vendor HUB: on/off plus a 0-20 ms slider. The HUB
   // lists 0/1/2/4/8/15/20; the driver accepts the full range and the
-  // read-back rejects anything the firmware refuses.
-  if (status.atkSensorMode != null && status.debounceMs != null) {
+  // read-back rejects anything the firmware refuses. The F1 Pro Max driver
+  // accepts only the HUB's values, so it uses the menu below.
+  if (status.atkSensorMode != null && status.debounceMs != null && atkDebounceIsRange(snapshot.capabilities?.debounceOptions)) {
     const ms = status.debounceMs;
     const minMs = atkDebounceMinMs(status.atkCatalogFeatures);
     const staged = snapshot.pending.keys.includes("debounce");
@@ -414,7 +415,7 @@ export function DebounceCard({ snapshot }: { snapshot: ControlSnapshot }): React
           disabled: offered != null && !offered.includes(ms),
         }))}
         value={status.debounceMs}
-        disabled={status.debounceMs === null || status.debounceMs === undefined || snapshot.settingsPending}
+        disabled={status.debounceMs === null || status.debounceMs === undefined || snapshot.settingInProgress || snapshot.settingsPending}
         onChange={(next) => control.applyPulsarValue("debounce", next)}
       />
     </article>
@@ -777,7 +778,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
         onChange={(next) => control.applyPulsarToggle("longRangeMode", next)}
       />
       {angleTuning != null && status.ui?.hideAdvancedAngleTuning !== true ? (
-        status.atkSensorMode != null ? (
+        status.atkSensorMode != null && !capabilities?.angleTuningWritable ? (
           <>
             <StepperSlider
               id="atk-rotation-slider"
