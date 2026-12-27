@@ -30,6 +30,7 @@ const Superstrike = lazy(() => import("../superstrike/Superstrike").then((m) => 
 import { ButtonMap, buttonMapAvailable } from "../buttons/ButtonMap";
 import { DpiCard } from "./cards/DpiCard";
 import { KeyboardPanel } from "./cards/KeyboardPanel";
+import { m484IdentityFileStem, m484IdentityModelName } from "./cards/m484-key-display";
 import { FirmwareCard } from "./cards/FirmwareCard";
 import { AngleTuningCard, DynamicSensitivityCard, LiftOffCard, LightforceCard, PollingCard, SensorCard, SensorScanningCard, hasLiftOff } from "./cards/PerformanceCards";
 import { LightingCard } from "./cards/LightingCard";
@@ -97,6 +98,7 @@ import { SHARED_FAMILY_MODELS } from "../../device/shared-models";
 import { BatteryIcon, OptionMenu } from "../../shared/ui";
 import { BatteryHistoryPanel, CurrentSetupPanel, DeviceHero } from "./DeviceHero";
 import { DevicesHome } from "./DevicesHome";
+import { m484Can } from "./cards/m484-access";
 import { availableKeyboardWorkspaceTabs, availableWorkspaceTab, availableWorkspaceTabs, receiverPanel } from "./workspace-tabs";
 
 const IncottMacroCard = lazy(() => import("./cards/IncottMacroCard").then(({ IncottMacroCard }) => ({ default: IncottMacroCard })));
@@ -743,9 +745,9 @@ function M484RecoveryCard(): ReactNode {
     <div className="setting-heading"><div><h2>{t(locale, "kb.m484.recoveryTitle")}</h2>
       <p className="setting-note">{t(locale, "kb.m484.recoveryHint")}</p></div></div>
     {drafts.map(({ id, image, recordedAt }) => <div key={id} className="keyboard-selection-actions">
-      <span>{tp(locale, "kb.m484.recoveryEntry", { firmware: image.identity.firmware, time: new Date(recordedAt).toLocaleString(locale) })}</span>
+      <span>{tp(locale, "kb.m484.recoveryEntry", { model: m484IdentityModelName(image.identity), firmware: image.identity.firmware, time: new Date(recordedAt).toLocaleString(locale) })}</span>
       <button type="button" className="om-btn is-sm" onClick={() =>
-        downloadJson(image, `redragon-k721wrb-recovery-${id}.json`)}>{t(locale, "kb.m484.saveDraft")}</button>
+        downloadJson(image, `${m484IdentityFileStem(image.identity)}-recovery-${id}.json`)}>{t(locale, "kb.m484.saveDraft")}</button>
       <button type="button" className="om-btn is-sm" onClick={() => {
         if (window.confirm(t(locale, "kb.m484.discardDraftConfirm"))) detachedM484Drafts.remove(id);
       }}>{t(locale, "kb.viaMacroDiscard")}</button>
@@ -772,7 +774,7 @@ export function OverviewPage({
   const faultedM484 = keyboard?.faulted ? keyboard.workspace.m484FaultedStatus : undefined;
   const tabs = keyboard
     ? availableKeyboardWorkspaceTabs(keyboard.family, keyboard.workspace.vendorStatus?.logitech, m484?.configuration ?? faultedM484?.configuration,
-        m484?.writable === true || faultedM484 !== undefined, m484?.writable === true || faultedM484 !== undefined)
+        m484Can(m484 ?? faultedM484, "keymap"))
     : availableWorkspaceTabs(status !== null, cardAvailability(snapshot), { hideLighting: isNoirKsnakeStatus(status) });
   const workspaceTab = availableWorkspaceTab(snapshot.workspaceTab, tabs);
   const workspaceSnapshot = workspaceTab === snapshot.workspaceTab
@@ -812,7 +814,10 @@ export function OverviewPage({
           >
             <div className="om-device-body" role="tabpanel" aria-labelledby={`workspace-tab-${workspaceTab}`}>
               {status === null && snapshot.keyboard !== null ? (
-                <KeyboardPanel snapshot={workspaceSnapshot} />
+                <>
+                  <KeyboardPanel snapshot={workspaceSnapshot} />
+                  {workspaceTab === "advanced" ? <Diagnostics snapshot={workspaceSnapshot} /> : null}
+                </>
               ) : (
                 <Workspace snapshot={workspaceSnapshot} onOpenCapture={onOpenCapture} onShareProfile={onShareProfile} />
               )}

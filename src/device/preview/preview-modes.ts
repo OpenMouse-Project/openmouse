@@ -38,6 +38,7 @@ export const PREVIEW_KEYS = [
   "finalmouse",
   "finalmouse-slx",
   "ninjutso",
+  "ninjutso-sora-v1",
   "nape-pro",
   "keychron-g6-he",
   "mx-master-3s",
@@ -106,6 +107,7 @@ export function parsePreviewMode(value: string | null): PreviewMode | null {
     case "finalmouse": return "finalmouse";
     case "finalmouse-slx": return "finalmouse-slx";
     case "ninjutso": return "ninjutso";
+    case "ninjutso-sora-v1": return "ninjutso-sora-v1";
     case "keychron-g6-he": return "keychron-g6-he";
     case "keychron":
     case "keychron-nape":

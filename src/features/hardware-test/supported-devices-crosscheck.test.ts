@@ -113,6 +113,13 @@ test("Delux M800 Mini still resolves to its supported row on the shared PIDs", (
   assert.equal(in9.matchedBy, "pid");
   assert.equal(in9.status, "supported");
   assert.equal(in9.pageModel, "IN9");
+  // The original Sora shares the IN9's receiver id; the brand tells them apart.
+  const sora = crosscheckSupportedDevices(
+    device({ brand: "Ninjutso", name: "Ninjutso Sora", vendorId: 0x248a, productId: 0x5b2f }),
+    "pass",
+  );
+  assert.equal(sora.matchedBy, "pid");
+  assert.equal(sora.pageModel, "Sora");
 });
 
 test("M2-NEX resolves by product name since its row pins no PIDs", () => {

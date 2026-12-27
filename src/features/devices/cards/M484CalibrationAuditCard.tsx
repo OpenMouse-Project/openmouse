@@ -9,6 +9,7 @@ import type { InterfaceLocale } from "../../settings/interface-preferences";
 import { M484KeyDeck, type M484KeyAnnotation } from "./M484KeyDeck";
 import { M484TravelAudit, summarizeM484TravelExercise } from "./m484-travel-audit";
 import { M484RawHallAudit } from "./m484-raw-hall-audit";
+import { m484FileStem } from "./m484-key-display";
 
 type State = NonNullable<KeyboardStatus["m484"]>;
 type Exercise = "idle" | "selected" | "sweep";
@@ -110,7 +111,7 @@ export function M484CalibrationAuditCard({ state, locale, session, disabled }: {
         recordedAt: result.recordedAt, durationMs: result.durationMs, completed: result.completed,
         exercise: result.exercise, expected: result.expected, rows: result.raw.rows,
         observations: result.raw.summary(), unit: "sensor-counts",
-      }, "redragon-k721wrb-raw-hall-audit.json");
+      }, `${m484FileStem(state.model.name)}-raw-hall-audit.json`);
       return;
     }
     downloadJson({
@@ -121,7 +122,7 @@ export function M484CalibrationAuditCard({ state, locale, session, disabled }: {
       ...summarizeM484TravelExercise(result.audit, result.expected),
       events: result.audit.events, dropped: result.audit.dropped,
       timestampSource: "browser-receipt-relative-ms",
-    }, "redragon-k721wrb-travel-audit.json");
+    }, `${m484FileStem(state.model.name)}-travel-audit.json`);
   };
   const locked = running || disabled;
   const observations = summary ? summary.observed : [];

@@ -8,6 +8,7 @@ import { t } from "../../../i18n/index";
 import { downloadJson } from "../../../shared/download-json";
 import type { InterfaceLocale } from "../../settings/interface-preferences";
 import { M484KeyDeck, type M484KeyAnnotation } from "./M484KeyDeck";
+import { m484FileStem } from "./m484-key-display";
 
 type State = NonNullable<KeyboardStatus["m484"]>;
 type Evidence = {
@@ -71,7 +72,7 @@ export function M484NativeCalibrationCard({ state, locale, session, disabled }: 
   const unchanged = outcome && JSON.stringify(outcome.configurationBefore) === JSON.stringify(outcome.configurationAfter)
     && outcome.antiShakeBefore === outcome.antiShakeAfter;
   const exportEvidence = () => {
-    if (evidence) downloadJson({ format: "openmouse-m484-native-calibration-v1", ...evidence }, "redragon-k721wrb-calibration.json");
+    if (evidence) downloadJson({ format: "openmouse-m484-native-calibration-v1", ...evidence }, `${m484FileStem(state.model.name)}-calibration.json`);
   };
   return <article className="setting-card keyboard-workspace-card">
     <div className="setting-heading"><h2>{t(locale, "kb.m484.nativeCalTitle")}</h2></div>

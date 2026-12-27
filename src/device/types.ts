@@ -377,6 +377,7 @@ export interface ControlSnapshot {
   xiaomiMacrosLoading: boolean;
   xiaomiMacrosError: string | null;
   wallhackCurves: Record<"classic" | "natural" | "jump" | "custom", WallhackCurvePoint[]> | null;
+  stagedCustomCurve: WallhackCurvePoint[] | null;
   wallhackCurvesLoading: boolean;
   wallhackCurvesError: string | null;
   m2nexProfiles: M2NexProfile[] | null;

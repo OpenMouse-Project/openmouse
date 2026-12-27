@@ -140,6 +140,9 @@ const BY_FAMILY: Readonly<Record<string, Partial<DriverTraits>>> = {
   // Delux M800 Pro (XCTECH M802, 248a:5b2f) exposes write-only 0-30 ms
   // debounce and 3-10 minute auto-sleep controls via its own option lists.
   "delux-m800-pro": { advancedSection: true, sleep: true, debounce: true },
+  // The original Ninjutso Sora (XCTECH M108, same receiver ids) has write-only
+  // 0-16 ms debounce and 3-10 minute auto-sleep.
+  "ninjutso-sora-v1": { advancedSection: true, sleep: true, debounce: true },
   // The Iris stores an 8-32 ms button response in each onboard profile and
   // publishes that list; it has no sleep timer.
   thermaltake: { advancedSection: true, debounce: true },

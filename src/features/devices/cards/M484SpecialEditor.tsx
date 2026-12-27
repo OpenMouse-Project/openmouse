@@ -5,35 +5,38 @@ import { t, type I18nKey } from "../../../i18n/index";
 import { OptionMenu } from "../../../shared/ui";
 import type { InterfaceLocale } from "../../settings/interface-preferences";
 import { M484DksEditor } from "./M484DksEditor";
-import { m484KeyboardUsages } from "./m484-assignment-picker";
+import { m484DksDefaultDeepMm, type M484KeyboardUsage } from "./m484-assignment-picker";
 
 type Special = Extract<M484ManagedAssignment, { kind: "macro" | "mt" | "dks" | "tgl" }>;
 type Kind = Special["kind"];
-const keys = [
-  ...m484KeyboardUsages,
-  { value: 0xe7, label: "R-Win", code: "MetaRight" },
-];
+const rightWin: M484KeyboardUsage = { value: 0xe7, label: "R-Win", code: "MetaRight" };
 export const M484_SPECIAL_LABELS: Record<Kind, I18nKey> = {
   macro: "kb.m484.macroOnce", mt: "kb.m484.modTap", dks: "kb.m484.dks", tgl: "kb.m484.toggleKey",
 };
-function initial(kind: Kind): Special {
+function initial(kind: Kind, deepMm: number): Special {
   switch (kind) {
     case "macro": return { kind, events: [{ usage: 4, pressed: true, delayMs: 50 }, { usage: 4, pressed: false, delayMs: 0 }] };
     case "mt": return { kind, tapUsage: 13, holdUsage: 14, holdMs: 150 };
     case "tgl": return { kind, usage: 20 };
-    case "dks": return { kind, thresholdsMm: [0.2, 3.6, 3.6, 0.2],
+    case "dks": return { kind, thresholdsMm: [0.2, deepMm, deepMm, 0.2],
       actions: [{ usage: 13, steps: [1, 0, 0, 0] }, null, null, null] };
   }
 }
 
 /** Local form only. Saving stages a validated complete image; Apply is separate. */
-export function M484SpecialEditor({ existing, disabled, locale, stage }: {
+export function M484SpecialEditor({ existing, disabled, locale, stage, usages, measuredFullPressMm = null }: {
   existing: Special | undefined;
+  /** The connected model's keyboard outputs. */
+  usages: readonly M484KeyboardUsage[];
+  /** The model's measured full press, if known; keeps the default DKS deep point reachable. */
+  measuredFullPressMm?: number | null;
   disabled: boolean;
   locale: InterfaceLocale;
   stage: (value: Special) => boolean;
 }): ReactNode {
-  const [value, setValue] = useState<Special>(existing ?? initial("mt"));
+  const keys = [...usages, rightWin];
+  const deepMm = m484DksDefaultDeepMm(measuredFullPressMm);
+  const [value, setValue] = useState<Special>(existing ?? initial("mt", deepMm));
   const [recording, setRecording] = useState(false);
   const buffer = useRef<M484MacroEvent[]>([]);
   const lastTime = useRef(0);
@@ -77,7 +80,7 @@ export function M484SpecialEditor({ existing, disabled, locale, stage }: {
     <label htmlFor="m484-special-kind">{t(locale, "kb.m484.specialKind")}</label>
     <OptionMenu id="m484-special-kind" ariaLabel={t(locale, "kb.m484.specialKind")} value={value.kind}
       options={(Object.keys(M484_SPECIAL_LABELS) as Kind[]).map(kind => ({ value: kind, label: t(locale, M484_SPECIAL_LABELS[kind]) }))}
-      disabled={disabled || recording} onChange={kind => update(initial(kind))} />
+      disabled={disabled || recording} onChange={kind => update(initial(kind, deepMm))} />
     {value.kind === "mt" ? <>
       {keyMenu("m484-mt-tap", "kb.m484.tapKey", value.tapUsage, tapUsage => update({ ...value, tapUsage }))}
       {keyMenu("m484-mt-hold", "kb.viaMacroTypeDown", value.holdUsage, holdUsage => update({ ...value, holdUsage }))}

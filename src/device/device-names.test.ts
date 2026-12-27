@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 
-import { rememberDeviceName, rememberedDeviceName, resetDeviceNamesForTests } from "./device-names.ts";
+import { rememberDeviceName, rememberedDeviceName, resetDeviceNamesForTests, sidebarKeyboardBrand } from "./device-names.ts";
 
 /** A `localStorage` stand-in that survives `resetDeviceNamesForTests`, like a reload. */
 const stored = new Map<string, string>();
@@ -69,4 +69,9 @@ test("only the most recent names are kept", () => {
   }
   assert.equal(rememberedDeviceName(webHidDevice("Receiver 0")), null);
   assert.equal(rememberedDeviceName(webHidDevice("Receiver 69")), "Mouse 69");
+});
+
+test("the sidebar shows the connected keyboard's own brand", () => {
+  assert.equal(sidebarKeyboardBrand("Redragon", { brand: "Wraith" }), "Wraith");
+  assert.equal(sidebarKeyboardBrand("Redragon", null), "Redragon");
 });

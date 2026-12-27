@@ -57,9 +57,10 @@ export function Diagnostics({
   onOpenCapture,
 }: {
   snapshot: ControlSnapshot;
-  onOpenCapture: () => void;
+  onOpenCapture?: () => void;
 }): ReactNode {
   const { diagnostics } = snapshot;
+  const keyboard = snapshot.keyboard !== null;
   const locale = snapshot.preferences.locale;
   return (
     <section
@@ -85,6 +86,7 @@ export function Diagnostics({
               </div>
             ))}
           </div>
+          {keyboard ? <p className="setting-note">{t(locale, "diag.keyboardPrivacy")}</p> : null}
           <div className="device-debug-actions">
             <button
               id="download-diagnostics"
