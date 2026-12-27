@@ -5,7 +5,7 @@ import type { MchoseAdvancedBinding, MchoseWorkspace } from "./mchose-workspace.
 import type { KeyboardClient, KeyboardKeyReport } from "./keyboard-client.ts";
 import type { KeyboardCommand, KeyboardWorkspace } from "./keyboard-workspace.ts";
 import type { KeyboardIdentityView } from "./types.ts";
-import { mchoseKeymapChanges, mchoseTravelRestore } from "./mchose-profile-file.ts";
+import { checkMchoseTravel, mchoseKeymapChanges, mchoseTravelRestore } from "./mchose-profile-file.ts";
 
 /*
  * Only the product catalog is imported up front: this module sits in the main
@@ -228,6 +228,7 @@ export class MchoseKeyboardClient implements KeyboardClient {
           const { profile } = state;
           const driver = await this.driver();
           if (file.productId !== state.product.productId) throw new RangeError("This profile file is for another keyboard.");
+          checkMchoseTravel(file, state.layout, (await import("@openmouse/keyboard-protocol/mchose")).mchoseModel(state.product.productId));
           // Settings and lighting first, then travel, then the advanced-key slots the new keymap points at, then the keymap.
           // Each write is recorded as it lands, so a failure part-way leaves the panel showing what the keyboard holds.
           this.patch({ settings: await driver.setSettings(profile, file.settings) });

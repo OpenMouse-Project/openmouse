@@ -3,7 +3,21 @@ import test from "node:test";
 
 import { KEYBOARD_FRAME_RULES } from "../../device/keyboard-frame-rules.ts";
 import type { CardAvailability } from "./cards/availability.ts";
-import { availableKeyboardWorkspaceTabs, availableWorkspaceTab, availableWorkspaceTabs, receiverPanel } from "./workspace-tabs.ts";
+import { M484_MODELS } from "@openmouse/keyboard-protocol/redragon";
+import { availableKeyboardWorkspaceTabs, availableWorkspaceTab, availableWorkspaceTabs, hasM484KeymapPage, isRedragonK721Wrb, receiverPanel } from "./workspace-tabs.ts";
+
+test("only the K721WRB gets the keymap page and factory calibration, which are drawn for that keyboard", () => {
+  for (const model of [...M484_MODELS, { name: "Wraith W75 V1" }]) {
+    const own = model.name === "Redragon K721WRB";
+    const live = { model, writable: true };
+    assert.equal(isRedragonK721Wrb(live), own, model.name);
+    assert.equal(hasM484KeymapPage(live, undefined), own, model.name);
+    assert.equal(hasM484KeymapPage(undefined, live), own, model.name);
+    assert.equal(hasM484KeymapPage({ model, writable: false }, undefined), false, model.name);
+  }
+  assert.equal(isRedragonK721Wrb(undefined), false);
+  assert.equal(hasM484KeymapPage(undefined, undefined), false);
+});
 
 test("every keyboard has an Advanced tab for its diagnostics", () => {
   const families = Object.keys(KEYBOARD_FRAME_RULES);

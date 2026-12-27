@@ -52,6 +52,16 @@ export function logitechPerformanceControls(status?: LogitechPerformanceValues |
   };
 }
 
+type M484PageState = { model: { name: string }; writable: boolean };
+
+export function isRedragonK721Wrb(m484: Pick<M484PageState, "model"> | undefined): boolean {
+  return m484?.model.name === "Redragon K721WRB";
+}
+
+export function hasM484KeymapPage(live: M484PageState | undefined, faulted: M484PageState | undefined): boolean {
+  return isRedragonK721Wrb(live ?? faulted) && (live?.writable === true || faulted !== undefined);
+}
+
 export function availableKeyboardWorkspaceTabs(family?: string, logitech?: LogitechPerformanceValues & Pick<LogitechKeyboardState, "gameMode" | "onboardMemory"> | null, m484?: Pick<M484Configuration, "keys" | "lighting">, m484Keymap = false): readonly WorkspaceTab[] {
   const tabs = keyboardSettingsTabs(family, logitech, m484, m484Keymap);
   return tabs.includes("advanced") ? tabs : [...tabs, "advanced"];
