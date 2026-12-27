@@ -13,7 +13,8 @@ function harness() {
   let mounted = false;
   const calls: { snapshot: unknown; owner: unknown; resolve: (result: string) => void }[] = [];
   const toasts: unknown[][] = [];
-  const control = { getGameProfileOwner: () => owner, isGameProfileOwner: (value: unknown) => value === owner, flashGameProfileSnapshot: (snapshot: unknown, target: unknown) => new Promise<string>((resolve) => calls.push({ snapshot, owner: target, resolve })), pushToast: (...args: unknown[]) => toasts.push(args) };
+  let restorePending = false;
+  const control = { getGameProfileOwner: () => owner, isGameProfileOwner: (value: unknown) => value === owner, hasGameProfileApplyToRestore: () => restorePending, flashGameProfileSnapshot: (snapshot: unknown, target: unknown) => new Promise<string>((resolve) => calls.push({ snapshot, owner: target, resolve })), pushToast: (...args: unknown[]) => toasts.push(args) };
   const exports = {};
   const source = readFileSync(new URL("./useBridgeProfileApplier.ts", import.meta.url), "utf8");
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
@@ -27,7 +28,7 @@ function harness() {
   } });
   const render = (dpi = 800) => { cursor = 0; (exports as any).useBridgeProfileApplier({ deviceStatus: { name: "Same model", dpi }, preferences: { locale: "en" } }); };
   render();
-  return { calls, toasts, render, switchDevice(renderNow = true) { owner = {}; if (renderNow) render(1200); }, owner: () => owner, notify(active = true) { listener({ activeProfile: active ? { application: { name: "Game" }, device: { name: "Same model" }, settings: { dpi: 1600 } } : null }); } };
+  return { calls, toasts, render, switchDevice(renderNow = true) { owner = {}; if (renderNow) render(1200); }, owner: () => owner, setRestorePending(value: boolean) { restorePending = value; }, notify(active = true) { listener({ activeProfile: active ? { application: { name: "Game" }, device: { name: "Same model" }, settings: { dpi: 1600 } } : null }); } };
 }
 const settle = async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); };
 
@@ -119,6 +120,21 @@ for (const result of ["failed", "partial"]) {
     assert.equal((h.calls[2].snapshot as any).dpi, 800);
   });
 }
+
+test("automatic apply waits until Apply now restore has put the originals back", async () => {
+  const h = harness();
+  h.setRestorePending(true);
+  h.notify();
+  assert.equal(h.calls.length, 0);
+  h.setRestorePending(false);
+  h.render(800);
+  h.notify();
+  assert.equal(h.calls.length, 1);
+  assert.equal((h.calls[0].snapshot as any).dpi, 1600);
+  h.calls[0].resolve("written"); await settle();
+  h.notify(false);
+  assert.equal((h.calls[1].snapshot as any).dpi, 800);
+});
 
 test("a rejected setter keeps originals when the hardware may have changed before rejecting", async () => {
   const h = harness();

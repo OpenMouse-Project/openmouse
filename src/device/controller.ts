@@ -456,6 +456,10 @@ let pendingDeviceModel: {
   device: HIDDevice | null;
   recordKey: string | null;
 } | null = null;
+// True while user edits are set aside for a game-profile draft or write.
+// stashPendingChanges() empties the live map, so this keeps model switches
+// blocked even though hasPendingChanges() is temporarily false.
+let pendingChangesStashed = false;
 let dpiOptions: number[] = [];
 let settingInProgress = false;
 // Profile actions can rewrite the browser-local records for buttons, lighting
@@ -2212,6 +2216,9 @@ type PendingStash = {
 // The HITS values waiting to be written sit in a map of their own, apart from
 // the pending changes that name them, so both are set aside together.
 function stashEverything(): PendingStash {
+  // Set this before stashPendingChanges(): that call notifies listeners
+  // synchronously, and a queued model flush must not run in that window.
+  pendingChangesStashed = true;
   const analog = new Map(stagedAnalogButtons);
   stagedAnalogButtons.clear();
   const logitechPersistent = new Map(stagedLogitechPersistentButtons);
@@ -2244,6 +2251,8 @@ function restoreEverything(stash: PendingStash): void {
   for (const [buttonId, encoded] of stash.razerLayoutHypershift) {
     stagedRazerLayoutHypershiftButtons.set(buttonId, encoded);
   }
+  pendingChangesStashed = false;
+  flushPendingDeviceModel();
 }
 
 function overlayHeldValues(status: MouseStatus): void {
@@ -2359,6 +2368,10 @@ export async function flashGameProfileSnapshot(
     return result;
   } finally {
     if (isGameProfileOwner(owner)) restoreEverything(stash);
+    else {
+      pendingChangesStashed = false;
+      flushPendingDeviceModel();
+    }
   }
 }
 
@@ -3850,8 +3863,12 @@ function rememberSelectedDeviceModel(family: string, modelName: string | null, r
   }
 }
 
+function stagedEditsBlockModelChange(): boolean {
+  return hasPendingChanges() || gameProfileDraft !== null || pendingChangesStashed;
+}
+
 function flushPendingDeviceModel(): void {
-  if (!pendingDeviceModel || settingInProgress || refreshInProgress || activationInProgress || hasPendingChanges()) return;
+  if (!pendingDeviceModel || settingInProgress || refreshInProgress || activationInProgress || stagedEditsBlockModelChange()) return;
   const pending = pendingDeviceModel;
   pendingDeviceModel = null;
   // Keep the identity check: applying the choice to a replacement mouse would be incorrect.
@@ -3867,7 +3884,7 @@ export function setDeviceModel(family: string, modelName: string | null): void {
   if (settingInProgress) return;
   // Staged writes capture the active model's protocol. Switching models first
   // would leave Apply calling a callback the new model cannot run.
-  if (hasPendingChanges()) {
+  if (stagedEditsBlockModelChange()) {
     setReadStatus(st("prof.ops.pendingBlock"));
     emit();
     return;
@@ -3882,10 +3899,12 @@ export function setDeviceModel(family: string, modelName: string | null): void {
   // A newer accepted choice supersedes any leftover queue for this controller.
   pendingDeviceModel = null;
   const recordKey = activeDeviceRecordKey();
+  const previousModelName = loadSelectedDeviceModel(family, recordKey);
   rememberSelectedDeviceModel(family, modelName, recordKey);
   const client = active;
   if (client && "setSharedModel" in client && typeof (client as { setSharedModel?: unknown }).setSharedModel === "function") {
-    (client as { setSharedModel: (model: string | null) => void }).setSharedModel(modelName || null);
+    const applySharedModel = (client as { setSharedModel: (model: string | null) => void }).setSharedModel;
+    applySharedModel(modelName || null);
     if (!settingInProgress && !refreshInProgress && !activationInProgress) {
       const device = activeDevice;
       refreshInProgress = true;
@@ -3899,7 +3918,13 @@ export function setDeviceModel(family: string, modelName: string | null): void {
           capabilities = readCapabilities(status);
           applyStatus(status);
         } catch (error) {
-          if (active === client && activeDevice === device) toastForError(st("ctl.reading", { name: modelName || statusNameForClient(client) }), error);
+          if (active === client && activeDevice === device) {
+            // The driver already switched. Put the last confirmed model back so
+            // later writes do not run against the previous model's status.
+            applySharedModel(previousModelName);
+            rememberSelectedDeviceModel(family, previousModelName, recordKey);
+            toastForError(st("ctl.reading", { name: modelName || statusNameForClient(client) }), error);
+          }
         } finally {
           refreshInProgress = false;
           emit();
@@ -5131,6 +5156,7 @@ function clearActiveClients(): void {
     gameProfileDraft = null;
     clearPendingChanges();
   }
+  pendingChangesStashed = false;
   gameProfileOwner = null;
   active = null;
   x11ConnectionReadStarted = false;

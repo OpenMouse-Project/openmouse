@@ -18,7 +18,23 @@ export function testSelect(client, status) {
 }
 export function testSetSettingInProgress(value) {
   settingInProgress = value;
-  if (!value) flushPendingDeviceModel();
+}
+export function testEndDeviceWrite() {
+  endDeviceWrite();
+}
+export function testAttachPendingModelFlush() {
+  onPendingChanges(() => {
+    if (!hasPendingChanges()) flushPendingDeviceModel();
+  });
+}
+export function testStashEverything() {
+  return stashEverything();
+}
+export function testRestoreEverything(stash) {
+  restoreEverything(stash);
+}
+export function testHoldGameProfileDraft(value) {
+  gameProfileDraft = value ? { owner: {}, stash: { changes: [] }, touched: new Set(), rates: {}, held: {} } : null;
 }
 export function testStagePending() {
   stagePendingChange({
@@ -89,6 +105,7 @@ async function waitFor(predicate: () => boolean): Promise<void> {
     if (predicate()) return;
     await new Promise((resolve) => setImmediate(resolve));
   }
+  assert.fail("timed out waiting for the controller to become idle");
 }
 
 test("an unchanged refresh republishes the snapshot after the model selector was disabled", async () => {
@@ -196,7 +213,7 @@ test("a queued model waits for a setting write and then applies", async () => {
   await refresh;
   assert.equal(selected, undefined);
 
-  control.testSetSettingInProgress(false);
+  control.testEndDeviceWrite();
   assert.equal(selected, "Attack Shark X3");
   await waitFor(() => control.getSnapshot().dpiOptions?.length === 2);
   assert.deepEqual([...control.getSnapshot().dpiOptions], [800, 1600]);
@@ -283,4 +300,68 @@ test("a queued model waits until staged edits are discarded", async () => {
   } finally {
     pending.clearPendingChanges();
   }
+});
+
+test("a queued model stays put while a game-profile draft stashes staged edits", async () => {
+  const control = controllerHarness();
+  let finish: (value: typeof status) => void = () => {};
+  const reading = new Promise<typeof status>((resolve) => { finish = resolve; });
+  let reads = 0;
+  let selected: string | null | undefined;
+  const client = {
+    device: {},
+    readStatus: async () => {
+      reads += 1;
+      return reads === 1 ? reading : status;
+    },
+    getDpiOptions: async () => [800, 1600],
+    setSharedModel: (model: string | null) => { selected = model; },
+  };
+  control.testSelect(client, { ...status, deepSleepMinutes: 10 });
+  control.testAttachPendingModelFlush();
+
+  const refresh = control.refreshDeviceStatus();
+  control.setDeviceModel("attackshark-1d57", "Attack Shark X3");
+  control.testStagePending();
+  try {
+    finish(status);
+    await refresh;
+    assert.equal(selected, undefined);
+
+    const stash = control.testStashEverything();
+    assert.equal(control.getSnapshot().pending.count, 0);
+    assert.equal(selected, undefined);
+    control.testHoldGameProfileDraft(true);
+    control.setDeviceModel("attackshark-1d57", "Attack Shark R1");
+    assert.equal(selected, undefined);
+
+    control.testHoldGameProfileDraft(false);
+    control.testRestoreEverything(stash);
+    assert.equal(control.getSnapshot().pending.count, 1);
+    assert.equal(selected, undefined);
+
+    control.revertPendingChanges();
+    assert.equal(selected, "Attack Shark X3");
+    await waitFor(() => control.getSnapshot().refreshInProgress === false && control.getSnapshot().dpiOptions?.length === 2);
+  } finally {
+    control.testHoldGameProfileDraft(false);
+    pending.clearPendingChanges();
+  }
+});
+
+test("a failed model read restores the last confirmed model", async () => {
+  const control = controllerHarness();
+  const models: Array<string | null> = [];
+  const client = {
+    device: {},
+    readStatus: async () => { throw new Error("offline"); },
+    getDpiOptions: async () => [800, 1600],
+    setSharedModel: (model: string | null) => { models.push(model); },
+  };
+  control.testSelect(client, status);
+
+  control.setDeviceModel("attackshark-1d57", "Attack Shark X3");
+  await waitFor(() => control.getSnapshot().refreshInProgress === false);
+  assert.deepEqual(models, ["Attack Shark X3", null]);
+  assert.equal(control.getSnapshot().status?.name, "Attack Shark X3");
 });

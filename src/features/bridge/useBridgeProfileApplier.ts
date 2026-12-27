@@ -18,7 +18,7 @@
 // before the profile was applied, captured field by field the moment it was.
 import { useEffect, useRef } from "react";
 import * as control from "../../device/controller";
-import type { BridgeProfile } from "./bridge";
+import type { BridgeProfile, BridgeStatus } from "./bridge";
 import { subscribeBridgeStatus } from "./bridge-status-store";
 import {
   mergeSnapshots,
@@ -68,10 +68,13 @@ export function useBridgeProfileApplier(snapshot: ControlSnapshot): void {
     appliedSignature.current = null;
     writing.current = null;
   }
+  const lastBridge = useRef<BridgeStatus | null | undefined>(undefined);
+  const handleRef = useRef<(bridge: BridgeStatus | null) => void>(() => {});
+  const disposedRef = useRef(false);
 
   useEffect(() => {
-    let disposed = false;
-    const unsubscribe = subscribeBridgeStatus((bridge) => {
+    disposedRef.current = false;
+    const handle = (bridge: BridgeStatus | null) => {
       const owner = control.getGameProfileOwner();
       if (ownerRef.current !== owner) {
         ownerRef.current = owner;
@@ -80,8 +83,11 @@ export function useBridgeProfileApplier(snapshot: ControlSnapshot): void {
         writing.current = null;
       }
       if (!owner || writing.current) return;
+      // Apply now restore still owns the mouse. Taking over now would capture
+      // the temporary profile values as the settings to give back after the game.
+      if (control.hasGameProfileApplyToRestore()) return;
       const operation = {};
-      const current = () => !disposed && ownerRef.current === owner && control.isGameProfileOwner(owner);
+      const current = () => !disposedRef.current && ownerRef.current === owner && control.isGameProfileOwner(owner);
       if (deviceStatusRef.current.owner !== owner) return;
       const status = deviceStatusRef.current.status;
       const rawName = deviceStatusRef.current.rawName;
@@ -130,7 +136,17 @@ export function useBridgeProfileApplier(snapshot: ControlSnapshot): void {
       }).catch(() => {}).finally(() => {
         if (writing.current === operation) writing.current = null;
       });
+    };
+    handleRef.current = handle;
+    const unsubscribe = subscribeBridgeStatus((bridge) => {
+      lastBridge.current = bridge;
+      handle(bridge);
     });
-    return () => { disposed = true; unsubscribe(); };
+    return () => { disposedRef.current = true; unsubscribe(); };
   }, []);
+
+  useEffect(() => {
+    if (lastBridge.current === undefined) return;
+    handleRef.current(lastBridge.current);
+  }, [snapshot]);
 }
