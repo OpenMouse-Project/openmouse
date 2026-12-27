@@ -205,6 +205,8 @@ function computeDeviceImageFilename(displayName: string): string {
   if (/\binphic[\s-]+in9\b(?![\s-]*pro\b)/i.test(displayName)) return "inphic-in9.png";
   if (/\bsora\s*v3\b/i.test(displayName)) return "ninjutso-sora-v3.png";
   if (/\bsora\s*v2\b/i.test(displayName)) return "ninjutso-sora-v2.png";
+  // The original 2022 Sora has no version in its name, and its own shell.
+  if (/^(?:ninjutso\s+)?sora$/i.test(displayName.trim())) return "ninjutso-sora.png";
   if (/\bninjutso\b.*\bten\b/i.test(displayName)) return "ninjutso-ten.png";
   // LEOBOG GM3: the driver reports "LEOBOG GM3" for both the wired and the
   // 2.4 GHz receiver connection, so the name is enough to pick the render.
