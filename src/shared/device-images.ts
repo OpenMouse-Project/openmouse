@@ -189,6 +189,11 @@ function computeDeviceImageFilename(displayName: string): string {
   if (/\bnoir\s*s1\b/i.test(displayName)) return "noir-s1.png";
   if (/k[\s-]*snake/i.test(displayName)) return "ksnake-x11.png";
   if (/\bf1\s*v2\b/i.test(displayName)) return "atk-f1-v2-ultra-max.png";
+  // The original A7 Ultra is the A7 shell, not the A7 V2/V3 shell. The driver
+  // reports "MCHOSE A7 Ultra" over both the wired 5253:0011 link and the
+  // 5253:1020 receiver, so the name is enough. `\s+` keeps the A7 V2 Ultra,
+  // A7 V3 Ultra+ and A7X Ultra off this render.
+  if (/\ba7\s+ultra\b/i.test(displayName)) return "mchose-a7-ultra.png";
   if (/\ba7\s*v3\b/i.test(displayName)) return "mchose-a7-v3.png";
   if (/\ba7\s*v2\b/i.test(displayName)) return "mchose-a7-v2.png";
   if (/\ba950\s*pro\s*mg\b/i.test(displayName)) return "dareu-a950-pro-mg.png";
