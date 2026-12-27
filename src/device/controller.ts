@@ -855,6 +855,8 @@ function buildSnapshot(): ControlSnapshot {
     xiaomiMacrosLoading,
     xiaomiMacrosError,
     wallhackCurves: cachedSnapshotClone(wallhackCurvesCache, wallhackCurves, cloneWallhackCurvesSnapshot),
+    stagedCustomCurve: changes.find((change): change is PendingChange & { curve: WallhackCurvePoint[] } =>
+      change.key === "wallhack-curve")?.curve ?? null,
     wallhackCurvesLoading,
     wallhackCurvesError,
     m2nexProfiles: cachedSnapshotClone(m2nexProfilesCache, m2nexProfiles, cloneM2NexProfilesSnapshot),
@@ -1522,16 +1524,12 @@ export function applyDynamicSensitivitySpeedReporting(enabled: boolean): void {
 export function applyCustomCurve(points: WallhackCurvePoint[]): void {
   if (!dynamicSensitivityClient()) return;
   const snapshot = points.map((point) => ({ ...point }));
-  stageChange({
+  const change: PendingChange & { curve: WallhackCurvePoint[] } = {
     key: "wallhack-curve",
+    curve: snapshot,
     label: "Custom DPI acceleration curve",
     command: "Write custom DPI acceleration curve",
     progress: "Writing custom DPI acceleration curve…",
-    preview: (status) => {
-      if (status.dynamicSensitivityCurves) {
-        status.dynamicSensitivityCurves = { ...status.dynamicSensitivityCurves, custom: snapshot.map((p) => ({ ...p })) };
-      }
-    },
     apply: async () => {
       const client = dynamicSensitivityClient();
       if (!client) throw new Error(st("ctl.gone"));
@@ -1541,7 +1539,8 @@ export function applyCustomCurve(points: WallhackCurvePoint[]): void {
         emit();
       }
     },
-  });
+  };
+  stageChange(change);
 }
 
 /** Read the four Dynamic Sensitivity curve tables into the snapshot. */
