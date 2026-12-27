@@ -450,7 +450,12 @@ let lastProfileFormat: MouseStatus["onboardProfileFormat"] = null;
 
 let refreshTimer: number | null = null;
 let refreshInProgress = false;
-let pendingDeviceModel: { family: string; modelName: string | null; device: HIDDevice | null } | null = null;
+let pendingDeviceModel: {
+  family: string;
+  modelName: string | null;
+  device: HIDDevice | null;
+  recordKey: string | null;
+} | null = null;
 let dpiOptions: number[] = [];
 let settingInProgress = false;
 // Profile actions can rewrite the browser-local records for buttons, lighting
@@ -763,7 +768,7 @@ function buildSnapshot(): ControlSnapshot {
   const rawStatus = previewStatus?.ui?.family === "steelseries-rival650" && clientHasMethod("updateVerifiedButtonsMapping")
     ? rival650ButtonStatus(previewStatus)
     : previewStatus;
-  const selectedDeviceModel = loadSelectedDeviceModel(sharedModelFamilyOf(rawStatus), activeDeviceRecordKey());
+  const selectedDeviceModel = currentSelectedDeviceModel(rawStatus);
   const effectiveDeviceStatus = applySharedModelOverride(deviceStatus, selectedDeviceModel);
   const status = applySharedModelOverride(rawStatus, selectedDeviceModel);
   const devices = status
@@ -1418,6 +1423,7 @@ export async function applyM2NexProfile(index = activeM2NexProfile): Promise<voi
     pendingStatusText = null;
     settingInProgress = false;
     emit();
+    flushPendingDeviceModel();
   }
 }
 
@@ -2359,8 +2365,31 @@ export async function flashGameProfileSnapshot(
 // the mouse's stored profile (HITS tuning) stay live-only.
 let gameProfileWriting = false;
 
-// What "Apply now" replaced, by live device: it is written back only to the mouse it came from.
-const gameProfileRestores = new Map<HIDDevice, GameProfileSnapshot>();
+// What "Apply now" replaced. WebHID and session-only Bridge keys stay on the live
+// object so a replacement mouse with the same descriptors is not restored. A
+// stable Bridge key survives wrapper replacement when the same unit reconnects.
+const gameProfileRestores = new Map<HIDDevice | string, GameProfileSnapshot>();
+
+function gameProfileRestoreKey(device: HIDDevice): HIDDevice | string {
+  const persistable = persistableDeviceKey(device);
+  return persistable?.startsWith("bridge:") ? persistable : device;
+}
+
+function gameProfileRestoreForActive(): { key: HIDDevice | string; snapshot: GameProfileSnapshot } | null {
+  if (!activeDevice) return null;
+  const live = gameProfileRestores.get(activeDevice);
+  if (live) return { key: activeDevice, snapshot: live };
+  const persistable = persistableDeviceKey(activeDevice);
+  if (!persistable?.startsWith("bridge:")) return null;
+  const snapshot = gameProfileRestores.get(persistable);
+  return snapshot ? { key: persistable, snapshot } : null;
+}
+
+function gameProfileRestoreMatchesActive(key: HIDDevice | string): boolean {
+  if (!activeDevice) return false;
+  if (typeof key === "string") return persistableDeviceKey(activeDevice) === key;
+  return activeDevice === key;
+}
 
 function activeDeviceKey(): string | null {
   return activeDevice ? deviceStorageKey(activeDevice) : null;
@@ -2372,7 +2401,8 @@ export async function applyGameProfileDraftNow(): Promise<"written" | "busy"> {
   const before = pickSnapshot(latestDeviceStatus, gameProfileDraftSnapshot());
   recordDiagnosticCommand(`Game profile: apply now (replacing ${Object.keys(before).join(", ") || "nothing"})`);
   // Values from before the first apply win, so a second apply still restores the originals.
-  gameProfileRestores.set(device, mergeSnapshots(before, gameProfileRestores.get(device) ?? {}));
+  const restoreKey = gameProfileRestoreKey(device);
+  gameProfileRestores.set(restoreKey, mergeSnapshots(before, gameProfileRestores.get(restoreKey) ?? {}));
   const owner = gameProfileDraft.owner;
   gameProfileWriting = true;
   let written = false;
@@ -2388,7 +2418,7 @@ export async function applyGameProfileDraftNow(): Promise<"written" | "busy"> {
 
 /** True when "Apply now" changed the active mouse and that has not been put back yet. */
 export function hasGameProfileApplyToRestore(): boolean {
-  return activeDevice !== null && gameProfileRestores.has(activeDevice);
+  return gameProfileRestoreForActive() !== null;
 }
 
 /**
@@ -2397,21 +2427,22 @@ export function hasGameProfileApplyToRestore(): boolean {
  * busy is tried again by the next call.
  */
 export async function restoreGameProfileApply(): Promise<void> {
-  const device = activeDevice;
-  const restore = device ? gameProfileRestores.get(device) : undefined;
-  if (!device || !restore) return;
+  const found = gameProfileRestoreForActive();
+  if (!found) return;
+  const { key, snapshot: restore } = found;
   recordDiagnosticCommand(`Game profile: restore ${JSON.stringify(restore)}`);
   for (let attempt = 0; attempt < 10; attempt += 1) {
     const result = await flashGameProfileSnapshot(restore);
     if (result === "written" || result === "unchanged") {
-      gameProfileRestores.delete(device);
+      gameProfileRestores.delete(key);
+      if (activeDevice) gameProfileRestores.delete(activeDevice);
       return;
     }
     // Another session owns the mouse now; the values stay for the next call.
     if (result === "stale") return;
     await wait(500);
-    // The write goes to whichever mouse is active now, which must still be the one these values came from.
-    if (activeDevice !== device) return;
+    // The write goes to whichever mouse is active now, which must still be the unit these values came from.
+    if (!gameProfileRestoreMatchesActive(key)) return;
   }
 }
 
@@ -3281,6 +3312,7 @@ export async function restoreDivertedButtons(): Promise<void> {
   } finally {
     settingInProgress = false;
     emit();
+    flushPendingDeviceModel();
   }
 }
 
@@ -3311,6 +3343,7 @@ export async function selectAtkR1Profile(profile: number): Promise<void> {
   } finally {
     settingInProgress = false;
     emit();
+    flushPendingDeviceModel();
   }
 }
 
@@ -3348,6 +3381,7 @@ export async function applyAtkR1ButtonAction(buttonId: string, actionId: string)
   } finally {
     settingInProgress = false;
     emit();
+    flushPendingDeviceModel();
   }
 }
 
@@ -3388,6 +3422,7 @@ export async function applyAtkR1ButtonMacroSlot(
   } finally {
     settingInProgress = false;
     emit();
+    flushPendingDeviceModel();
   }
 }
 
@@ -3424,6 +3459,7 @@ export async function applyAtkR1Macro(
   } finally {
     settingInProgress = false;
     emit();
+    flushPendingDeviceModel();
   }
 }
 
@@ -3472,6 +3508,7 @@ export async function clearAtkR1Macro(macroId: number): Promise<void> {
   } finally {
     settingInProgress = false;
     emit();
+    flushPendingDeviceModel();
   }
 }
 
@@ -3588,6 +3625,7 @@ export async function pairAtkR1SePlusReceiver(): Promise<void> {
   } finally {
     settingInProgress = false;
     emit();
+    flushPendingDeviceModel();
   }
 }
 
@@ -3779,6 +3817,7 @@ function endDeviceWrite(): void {
     emit();
     if (retryProfiles) void reloadOnboardProfiles();
   });
+  flushPendingDeviceModel();
 }
 let localeTableRevision = 0;
 let prefsSaveWarned = false;
@@ -3793,26 +3832,49 @@ function saveInterfacePreferences(): void {
   emit();
 }
 
+function currentSelectedDeviceModel(status: MouseStatus | null | undefined): string | null {
+  const family = sharedModelFamilyOf(status);
+  if (!family) return null;
+  if (pendingDeviceModel && pendingDeviceModel.device === activeDevice && pendingDeviceModel.family === family) {
+    return pendingDeviceModel.modelName;
+  }
+  return loadSelectedDeviceModel(family, activeDeviceRecordKey());
+}
+
+function rememberSelectedDeviceModel(family: string, modelName: string | null, recordKey: string | null): void {
+  const saved = saveSelectedDeviceModel(family, modelName, recordKey);
+  if (!saved && !prefsSaveWarned) {
+    prefsSaveWarned = true;
+    pushToast("warning", "Settings will not be saved", "This browser blocked storage, so the change applies until reload.");
+  }
+}
+
 function flushPendingDeviceModel(): void {
   if (!pendingDeviceModel || settingInProgress || refreshInProgress || activationInProgress) return;
   const pending = pendingDeviceModel;
   pendingDeviceModel = null;
-  if (pending.device !== activeDevice) return;
+  // Keep the identity check: applying the choice to a replacement mouse would be incorrect.
+  // The preference is already stored under the original record key captured when queueing.
+  if (pending.device !== activeDevice) {
+    emit();
+    return;
+  }
   setDeviceModel(pending.family, pending.modelName);
 }
 
 export function setDeviceModel(family: string, modelName: string | null): void {
   if (settingInProgress) return;
   if (refreshInProgress || activationInProgress) {
-    pendingDeviceModel = { family, modelName, device: activeDevice };
+    const recordKey = activeDeviceRecordKey();
+    pendingDeviceModel = { family, modelName, device: activeDevice, recordKey };
+    rememberSelectedDeviceModel(family, modelName, recordKey);
+    emit();
     return;
   }
+  // A newer accepted choice supersedes any leftover queue for this controller.
+  pendingDeviceModel = null;
   const recordKey = activeDeviceRecordKey();
-  const saved = saveSelectedDeviceModel(family, modelName, recordKey);
-  if (!saved && !prefsSaveWarned) {
-    prefsSaveWarned = true;
-    pushToast("warning", "Settings will not be saved", "This browser blocked storage, so the change applies until reload.");
-  }
+  rememberSelectedDeviceModel(family, modelName, recordKey);
   const client = active;
   if (client && "setSharedModel" in client && typeof (client as { setSharedModel?: unknown }).setSharedModel === "function") {
     (client as { setSharedModel: (model: string | null) => void }).setSharedModel(modelName || null);
@@ -3842,7 +3904,7 @@ export function setDeviceModel(family: string, modelName: string | null): void {
   if (latestDeviceStatus) {
     const effective = applySharedModelOverride(
       latestDeviceStatus,
-      loadSelectedDeviceModel(sharedModelFamilyOf(latestDeviceStatus), recordKey),
+      currentSelectedDeviceModel(latestDeviceStatus),
     ) ?? latestDeviceStatus;
     const withPending = withPendingChanges(effective);
     const battery = withPending.batteryPercent;
@@ -4324,7 +4386,7 @@ function applyStatusInner(deviceStatus: MouseStatus, statusKey?: string): void {
   latestDiagnosticStatus = deviceStatus;
   const effectiveStatus = applySharedModelOverride(
     deviceStatus,
-    loadSelectedDeviceModel(sharedModelFamilyOf(deviceStatus), activeDeviceRecordKey()),
+    currentSelectedDeviceModel(deviceStatus),
   ) ?? deviceStatus;
   // Battery samples are recorded at device-update cadence; renders read the
   // cache via batteryDetail instead of touching storage on every frame.
@@ -4445,7 +4507,9 @@ async function sidebarEntries(groups: HIDDevice[][]): Promise<SidebarDevice[]> {
     const entryKey = persistableDeviceKey(device) ?? deviceStorageKey(device);
     const status = applySharedModelOverride(
       rawEntryStatus ?? null,
-      loadSelectedDeviceModel(sharedModelFamilyOf(rawEntryStatus), entryKey),
+      device === activeDevice
+        ? currentSelectedDeviceModel(rawEntryStatus)
+        : loadSelectedDeviceModel(sharedModelFamilyOf(rawEntryStatus), entryKey),
     );
     // A mouse not opened since the reload keeps the name it last reported,
     // rather than its receiver's ("SCYROX 8K Dongle", "USB Receiver").
@@ -6618,6 +6682,7 @@ export async function startMagneticCalibration(): Promise<void> {
     magneticCalibrationAbort = null;
     settingInProgress = false;
     emit();
+    flushPendingDeviceModel();
   }
   lastRenderedStatusKey = null;
   void refreshStatus();
@@ -7938,6 +8003,7 @@ export async function calibrateSurface(): Promise<Uint8Array> {
     settingInProgress = false;
     lastRenderedStatusKey = null;
     emit();
+    flushPendingDeviceModel();
     void refreshStatus();
   }
 }
@@ -10070,6 +10136,7 @@ const wlmouseDirectLock = {
   release: () => {
     settingInProgress = false;
     emit();
+    flushPendingDeviceModel();
   },
 };
 

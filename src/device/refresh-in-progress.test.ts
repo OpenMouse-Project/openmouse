@@ -16,6 +16,10 @@ export function testSelect(client, status) {
   latestDeviceStatus = status;
   lastRenderedStatusKey = JSON.stringify(status);
 }
+export function testSetSettingInProgress(value) {
+  settingInProgress = value;
+  if (!value) flushPendingDeviceModel();
+}
 `;
   const code = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -29,7 +33,28 @@ export function testSelect(client, status) {
     require(name: string) {
       if (name.endsWith("pending-changes")) return pending;
       if (name.endsWith("interface-preferences")) return { loadInterfacePreferences: () => ({ locale: "en", reducedMotion: false }) };
-      if (name.endsWith("i18n/index")) return { t: (_locale: string, key: string) => key, tp: (_locale: string, key: string) => key };
+      if (name.endsWith("i18n/index")) {
+        return {
+          t: (_locale: string, key: string) => key,
+          tp: (_locale: string, key: string) => key,
+          connectionLink: () => "wireless",
+          connectionText: () => "Wireless",
+          displayText: (_locale: string, value: string) => value,
+          batteryStateText: (_locale: string, value: string) => value,
+        };
+      }
+      if (name.endsWith("driver-classes")) {
+        const driver = new Proxy({}, { get: (target: any, key) => target[key] ??= function () {} });
+        return { ensureDriverModules: async () => driver, driverModules: () => driver };
+      }
+      if (name.endsWith("shared-models")) {
+        return {
+          applySharedModelOverride: (value: unknown) => value,
+          loadSelectedDeviceModel: () => null,
+          saveSelectedDeviceModel: () => true,
+          sharedModelFamilyOf: (value: { ui?: { sharedModelFamily?: string; family?: string } } | null) => value?.ui?.sharedModelFamily ?? value?.ui?.family,
+        };
+      }
       if (!mocks.has(name)) mocks.set(name, new Proxy({}, { get: (target: any, key) => target[key] ??= function () {} }));
       return mocks.get(name);
     },
@@ -48,6 +73,13 @@ const status = {
   connectionType: "Wireless",
   ui: { family: "attackshark", sharedModelFamily: "attackshark-1d57" },
 };
+
+async function waitFor(predicate: () => boolean): Promise<void> {
+  for (let i = 0; i < 50; i += 1) {
+    if (predicate()) return;
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+}
 
 test("an unchanged refresh republishes the snapshot after the model selector was disabled", async () => {
   const control = controllerHarness();
@@ -88,8 +120,103 @@ test("a model choice made during a refresh is applied after the read finishes", 
   const refresh = control.refreshDeviceStatus();
   control.setDeviceModel("attackshark-1d57", "Attack Shark X3");
   assert.equal(selected, undefined);
+  assert.equal(control.getSnapshot().selectedDeviceModel, "Attack Shark X3");
 
   finish(status);
   await refresh;
   assert.equal(selected, "Attack Shark X3");
+  await waitFor(() => control.getSnapshot().refreshInProgress === false && control.getSnapshot().dpiOptions?.length === 2);
+  assert.deepEqual([...control.getSnapshot().dpiOptions], [800, 1600]);
+  assert.equal(control.getSnapshot().status?.dpi, 1600);
+});
+
+test("a later Auto choice during a refresh replaces a queued model", async () => {
+  const control = controllerHarness();
+  let finish: (value: typeof status) => void = () => {};
+  const reading = new Promise<typeof status>((resolve) => { finish = resolve; });
+  let reads = 0;
+  let selected: string | null | undefined;
+  const client = {
+    device: {},
+    readStatus: async () => {
+      reads += 1;
+      return reads === 1 ? reading : status;
+    },
+    getDpiOptions: async () => [800, 1600],
+    setSharedModel: (model: string | null) => { selected = model; },
+  };
+  control.testSelect(client, status);
+
+  const refresh = control.refreshDeviceStatus();
+  control.setDeviceModel("attackshark-1d57", "Attack Shark X6");
+  assert.equal(control.getSnapshot().selectedDeviceModel, "Attack Shark X6");
+  control.setDeviceModel("attackshark-1d57", null);
+  assert.equal(control.getSnapshot().selectedDeviceModel, null);
+
+  finish(status);
+  await refresh;
+  assert.equal(selected, null);
+  await waitFor(() => control.getSnapshot().refreshInProgress === false && control.getSnapshot().dpiOptions?.length === 2);
+  assert.deepEqual([...control.getSnapshot().dpiOptions], [800, 1600]);
+  assert.equal(control.getSnapshot().status?.dpi, 1600);
+});
+
+test("a queued model waits for a setting write and then applies", async () => {
+  const control = controllerHarness();
+  let finish: (value: typeof status) => void = () => {};
+  const reading = new Promise<typeof status>((resolve) => { finish = resolve; });
+  let reads = 0;
+  let selected: string | null | undefined;
+  const client = {
+    device: {},
+    readStatus: async () => {
+      reads += 1;
+      return reads === 1 ? reading : status;
+    },
+    getDpiOptions: async () => [800, 1600],
+    setSharedModel: (model: string | null) => { selected = model; },
+  };
+  control.testSelect(client, status);
+
+  const refresh = control.refreshDeviceStatus();
+  control.setDeviceModel("attackshark-1d57", "Attack Shark X3");
+  control.testSetSettingInProgress(true);
+
+  finish(status);
+  await refresh;
+  assert.equal(selected, undefined);
+
+  control.testSetSettingInProgress(false);
+  assert.equal(selected, "Attack Shark X3");
+  await waitFor(() => control.getSnapshot().dpiOptions?.length === 2);
+  assert.deepEqual([...control.getSnapshot().dpiOptions], [800, 1600]);
+});
+
+test("a queued model is not applied to a replacement mouse", async () => {
+  const control = controllerHarness();
+  let finish: (value: typeof status) => void = () => {};
+  const reading = new Promise<typeof status>((resolve) => { finish = resolve; });
+  let selected: string | null | undefined;
+  const original = {
+    device: { id: "original" },
+    readStatus: async () => reading,
+    getDpiOptions: async () => [800, 1600],
+    setSharedModel: (model: string | null) => { selected = model; },
+  };
+  const replacement = {
+    device: { id: "replacement" },
+    readStatus: async () => status,
+    getDpiOptions: async () => [400, 800],
+    setSharedModel: (model: string | null) => { selected = model; },
+  };
+  control.testSelect(original, status);
+
+  const refresh = control.refreshDeviceStatus();
+  control.setDeviceModel("attackshark-1d57", "Attack Shark X3");
+  control.testSelect(replacement, status);
+
+  finish(status);
+  await refresh;
+  assert.equal(selected, undefined);
+  await waitFor(() => control.getSnapshot().refreshInProgress === false);
 });
