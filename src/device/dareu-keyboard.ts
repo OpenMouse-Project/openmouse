@@ -147,11 +147,13 @@ export function encodeDareuMacroEvents(events: readonly DareuMacroEvent[]): Uint
     } else if (ev.kind === "mouse") {
       bytes.push(1, ev.mask & 0xff);
     } else if (ev.kind === "delay") {
-      const ms = Math.max(1, Math.min(65535, Math.round(ev.ms)));
+      const ms = Math.max(1, Math.min(0xffffff, Math.round(ev.ms)));
       if (ms <= 255) {
         bytes.push(10, ms);
-      } else {
+      } else if (ms <= 0xffff) {
         bytes.push(11, (ms >> 8) & 0xff, ms & 0xff);
+      } else {
+        bytes.push(12, (ms >> 16) & 0xff, (ms >> 8) & 0xff, ms & 0xff);
       }
     }
   }
@@ -292,6 +294,7 @@ export class DareuKeyboardClient implements KeyboardClient {
   private identityConfirmed = false;
   private lastWorkspace: DareuWorkspace | null = null;
   private txChain: Promise<unknown> = Promise.resolve();
+  private closed = false;
 
   constructor(device: HIDDevice) {
     this.device = device;
@@ -309,10 +312,12 @@ export class DareuKeyboardClient implements KeyboardClient {
   }
 
   async open(): Promise<void> {
+    this.closed = false;
     if (!this.device.opened) await this.device.open();
   }
 
   async close(): Promise<void> {
+    this.closed = true;
     if (this.device.opened) await this.device.close();
   }
 
@@ -336,7 +341,10 @@ export class DareuKeyboardClient implements KeyboardClient {
     profileId = 0,
     payload: readonly number[] = [],
   ): Promise<Uint8Array> {
-    await this.open();
+    if (this.closed) {
+      throw new Error("Dareu HID device was closed.");
+    }
+    if (!this.device.opened) await this.device.open();
     const pkt = new Uint8Array(REPORT_SIZE).fill(0);
     pkt[DATA_INDEX.HDR_STATUS] = this.targetId;
     pkt[DATA_INDEX.HDR_SIZE] = hdrSize;
@@ -603,8 +611,8 @@ export class DareuKeyboardClient implements KeyboardClient {
           }
         : null,
       regions,
-      keymapLayer0: this.lastWorkspace?.keymapLayer0 ?? {},
-      keymapLayer1: this.lastWorkspace?.keymapLayer1 ?? {},
+      keymapLayer0: this.lastWorkspace?.profileId === this.activeProfileId ? this.lastWorkspace.keymapLayer0 : {},
+      keymapLayer1: this.lastWorkspace?.profileId === this.activeProfileId ? this.lastWorkspace.keymapLayer1 : {},
       macros: this.lastWorkspace?.macros ?? [],
     };
     this.lastWorkspace = ws;
@@ -675,7 +683,7 @@ export class DareuKeyboardClient implements KeyboardClient {
     for (const id of ids) {
       const nameBytes = await this.getMultiPacket(0, CMD_CLASS.MACRO, MACRO_CMD.NAME, [id], 1).catch(() => new Uint8Array(0));
       const decoded = nameBytes.length ? new TextDecoder().decode(nameBytes).replace(/\0+$/g, "").trim() : "";
-      const memBytes = await this.getMultiPacket(0, CMD_CLASS.MACRO, MACRO_CMD.MEMORY, [id], 2).catch(() => new Uint8Array(0));
+      const memBytes = await this.getMultiPacket(0, CMD_CLASS.MACRO, MACRO_CMD.MEMORY, [id], 2);
       list.push({
         id,
         name: decoded || `Macro ${id}`,
@@ -797,7 +805,7 @@ export class DareuKeyboardClient implements KeyboardClient {
       await this.transact(3, CMD_CLASS.MACRO, MACRO_CMD.CREATE | SET_CMD, 0, [id, 0x01, 0x00]);
       const encoded = new TextEncoder().encode(command.name.trim() || `Macro ${id}`);
       if (encoded.length > 0) {
-        await this.setMultiPacket(0, CMD_CLASS.MACRO, MACRO_CMD.NAME, [id], encoded, 1).catch(() => undefined);
+        await this.setMultiPacket(0, CMD_CLASS.MACRO, MACRO_CMD.NAME, [id], encoded, 1);
       }
       const macros = await this.readMacros();
       const next: DareuWorkspace = { ...base, macros };
@@ -819,6 +827,9 @@ export class DareuKeyboardClient implements KeyboardClient {
     if (command.kind === "dareuSaveMacroData") {
       const base = this.lastWorkspace ?? (await this.readWorkspace());
       const encoded = encodeDareuMacroEvents(command.events);
+      if (encoded.length > 0xffff) {
+        throw new RangeError(`Dareu macro payload too large (${encoded.length} bytes; max 65535).`);
+      }
       const existing = base.macros.find((m) => m.id === command.id);
       const allocLen = Math.max(encoded.length, 1);
       // Recreate slot with exact payload length so firmware allocates enough flash for MCO_CMD_MEMORY.
@@ -830,7 +841,7 @@ export class DareuKeyboardClient implements KeyboardClient {
       ]);
       if (existing?.name) {
         const nameBytes = new TextEncoder().encode(existing.name);
-        await this.setMultiPacket(0, CMD_CLASS.MACRO, MACRO_CMD.NAME, [command.id], nameBytes, 1).catch(() => undefined);
+        await this.setMultiPacket(0, CMD_CLASS.MACRO, MACRO_CMD.NAME, [command.id], nameBytes, 1);
       }
       if (encoded.length > 0) {
         await this.setMultiPacket(0, CMD_CLASS.MACRO, MACRO_CMD.MEMORY, [command.id], encoded, 2);

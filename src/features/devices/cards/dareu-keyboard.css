@@ -291,7 +291,8 @@
   background: var(--accent-soft);
 }
 
-.dareu-picker-btn.is-active {
+.dareu-picker-btn.is-active,
+.dareu-picker-btn.is-active:hover:not(:disabled) {
   color: var(--on-accent);
   background: var(--accent);
   border-color: var(--accent);

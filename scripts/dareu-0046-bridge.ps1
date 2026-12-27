@@ -46,6 +46,27 @@ public class DareuMiniBridge {
   static string devicePath = "";
   static readonly object hidLock = new object();
   const string DEV_KEY = "dareu-ek75-pro-0046-mi03";
+  const long MAX_WS_FRAME_LEN = 65536;
+
+  static bool IsAllowedOrigin(string origin) {
+    if (string.IsNullOrEmpty(origin)) return false;
+    string o = origin.Trim().ToLowerInvariant();
+    return o == "https://control.openmouse.app"
+      || o.StartsWith("http://localhost:")
+      || o == "http://localhost"
+      || o.StartsWith("http://127.0.0.1:")
+      || o == "http://127.0.0.1";
+  }
+
+  static bool IsDevicePresent() {
+    lock (hidLock) {
+      if (hidHandle != new IntPtr(-1)) return true;
+      IntPtr h = CreateFile(devicePath, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, IntPtr.Zero, OPEN_EXISTING, 0, IntPtr.Zero);
+      if (h == new IntPtr(-1)) return false;
+      CloseHandle(h);
+      return true;
+    }
+  }
 
   static void EnsureOpen() {
     if (hidHandle != new IntPtr(-1)) return;
@@ -85,6 +106,7 @@ public class DareuMiniBridge {
     }
     byte[] mask = new byte[4];
     if (masked) ReadExact(ns, mask, 4);
+    if (len < 0 || len > MAX_WS_FRAME_LEN) throw new InvalidDataException("WebSocket frame too large: " + len);
     byte[] payload = new byte[len];
     ReadExact(ns, payload, (int)len);
     if (masked) {
@@ -144,7 +166,7 @@ public class DareuMiniBridge {
           foreach (var v in (System.Collections.IEnumerable)req["vendorIds"]) vendorList.Add(Convert.ToInt32(v));
         }
         var devices = new List<object>();
-        if (vendorList.Count == 0 || vendorList.Contains(0x260D)) {
+        if ((vendorList.Count == 0 || vendorList.Contains(0x260D)) && IsDevicePresent()) {
           devices.Add(new Dictionary<string, object> {
             { "key", DEV_KEY },
             { "vendorId", 0x260D },
@@ -219,23 +241,40 @@ public class DareuMiniBridge {
   static void HandleClient(TcpClient client) {
     try {
       NetworkStream ns = client.GetStream();
-      byte[] headerBuf = new byte[4096];
-      int n = ns.Read(headerBuf, 0, headerBuf.Length);
-      if (n <= 0) { client.Close(); return; }
-      string reqText = Encoding.UTF8.GetString(headerBuf, 0, n);
-      Match m = Regex.Match(reqText, "Sec-WebSocket-Key: (.*)\r\n");
+      ns.ReadTimeout = 15000;
+      MemoryStream hdrStream = new MemoryStream();
+      byte[] chunk = new byte[1024];
+      string reqText = "";
+      while (hdrStream.Length < 16384) {
+        int n = ns.Read(chunk, 0, chunk.Length);
+        if (n <= 0) { client.Close(); return; }
+        hdrStream.Write(chunk, 0, n);
+        reqText = Encoding.UTF8.GetString(hdrStream.ToArray());
+        if (reqText.Contains("\r\n\r\n")) break;
+      }
+      if (!reqText.Contains("\r\n\r\n")) { client.Close(); return; }
+      Match origMatch = Regex.Match(reqText, @"(?im)^Origin:\s*(.+?)\r?$");
+      string origin = origMatch.Success ? origMatch.Groups[1].Value.Trim() : "";
+      Match m = Regex.Match(reqText, @"(?im)^Sec-WebSocket-Key:\s*(.+?)\r?$");
       if (!m.Success) {
+        string corsHeader = IsAllowedOrigin(origin) ? "Access-Control-Allow-Origin: " + origin + "\r\nVary: Origin\r\n" : "";
         if (reqText.StartsWith("OPTIONS ")) {
-          byte[] pre = Encoding.UTF8.GetBytes("HTTP/1.1 204 No Content\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, OPTIONS\r\nAccess-Control-Allow-Headers: *\r\n\r\n");
+          byte[] pre = Encoding.UTF8.GetBytes("HTTP/1.1 204 No Content\r\n" + corsHeader + "Access-Control-Allow-Methods: GET, OPTIONS\r\nAccess-Control-Allow-Headers: *\r\n\r\n");
           ns.Write(pre, 0, pre.Length);
         } else if (reqText.Contains(" /v1/status")) {
           string body = "{\"ok\":true,\"bridge\":\"dareu-0046-mini\",\"connected\":true}";
-          byte[] respStatus = Encoding.UTF8.GetBytes("HTTP/1.1 200 OK\r\nAccess-Control-Allow-Origin: *\r\nContent-Type: application/json\r\nContent-Length: " + body.Length + "\r\n\r\n" + body);
+          byte[] respStatus = Encoding.UTF8.GetBytes("HTTP/1.1 200 OK\r\n" + corsHeader + "Content-Type: application/json\r\nContent-Length: " + body.Length + "\r\n\r\n" + body);
           ns.Write(respStatus, 0, respStatus.Length);
         } else {
-          byte[] bad = Encoding.UTF8.GetBytes("HTTP/1.1 400 Bad Request\r\nAccess-Control-Allow-Origin: *\r\n\r\n");
+          byte[] bad = Encoding.UTF8.GetBytes("HTTP/1.1 400 Bad Request\r\n" + corsHeader + "\r\n");
           ns.Write(bad, 0, bad.Length);
         }
+        client.Close();
+        return;
+      }
+      if (!IsAllowedOrigin(origin)) {
+        byte[] forb = Encoding.UTF8.GetBytes("HTTP/1.1 403 Forbidden\r\n\r\n");
+        ns.Write(forb, 0, forb.Length);
         client.Close();
         return;
       }
