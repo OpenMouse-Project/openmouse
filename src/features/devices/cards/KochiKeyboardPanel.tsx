@@ -12,9 +12,9 @@ export function KochiKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
   const mode = keyboard.workspace.systemMode;
   const busy = keyboard.trigger.busy;
   return (
-    <section className="keyboard-panel" data-workspace-host role="tabpanel" aria-labelledby="workspace-tab-overview">
+    <section className="keyboard-panel" data-workspace-host role="tabpanel" aria-labelledby={`workspace-tab-${snapshot.workspaceTab}`}>
       {keyboard.trigger.statusText ? <output className="keyboard-status" role="status">{displayText(locale, keyboard.trigger.statusText)}</output> : null}
-      <article className="setting-card keyboard-identity-card keyboard-workspace-card">
+      <article className="setting-card keyboard-identity-card keyboard-workspace-card" hidden={snapshot.workspaceTab !== "overview"}>
         <div className="setting-heading"><div><h2>{keyboard.name}</h2>
           <small className="setting-note">{t(locale, "kb.kochiModeNote")}</small>
         </div></div>

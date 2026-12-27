@@ -137,7 +137,8 @@ class ReceiverSession {
       const modelIds = [...new Set([...(identity?.modelIds ?? []), ...(wpid ? [wpid] : [])])];
       const keyboardId = wpid && LOGITECH_KEYBOARD_PRODUCTS.has(wpid)
         ? wpid : modelIds.find(id => LOGITECH_KEYBOARD_PRODUCTS.has(id));
-      if (keyboardId !== undefined) this.hideSlot(index);
+      const unknownDevice = identity !== null && !identity.hasDpi && pairing?.kind !== "mouse";
+      if (keyboardId !== undefined || unknownDevice) this.hideSlot(index);
       const knownMouse = pairing?.kind === "mouse" && wpid === G502_X_PLUS_WPID;
       const kind = keyboardId !== undefined ? "keyboard" : identity?.hasDpi || knownMouse ? "mouse" : null;
       const online = kind === "mouse" ? identity?.hasDpi === true : identity !== null;
