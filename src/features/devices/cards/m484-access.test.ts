@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { M484_MODELS } from "@openmouse/keyboard-protocol/redragon";
 import { keepM484FaultedStatus, m484Can, m484HasDiagnostics } from "./m484-access.ts";
 import { availableKeyboardWorkspaceTabs } from "../workspace-tabs.ts";
 
@@ -31,4 +32,12 @@ test("a faulted session keeps the last M484 status only when it lists verified f
   assert.equal(keepM484FaultedStatus({ capabilities: [] }), undefined);
   assert.equal(keepM484FaultedStatus({}), undefined);
   assert.equal(keepM484FaultedStatus(undefined), undefined);
+});
+
+test("each catalogued M484 model gets the keymap page and factory calibration only where its driver verified them", () => {
+  const expected = new Map([["Redragon K721WRB", { keymap: true, calibration: true }], ["Wraith W75 V1", { keymap: true, calibration: false }]]);
+  assert.deepEqual(M484_MODELS.map((model) => model.name).sort(), [...expected.keys()].sort());
+  for (const model of M484_MODELS) {
+    assert.deepEqual({ keymap: m484Can(model, "keymap"), calibration: m484Can(model, "calibration") }, expected.get(model.name), model.name);
+  }
 });
