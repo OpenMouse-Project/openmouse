@@ -2108,7 +2108,8 @@ export const DAREU_EXTENSION_ACTIONS: readonly {
 }[] = [
   { label: "Disable key", functionId: 0, data: [0, 0, 0, 0, 0] },
   { label: "Fn key", functionId: 10, data: [64, 0, 0, 0, 0] },
-  { label: "Win Lock", functionId: 44, data: [2, 0, 0, 0, 0] },
+  // Note: functionId 44 is Factory Reset (same as Fn+Esc), NOT Win Lock.
+  // Dareu's driver maps Win Lock to 47 — leave omitted until hardware-verified on EK75 PRO.
   { label: "LED Effect", functionId: 54, data: [1, 1, 0, 0, 0] },
   { label: "LED Brightness", functionId: 53, data: [1, 1, 0, 0, 0] },
   { label: "LED Speed / Color", functionId: 55, data: [1, 1, 0, 0, 0] },
@@ -2144,7 +2145,7 @@ export function describeDareuKeyBinding(functionId: number, data: readonly numbe
   }
   if (functionId === 41) return "BT / Mode";
   if (functionId === 42) return "2.4G";
-  if (functionId === 44) return "Win Lock";
+  if (functionId === 44) return "Factory Reset";
   if (functionId === 45) return "Reset";
   if (functionId === 46) return "Sys";
   if (functionId === 53) return "LED Brightness";

@@ -1,8 +1,6 @@
 # Dareu EK75 PRO (`VID 0x260D`) — Reverse-Engineering Notes & Session Log
 
 Captured from live Windows Chrome WebHID session on `https://dr.dareu.com/` (`V 1.3.26`) on **2026-12-27**.
-Raw console capture (171 messages):
-`C:\Users\tranp\.gemini\antigravity\brain\8c3acc12-6b7d-4611-9c62-207e6b6dc1b5\.system_generated\steps\136\output.txt`
 
 > **Safety note:** Never run Firmware Update on `PID 0x0046` while borrowing the `0101` (`EK75` / `TK51G`) profile.
 
@@ -119,7 +117,7 @@ Methods on `TgKeyboard`:
 
 ## 6. Gap Analysis vs `src/device/dareu-keyboard.ts` in OpenMouse
 
-Already implemented in `D:\Projects\openmouse\src\device\dareu-keyboard.ts`:
+Already implemented in `src/device/dareu-keyboard.ts`:
 - `VID 0x260D`, `USB PID 0x0046`, `Dongle PID 0x0042` (`targetId = 0x10` for dongle, `0x00` for wired)
 - `hasDareuConfigCollection()` matching `usagePage 0x000C / usage 0x01` with `featureReports`
 - `FW_VER` (`0/0`), `SN` (`0/2`), `POLLING_PERIOD` (`0/4`)

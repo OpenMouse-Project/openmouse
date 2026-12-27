@@ -1155,10 +1155,8 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
       target instanceof HTMLInputElement ||
       target instanceof HTMLSelectElement ||
       target instanceof HTMLTextAreaElement;
-    const isButtonNav = (target: EventTarget | null, code: string): boolean =>
-      target instanceof HTMLButtonElement && (code === "Tab" || code === "Enter" || code === "Space");
     const onDown = (e: globalThis.KeyboardEvent): void => {
-      if (isFormControl(e.target) || isButtonNav(e.target, e.code)) {
+      if (isFormControl(e.target)) {
         ignoredCodes.add(e.code);
         return;
       }
@@ -1179,7 +1177,7 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
     };
     const onUp = (e: globalThis.KeyboardEvent): void => {
       const wasRecorded = recordedCodes.delete(e.code);
-      if (!wasRecorded && (ignoredCodes.delete(e.code) || isFormControl(e.target) || isButtonNav(e.target, e.code))) {
+      if (!wasRecorded && (ignoredCodes.delete(e.code) || isFormControl(e.target))) {
         return;
       }
       const usage = CODE_TO_HID_USAGE[e.code];
@@ -1433,6 +1431,9 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                         className="om-btn"
                         disabled={busy || dareu?.connectionMode === "2.4g"}
                         onClick={() => {
+                          if (!window.confirm(displayText(locale, `Delete macro #${m.id} (${m.name})?`))) {
+                            return;
+                          }
                           if (selectedMacroId === m.id) {
                             setIsRecording(false);
                             setSelectedMacroId(null);
@@ -1799,7 +1800,12 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                       type="button"
                       className="om-btn"
                       disabled={busy}
-                      onClick={() => void control.applyKeyboardCommand({ kind: "dareuResetProfile", profileId: id })}
+                      onClick={() => {
+                        if (!window.confirm(displayText(locale, `Reset Profile ${id} to factory defaults?`))) {
+                          return;
+                        }
+                        void control.applyKeyboardCommand({ kind: "dareuResetProfile", profileId: id });
+                      }}
                     >
                       {displayText(locale, " Reset ")}</button>
                   </div>
