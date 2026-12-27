@@ -743,7 +743,7 @@ export const DAREU_EK75_KEYS: readonly DareuLayoutKey[] = [
   {
     "id": 34,
     "label": "Page Up",
-    "x": 588,
+    "x": 589,
     "y": 48,
     "w": 38,
     "h": 38,
@@ -1103,7 +1103,7 @@ export const DAREU_EK75_KEYS: readonly DareuLayoutKey[] = [
   {
     "id": 53,
     "label": "Delete",
-    "x": 588,
+    "x": 589,
     "y": 87,
     "w": 38,
     "h": 38,
@@ -1439,7 +1439,7 @@ export const DAREU_EK75_KEYS: readonly DareuLayoutKey[] = [
   {
     "id": 55,
     "label": "Page Down",
-    "x": 588,
+    "x": 589,
     "y": 126,
     "w": 38,
     "h": 38,

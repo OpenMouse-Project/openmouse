@@ -40,9 +40,10 @@ import "./dareu-keyboard.css";
 
 const EFFECT_NAME_BY_ID = new Map(DAREU_LIGHT_EFFECTS.map((item) => [item.id, item.name]));
 const SPEED_DISABLED_EFFECTS = new Set([0, 1, 4, 6]); // Off, Static, Reactive, Raindrop (matches dr.dareu.com)
-// Exact CustomEffectList from 0101.json for Region 1 (Key Backlight).
-// Effects NOT in this list MUST use Rainbow/Random color (colorList = []).
-const CUSTOM_COLOR_EFFECTS = new Set([1, 2, 4, 5, 6, 9, 11, 19, 20, 21, 22, 24, 25, 27, 28]);
+// Exact CustomEffectList from 0101.json for Region 1 (Key Backlight), minus effects
+// verified on EK75 PRO (PID 0046) hardware to ignore custom colors (5 = Wave,
+// 6 = Raindrop, 9 = Running Light). Effects NOT in this list use colorList = [].
+const CUSTOM_COLOR_EFFECTS = new Set([1, 2, 4, 11, 19, 20, 21, 22, 24, 25, 27, 28]);
 const KEY_PICKER_USAGES: readonly number[] = Object.keys(DAREU_HID_USAGE_LABELS)
   .map(Number)
   .sort((a, b) => a - b);
@@ -259,117 +260,129 @@ function RegionCard({
           </div>
         </div>
 
-        <div className="dareu-control-row">
-          <div className="dareu-control-head">
-            <span>{displayText(locale, "Brightness")}</span>
-            <span className="dareu-control-val">{brightnessPct}%</span>
-          </div>
-          <input
-            type="range"
-            className="dareu-range"
-            style={{ "--fill": `${brightnessPct}%` } as CSSProperties}
-            min={0}
-            max={100}
-            step={1}
-            value={brightnessPct}
-            disabled={busy || brightnessDisabled}
-            onChange={(e) => setBrightnessPct(Number(e.currentTarget.value))}
-          />
-        </div>
-
-        <div className="dareu-inline-controls">
-          <div className="dareu-control-row">
-            <span className="dareu-control-head">{displayText(locale, "Speed")}</span>
-            <div className="dareu-segmented" role="group" aria-label={`${title} speed`}>
-              {[
-                { val: 1, label: "Slow" },
-                { val: 2, label: "Normal" },
-                { val: 3, label: "Fast" },
-              ].map((s) => (
-                <button
-                  key={s.val}
-                  type="button"
-                  className={`dareu-seg-btn${speed === s.val ? " is-active" : ""}`}
-                  disabled={busy || speedDisabled}
-                  onClick={() => setSpeed(s.val)}
-                >
-                  {s.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {customColorSupported ? (
+        {effect === 0 ? (
+          <small className="setting-note">
+            {displayText(locale, "Lighting is turned off. Pick an effect above to customize brightness, speed, or color.")}
+          </small>
+        ) : (
+          <>
             <div className="dareu-control-row">
-              <span className="dareu-control-head">{displayText(locale, "Color mode")}</span>
-              <div className="dareu-segmented" role="group" aria-label={`${title} color mode`}>
-                <button
-                  type="button"
-                  className={`dareu-seg-btn${rainbow ? " is-active" : ""}`}
-                  disabled={busy || effect === 0}
-                  onClick={() => setRainbow(true)}
-                >
-                  {displayText(locale, " Rainbow ")}</button>
-                <button
-                  type="button"
-                  className={`dareu-seg-btn${!rainbow ? " is-active" : ""}`}
-                  disabled={busy || effect === 0}
-                  onClick={() => setRainbow(false)}
-                >
-                  {displayText(locale, " Single color ")}</button>
+              <div className="dareu-control-head">
+                <span>{displayText(locale, "Brightness")}</span>
+                <span className="dareu-control-val">{brightnessPct}%</span>
               </div>
+              <input
+                type="range"
+                className="dareu-range"
+                style={{ "--fill": `${brightnessPct}%` } as CSSProperties}
+                min={0}
+                max={100}
+                step={1}
+                value={brightnessPct}
+                disabled={busy || brightnessDisabled}
+                onChange={(e) => setBrightnessPct(Number(e.currentTarget.value))}
+              />
             </div>
-          ) : null}
 
-          {customColorSupported && !rainbow && effect !== 0 ? (
-            <div className="dareu-control-row">
-              <span className="dareu-control-head">{displayText(locale, "Color")}</span>
-              <div className="dareu-swatch-row">
-                <input
-                  type="color"
-                  className="dareu-color-input"
-                  value={colorHex}
-                  disabled={busy}
-                  onChange={(e) => setColorHex(e.currentTarget.value)}
-                />
-                {COLOR_SWATCHES.map((sw) => (
-                  <button
-                    key={sw.hex}
-                    type="button"
-                    className={`dareu-swatch${colorHex.toLowerCase() === sw.hex ? " is-active" : ""}`}
-                    style={{ background: sw.hex }}
-                    title={sw.name}
-                    aria-label={sw.name}
-                    disabled={busy}
-                    onClick={() => setColorHex(sw.hex)}
-                  />
-                ))}
-              </div>
-            </div>
-          ) : null}
+            {!speedDisabled || customColorSupported || directionSupported ? (
+              <div className="dareu-inline-controls">
+                {!speedDisabled ? (
+                  <div className="dareu-control-row">
+                    <span className="dareu-control-head">{displayText(locale, "Speed")}</span>
+                    <div className="dareu-segmented" role="group" aria-label={`${title} speed`}>
+                      {[
+                        { val: 1, label: "Slow" },
+                        { val: 2, label: "Normal" },
+                        { val: 3, label: "Fast" },
+                      ].map((s) => (
+                        <button
+                          key={s.val}
+                          type="button"
+                          className={`dareu-seg-btn${speed === s.val ? " is-active" : ""}`}
+                          disabled={busy}
+                          onClick={() => setSpeed(s.val)}
+                        >
+                          {s.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
 
-          {directionSupported ? (
-            <div className="dareu-control-row">
-              <span className="dareu-control-head">{displayText(locale, "Direction")}</span>
-              <div className="dareu-segmented" role="group" aria-label={`${title} direction`}>
-                <button
-                  type="button"
-                  className={`dareu-seg-btn${flag === 0 ? " is-active" : ""}`}
-                  disabled={busy}
-                  onClick={() => setFlag(0)}
-                >
-                  {displayText(locale, " Forward ")}</button>
-                <button
-                  type="button"
-                  className={`dareu-seg-btn${flag !== 0 ? " is-active" : ""}`}
-                  disabled={busy}
-                  onClick={() => setFlag(2)}
-                >
-                  {displayText(locale, " Backward ")}</button>
+                {customColorSupported ? (
+                  <div className="dareu-control-row">
+                    <span className="dareu-control-head">{displayText(locale, "Color mode")}</span>
+                    <div className="dareu-segmented" role="group" aria-label={`${title} color mode`}>
+                      <button
+                        type="button"
+                        className={`dareu-seg-btn${rainbow ? " is-active" : ""}`}
+                        disabled={busy}
+                        onClick={() => setRainbow(true)}
+                      >
+                        {displayText(locale, " Rainbow ")}</button>
+                      <button
+                        type="button"
+                        className={`dareu-seg-btn${!rainbow ? " is-active" : ""}`}
+                        disabled={busy}
+                        onClick={() => setRainbow(false)}
+                      >
+                        {displayText(locale, " Single color ")}</button>
+                    </div>
+                  </div>
+                ) : null}
+
+                {customColorSupported && !rainbow ? (
+                  <div className="dareu-control-row">
+                    <span className="dareu-control-head">{displayText(locale, "Color")}</span>
+                    <div className="dareu-swatch-row">
+                      <input
+                        type="color"
+                        className="dareu-color-input"
+                        value={colorHex}
+                        disabled={busy}
+                        onChange={(e) => setColorHex(e.currentTarget.value)}
+                      />
+                      {COLOR_SWATCHES.map((sw) => (
+                        <button
+                          key={sw.hex}
+                          type="button"
+                          className={`dareu-swatch${colorHex.toLowerCase() === sw.hex ? " is-active" : ""}`}
+                          style={{ background: sw.hex }}
+                          title={sw.name}
+                          aria-label={sw.name}
+                          disabled={busy}
+                          onClick={() => setColorHex(sw.hex)}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+
+                {directionSupported ? (
+                  <div className="dareu-control-row">
+                    <span className="dareu-control-head">{displayText(locale, "Direction")}</span>
+                    <div className="dareu-segmented" role="group" aria-label={`${title} direction`}>
+                      <button
+                        type="button"
+                        className={`dareu-seg-btn${flag === 0 ? " is-active" : ""}`}
+                        disabled={busy}
+                        onClick={() => setFlag(0)}
+                      >
+                        {displayText(locale, " Forward ")}</button>
+                      <button
+                        type="button"
+                        className={`dareu-seg-btn${flag !== 0 ? " is-active" : ""}`}
+                        disabled={busy}
+                        onClick={() => setFlag(2)}
+                      >
+                        {displayText(locale, " Backward ")}</button>
+                    </div>
+                  </div>
+                ) : null}
               </div>
-            </div>
-          ) : null}
-        </div>
+            ) : null}
+          </>
+        )}
 
         <div>
           <button type="submit" className="om-btn is-primary" disabled={busy}>
@@ -469,7 +482,7 @@ function RotaryKnob({
     <div
       className="dareu-knob-wrap"
       style={{
-        left: `${(576 / DAREU_EK75_CANVAS_WIDTH) * 100}%`,
+        left: `${(585 / DAREU_EK75_CANVAS_WIDTH) * 100}%`,
         top: `${(0 / DAREU_EK75_CANVAS_HEIGHT) * 100}%`,
         width: `${(46 / DAREU_EK75_CANVAS_WIDTH) * 100}%`,
         height: `${(46 / DAREU_EK75_CANVAS_HEIGHT) * 100}%`,
@@ -821,142 +834,275 @@ function KeymapEditor({
             </div>
 
             {pickerTab === "keyboard" ? (
-              <div className="dareu-stack">
-                <div className="dareu-inline-controls">
-                  <span className="dareu-control-head">{displayText(locale, "Modifiers:")}</span>
-                  {[
-                    { bit: 0x01, label: "Ctrl" },
-                    { bit: 0x02, label: "Shift" },
-                    { bit: 0x04, label: "Alt" },
-                    { bit: 0x08, label: "Win" },
-                  ].map((m) => (
-                    <label key={m.bit} className="dareu-check-row">
-                      <input
-                        type="checkbox"
-                        checked={(modMask & m.bit) !== 0}
-                        disabled={busy}
-                        onChange={() => toggleMod(m.bit)}
-                      />
-                      <span>{m.label}</span>
-                    </label>
-                  ))}
-                  {modMask !== 0 ? (
-                    <button type="button" className="dareu-picker-btn" onClick={() => setModMask(0)}>
-                      {displayText(locale, " Clear ")}</button>
-                  ) : null}
+              <div className="dareu-stack dareu-key-picker">
+                <div className="dareu-key-picker-bar">
+                  <div className="dareu-mod-pills" role="group" aria-label="Modifiers">
+                    <span className="dareu-control-head">{displayText(locale, "Modifiers")}</span>
+                    {[
+                      { bit: 0x01, label: "Ctrl" },
+                      { bit: 0x02, label: "Shift" },
+                      { bit: 0x04, label: "Alt" },
+                      { bit: 0x08, label: "Win" },
+                    ].map((m) => {
+                      const active = (modMask & m.bit) !== 0;
+                      return (
+                        <button
+                          key={m.bit}
+                          type="button"
+                          className={`dareu-mod-chip${active ? " is-active" : ""}`}
+                          aria-pressed={active}
+                          disabled={busy}
+                          onClick={() => toggleMod(m.bit)}
+                        >
+                          {m.label}
+                        </button>
+                      );
+                    })}
+                    {modMask !== 0 ? (
+                      <button
+                        type="button"
+                        className="dareu-mod-clear"
+                        onClick={() => setModMask(0)}
+                      >
+                        {displayText(locale, "Clear")}
+                      </button>
+                    ) : null}
+                  </div>
                   <input
                     type="search"
-                    className="dareu-search-input"
+                    className="dareu-search-input dareu-search-soft"
                     value={keySearch}
                     placeholder="Filter keys..."
                     onChange={(e) => setKeySearch(e.currentTarget.value)}
                   />
                 </div>
-                <div className="dareu-picker-grid">
-                  {filteredUsages.map((usage) => {
-                    const isActive =
-                      effectiveBinding.functionId === 6 &&
-                      (effectiveBinding.data[0] ?? 0) === modMask &&
-                      (effectiveBinding.data[1] ?? 0) === usage;
-                    return (
-                      <button
-                        key={usage}
-                        type="button"
-                        className={`dareu-picker-btn${isActive ? " is-active" : ""}`}
-                        disabled={busy}
-                        onClick={() => assignKey(6, [modMask, usage, 0, 0, 0])}
-                      >
-                        {DAREU_HID_USAGE_LABELS[usage]}
-                      </button>
-                    );
-                  })}
+                <div className="dareu-key-groups">
+                  {(
+                    [
+                      {
+                        id: "letters",
+                        label: displayText(locale, "Letters"),
+                        items: filteredUsages.filter((u) => u >= 0x04 && u <= 0x1d),
+                      },
+                      {
+                        id: "numbers",
+                        label: displayText(locale, "Numbers & symbols"),
+                        items: filteredUsages.filter((u) => (u >= 0x1e && u <= 0x27) || (u >= 0x2d && u <= 0x38)),
+                      },
+                      {
+                        id: "function",
+                        label: displayText(locale, "Function"),
+                        items: filteredUsages.filter((u) => (u >= 0x3a && u <= 0x45) || u === 0x6f),
+                      },
+                      {
+                        id: "nav",
+                        label: displayText(locale, "Navigation & editing"),
+                        items: filteredUsages.filter((u) => (u >= 0x28 && u <= 0x2c) || u === 0x39 || (u >= 0x46 && u <= 0x52)),
+                      },
+                      {
+                        id: "mods",
+                        label: displayText(locale, "Modifiers"),
+                        items: filteredUsages.filter((u) => u >= 0xe0 && u <= 0xe7),
+                      },
+                    ] as const
+                  )
+                    .filter((g) => g.items.length > 0)
+                    .map((group) => (
+                      <section key={group.id} className="dareu-key-group">
+                        <h4 className="dareu-key-group-head">{group.label}</h4>
+                        <div className="dareu-keycap-list">
+                          {group.items.map((usage) => {
+                            const isActive =
+                              effectiveBinding.functionId === 6 &&
+                              (effectiveBinding.data[0] ?? 0) === modMask &&
+                              (effectiveBinding.data[1] ?? 0) === usage;
+                            return (
+                              <button
+                                key={usage}
+                                type="button"
+                                className={`dareu-keycap-chip${isActive ? " is-active" : ""}`}
+                                disabled={busy}
+                                onClick={() => assignKey(6, [modMask, usage, 0, 0, 0])}
+                              >
+                                {DAREU_HID_USAGE_LABELS[usage]}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </section>
+                    ))}
                 </div>
               </div>
             ) : null}
 
             {pickerTab === "common" ? (
-              <div className="dareu-picker-grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(128px, 1fr))" }}>
-                {DAREU_SHORTCUT_PRESETS.map((item) => {
-                  const isActive =
-                    effectiveBinding.functionId === 6 &&
-                    (effectiveBinding.data[0] ?? 0) === item.data[0] &&
-                    (effectiveBinding.data[1] ?? 0) === item.data[1];
-                  return (
-                    <button
-                      key={item.combo}
-                      type="button"
-                      className={`dareu-picker-btn${isActive ? " is-active" : ""}`}
-                      disabled={busy}
-                      title={item.combo}
-                      onClick={() => assignKey(6, item.data)}
-                    >
-                      {item.label}
-                    </button>
-                  );
-                })}
+              <div className="dareu-key-groups">
+                {(
+                  [
+                    {
+                      id: "editing",
+                      label: displayText(locale, "Editing"),
+                      items: DAREU_SHORTCUT_PRESETS.filter((s) =>
+                        ["Copy", "Cut", "Paste", "Undo", "Redo", "Select All", "Save", "Find"].includes(s.label),
+                      ),
+                    },
+                    {
+                      id: "tabs",
+                      label: displayText(locale, "Browser tabs"),
+                      items: DAREU_SHORTCUT_PRESETS.filter((s) =>
+                        ["New Tab", "Close Tab", "Reopen Tab"].includes(s.label),
+                      ),
+                    },
+                    {
+                      id: "windows",
+                      label: displayText(locale, "Windows & apps"),
+                      items: DAREU_SHORTCUT_PRESETS.filter(
+                        (s) =>
+                          ![
+                            "Copy", "Cut", "Paste", "Undo", "Redo", "Select All", "Save", "Find",
+                            "New Tab", "Close Tab", "Reopen Tab",
+                            "Mute Mic (Win)", "Mute Mic (F20)",
+                          ].includes(s.label),
+                      ),
+                    },
+                    {
+                      id: "mic",
+                      label: displayText(locale, "Microphone"),
+                      items: DAREU_SHORTCUT_PRESETS.filter((s) =>
+                        ["Mute Mic (Win)", "Mute Mic (F20)"].includes(s.label),
+                      ),
+                    },
+                  ] as const
+                ).map((group) => (
+                  <section key={group.id} className="dareu-key-group">
+                    <h4 className="dareu-key-group-head">{group.label}</h4>
+                    <div className="dareu-keycap-list">
+                      {group.items.map((item) => {
+                        const isActive =
+                          effectiveBinding.functionId === 6 &&
+                          (effectiveBinding.data[0] ?? 0) === item.data[0] &&
+                          (effectiveBinding.data[1] ?? 0) === item.data[1];
+                        return (
+                          <button
+                            key={item.combo}
+                            type="button"
+                            className={`dareu-keycap-chip${isActive ? " is-active" : ""}`}
+                            disabled={busy}
+                            title={item.combo}
+                            onClick={() => assignKey(6, item.data)}
+                          >
+                            {item.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </section>
+                ))}
               </div>
             ) : null}
 
             {pickerTab === "media" ? (
-              <div className="dareu-picker-grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(112px, 1fr))" }}>
-                {DAREU_MEDIA_ACTIONS.map((item) => {
-                  const isActive =
-                    effectiveBinding.functionId === 8 &&
-                    (effectiveBinding.data[0] ?? 0) === item.data[0] &&
-                    (effectiveBinding.data[1] ?? 0) === item.data[1];
-                  return (
-                    <button
-                      key={item.label}
-                      type="button"
-                      className={`dareu-picker-btn${isActive ? " is-active" : ""}`}
-                      disabled={busy}
-                      onClick={() => assignKey(8, item.data)}
-                    >
-                      {item.label}
-                    </button>
-                  );
-                })}
+              <div className="dareu-key-groups">
+                {(
+                  [
+                    {
+                      id: "audio",
+                      label: displayText(locale, "Audio & playback"),
+                      items: DAREU_MEDIA_ACTIONS.filter(
+                        (a) =>
+                          (a.data[0] === 0 && a.data[1] !== 0x6f && a.data[1] !== 0x70) ||
+                          (a.data[0] === 1 && a.data[1] === 0x83),
+                      ),
+                    },
+                    {
+                      id: "display",
+                      label: displayText(locale, "Display"),
+                      items: DAREU_MEDIA_ACTIONS.filter(
+                        (a) => a.data[0] === 0 && (a.data[1] === 0x6f || a.data[1] === 0x70),
+                      ),
+                    },
+                    {
+                      id: "browser",
+                      label: displayText(locale, "Browser"),
+                      items: DAREU_MEDIA_ACTIONS.filter((a) => a.data[0] === 2),
+                    },
+                    {
+                      id: "apps",
+                      label: displayText(locale, "System apps"),
+                      items: DAREU_MEDIA_ACTIONS.filter((a) => a.data[0] === 1 && a.data[1] !== 0x83),
+                    },
+                  ] as const
+                ).map((group) => (
+                  <section key={group.id} className="dareu-key-group">
+                    <h4 className="dareu-key-group-head">{group.label}</h4>
+                    <div className="dareu-keycap-list">
+                      {group.items.map((item) => {
+                        const isActive =
+                          effectiveBinding.functionId === 8 &&
+                          (effectiveBinding.data[0] ?? 0) === item.data[0] &&
+                          (effectiveBinding.data[1] ?? 0) === item.data[1];
+                        return (
+                          <button
+                            key={item.label}
+                            type="button"
+                            className={`dareu-keycap-chip${isActive ? " is-active" : ""}`}
+                            disabled={busy}
+                            onClick={() => assignKey(8, item.data)}
+                          >
+                            {item.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </section>
+                ))}
               </div>
             ) : null}
 
             {pickerTab === "mouse" ? (
-              <div className="dareu-inline-controls">
-                {DAREU_MOUSE_ACTIONS.map((item) => {
-                  const isActive =
-                    effectiveBinding.functionId === 1 &&
-                    (effectiveBinding.data[0] ?? 0) === item.data[0];
-                  return (
-                    <button
-                      key={item.label}
-                      type="button"
-                      className={`dareu-picker-btn${isActive ? " is-active" : ""}`}
-                      disabled={busy}
-                      onClick={() => assignKey(1, item.data)}
-                    >
-                      {item.label}
-                    </button>
-                  );
-                })}
-              </div>
+              <section className="dareu-key-group">
+                <h4 className="dareu-key-group-head">{displayText(locale, "Mouse buttons")}</h4>
+                <div className="dareu-keycap-list">
+                  {DAREU_MOUSE_ACTIONS.map((item) => {
+                    const isActive =
+                      effectiveBinding.functionId === 1 &&
+                      (effectiveBinding.data[0] ?? 0) === item.data[0];
+                    return (
+                      <button
+                        key={item.label}
+                        type="button"
+                        className={`dareu-keycap-chip${isActive ? " is-active" : ""}`}
+                        disabled={busy}
+                        onClick={() => assignKey(1, item.data)}
+                      >
+                        {item.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
             ) : null}
 
             {pickerTab === "extension" ? (
-              <div className="dareu-picker-grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(126px, 1fr))" }}>
-                {DAREU_EXTENSION_ACTIONS.map((item) => {
-                  const isActive = effectiveBinding.functionId === item.functionId;
-                  return (
-                    <button
-                      key={item.label}
-                      type="button"
-                      className={`dareu-picker-btn${isActive ? " is-active" : ""}`}
-                      disabled={busy}
-                      onClick={() => assignKey(item.functionId, item.data)}
-                    >
-                      {item.label}
-                    </button>
-                  );
-                })}
-              </div>
+              <section className="dareu-key-group">
+                <h4 className="dareu-key-group-head">{displayText(locale, "System & special")}</h4>
+                <div className="dareu-keycap-list">
+                  {DAREU_EXTENSION_ACTIONS.map((item) => {
+                    const isActive = effectiveBinding.functionId === item.functionId;
+                    return (
+                      <button
+                        key={item.label}
+                        type="button"
+                        className={`dareu-keycap-chip${isActive ? " is-active" : ""}`}
+                        disabled={busy}
+                        onClick={() => assignKey(item.functionId, item.data)}
+                      >
+                        {item.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
             ) : null}
           </div>
           )}

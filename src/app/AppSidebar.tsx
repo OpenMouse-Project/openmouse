@@ -158,12 +158,18 @@ function SidebarDeviceRowOutlet({
   if (!device) return null;
   const live = device.selected && (snapshot.deviceStatus !== null || snapshot.keyboard !== null);
   const status = live ? snapshot.deviceStatus : null;
+  const dareuBattery = live ? snapshot.keyboard?.workspace?.dareu?.battery ?? null : null;
+  const dareuPct = dareuBattery
+    ? Math.max(0, Math.min(100, Math.round(dareuBattery.maxLevel > 0 ? (dareuBattery.level / dareuBattery.maxLevel) * 100 : dareuBattery.level)))
+    : null;
+  const dareuState: MouseStatus["batteryState"] =
+    dareuBattery?.status === 2 ? "Charging" : dareuBattery?.status === 3 ? "Full" : "Discharging";
   return (
     <SidebarDeviceRow
       device={device}
       live={live}
-      batteryPercent={status?.batteryPercent ?? null}
-      batteryState={status?.batteryState ?? "Unknown"}
+      batteryPercent={status?.batteryPercent ?? dareuPct}
+      batteryState={status?.batteryPercent != null ? (status?.batteryState ?? "Unknown") : dareuPct != null ? dareuState : "Unknown"}
       sparePercent={status?.spareBattery?.percent ?? null}
       spareState={status?.spareBattery?.state ?? "Unknown"}
       collapsed={collapsed}
