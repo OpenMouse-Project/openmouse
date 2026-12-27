@@ -1109,6 +1109,7 @@ export const trExtra: Readonly<Record<string, string>> = {
   "Light": "Açık",
   "Pulsar XS-1 8K dongle": "Pulsar XS-1 8K alıcı",
   "Logitech G402 (legacy DPI)": "Logitech G402 (eski DPI protokolü)",
+  "Sleep": "Uyku",
   "Turns off tracking after the mouse sits idle.": "Fare boşta durunca izlemeyi kapatır.",
   "Puts the mouse into deeper sleep to save more battery.": "Daha fazla pil tasarrufu için fareyi daha derin uykuya alır.",
   "Smooths cursor movement for steadier tracking. Adds a tiny input delay.": "Daha kararlı izleme için imleç hareketini yumuşatır. Çok küçük bir giriş gecikmesi ekler.",

@@ -59,7 +59,6 @@ test("an unchanged refresh republishes the snapshot after the model selector was
   control.testSelect(client, status);
 
   const refresh = control.refreshDeviceStatus();
-  control.setWorkspaceTab("overview");
   assert.equal(control.getSnapshot().refreshInProgress, true);
 
   finish(status);

@@ -8133,6 +8133,7 @@ export async function refreshKeychronReceiver(): Promise<void> {
   if (!client || refreshInProgress || settingInProgress || activationInProgress) return;
   const device = activeDevice;
   refreshInProgress = true;
+  emit();
   let emitted = false;
   try {
     const status = await client.readStatus();
@@ -10164,6 +10165,7 @@ async function refreshStatus(): Promise<MouseStatus | null> {
   if ("pollIntervalMs" in client && Number((client as { pollIntervalMs: number }).pollIntervalMs) <= 0) return null;
   refreshInProgress = true;
   markHidActivity(BACKGROUND, { transient: true });
+  emit();
   let result: MouseStatus | null = null;
   let emitted = false;
   try {
