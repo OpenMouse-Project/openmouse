@@ -71,6 +71,8 @@ export function useBridgeProfileApplier(snapshot: ControlSnapshot): void {
   const lastBridge = useRef<BridgeStatus | null | undefined>(undefined);
   const handleRef = useRef<(bridge: BridgeStatus | null) => void>(() => {});
   const disposedRef = useRef(false);
+  const restoreWasPending = useRef(false);
+  if (control.hasGameProfileApplyToRestore()) restoreWasPending.current = true;
 
   useEffect(() => {
     disposedRef.current = false;
@@ -85,7 +87,10 @@ export function useBridgeProfileApplier(snapshot: ControlSnapshot): void {
       if (!owner || writing.current) return;
       // Apply now restore still owns the mouse. Taking over now would capture
       // the temporary profile values as the settings to give back after the game.
-      if (control.hasGameProfileApplyToRestore()) return;
+      if (control.hasGameProfileApplyToRestore()) {
+        restoreWasPending.current = true;
+        return;
+      }
       const operation = {};
       const current = () => !disposedRef.current && ownerRef.current === owner && control.isGameProfileOwner(owner);
       if (deviceStatusRef.current.owner !== owner) return;
@@ -146,7 +151,12 @@ export function useBridgeProfileApplier(snapshot: ControlSnapshot): void {
   }, []);
 
   useEffect(() => {
-    if (lastBridge.current === undefined) return;
+    const pending = control.hasGameProfileApplyToRestore();
+    const restoreFinished = restoreWasPending.current && !pending;
+    restoreWasPending.current = pending;
+    // Retry only after Apply now restore finishes. Snapshot updates from a
+    // failed flash must wait for the next Bridge poll.
+    if (!restoreFinished || lastBridge.current === undefined) return;
     handleRef.current(lastBridge.current);
   }, [snapshot]);
 }

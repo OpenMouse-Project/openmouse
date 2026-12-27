@@ -2384,24 +2384,33 @@ let gameProfileWriting = false;
 // stable Bridge key survives wrapper replacement when the same unit reconnects.
 const gameProfileRestores = new Map<HIDDevice | string, GameProfileSnapshot>();
 
-function gameProfileRestoreKey(device: HIDDevice): HIDDevice | string {
+function gameProfileRestoreIdentity(device: HIDDevice): string | null {
+  // Lightspeed endpoints share the receiver's Bridge key. The slot storage key
+  // keeps two paired mice apart and still survives a receiver wrapper replacement.
+  if (device instanceof SharedLightspeedDevice) {
+    return device.openMouseTransport === "bridge" ? device.storageKey : null;
+  }
   const persistable = persistableDeviceKey(device);
-  return persistable?.startsWith("bridge:") ? persistable : device;
+  return persistable?.startsWith("bridge:") ? persistable : null;
+}
+
+function gameProfileRestoreKey(device: HIDDevice): HIDDevice | string {
+  return gameProfileRestoreIdentity(device) ?? device;
 }
 
 function gameProfileRestoreForActive(): { key: HIDDevice | string; snapshot: GameProfileSnapshot } | null {
   if (!activeDevice) return null;
   const live = gameProfileRestores.get(activeDevice);
   if (live) return { key: activeDevice, snapshot: live };
-  const persistable = persistableDeviceKey(activeDevice);
-  if (!persistable?.startsWith("bridge:")) return null;
-  const snapshot = gameProfileRestores.get(persistable);
-  return snapshot ? { key: persistable, snapshot } : null;
+  const identity = gameProfileRestoreIdentity(activeDevice);
+  if (!identity) return null;
+  const snapshot = gameProfileRestores.get(identity);
+  return snapshot ? { key: identity, snapshot } : null;
 }
 
 function gameProfileRestoreMatchesActive(key: HIDDevice | string): boolean {
   if (!activeDevice) return false;
-  if (typeof key === "string") return persistableDeviceKey(activeDevice) === key;
+  if (typeof key === "string") return gameProfileRestoreIdentity(activeDevice) === key;
   return activeDevice === key;
 }
 
@@ -3903,8 +3912,9 @@ export function setDeviceModel(family: string, modelName: string | null): void {
   rememberSelectedDeviceModel(family, modelName, recordKey);
   const client = active;
   if (client && "setSharedModel" in client && typeof (client as { setSharedModel?: unknown }).setSharedModel === "function") {
-    const applySharedModel = (client as { setSharedModel: (model: string | null) => void }).setSharedModel;
-    applySharedModel(modelName || null);
+    const sharedModelClient = client as { setSharedModel: (model: string | null) => void };
+    // Call through the client so class methods keep `this`.
+    sharedModelClient.setSharedModel(modelName || null);
     if (!settingInProgress && !refreshInProgress && !activationInProgress) {
       const device = activeDevice;
       refreshInProgress = true;
@@ -3921,7 +3931,7 @@ export function setDeviceModel(family: string, modelName: string | null): void {
           if (active === client && activeDevice === device) {
             // The driver already switched. Put the last confirmed model back so
             // later writes do not run against the previous model's status.
-            applySharedModel(previousModelName);
+            sharedModelClient.setSharedModel(previousModelName);
             rememberSelectedDeviceModel(family, previousModelName, recordKey);
             toastForError(st("ctl.reading", { name: modelName || statusNameForClient(client) }), error);
           }

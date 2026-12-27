@@ -9,8 +9,9 @@ function harness() {
   let owner: object | null = {};
   let listener: (value: unknown) => void = () => {};
   const refs: { current: unknown }[] = [];
+  const effects: { deps?: unknown[]; cleanup?: () => void }[] = [];
   let cursor = 0;
-  let mounted = false;
+  let effectCursor = 0;
   const calls: { snapshot: unknown; owner: unknown; resolve: (result: string) => void }[] = [];
   const toasts: unknown[][] = [];
   let restorePending = false;
@@ -19,14 +20,29 @@ function harness() {
   const source = readFileSync(new URL("./useBridgeProfileApplier.ts", import.meta.url), "utf8");
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   vm.runInNewContext(code, { exports, require: (name: string) => {
-    if (name === "react") return { useRef: (initial: unknown) => refs[cursor++] ??= { current: initial }, useEffect: (effect: () => unknown) => { if (!mounted) { effect(); mounted = true; } } };
+    if (name === "react") return {
+      useRef: (initial: unknown) => refs[cursor++] ??= { current: initial },
+      useEffect: (effect: () => unknown, deps?: unknown[]) => {
+        const slot = effectCursor++;
+        const previous = effects[slot];
+        const changed = !previous || !deps || !previous.deps || deps.some((value, index) => value !== previous.deps?.[index]);
+        if (!changed) return;
+        previous?.cleanup?.();
+        const cleanup = effect();
+        effects[slot] = { deps, cleanup: typeof cleanup === "function" ? cleanup as () => void : undefined };
+      },
+    };
     if (name.endsWith("controller")) return control;
     if (name.endsWith("bridge-status-store")) return { subscribeBridgeStatus: (callback: typeof listener) => { listener = callback; return () => {}; } };
     if (name.endsWith("game-profile-snapshot")) return snapshots;
     if (name.endsWith("i18n/index")) return { t: (_locale: string, key: string) => key };
     throw new Error(`Unexpected import ${name}`);
   } });
-  const render = (dpi = 800) => { cursor = 0; (exports as any).useBridgeProfileApplier({ deviceStatus: { name: "Same model", dpi }, preferences: { locale: "en" } }); };
+  const render = (dpi = 800) => {
+    cursor = 0;
+    effectCursor = 0;
+    (exports as any).useBridgeProfileApplier({ deviceStatus: { name: "Same model", dpi }, preferences: { locale: "en" } });
+  };
   render();
   return { calls, toasts, render, switchDevice(renderNow = true) { owner = {}; if (renderNow) render(1200); }, owner: () => owner, setRestorePending(value: boolean) { restorePending = value; }, notify(active = true) { listener({ activeProfile: active ? { application: { name: "Game" }, device: { name: "Same model" }, settings: { dpi: 1600 } } : null }); } };
 }
@@ -128,12 +144,21 @@ test("automatic apply waits until Apply now restore has put the originals back",
   assert.equal(h.calls.length, 0);
   h.setRestorePending(false);
   h.render(800);
-  h.notify();
   assert.equal(h.calls.length, 1);
   assert.equal((h.calls[0].snapshot as any).dpi, 1600);
   h.calls[0].resolve("written"); await settle();
   h.notify(false);
   assert.equal((h.calls[1].snapshot as any).dpi, 800);
+});
+
+test("a failed profile write waits for the next Bridge poll instead of retrying on every snapshot", async () => {
+  const h = harness();
+  h.notify();
+  h.calls[0].resolve("failed"); await settle();
+  h.render(1600);
+  assert.equal(h.calls.length, 1);
+  h.notify();
+  assert.equal(h.calls.length, 2);
 });
 
 test("a rejected setter keeps originals when the hardware may have changed before rejecting", async () => {

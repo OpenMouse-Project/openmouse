@@ -36,6 +36,12 @@ export function testRestoreEverything(stash) {
 export function testHoldGameProfileDraft(value) {
   gameProfileDraft = value ? { owner: {}, stash: { changes: [] }, touched: new Set(), rates: {}, held: {} } : null;
 }
+export function testGameProfileRestoreKey(device) {
+  return gameProfileRestoreKey(device);
+}
+export function testBridgeLightspeedDevice(storageKey, key) {
+  return new SharedLightspeedDevice(storageKey, "bridge", key);
+}
 export function testStagePending() {
   stagePendingChange({
     key: "deep-sleep",
@@ -72,6 +78,38 @@ export function testStagePending() {
       if (name.endsWith("driver-classes")) {
         const driver = new Proxy({}, { get: (target: any, key) => target[key] ??= function () {} });
         return { ensureDriverModules: async () => driver, driverModules: () => driver };
+      }
+      if (name.endsWith("mouse-receivers")) {
+        return {
+          persistableDeviceKey: (device: { openMouseTransport?: string; key?: string; vendorId: number; productId: number; productName?: string }) => {
+            if (device.openMouseTransport !== "bridge") return `${device.vendorId}:${device.productId}:${device.productName ?? ""}`;
+            return device.key ? `bridge:${device.key}` : null;
+          },
+          receiverKey: () => "",
+          forgetMouseReceiver() {},
+          rememberMouseReceiver() {},
+        };
+      }
+      if (name.endsWith("shared-lightspeed.ts") || name.endsWith("shared-lightspeed")) {
+        class SharedLightspeedDevice {
+          storageKey: string;
+          openMouseTransport?: string;
+          key?: string;
+          constructor(storageKey: string, transport?: string, key?: string) {
+            this.storageKey = storageKey;
+            this.openMouseTransport = transport;
+            this.key = key;
+          }
+        }
+        return {
+          SharedLightspeedDevice,
+          closeSharedLightspeedReceivers() {},
+          expandSharedLightspeed: async (devices: unknown) => devices,
+          forgetSharedLightspeedInterface() {},
+          isSharedLightspeedReceiver: () => false,
+          onSharedLightspeedChange() {},
+          retrySharedLightspeedDevice: async () => false,
+        };
       }
       if (name.endsWith("shared-models")) {
         return {
@@ -364,4 +402,34 @@ test("a failed model read restores the last confirmed model", async () => {
   await waitFor(() => control.getSnapshot().refreshInProgress === false);
   assert.deepEqual(models, ["Attack Shark X3", null]);
   assert.equal(control.getSnapshot().status?.name, "Attack Shark X3");
+});
+
+test("a class client keeps this when the shared model changes", async () => {
+  const control = controllerHarness();
+  class AttackSharkClient {
+    device = {};
+    family = "1d57-x11";
+    selected: string | null = null;
+    setSharedModel(model: string | null) {
+      if (this.family !== "1d57-x11") return;
+      this.selected = model;
+    }
+    async readStatus() { return status; }
+    async getDpiOptions() { return [800, 1600]; }
+  }
+  const client = new AttackSharkClient();
+  control.testSelect(client, status);
+
+  control.setDeviceModel("attackshark-1d57", "Attack Shark X3");
+  assert.equal(client.selected, "Attack Shark X3");
+  await waitFor(() => control.getSnapshot().refreshInProgress === false && control.getSnapshot().dpiOptions?.length === 2);
+});
+
+test("Apply now restore keys keep two Bridge Lightspeed endpoints apart", () => {
+  const control = controllerHarness();
+  const receiver = "hid-046dc547-aaaaaaaa";
+  const first = control.testBridgeLightspeedDevice(`lightspeed:bridge:${receiver}:slot:1:mouse:1`, receiver);
+  const second = control.testBridgeLightspeedDevice(`lightspeed:bridge:${receiver}:slot:2:mouse:2`, receiver);
+  assert.notEqual(control.testGameProfileRestoreKey(first), control.testGameProfileRestoreKey(second));
+  assert.equal(control.testGameProfileRestoreKey(first), first.storageKey);
 });
