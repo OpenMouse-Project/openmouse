@@ -1,0 +1,1714 @@
+import {
+  Ban,
+  MicOff,
+  Play,
+  SkipBack,
+  SkipForward,
+  SlidersHorizontal,
+  Sparkles,
+  Sun,
+  SunDim,
+  Volume1,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
+import { useEffect, useMemo, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import * as control from "../../../device/controller";
+import {
+  DAREU_EK75_BACKLIGHT_EFFECT_IDS,
+  DAREU_EK75_CANVAS_HEIGHT,
+  DAREU_EK75_CANVAS_WIDTH,
+  DAREU_EK75_KEYS,
+  DAREU_EXTENSION_ACTIONS,
+  DAREU_HID_USAGE_LABELS,
+  DAREU_MEDIA_ACTIONS,
+  DAREU_MOUSE_ACTIONS,
+  DAREU_SHORTCUT_PRESETS,
+  describeDareuKeyBinding,
+  type DareuLayoutKey,
+} from "../../../device/dareu-ek75-layout";
+import {
+  DAREU_LIGHT_EFFECTS,
+  DAREU_POLLING_RATES,
+  type DareuKeyBinding,
+  type DareuLedRegionState,
+  type DareuMacroEvent,
+} from "../../../device/dareu-keyboard";
+import type { ControlSnapshot } from "../../../device/types";
+import { displayText, t } from "../../../i18n/index";
+import "./dareu-keyboard.css";
+
+const EFFECT_NAME_BY_ID = new Map(DAREU_LIGHT_EFFECTS.map((item) => [item.id, item.name]));
+const SPEED_DISABLED_EFFECTS = new Set([0, 1, 4, 6]); // Off, Static, Reactive, Raindrop (matches dr.dareu.com)
+// Exact CustomEffectList from 0101.json for Region 1 (Key Backlight).
+// Effects NOT in this list MUST use Rainbow/Random color (colorList = []).
+const CUSTOM_COLOR_EFFECTS = new Set([1, 2, 4, 5, 6, 9, 11, 19, 20, 21, 22, 24, 25, 27, 28]);
+const KEY_PICKER_USAGES: readonly number[] = Object.keys(DAREU_HID_USAGE_LABELS)
+  .map(Number)
+  .sort((a, b) => a - b);
+
+const COLOR_SWATCHES: readonly { name: string; hex: string }[] = [
+  { name: "White", hex: "#ffffff" },
+  { name: "Emerald", hex: "#5dde89" },
+  { name: "Ice Blue", hex: "#67d8ff" },
+  { name: "Purple", hex: "#a855f7" },
+  { name: "Cyber Pink", hex: "#ff4da6" },
+  { name: "Crimson", hex: "#ff4d4f" },
+  { name: "Sunset", hex: "#ff7a1a" },
+  { name: "Gold", hex: "#f2b84b" },
+];
+
+const CODE_TO_HID_USAGE: Readonly<Record<string, number>> = {
+  KeyA: 0x04, KeyB: 0x05, KeyC: 0x06, KeyD: 0x07, KeyE: 0x08, KeyF: 0x09,
+  KeyG: 0x0a, KeyH: 0x0b, KeyI: 0x0c, KeyJ: 0x0d, KeyK: 0x0e, KeyL: 0x0f,
+  KeyM: 0x10, KeyN: 0x11, KeyO: 0x12, KeyP: 0x13, KeyQ: 0x14, KeyR: 0x15,
+  KeyS: 0x16, KeyT: 0x17, KeyU: 0x18, KeyV: 0x19, KeyW: 0x1a, KeyX: 0x1b,
+  KeyY: 0x1c, KeyZ: 0x1d,
+  Digit1: 0x1e, Digit2: 0x1f, Digit3: 0x20, Digit4: 0x21, Digit5: 0x22,
+  Digit6: 0x23, Digit7: 0x24, Digit8: 0x25, Digit9: 0x26, Digit0: 0x27,
+  Enter: 0x28, Escape: 0x29, Backspace: 0x2a, Tab: 0x2b, Space: 0x2c,
+  Minus: 0x2d, Equal: 0x2e, BracketLeft: 0x2f, BracketRight: 0x30, Backslash: 0x31,
+  Semicolon: 0x33, Quote: 0x34, Backquote: 0x35, Comma: 0x36, Period: 0x37, Slash: 0x38,
+  CapsLock: 0x39,
+  F1: 0x3a, F2: 0x3b, F3: 0x3c, F4: 0x3d, F5: 0x3e, F6: 0x3f,
+  F7: 0x40, F8: 0x41, F9: 0x42, F10: 0x43, F11: 0x44, F12: 0x45,
+  ArrowRight: 0x4f, ArrowLeft: 0x50, ArrowDown: 0x51, ArrowUp: 0x52,
+  ControlLeft: 0xe0, ShiftLeft: 0xe1, AltLeft: 0xe2, MetaLeft: 0xe3,
+  ControlRight: 0xe4, ShiftRight: 0xe5, AltRight: 0xe6, MetaRight: 0xe7,
+};
+
+function toHexColor([r, g, b]: readonly [number, number, number]): string {
+  return `#${[r, g, b].map((c) => Math.max(0, Math.min(255, c)).toString(16).padStart(2, "0")).join("")}`;
+}
+
+function fromHexColor(hex: string): [number, number, number] {
+  const clean = hex.replace(/^#/, "");
+  if (clean.length !== 6) return [255, 255, 255];
+  return [
+    parseInt(clean.slice(0, 2), 16) || 0,
+    parseInt(clean.slice(2, 4), 16) || 0,
+    parseInt(clean.slice(4, 6), 16) || 0,
+  ];
+}
+
+function sameBinding(
+  a: { functionId: number; data: readonly number[] },
+  b: { functionId: number; data: readonly number[] },
+): boolean {
+  if (a.functionId !== b.functionId) return false;
+  for (let i = 0; i < 5; i++) {
+    if ((a.data[i] ?? 0) !== (b.data[i] ?? 0)) return false;
+  }
+  return true;
+}
+
+function RegionCard({
+  region,
+  title,
+  busy,
+}: {
+  region: DareuLedRegionState;
+  title: string;
+  busy: boolean;
+}): ReactNode {
+  const [effect, setEffect] = useState(region.effect);
+  const [flag, setFlag] = useState(region.flag);
+  const [speed, setSpeed] = useState(region.speed === 0 ? 2 : region.speed);
+  const [brightnessPct, setBrightnessPct] = useState(Math.round((region.brightness / 255) * 100));
+  const [rainbow, setRainbow] = useState(region.colorList.length === 0);
+  const [colorHex, setColorHex] = useState(toHexColor(region.color));
+  const [syncToMain, setSyncToMain] = useState(false);
+
+  useEffect(() => {
+    setEffect(region.effect);
+    setFlag(region.flag);
+    setSpeed(region.speed === 0 ? 2 : Math.max(1, Math.min(3, region.speed)));
+    setBrightnessPct(Math.round((region.brightness / 255) * 100));
+    setRainbow(region.colorList.length === 0);
+    setColorHex(toHexColor(region.color));
+  }, [
+    region.regionId,
+    region.effect,
+    region.flag,
+    region.speed,
+    region.brightness,
+    region.colorList.length,
+    region.color[0],
+    region.color[1],
+    region.color[2],
+  ]);
+
+  const availableEffects = useMemo(() => {
+    const ids = new Set<number>([0, ...(region.effectList.length ? region.effectList : DAREU_EK75_BACKLIGHT_EFFECT_IDS)]);
+    return Array.from(ids)
+      .sort((a, b) => a - b)
+      .map((id) => ({ id, name: EFFECT_NAME_BY_ID.get(id) ?? `Effect #${id}` }));
+  }, [region.effectList]);
+
+  const brightnessDisabled = effect === 0;
+  const speedDisabled = SPEED_DISABLED_EFFECTS.has(effect);
+  const directionSupported = effect === 5; // Wave
+  const customColorSupported = region.regionId !== 4 && CUSTOM_COLOR_EFFECTS.has(effect);
+
+  const selectEffect = (nextId: number): void => {
+    setEffect(nextId);
+    if (nextId !== 5) setFlag(0);
+    if (region.regionId === 4 || !CUSTOM_COLOR_EFFECTS.has(nextId)) {
+      setRainbow(true);
+    }
+  };
+
+  const submit = (event: FormEvent<HTMLFormElement>): void => {
+    event.preventDefault();
+    const byteBrightness = Math.max(0, Math.min(255, Math.round((brightnessPct / 100) * 255)));
+    const nextFlag = effect === 5 ? (flag ? 2 : 0) : 0;
+    const nextSpeed = SPEED_DISABLED_EFFECTS.has(effect) ? 0 : Math.max(1, Math.min(3, speed));
+    const nextColorList =
+      region.regionId === 4 || rainbow || !CUSTOM_COLOR_EFFECTS.has(effect)
+        ? []
+        : [fromHexColor(colorHex)];
+    void control.applyKeyboardCommand({
+      kind: "dareuSetLighting",
+      regionId: region.regionId,
+      effect,
+      flag: nextFlag,
+      speed: nextSpeed,
+      brightness: byteBrightness,
+      colorList: nextColorList,
+      syncToMain: region.regionId !== 1 ? syncToMain : false,
+    });
+  };
+
+  return (
+    <article className="setting-card">
+      <div className="setting-heading">
+        <div>
+          <h2>{title}</h2>
+          <small className="setting-note">
+            Region {region.regionId} · {EFFECT_NAME_BY_ID.get(region.effect) ?? `Effect #${region.effect}`} · {Math.round((region.brightness / 255) * 100)}%
+          </small>
+        </div>
+        {region.regionId !== 1 ? (
+          <label className="dareu-check-row">
+            <input
+              type="checkbox"
+              checked={syncToMain}
+              disabled={busy}
+              onChange={(e) => setSyncToMain(e.currentTarget.checked)}
+            />
+            <span>Sync to Key Backlight</span>
+          </label>
+        ) : null}
+      </div>
+
+      <form className="dareu-stack" onSubmit={submit}>
+        <div className="dareu-led-preview" aria-hidden="true">
+          <div
+            className={`dareu-led-preview-bar${
+              effect === 2
+                ? " is-breathe"
+                : effect === 5 || effect === 20 || effect === 21 || effect === 22
+                  ? flag !== 0
+                    ? " is-wave-rev"
+                    : " is-wave"
+                  : ""
+            }`}
+            style={{
+              opacity: effect === 0 ? 0 : Math.max(0.12, brightnessPct / 100),
+              background:
+                effect === 0
+                  ? "transparent"
+                  : region.regionId === 4 || rainbow || effect === 20 || effect === 3
+                    ? "linear-gradient(90deg, var(--bad), var(--warn), var(--ok), var(--info), var(--accent), var(--bad))"
+                    : colorHex,
+              animationDuration:
+                effect === 2 || effect === 5 || effect === 20 || effect === 21 || effect === 22
+                  ? `${speed === 3 ? 1.4 : speed === 2 ? 2.6 : 4.2}s`
+                  : undefined,
+            }}
+          />
+          <span className="dareu-led-preview-label">
+            {EFFECT_NAME_BY_ID.get(effect) ?? `Effect #${effect}`} · {effect === 0 ? "Off" : `${brightnessPct}%`}
+          </span>
+        </div>
+
+        <div className="dareu-control-row">
+          <div className="dareu-control-head">
+            <span>Effect</span>
+            <span className="dareu-control-val">{EFFECT_NAME_BY_ID.get(effect) ?? `#${effect}`}</span>
+          </div>
+          <div className="dareu-effect-grid" role="group" aria-label={`${title} effects`}>
+            {availableEffects.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={`dareu-effect-chip${effect === item.id ? " is-active" : ""}`}
+                disabled={busy}
+                onClick={() => selectEffect(item.id)}
+              >
+                {item.name}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="dareu-control-row">
+          <div className="dareu-control-head">
+            <span>Brightness</span>
+            <span className="dareu-control-val">{brightnessPct}%</span>
+          </div>
+          <input
+            type="range"
+            className="dareu-range"
+            style={{ "--fill": `${brightnessPct}%` } as CSSProperties}
+            min={0}
+            max={100}
+            step={1}
+            value={brightnessPct}
+            disabled={busy || brightnessDisabled}
+            onChange={(e) => setBrightnessPct(Number(e.currentTarget.value))}
+          />
+        </div>
+
+        <div className="dareu-inline-controls">
+          <div className="dareu-control-row">
+            <span className="dareu-control-head">Speed</span>
+            <div className="dareu-segmented" role="group" aria-label={`${title} speed`}>
+              {[
+                { val: 1, label: "Slow" },
+                { val: 2, label: "Normal" },
+                { val: 3, label: "Fast" },
+              ].map((s) => (
+                <button
+                  key={s.val}
+                  type="button"
+                  className={`dareu-seg-btn${speed === s.val ? " is-active" : ""}`}
+                  disabled={busy || speedDisabled}
+                  onClick={() => setSpeed(s.val)}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {customColorSupported ? (
+            <div className="dareu-control-row">
+              <span className="dareu-control-head">Color mode</span>
+              <div className="dareu-segmented" role="group" aria-label={`${title} color mode`}>
+                <button
+                  type="button"
+                  className={`dareu-seg-btn${rainbow ? " is-active" : ""}`}
+                  disabled={busy || effect === 0}
+                  onClick={() => setRainbow(true)}
+                >
+                  Rainbow
+                </button>
+                <button
+                  type="button"
+                  className={`dareu-seg-btn${!rainbow ? " is-active" : ""}`}
+                  disabled={busy || effect === 0}
+                  onClick={() => setRainbow(false)}
+                >
+                  Single color
+                </button>
+              </div>
+            </div>
+          ) : null}
+
+          {customColorSupported && !rainbow && effect !== 0 ? (
+            <div className="dareu-control-row">
+              <span className="dareu-control-head">Color</span>
+              <div className="dareu-swatch-row">
+                <input
+                  type="color"
+                  className="dareu-color-input"
+                  value={colorHex}
+                  disabled={busy}
+                  onChange={(e) => setColorHex(e.currentTarget.value)}
+                />
+                {COLOR_SWATCHES.map((sw) => (
+                  <button
+                    key={sw.hex}
+                    type="button"
+                    className={`dareu-swatch${colorHex.toLowerCase() === sw.hex ? " is-active" : ""}`}
+                    style={{ background: sw.hex }}
+                    title={sw.name}
+                    aria-label={sw.name}
+                    disabled={busy}
+                    onClick={() => setColorHex(sw.hex)}
+                  />
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          {directionSupported ? (
+            <div className="dareu-control-row">
+              <span className="dareu-control-head">Direction</span>
+              <div className="dareu-segmented" role="group" aria-label={`${title} direction`}>
+                <button
+                  type="button"
+                  className={`dareu-seg-btn${flag === 0 ? " is-active" : ""}`}
+                  disabled={busy}
+                  onClick={() => setFlag(0)}
+                >
+                  Forward
+                </button>
+                <button
+                  type="button"
+                  className={`dareu-seg-btn${flag !== 0 ? " is-active" : ""}`}
+                  disabled={busy}
+                  onClick={() => setFlag(2)}
+                >
+                  Backward
+                </button>
+              </div>
+            </div>
+          ) : null}
+        </div>
+
+        <div>
+          <button type="submit" className="om-btn is-primary" disabled={busy}>
+            Apply lighting
+          </button>
+        </div>
+      </form>
+    </article>
+  );
+}
+
+const KNOB_IDS = new Set([170, 171, 172]);
+// Verified from dr.dareu.com Fn Mode map on EK75 PRO (PID 0046 / 0101):
+// Red = hardware-reserved / locked in Fn Mode (Fn+Esc = Factory Reset, Fn+F12 3s = Win/Mac switch).
+const FN_LOCKED_KEY_IDS = new Set([1, 13, 17, 18, 19, 20, 28, 29, 40, 92, 98, 102, 106, 107, 110, 111, 112, 170, 171, 172]);
+// Amber/orange = default Fn-layer functions (still visible as assigned in Fn Mode).
+const FN_BOUND_KEY_IDS = new Set([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 47, 48, 49, 50, 68, 69]);
+
+function renderKnobIcon(
+  fnId: number,
+  data: readonly number[],
+  _fallbackId: number,
+): ReactNode {
+  const b0 = data[0] ?? 0;
+  const b1 = data[1] ?? 0;
+  if (fnId === 0) return <Ban size={16} strokeWidth={2.2} />;
+  if (fnId === 8) {
+    if (b0 === 0 && b1 === 0xea) return <Volume1 size={18} strokeWidth={2.2} />;
+    if (b0 === 0 && b1 === 0xe2) return <VolumeX size={18} strokeWidth={2.2} />;
+    if (b0 === 0 && b1 === 0xe9) return <Volume2 size={18} strokeWidth={2.2} />;
+    if (b0 === 0 && b1 === 0x0b) return <MicOff size={16} strokeWidth={2.2} />;
+    if (b0 === 0 && b1 === 0xb6) return <SkipBack size={16} strokeWidth={2.2} />;
+    if (b0 === 0 && b1 === 0xcd) return <Play size={16} strokeWidth={2.2} />;
+    if (b0 === 0 && b1 === 0xb5) return <SkipForward size={16} strokeWidth={2.2} />;
+    if (b0 === 0 && b1 === 0x70) return <SunDim size={17} strokeWidth={2.2} />;
+    if (b0 === 0 && b1 === 0x6f) return <Sun size={17} strokeWidth={2.2} />;
+  }
+  if (fnId === 6 && ((b0 === 0x0c && b1 === 0x0e) || (b0 === 0 && b1 === 0x6f))) {
+    return <MicOff size={16} strokeWidth={2.2} />;
+  }
+  if (fnId === 53 || fnId === 54 || fnId === 55) {
+    return <Sparkles size={16} strokeWidth={2.2} />;
+  }
+  if (fnId === 39) return b0 === 1 ? <SunDim size={17} strokeWidth={2.2} /> : <Sun size={17} strokeWidth={2.2} />;
+  if (fnId === 40) return <Sparkles size={16} strokeWidth={2.2} />;
+  return <SlidersHorizontal size={15} strokeWidth={2.2} />;
+}
+
+function RotaryKnob({
+  selectedKeyId,
+  activeMap,
+  layer,
+  onSelect,
+}: {
+  selectedKeyId: number;
+  activeMap: Record<number, DareuKeyBinding>;
+  layer: 0 | 1;
+  onSelect: (id: number) => void;
+}): ReactNode {
+  const getKey = (id: number) => DAREU_EK75_KEYS.find((k) => k.id === id);
+  const getDefault = (k: DareuLayoutKey) =>
+    layer === 0
+      ? { functionId: k.defaultFnId, data: k.defaultData }
+      : { functionId: k.defaultFnLayerId, data: k.defaultFnLayerData };
+  const isMod = (id: number) => {
+    const k = getKey(id);
+    const live = activeMap[id];
+    if (!k || !live) return false;
+    return !sameBinding(live, getDefault(k));
+  };
+  const partTitle = (id: number, fallback: string) => {
+    const k = getKey(id);
+    if (!k) return fallback;
+    const eff = activeMap[id] ?? getDefault(k);
+    return `${fallback} (ID ${id}) -> ${describeDareuKeyBinding(eff.functionId, eff.data)}`;
+  };
+  const handleKey = (id: number) => (e: KeyboardEvent<SVGElement>) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      onSelect(id);
+    }
+  };
+
+  // Geometry in 100x100 viewBox: center circle r=22, left/right outer arcs r=27..47 with clean gap.
+  const leftArc = "M 47 3.1 A 47 47 0 0 0 47 96.9 L 47 76.8 A 27 27 0 0 1 47 23.2 Z";
+  const rightArc = "M 53 3.1 A 47 47 0 0 1 53 96.9 L 53 76.8 A 27 27 0 0 0 53 23.2 Z";
+  const partBinding = (id: number) => {
+    const k = getKey(id);
+    if (!k) return { functionId: 0, data: [0, 0, 0, 0, 0] as const };
+    return activeMap[id] ?? getDefault(k);
+  };
+  const b172 = partBinding(172);
+  const b170 = partBinding(170);
+  const b171 = partBinding(171);
+  const fnLockedClass = layer === 1 ? " is-fn-locked" : "";
+
+  return (
+    <div
+      className="dareu-knob-wrap"
+      style={{
+        left: `${(576 / DAREU_EK75_CANVAS_WIDTH) * 100}%`,
+        top: `${(0 / DAREU_EK75_CANVAS_HEIGHT) * 100}%`,
+        width: `${(46 / DAREU_EK75_CANVAS_WIDTH) * 100}%`,
+        height: `${(46 / DAREU_EK75_CANVAS_HEIGHT) * 100}%`,
+      }}
+      role="group"
+      aria-label="Volume rotary knob"
+    >
+      <svg className="dareu-knob-svg" viewBox="0 0 100 100">
+        <path
+          d={leftArc}
+          className={`dareu-knob-part${fnLockedClass}${selectedKeyId === 172 ? " is-selected" : ""}${isMod(172) ? " is-modified" : ""}`}
+          role="button"
+          tabIndex={0}
+          aria-label="Volume Down"
+          onClick={() => onSelect(172)}
+          onKeyDown={handleKey(172)}
+        >
+          <title>{partTitle(172, "Volume Down")}</title>
+        </path>
+        <path
+          d={rightArc}
+          className={`dareu-knob-part${fnLockedClass}${selectedKeyId === 171 ? " is-selected" : ""}${isMod(171) ? " is-modified" : ""}`}
+          role="button"
+          tabIndex={0}
+          aria-label="Volume Up"
+          onClick={() => onSelect(171)}
+          onKeyDown={handleKey(171)}
+        >
+          <title>{partTitle(171, "Volume Up")}</title>
+        </path>
+        <circle
+          cx="50"
+          cy="50"
+          r="21"
+          className={`dareu-knob-part${fnLockedClass}${selectedKeyId === 170 ? " is-selected" : ""}${isMod(170) ? " is-modified" : ""}`}
+          role="button"
+          tabIndex={0}
+          aria-label="Mute"
+          onClick={() => onSelect(170)}
+          onKeyDown={handleKey(170)}
+        >
+          <title>{partTitle(170, "Mute")}</title>
+        </circle>
+        <g transform="translate(5, 41)" className={`dareu-knob-icon${selectedKeyId === 172 ? " is-selected" : ""}`}>
+          {renderKnobIcon(b172.functionId, b172.data, 172)}
+        </g>
+        <g transform="translate(41, 41)" className={`dareu-knob-icon${selectedKeyId === 170 ? " is-selected" : ""}`}>
+          {renderKnobIcon(b170.functionId, b170.data, 170)}
+        </g>
+        <g transform="translate(77, 41)" className={`dareu-knob-icon${selectedKeyId === 171 ? " is-selected" : ""}`}>
+          {renderKnobIcon(b171.functionId, b171.data, 171)}
+        </g>
+      </svg>
+    </div>
+  );
+}
+
+const MAC_KEY_LABELS: Readonly<Record<number, string>> = {
+  31: "⌫ Del",    // Backspace
+  53: "Fwd Del",  // Delete
+  73: "Return",   // Enter
+  98: "⌥ Opt",    // L-Win position on Mac mode
+  99: "⌘ Cmd",    // L-Alt position on Mac mode
+  106: "⌘ Cmd",   // R-Alt position on Mac mode
+  109: "⌃ Ctrl",  // R-Ctrl
+  97: "⌃ Ctrl",   // L-Ctrl
+};
+
+function formatKeyLabel(key: DareuLayoutKey, isMac: boolean): string {
+  if (isMac) {
+    const mac = MAC_KEY_LABELS[key.id];
+    if (mac) return mac;
+  }
+  return key.label;
+}
+
+function KeymapEditor({
+  keymapLayer0,
+  keymapLayer1,
+  winMacMode,
+  busy,
+}: {
+  keymapLayer0: Record<number, DareuKeyBinding>;
+  keymapLayer1: Record<number, DareuKeyBinding>;
+  winMacMode: 0 | 1 | null;
+  busy: boolean;
+}): ReactNode {
+  const [layer, setLayer] = useState<0 | 1>(0);
+  const [selectedKeyId, setSelectedKeyId] = useState<number>(DAREU_EK75_KEYS[0]?.id ?? 1);
+  const [pickerTab, setPickerTab] = useState<"common" | "keyboard" | "media" | "mouse" | "extension">("common");
+  const [modMask, setModMask] = useState<number>(0);
+  const [keySearch, setKeySearch] = useState<string>("");
+  const [previewOs, setPreviewOs] = useState<"auto" | "win" | "mac">("auto");
+  const isMac = previewOs === "auto" ? winMacMode === 1 : previewOs === "mac";
+  const filteredUsages = useMemo(() => {
+    const q = keySearch.trim().toLowerCase();
+    if (!q) return KEY_PICKER_USAGES;
+    return KEY_PICKER_USAGES.filter((u) => (DAREU_HID_USAGE_LABELS[u] ?? "").toLowerCase().includes(q));
+  }, [keySearch]);
+
+  const toggleMod = (bit: number): void => {
+    setModMask((prev) => prev ^ bit);
+  };
+
+  const activeMap = layer === 0 ? keymapLayer0 : keymapLayer1;
+  const loadedCount = Object.keys(activeMap).length;
+  const selectedKey: DareuLayoutKey | undefined = DAREU_EK75_KEYS.find((k) => k.id === selectedKeyId);
+
+  const getDefaultForKey = (k: DareuLayoutKey): { functionId: number; data: readonly [number, number, number, number, number] } =>
+    layer === 0
+      ? { functionId: k.defaultFnId, data: k.defaultData }
+      : { functionId: k.defaultFnLayerId, data: k.defaultFnLayerData };
+
+  const currentBinding = selectedKey ? activeMap[selectedKey.id] : undefined;
+  const effectiveBinding = selectedKey ? (currentBinding ?? getDefaultForKey(selectedKey)) : null;
+
+  const assignKey = (functionId: number, data: readonly [number, number, number, number, number]): void => {
+    if (!selectedKey) return;
+    void control.applyKeyboardCommand({
+      kind: "dareuSetKey",
+      keyId: selectedKey.id,
+      layer,
+      functionId,
+      data,
+    });
+  };
+
+  const applyKnobPreset = async (mode: "volume" | "media" | "brightness"): Promise<void> => {
+    const presets: Record<
+      "volume" | "media" | "brightness",
+      readonly [
+        [number, readonly [number, number, number, number, number]],
+        [number, readonly [number, number, number, number, number]],
+        [number, readonly [number, number, number, number, number]],
+      ]
+    > = {
+      volume: [
+        [8, [0, 0xea, 0, 0, 0]], // Vol -
+        [8, [0, 0xe2, 0, 0, 0]], // Mute
+        [8, [0, 0xe9, 0, 0, 0]], // Vol +
+      ],
+      media: [
+        [8, [0, 0xb6, 0, 0, 0]], // Prev
+        [8, [0, 0xcd, 0, 0, 0]], // Play/Pause
+        [8, [0, 0xb5, 0, 0, 0]], // Next
+      ],
+      brightness: [
+        [8, [0, 0x70, 0, 0, 0]], // Screen Brightness -
+        [54, [1, 1, 0, 0, 0]],   // LED Effect
+        [8, [0, 0x6f, 0, 0, 0]], // Screen Brightness +
+      ],
+    };
+    const [left, center, right] = presets[mode];
+    await control.applyKeyboardCommand({ kind: "dareuSetKey", keyId: 172, layer, functionId: left[0], data: left[1] });
+    await control.applyKeyboardCommand({ kind: "dareuSetKey", keyId: 170, layer, functionId: center[0], data: center[1] });
+    await control.applyKeyboardCommand({ kind: "dareuSetKey", keyId: 171, layer, functionId: right[0], data: right[1] });
+  };
+
+  return (
+    <div className="dareu-stack">
+      <article className="setting-card">
+        <div className="setting-heading dareu-toolbar">
+          <div>
+            <h2>EK75 PRO Keymap</h2>
+            <small className="setting-note">
+              {loadedCount > 0
+                ? `Loaded ${loadedCount}/${DAREU_EK75_KEYS.length} keys from keyboard (${layer === 0 ? "Standard" : "Fn Mode"}).`
+                : `Showing factory defaults. Click "Read from keyboard" to load live bindings (~9s over 2.4G).`}
+            </small>
+          </div>
+          <div className="dareu-inline-controls">
+            <div className="dareu-segmented" role="group" aria-label="OS keycap legends">
+              <button
+                type="button"
+                className={`dareu-seg-btn${!isMac ? " is-active" : ""}`}
+                onClick={() => setPreviewOs("win")}
+              >
+                Win
+              </button>
+              <button
+                type="button"
+                className={`dareu-seg-btn${isMac ? " is-active" : ""}`}
+                onClick={() => setPreviewOs("mac")}
+              >
+                Mac
+              </button>
+            </div>
+            <div className="dareu-segmented" role="group" aria-label="Keymap layer">
+              <button
+                type="button"
+                className={`dareu-seg-btn${layer === 0 ? " is-active" : ""}`}
+                disabled={busy}
+                onClick={() => setLayer(0)}
+              >
+                Standard
+              </button>
+              <button
+                type="button"
+                className={`dareu-seg-btn${layer === 1 ? " is-active" : ""}`}
+                disabled={busy}
+                onClick={() => setLayer(1)}
+              >
+                Fn Mode
+              </button>
+            </div>
+            <button
+              type="button"
+              className="om-btn"
+              disabled={busy}
+              onClick={async () => {
+                await control.applyKeyboardCommand({ kind: "refresh" });
+                setPreviewOs("auto");
+                await control.applyKeyboardCommand({ kind: "dareuReadKeymap", layer });
+              }}
+            >
+              Read from keyboard
+            </button>
+          </div>
+        </div>
+
+        <div className="dareu-board-shell">
+          <div className="dareu-board" role="group" aria-label="EK75 PRO keyboard layout">
+            {DAREU_EK75_KEYS.filter((k) => !KNOB_IDS.has(k.id)).map((key) => {
+              const def = getDefaultForKey(key);
+              const live = activeMap[key.id];
+              const isModified = live ? !sameBinding(live, def) : false;
+              const isFnLocked = layer === 1 && FN_LOCKED_KEY_IDS.has(key.id);
+              const isFnBound = layer === 1 && FN_BOUND_KEY_IDS.has(key.id);
+              const displayLabel = formatKeyLabel(key, isMac);
+              const subText = live
+                ? describeDareuKeyBinding(live.functionId, live.data)
+                : layer === 1
+                  ? describeDareuKeyBinding(def.functionId, def.data)
+                  : "";
+              const showSub = subText !== "" && subText !== key.label && subText !== displayLabel;
+              return (
+                <button
+                  key={key.id}
+                  type="button"
+                  className={`dareu-key${isFnLocked ? " is-fn-locked" : isFnBound ? " is-fn-bound" : ""}${selectedKeyId === key.id ? " is-selected" : ""}${isModified ? " is-modified" : ""}`}
+                  style={{
+                    left: `${((key.x + 1.5) / DAREU_EK75_CANVAS_WIDTH) * 100}%`,
+                    top: `${((key.y + 1.5) / DAREU_EK75_CANVAS_HEIGHT) * 100}%`,
+                    width: `${((key.w - 3) / DAREU_EK75_CANVAS_WIDTH) * 100}%`,
+                    height: `${((key.h - 3) / DAREU_EK75_CANVAS_HEIGHT) * 100}%`,
+                  }}
+                  title={`${displayLabel} (ID ${key.id}) -> ${describeDareuKeyBinding((live ?? def).functionId, (live ?? def).data)}`}
+                  onClick={() => setSelectedKeyId(key.id)}
+                >
+                  <span>{displayLabel}</span>
+                  {showSub ? <span className="dareu-key-sub">{subText}</span> : null}
+                </button>
+              );
+            })}
+            <RotaryKnob
+              selectedKeyId={selectedKeyId}
+              activeMap={activeMap}
+              layer={layer}
+              onSelect={setSelectedKeyId}
+            />
+          </div>
+        </div>
+        <div className="dareu-toolbar" style={{ marginTop: "8px" }}>
+          <div className="dareu-legend">
+            {layer === 1 ? (
+              <>
+                <span>
+                  <i className="dareu-legend-dot" style={{ background: "var(--bad)" }} />
+                  Locked
+                </span>
+                <span>
+                  <i className="dareu-legend-dot" style={{ background: "var(--warn)" }} />
+                  Default Fn
+                </span>
+              </>
+            ) : null}
+            <span>
+              <i className="dareu-legend-dot" style={{ background: "var(--accent)" }} />
+              Modified
+            </span>
+          </div>
+          <div className="dareu-inline-controls">
+            <button type="button" className="dareu-picker-btn" disabled={busy} onClick={() => void applyKnobPreset("volume")}>
+              Volume
+            </button>
+            <button type="button" className="dareu-picker-btn" disabled={busy} onClick={() => void applyKnobPreset("media")}>
+              Media
+            </button>
+            <button type="button" className="dareu-picker-btn" disabled={busy} onClick={() => void applyKnobPreset("brightness")}>
+              Brightness / LED
+            </button>
+            <button
+              type="button"
+              className="dareu-picker-btn"
+              disabled={busy}
+              onClick={() => void control.applyKeyboardCommand({ kind: "dareuSetKey", keyId: 170, layer, functionId: 6, data: [0x00, 0x6f, 0, 0, 0] })}
+            >
+              Center: Mute Mic (F20)
+            </button>
+          </div>
+        </div>
+      </article>
+
+      {selectedKey && effectiveBinding ? (
+        <article className="setting-card">
+          <div className="setting-heading dareu-toolbar">
+            <div>
+              <h2>
+                Key: {formatKeyLabel(selectedKey, isMac)}{" "}
+                <span className="dareu-badge">ID {selectedKey.id}</span>
+                {layer === 1 && FN_LOCKED_KEY_IDS.has(selectedKey.id) ? (
+                  <span className="dareu-badge" style={{ marginLeft: "6px", borderColor: "var(--bad)", color: "var(--bad)" }}>
+                    Locked in Fn Mode
+                  </span>
+                ) : null}
+              </h2>
+              <small className="setting-note">
+                Current: {describeDareuKeyBinding(effectiveBinding.functionId, effectiveBinding.data)} · Default:{" "}
+                {describeDareuKeyBinding(getDefaultForKey(selectedKey).functionId, getDefaultForKey(selectedKey).data)}
+                {layer === 1 && selectedKey.id === 1 ? " · Hold Fn + Esc to Factory Reset" : ""}
+                {layer === 1 && selectedKey.id === 13 ? " · Hold Fn + F12 (3s) to switch Windows / Mac" : ""}
+              </small>
+            </div>
+            <button
+              type="button"
+              className="om-btn"
+              disabled={busy || (layer === 1 && FN_LOCKED_KEY_IDS.has(selectedKey.id))}
+              onClick={() => {
+                const def = getDefaultForKey(selectedKey);
+                assignKey(def.functionId, def.data);
+              }}
+            >
+              Reset to default
+            </button>
+          </div>
+
+          {layer === 1 && FN_LOCKED_KEY_IDS.has(selectedKey.id) ? (
+            <div className="dareu-banner-warn">
+              This key is hardware-reserved in <strong>Fn Mode</strong> and cannot be remapped. Switch back to <strong>Standard</strong> layer to customize it.
+            </div>
+          ) : (
+            <div className="dareu-stack">
+            <div className="dareu-segmented" role="group" aria-label="Action category">
+              {(
+                [
+                  { id: "common", label: "Quick" },
+                  { id: "keyboard", label: "Keys" },
+                  { id: "media", label: "Media" },
+                  { id: "mouse", label: "Mouse" },
+                  { id: "extension", label: "More" },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  className={`dareu-seg-btn${pickerTab === tab.id ? " is-active" : ""}`}
+                  onClick={() => setPickerTab(tab.id)}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {pickerTab === "keyboard" ? (
+              <div className="dareu-stack">
+                <div className="dareu-inline-controls">
+                  <span className="dareu-control-head">Modifiers:</span>
+                  {[
+                    { bit: 0x01, label: "Ctrl" },
+                    { bit: 0x02, label: "Shift" },
+                    { bit: 0x04, label: "Alt" },
+                    { bit: 0x08, label: "Win" },
+                  ].map((m) => (
+                    <label key={m.bit} className="dareu-check-row">
+                      <input
+                        type="checkbox"
+                        checked={(modMask & m.bit) !== 0}
+                        disabled={busy}
+                        onChange={() => toggleMod(m.bit)}
+                      />
+                      <span>{m.label}</span>
+                    </label>
+                  ))}
+                  {modMask !== 0 ? (
+                    <button type="button" className="dareu-picker-btn" onClick={() => setModMask(0)}>
+                      Clear
+                    </button>
+                  ) : null}
+                  <input
+                    type="search"
+                    className="dareu-search-input"
+                    value={keySearch}
+                    placeholder="Filter keys..."
+                    onChange={(e) => setKeySearch(e.currentTarget.value)}
+                  />
+                </div>
+                <div className="dareu-picker-grid">
+                  {filteredUsages.map((usage) => {
+                    const isActive =
+                      effectiveBinding.functionId === 6 &&
+                      (effectiveBinding.data[0] ?? 0) === modMask &&
+                      (effectiveBinding.data[1] ?? 0) === usage;
+                    return (
+                      <button
+                        key={usage}
+                        type="button"
+                        className={`dareu-picker-btn${isActive ? " is-active" : ""}`}
+                        disabled={busy}
+                        onClick={() => assignKey(6, [modMask, usage, 0, 0, 0])}
+                      >
+                        {DAREU_HID_USAGE_LABELS[usage]}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
+
+            {pickerTab === "common" ? (
+              <div className="dareu-picker-grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(128px, 1fr))" }}>
+                {DAREU_SHORTCUT_PRESETS.map((item) => {
+                  const isActive =
+                    effectiveBinding.functionId === 6 &&
+                    (effectiveBinding.data[0] ?? 0) === item.data[0] &&
+                    (effectiveBinding.data[1] ?? 0) === item.data[1];
+                  return (
+                    <button
+                      key={item.combo}
+                      type="button"
+                      className={`dareu-picker-btn${isActive ? " is-active" : ""}`}
+                      disabled={busy}
+                      title={item.combo}
+                      onClick={() => assignKey(6, item.data)}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
+
+            {pickerTab === "media" ? (
+              <div className="dareu-picker-grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(112px, 1fr))" }}>
+                {DAREU_MEDIA_ACTIONS.map((item) => {
+                  const isActive =
+                    effectiveBinding.functionId === 8 &&
+                    (effectiveBinding.data[0] ?? 0) === item.data[0] &&
+                    (effectiveBinding.data[1] ?? 0) === item.data[1];
+                  return (
+                    <button
+                      key={item.label}
+                      type="button"
+                      className={`dareu-picker-btn${isActive ? " is-active" : ""}`}
+                      disabled={busy}
+                      onClick={() => assignKey(8, item.data)}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
+
+            {pickerTab === "mouse" ? (
+              <div className="dareu-inline-controls">
+                {DAREU_MOUSE_ACTIONS.map((item) => {
+                  const isActive =
+                    effectiveBinding.functionId === 1 &&
+                    (effectiveBinding.data[0] ?? 0) === item.data[0];
+                  return (
+                    <button
+                      key={item.label}
+                      type="button"
+                      className={`dareu-picker-btn${isActive ? " is-active" : ""}`}
+                      disabled={busy}
+                      onClick={() => assignKey(1, item.data)}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
+
+            {pickerTab === "extension" ? (
+              <div className="dareu-picker-grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(126px, 1fr))" }}>
+                {DAREU_EXTENSION_ACTIONS.map((item) => {
+                  const isActive = effectiveBinding.functionId === item.functionId;
+                  return (
+                    <button
+                      key={item.label}
+                      type="button"
+                      className={`dareu-picker-btn${isActive ? " is-active" : ""}`}
+                      disabled={busy}
+                      onClick={() => assignKey(item.functionId, item.data)}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
+          </div>
+          )}
+        </article>
+      ) : null}
+    </div>
+  );
+}
+
+export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): ReactNode {
+  const keyboard = snapshot.keyboard;
+  if (!keyboard) return null;
+  const locale = snapshot.preferences.locale;
+  const notReported = t(locale, "kb.notReported");
+  const busy = keyboard.trigger.busy;
+  const dareu = keyboard.workspace.dareu ?? null;
+
+  const [sleepEnabled, setSleepEnabled] = useState(dareu?.sleep?.enabled ?? true);
+  const [sleepSeconds, setSleepSeconds] = useState(dareu?.sleep?.seconds ?? 180);
+  const [macroName, setMacroName] = useState("Macro 1");
+  const [selectedMacroId, setSelectedMacroId] = useState<number | null>(null);
+  const [draftEvents, setDraftEvents] = useState<DareuMacroEvent[]>([]);
+  const [stepUsage, setStepUsage] = useState<number>(0x04); // A
+  const [stepDelay, setStepDelay] = useState<number>(30);
+  const [useFixedDelay, setUseFixedDelay] = useState<boolean>(false);
+  const [mouseMask, setMouseMask] = useState<number>(1);
+  const [renameText, setRenameText] = useState<string>("");
+  const [isRecording, setIsRecording] = useState<boolean>(false);
+  const [lastRecTime, setLastRecTime] = useState<number>(0);
+
+  const draftDurationMs = useMemo(
+    () => draftEvents.reduce((sum, ev) => sum + (ev.kind === "delay" ? ev.ms : 0), 0),
+    [draftEvents],
+  );
+
+  useEffect(() => {
+    if (!isRecording) return;
+    let lastTs = lastRecTime || performance.now();
+    const onDown = (e: globalThis.KeyboardEvent): void => {
+      const usage = CODE_TO_HID_USAGE[e.code];
+      if (usage === undefined || e.repeat) return;
+      e.preventDefault();
+      const now = performance.now();
+      const delta = useFixedDelay ? Math.max(1, stepDelay) : Math.max(1, Math.min(5000, Math.round(now - lastTs)));
+      lastTs = now;
+      setLastRecTime(now);
+      setDraftEvents((prev) =>
+        prev.length > 0
+          ? [...prev, { kind: "delay", ms: delta }, { kind: "keyDown", usage }]
+          : [{ kind: "keyDown", usage }],
+      );
+    };
+    const onUp = (e: globalThis.KeyboardEvent): void => {
+      const usage = CODE_TO_HID_USAGE[e.code];
+      if (usage === undefined) return;
+      e.preventDefault();
+      const now = performance.now();
+      const delta = useFixedDelay ? Math.max(1, stepDelay) : Math.max(1, Math.min(5000, Math.round(now - lastTs)));
+      lastTs = now;
+      setLastRecTime(now);
+      setDraftEvents((prev) => [...prev, { kind: "delay", ms: delta }, { kind: "keyUp", usage }]);
+    };
+    window.addEventListener("keydown", onDown, true);
+    window.addEventListener("keyup", onUp, true);
+    return () => {
+      window.removeEventListener("keydown", onDown, true);
+      window.removeEventListener("keyup", onUp, true);
+    };
+  }, [isRecording, useFixedDelay, stepDelay]);
+
+  const selectedMacro = useMemo(
+    () => (dareu?.macros ?? []).find((m) => m.id === selectedMacroId) ?? null,
+    [dareu?.macros, selectedMacroId],
+  );
+
+  useEffect(() => {
+    if (selectedMacro) {
+      setDraftEvents(selectedMacro.events);
+    }
+  }, [selectedMacro?.id, selectedMacro?.sizeBytes]);
+
+  const nextMacroId = useMemo(() => {
+    const used = new Set((dareu?.macros ?? []).map((m) => m.id));
+    for (let i = 1; i <= 32; i++) {
+      if (!used.has(i)) return i;
+    }
+    return 1;
+  }, [dareu?.macros]);
+
+  useEffect(() => {
+    if (dareu?.sleep) {
+      setSleepEnabled(dareu.sleep.enabled);
+      setSleepSeconds(dareu.sleep.seconds);
+    }
+  }, [dareu?.sleep?.enabled, dareu?.sleep?.seconds]);
+
+  const submitSleep = (event: FormEvent<HTMLFormElement>): void => {
+    event.preventDefault();
+    void control.applyKeyboardCommand({ kind: "dareuSetSleep", enabled: sleepEnabled, seconds: sleepSeconds });
+  };
+
+  return (
+    <section className="keyboard-panel dareu-panel" data-workspace-host role="tabpanel" aria-labelledby={`workspace-tab-${snapshot.workspaceTab}`}>
+      {keyboard.trigger.statusText ? <output className="keyboard-status" role="status">{displayText(locale, keyboard.trigger.statusText)}</output> : null}
+
+      <article id="keyboard-card" className="setting-card keyboard-identity-card" hidden={snapshot.workspaceTab !== "overview"}>
+        <div className="setting-heading">
+          <div>
+            <h2>{keyboard.name}</h2>
+            <small className="setting-note">Dareu Togran HID (EK75 PRO)</small>
+          </div>
+          <button type="button" className="om-btn" disabled={busy} onClick={() => void control.applyKeyboardCommand({ kind: "refresh" })}>
+            Refresh
+          </button>
+        </div>
+        <div className="dareu-kpi-grid">
+          <div className="dareu-kpi">
+            <span className="dareu-kpi-label">Battery</span>
+            <span className="dareu-kpi-val">
+              {dareu?.battery ? `${Math.max(0, Math.min(100, dareu.battery.level))}%` : notReported}
+            </span>
+            {dareu?.battery ? (
+              <div
+                style={{
+                  width: "100%",
+                  height: "6px",
+                  borderRadius: "999px",
+                  background: "var(--surface-3)",
+                  overflow: "hidden",
+                }}
+              >
+                <div
+                  style={{
+                    width: `${Math.max(0, Math.min(100, dareu.battery.level))}%`,
+                    height: "100%",
+                    background: dareu.battery.level <= 20 ? "var(--bad)" : dareu.battery.level <= 50 ? "var(--warn)" : "var(--ok)",
+                    borderRadius: "999px",
+                  }}
+                />
+              </div>
+            ) : null}
+          </div>
+          <div className="dareu-kpi">
+            <span className="dareu-kpi-label">Connection</span>
+            <span className="dareu-kpi-val">
+              {dareu?.connectionMode === "2.4g" ? "2.4G RF" : dareu?.connectionMode === "usb" ? "USB" : notReported}
+            </span>
+            <small className="setting-note">{dareu?.pollingRateHz ? `${dareu.pollingRateHz} Hz` : notReported}</small>
+          </div>
+          <div className="dareu-kpi">
+            <span className="dareu-kpi-label">OS Mode</span>
+            <span className="dareu-kpi-val">
+              {dareu?.winMacMode === 1 ? "macOS" : dareu?.winMacMode === 0 ? "Windows" : notReported}
+            </span>
+            <small className="setting-note">Hold Fn + F12 (3s)</small>
+          </div>
+          <div className="dareu-kpi">
+            <span className="dareu-kpi-label">Firmware</span>
+            <span className="dareu-kpi-val">{displayText(locale, keyboard.identity.firmwareVersion ?? notReported)}</span>
+            <small className="setting-note">Profile {dareu?.profileId ?? 1} · SN: {keyboard.identity.serial ?? notReported}</small>
+          </div>
+        </div>
+      </article>
+
+      <div hidden={snapshot.workspaceTab !== "buttons"}>
+        <KeymapEditor
+          keymapLayer0={dareu?.keymapLayer0 ?? {}}
+          keymapLayer1={dareu?.keymapLayer1 ?? {}}
+          winMacMode={dareu?.winMacMode ?? null}
+          busy={busy}
+        />
+      </div>
+
+      <article className="setting-card" hidden={snapshot.workspaceTab !== "performance"}>
+        <div className="setting-heading">
+          <div>
+            <h2>Polling Rate</h2>
+            <small className="setting-note">USB / 2.4G report rate</small>
+          </div>
+        </div>
+        <div className="keyboard-field-grid">
+          <label className="keyboard-field">
+            <span>Polling rate</span>
+            <select
+              value={dareu?.pollingRateHz ?? 1000}
+              disabled={busy}
+              onChange={(e) => void control.applyKeyboardCommand({ kind: "dareuSetPollingRate", hz: Number(e.currentTarget.value) })}
+            >
+              {DAREU_POLLING_RATES.map(([, hz]) => (
+                <option key={hz} value={hz}>{hz} Hz</option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </article>
+
+      <div className="dareu-stack" hidden={snapshot.workspaceTab !== "lighting"}>
+        {dareu?.regions.length ? (
+          dareu.regions.map((region) => (
+            <RegionCard
+              key={region.regionId}
+              region={region}
+              title={region.regionId === 1 ? "Key Backlight" : region.regionId === 4 ? "Side LED" : `LED Region ${region.regionId}`}
+              busy={busy}
+            />
+          ))
+        ) : (
+          <article className="setting-card">
+            <p className="setting-note">No LED regions reported yet. Click Refresh on Overview.</p>
+          </article>
+        )}
+      </div>
+
+      <div className="dareu-stack" hidden={snapshot.workspaceTab !== "macro"}>
+        <article className="setting-card">
+          <div className="setting-heading dareu-toolbar">
+            <div>
+              <h2>Onboard Macros</h2>
+              <small className="setting-note">
+                Read, create, and delete macro slots stored inside EK75 PRO memory (`CLASS_MACRO`).
+              </small>
+            </div>
+            <button
+              type="button"
+              className="om-btn"
+              disabled={busy}
+              onClick={() => void control.applyKeyboardCommand({ kind: "dareuReadMacros" })}
+            >
+              Read from keyboard
+            </button>
+          </div>
+
+          {dareu?.connectionMode === "2.4g" ? (
+            <div className="dareu-banner-warn">
+              Macro editing is not available in <strong>2.4G wireless</strong> mode. Please switch to a <strong>USB wired</strong> connection before creating, editing, or deleting macros.
+            </div>
+          ) : null}
+
+          <form
+            className="dareu-inline-controls"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void control.applyKeyboardCommand({ kind: "dareuCreateMacro", id: nextMacroId, name: macroName });
+            }}
+          >
+            <input
+              type="text"
+              value={macroName}
+              maxLength={24}
+              disabled={busy || dareu?.connectionMode === "2.4g"}
+              placeholder="Macro name"
+              onChange={(e) => setMacroName(e.currentTarget.value)}
+              style={{
+                height: "32px",
+                padding: "0 10px",
+                borderRadius: "var(--r-sm)",
+                border: "1px solid var(--line-2)",
+                background: "var(--surface-2)",
+                color: "var(--text-1)",
+                fontSize: "var(--fs-meta)",
+              }}
+            />
+            <button type="submit" className="om-btn is-primary" disabled={busy || dareu?.connectionMode === "2.4g"}>
+              Create macro #{nextMacroId}
+            </button>
+          </form>
+
+          {dareu?.macros?.length ? (
+            <div className="dareu-stack">
+              {dareu.macros.map((m) => {
+                const isSel = selectedMacroId === m.id;
+                return (
+                  <div
+                    key={m.id}
+                    className="dareu-toolbar"
+                    style={{
+                      padding: "10px 14px",
+                      borderRadius: "var(--r-sm)",
+                      border: `1px solid ${isSel ? "var(--accent-line)" : "var(--line-2)"}`,
+                      background: isSel ? "var(--accent-soft)" : "var(--surface-2)",
+                    }}
+                  >
+                    <div className="dareu-inline-controls">
+                      <span className="dareu-badge">#{m.id}</span>
+                      <strong>{m.name}</strong>
+                      <small className="setting-note">
+                        {m.events.length} steps · {m.sizeBytes} bytes
+                      </small>
+                    </div>
+                    <div className="dareu-inline-controls">
+                      <button
+                        type="button"
+                        className={`om-btn${isSel ? " is-primary" : ""}`}
+                        disabled={busy}
+                        onClick={() => {
+                          setSelectedMacroId(m.id);
+                          setDraftEvents(m.events);
+                        }}
+                      >
+                        {isSel ? "Editing" : "Edit steps"}
+                      </button>
+                      <button
+                        type="button"
+                        className="om-btn"
+                        disabled={busy}
+                        onClick={() => {
+                          if (selectedMacroId === m.id) setSelectedMacroId(null);
+                          void control.applyKeyboardCommand({ kind: "dareuDeleteMacro", id: m.id });
+                        }}
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="setting-note">
+              No macros loaded yet. Click &quot;Read from keyboard&quot; or create a new macro above.
+            </p>
+          )}
+
+          {selectedMacro ? (
+            <div
+              className="dareu-stack"
+              style={{
+                padding: "14px",
+                borderRadius: "var(--r-md)",
+                border: "1px solid var(--line-2)",
+                background: "var(--well)",
+              }}
+            >
+              <div className="dareu-toolbar">
+                <div className="dareu-inline-controls">
+                  <strong>
+                    #{selectedMacro.id}: {selectedMacro.name}
+                  </strong>
+                  <span className="dareu-badge">
+                    {draftEvents.length} steps · {draftDurationMs}ms
+                  </span>
+                </div>
+                <div className="dareu-inline-controls">
+                  <button
+                    type="button"
+                    className={`om-btn${isRecording ? " is-primary" : ""}`}
+                    disabled={busy || dareu?.connectionMode === "2.4g"}
+                    onClick={() => {
+                      setLastRecTime(performance.now());
+                      setIsRecording((prev) => !prev);
+                    }}
+                  >
+                    {isRecording ? <><span className="dareu-rec-dot" />Stop recording</> : "Record live"}
+                  </button>
+                  <button
+                    type="button"
+                    className="om-btn"
+                    disabled={busy}
+                    onClick={() => {
+                      setIsRecording(false);
+                      setDraftEvents([]);
+                    }}
+                  >
+                    Clear
+                  </button>
+                  <button
+                    type="button"
+                    className="om-btn is-primary"
+                    disabled={busy || dareu?.connectionMode === "2.4g"}
+                    onClick={() => {
+                      setIsRecording(false);
+                      void control.applyKeyboardCommand({
+                        kind: "dareuSaveMacroData",
+                        id: selectedMacro.id,
+                        events: draftEvents,
+                      });
+                    }}
+                  >
+                    Save to keyboard
+                  </button>
+                </div>
+              </div>
+
+              <div className="dareu-inline-controls">
+                <input
+                  type="text"
+                  className="dareu-search-input"
+                  value={renameText}
+                  maxLength={24}
+                  placeholder={selectedMacro.name}
+                  disabled={busy || dareu?.connectionMode === "2.4g"}
+                  onChange={(e) => setRenameText(e.currentTarget.value)}
+                />
+                <button
+                  type="button"
+                  className="dareu-picker-btn"
+                  disabled={busy || dareu?.connectionMode === "2.4g" || !renameText.trim()}
+                  onClick={() => {
+                    void control.applyKeyboardCommand({
+                      kind: "dareuRenameMacro",
+                      id: selectedMacro.id,
+                      name: renameText.trim(),
+                    });
+                    setRenameText("");
+                  }}
+                >
+                  Rename
+                </button>
+                <label className="dareu-check-row">
+                  <input
+                    type="checkbox"
+                    checked={useFixedDelay}
+                    onChange={(e) => setUseFixedDelay(e.currentTarget.checked)}
+                  />
+                  <span>Fixed delay while recording ({stepDelay}ms)</span>
+                </label>
+              </div>
+
+              <div className="dareu-inline-controls">
+                <select
+                  value={stepUsage}
+                  disabled={busy}
+                  onChange={(e) => setStepUsage(Number(e.currentTarget.value))}
+                >
+                  {KEY_PICKER_USAGES.map((u) => (
+                    <option key={u} value={u}>
+                      {DAREU_HID_USAGE_LABELS[u]}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  className="dareu-picker-btn"
+                  disabled={busy}
+                  onClick={() =>
+                    setDraftEvents((prev) => [
+                      ...prev,
+                      { kind: "keyDown", usage: stepUsage },
+                      { kind: "delay", ms: Math.max(1, stepDelay) },
+                      { kind: "keyUp", usage: stepUsage },
+                    ])
+                  }
+                >
+                  + Tap key
+                </button>
+                <button
+                  type="button"
+                  className="dareu-picker-btn"
+                  disabled={busy}
+                  onClick={() => setDraftEvents((prev) => [...prev, { kind: "keyDown", usage: stepUsage }])}
+                >
+                  + Key down
+                </button>
+                <button
+                  type="button"
+                  className="dareu-picker-btn"
+                  disabled={busy}
+                  onClick={() => setDraftEvents((prev) => [...prev, { kind: "keyUp", usage: stepUsage }])}
+                >
+                  + Key up
+                </button>
+                <select
+                  value={mouseMask}
+                  disabled={busy}
+                  onChange={(e) => setMouseMask(Number(e.currentTarget.value))}
+                >
+                  <option value={1}>Left Click</option>
+                  <option value={2}>Right Click</option>
+                  <option value={4}>Middle Click</option>
+                  <option value={8}>Mouse Back</option>
+                  <option value={16}>Mouse Forward</option>
+                </select>
+                <button
+                  type="button"
+                  className="dareu-picker-btn"
+                  disabled={busy}
+                  onClick={() =>
+                    setDraftEvents((prev) => [
+                      ...prev,
+                      { kind: "mouse", mask: mouseMask },
+                      { kind: "delay", ms: Math.max(1, stepDelay) },
+                      { kind: "mouse", mask: 0 },
+                    ])
+                  }
+                >
+                  + Mouse click
+                </button>
+                <input
+                  type="number"
+                  min={1}
+                  max={65535}
+                  value={stepDelay}
+                  disabled={busy}
+                  onChange={(e) => setStepDelay(Math.max(1, Math.min(65535, Number(e.currentTarget.value) || 10)))}
+                  style={{
+                    width: "76px",
+                    height: "32px",
+                    padding: "0 8px",
+                    borderRadius: "var(--r-sm)",
+                    border: "1px solid var(--line-2)",
+                    background: "var(--surface-2)",
+                    color: "var(--text-1)",
+                    fontFamily: "var(--font-mono)",
+                  }}
+                />
+                <button
+                  type="button"
+                  className="dareu-picker-btn"
+                  disabled={busy}
+                  onClick={() => setDraftEvents((prev) => [...prev, { kind: "delay", ms: Math.max(1, stepDelay) }])}
+                >
+                  + Delay (ms)
+                </button>
+              </div>
+
+              {draftEvents.length ? (
+                <div className="dareu-stack" style={{ gap: "6px", maxHeight: "320px", overflowY: "auto" }}>
+                  {draftEvents.map((ev, idx) => (
+                    <div
+                      key={`${idx}-${ev.kind}`}
+                      className="dareu-toolbar"
+                      style={{
+                        padding: "6px 10px",
+                        borderRadius: "var(--r-sm)",
+                        border: "1px solid var(--line-1)",
+                        background: "var(--surface-2)",
+                      }}
+                    >
+                      <div className="dareu-inline-controls" style={{ gap: "8px" }}>
+                        <small className="setting-note" style={{ fontFamily: "var(--font-mono)", minWidth: "24px" }}>
+                          {idx + 1}.
+                        </small>
+                        {ev.kind === "delay" ? (
+                          <label className="dareu-inline-controls" style={{ gap: "6px" }}>
+                            <span>Delay</span>
+                            <input
+                              type="number"
+                              min={1}
+                              max={65535}
+                              value={ev.ms}
+                              onChange={(e) => {
+                                const val = Math.max(1, Math.min(65535, Number(e.currentTarget.value) || 1));
+                                setDraftEvents((prev) => prev.map((it, i) => (i === idx ? { kind: "delay", ms: val } : it)));
+                              }}
+                              style={{
+                                width: "74px",
+                                height: "26px",
+                                padding: "0 6px",
+                                borderRadius: "var(--r-xs)",
+                                border: "1px solid var(--line-2)",
+                                background: "var(--surface-1)",
+                                color: "var(--text-1)",
+                                fontFamily: "var(--font-mono)",
+                              }}
+                            />
+                            <small className="setting-note">ms</small>
+                          </label>
+                        ) : ev.kind === "mouse" ? (
+                          <span style={{ fontFamily: "var(--font-mono)", color: "var(--info)" }}>
+                            {ev.mask === 0
+                              ? "Mouse Release"
+                              : `Mouse Down (${ev.mask === 1 ? "Left" : ev.mask === 2 ? "Right" : ev.mask === 4 ? "Middle" : ev.mask === 8 ? "Back" : "Fwd"})`}
+                          </span>
+                        ) : (
+                          <span style={{ fontFamily: "var(--font-mono)", color: ev.kind === "keyDown" ? "var(--ok)" : "var(--text-2)" }}>
+                            {ev.kind === "keyDown" ? "↓ Down" : "↑ Up"}{" "}
+                            <strong>{DAREU_HID_USAGE_LABELS[ev.usage] ?? `0x${ev.usage.toString(16)}`}</strong>
+                          </span>
+                        )}
+                      </div>
+                      <div className="dareu-inline-controls" style={{ gap: "4px" }}>
+                        <button
+                          type="button"
+                          className="dareu-picker-btn"
+                          disabled={idx === 0}
+                          title="Move up"
+                          onClick={() =>
+                            setDraftEvents((prev) => {
+                              const next = [...prev];
+                              [next[idx - 1], next[idx]] = [next[idx]!, next[idx - 1]!];
+                              return next;
+                            })
+                          }
+                        >
+                          ↑
+                        </button>
+                        <button
+                          type="button"
+                          className="dareu-picker-btn"
+                          disabled={idx === draftEvents.length - 1}
+                          title="Move down"
+                          onClick={() =>
+                            setDraftEvents((prev) => {
+                              const next = [...prev];
+                              [next[idx + 1], next[idx]] = [next[idx]!, next[idx + 1]!];
+                              return next;
+                            })
+                          }
+                        >
+                          ↓
+                        </button>
+                        <button
+                          type="button"
+                          className="dareu-picker-btn"
+                          title="Duplicate"
+                          onClick={() =>
+                            setDraftEvents((prev) => [...prev.slice(0, idx + 1), { ...ev }, ...prev.slice(idx + 1)])
+                          }
+                        >
+                          +
+                        </button>
+                        <button
+                          type="button"
+                          className="dareu-picker-btn"
+                          title="Remove"
+                          onClick={() => setDraftEvents((prev) => prev.filter((_, i) => i !== idx))}
+                        >
+                          ×
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <small className="setting-note">Add steps or click &quot;Record live&quot; above, then click &quot;Save to keyboard&quot;.</small>
+              )}
+            </div>
+          ) : null}
+        </article>
+      </div>
+
+      <div className="dareu-stack" hidden={snapshot.workspaceTab !== "profiles"}>
+        <article className="setting-card">
+          <div className="setting-heading dareu-toolbar">
+            <div>
+              <h2>Onboard Profiles</h2>
+              <small className="setting-note">
+                Switching profiles reloads lighting and keymap settings directly from keyboard memory.
+              </small>
+            </div>
+            <span className="dareu-badge">Active: Profile {dareu?.profileId ?? 1}</span>
+          </div>
+          <div className="dareu-effect-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))" }}>
+            {[1, 2, 3].map((id) => {
+              const active = (dareu?.profileId ?? 1) === id;
+              return (
+                <div
+                  key={id}
+                  className="setting-card"
+                  style={{
+                    padding: "14px",
+                    gap: "10px",
+                    borderColor: active ? "var(--accent-line)" : "var(--line-2)",
+                    background: active ? "var(--accent-soft)" : "var(--surface-2)",
+                  }}
+                >
+                  <div className="dareu-toolbar">
+                    <strong>Profile {id}</strong>
+                    {active ? <span className="dareu-badge">Active</span> : null}
+                  </div>
+                  <div className="dareu-inline-controls">
+                    <button
+                      type="button"
+                      className={`om-btn${active ? " is-primary" : ""}`}
+                      disabled={busy || active}
+                      onClick={() => void control.applyKeyboardCommand({ kind: "dareuSetProfile", profileId: id })}
+                    >
+                      {active ? "In use" : "Activate"}
+                    </button>
+                    <button
+                      type="button"
+                      className="om-btn"
+                      disabled={busy}
+                      onClick={() => void control.applyKeyboardCommand({ kind: "dareuResetProfile", profileId: id })}
+                    >
+                      Reset
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </article>
+      </div>
+
+      <article className="setting-card" hidden={snapshot.workspaceTab !== "advanced"}>
+        <div className="setting-heading">
+          <div>
+            <h2>Power &amp; Sleep</h2>
+            <small className="setting-note">Wireless auto-sleep timeout</small>
+          </div>
+        </div>
+        <form className="keyboard-fields" onSubmit={submitSleep}>
+          <div className="keyboard-field-grid">
+            <label className="keyboard-field">
+              <span>Auto sleep</span>
+              <input
+                type="checkbox"
+                checked={sleepEnabled}
+                disabled={busy}
+                onChange={(e) => setSleepEnabled(e.currentTarget.checked)}
+              />
+            </label>
+            <label className="keyboard-field">
+              <span>Timeout</span>
+              <select
+                value={sleepSeconds}
+                disabled={busy || !sleepEnabled}
+                onChange={(e) => setSleepSeconds(Number(e.currentTarget.value))}
+              >
+                <option value={60}>1 min</option>
+                <option value={180}>3 min</option>
+                <option value={300}>5 min</option>
+                <option value={600}>10 min</option>
+                <option value={1200}>20 min</option>
+                <option value={1800}>30 min</option>
+              </select>
+            </label>
+          </div>
+          <button type="submit" className="om-btn is-primary" disabled={busy}>Apply</button>
+        </form>
+      </article>
+      <article className="setting-card" hidden={snapshot.workspaceTab !== "advanced"}>
+        <div className="setting-heading">
+          <div>
+            <h2>Hardware Shortcuts</h2>
+            <small className="setting-note">Built-in EK75 PRO combinations</small>
+          </div>
+        </div>
+        <dl className="keyboard-identity">
+          <div>
+            <dt>Factory Reset</dt>
+            <dd><span className="dareu-badge">Hold Fn + Esc</span></dd>
+          </div>
+          <div>
+            <dt>Windows / Mac</dt>
+            <dd><span className="dareu-badge">Hold Fn + F12 (3s)</span></dd>
+          </div>
+        </dl>
+      </article>
+    </section>
+  );
+}

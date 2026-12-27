@@ -1,0 +1,493 @@
+.dareu-panel {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+
+.dareu-panel > * {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.dareu-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--panel-gap);
+  min-width: 0;
+}
+
+.dareu-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dareu-segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tab-gap);
+  padding: var(--tab-pad);
+  background: var(--well);
+  border: 1px solid var(--line-1);
+  border-radius: var(--r-md);
+}
+
+.dareu-seg-btn {
+  height: var(--tab-h);
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--fs-meta);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
+}
+
+.dareu-seg-btn:hover:not(:disabled) {
+  color: var(--text-1);
+  background: var(--surface-2);
+}
+
+.dareu-seg-btn.is-active {
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.dareu-seg-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.dareu-effect-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
+  gap: 8px;
+}
+
+.dareu-effect-chip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-2);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: var(--fs-meta);
+  font-weight: 500;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+
+.dareu-effect-chip:hover:not(:disabled) {
+  color: var(--text-1);
+  border-color: var(--line-3);
+  background: var(--surface-3);
+}
+
+.dareu-effect-chip.is-active {
+  color: var(--text-1);
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+}
+
+.dareu-effect-chip:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.dareu-control-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dareu-control-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--fs-meta);
+  color: var(--text-2);
+}
+
+.dareu-control-val {
+  font-family: var(--font-mono);
+  color: var(--text-1);
+  font-size: var(--fs-meta);
+}
+
+.dareu-range {
+  width: 100%;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.dareu-inline-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.dareu-color-input {
+  width: 44px;
+  height: 32px;
+  padding: 2px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-2);
+  background: var(--surface-2);
+  cursor: pointer;
+}
+
+.dareu-check-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-meta);
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.dareu-check-row input {
+  accent-color: var(--accent);
+}
+
+.dareu-board-shell {
+  width: 100%;
+  padding: 14px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line-2);
+  background: var(--well);
+  box-shadow: var(--inset-shadow);
+  box-sizing: border-box;
+}
+
+.dareu-board {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 635 / 251;
+}
+
+.dareu-key {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-2);
+  background: var(--key);
+  color: var(--text-1);
+  font-size: clamp(9px, 1.05vw, 11px);
+  font-weight: 500;
+  line-height: 1.1;
+  text-align: center;
+  cursor: pointer;
+  user-select: none;
+  box-sizing: border-box;
+  overflow: hidden;
+  transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
+}
+
+.dareu-key:hover:not(:disabled) {
+  border-color: var(--line-3);
+  background: var(--surface-4);
+}
+
+.dareu-key.is-selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 1px var(--accent-line);
+}
+
+.dareu-key.is-modified {
+  border-color: var(--accent-line);
+  color: var(--accent);
+}
+
+.dareu-knob-wrap {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dareu-knob-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.dareu-knob-part {
+  fill: var(--surface-3);
+  stroke: var(--line-3);
+  stroke-width: 1.5;
+  cursor: pointer;
+  transition: fill var(--t-fast) var(--ease), stroke var(--t-fast) var(--ease);
+}
+
+.dareu-knob-part:hover {
+  fill: var(--surface-4);
+  stroke: var(--accent-line);
+}
+
+.dareu-knob-part.is-selected {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.dareu-knob-part.is-modified {
+  stroke: var(--accent-line);
+}
+
+.dareu-knob-icon {
+  pointer-events: none;
+  color: var(--text-1);
+}
+
+.dareu-knob-icon.is-selected {
+  color: var(--accent);
+}
+
+.dareu-key-sub {
+  font-size: clamp(7px, 0.8vw, 9px);
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  margin-top: 2px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dareu-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 6px;
+}
+
+.dareu-picker-btn {
+  min-height: 32px;
+  padding: 4px 8px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-2);
+  background: var(--surface-2);
+  color: var(--text-1);
+  font-size: var(--fs-small);
+  font-family: var(--font-mono);
+  cursor: pointer;
+  transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
+}
+
+.dareu-picker-btn:hover:not(:disabled) {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+
+.dareu-picker-btn.is-active {
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.dareu-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--fs-small);
+  font-family: var(--font-mono);
+}
+
+.dareu-key.is-fn-locked {
+  border-color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 22%, var(--solid-2));
+  color: var(--text-1);
+}
+
+.dareu-key.is-fn-bound {
+  border-color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 18%, var(--solid-2));
+  color: var(--text-1);
+}
+
+.dareu-knob-part.is-fn-locked {
+  fill: color-mix(in srgb, var(--bad) 22%, var(--solid-2));
+  stroke: var(--bad);
+}
+
+.dareu-banner-warn {
+  padding: 12px 14px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--warn);
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+  color: var(--text-1);
+  font-size: var(--fs-meta);
+}
+
+@keyframes dareu-breathe {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
+}
+
+@keyframes dareu-wave {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+
+@keyframes dareu-wave-rev {
+  0% { background-position: 200% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+.dareu-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+}
+
+.dareu-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line-2);
+  background: var(--surface-2);
+  min-width: 0;
+}
+
+.dareu-kpi-label {
+  font-size: var(--fs-small);
+  color: var(--text-3);
+}
+
+.dareu-kpi-val {
+  font-size: var(--fs-h2);
+  font-weight: 600;
+  color: var(--text-1);
+  font-family: var(--font-mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dareu-led-preview {
+  position: relative;
+  height: 44px;
+  width: 100%;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line-2);
+  background: var(--well);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dareu-led-preview-bar {
+  position: absolute;
+  inset: 0;
+  transition: opacity var(--t-base) var(--ease);
+}
+
+.dareu-led-preview-bar.is-breathe {
+  animation: dareu-breathe 2.4s ease-in-out infinite;
+}
+
+.dareu-led-preview-bar.is-wave {
+  background-size: 200% 100%;
+  animation: dareu-wave 2.6s linear infinite;
+}
+
+.dareu-led-preview-bar.is-wave-rev {
+  background-size: 200% 100%;
+  animation: dareu-wave-rev 2.6s linear infinite;
+}
+
+.dareu-led-preview-label {
+  position: relative;
+  z-index: 1;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgb(var(--shade-rgb) / 0.55);
+  color: var(--text-1);
+  font-size: var(--fs-small);
+  font-family: var(--font-mono);
+}
+
+.dareu-swatch-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.dareu-swatch {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 999px;
+  border: 2px solid var(--line-2);
+  cursor: pointer;
+  transition: transform var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
+}
+
+.dareu-swatch:hover:not(:disabled) {
+  transform: scale(1.12);
+  border-color: var(--text-1);
+}
+
+.dareu-swatch.is-active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.dareu-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.dareu-legend-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin-right: 5px;
+  vertical-align: -1px;
+}
+
+.dareu-search-input {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-2);
+  background: var(--surface-2);
+  color: var(--text-1);
+  font-size: var(--fs-meta);
+  min-width: 160px;
+}
+
+.dareu-rec-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--bad);
+  margin-right: 6px;
+  animation: dareu-breathe 1s ease-in-out infinite;
+}

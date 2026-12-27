@@ -23,6 +23,7 @@ const HoltekKeyboardPanel = lazy(() => import("./HoltekKeyboardPanel").then(({ H
 const AjazzKeyboardPanel = lazy(() => import("./AjazzKeyboardPanel").then(({ AjazzKeyboardPanel }) => ({ default: AjazzKeyboardPanel })));
 const SteelSeriesKeyboardPanel = lazy(() => import("./SteelSeriesKeyboardPanel").then(({ SteelSeriesKeyboardPanel }) => ({ default: SteelSeriesKeyboardPanel })));
 const AttackSharkKeyboardPanel = lazy(() => import("./AttackSharkKeyboardPanel").then(({ AttackSharkKeyboardPanel }) => ({ default: AttackSharkKeyboardPanel })));
+const DareuKeyboardPanel = lazy(() => import("./DareuKeyboardPanel").then(({ DareuKeyboardPanel }) => ({ default: DareuKeyboardPanel })));
 
 const TRAVEL = { min: 0.1, max: 4, step: 0.1, scale: ["0.1", "", "4.0"] as const };
 const RAPID_TRIGGER = { min: 0.1, max: 2, step: 0.1, scale: ["0.1", "", "2.0"] as const };
@@ -57,6 +58,7 @@ export function KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): Reac
   if (keyboard.family === "aula-hfd") return <Suspense fallback={null}><AulaHfdKeyboardPanel snapshot={snapshot} /></Suspense>;
   if (keyboard.family === "via") return <Suspense fallback={null}><ViaKeyboardPanel snapshot={snapshot} /></Suspense>;
   if (keyboard.family === "attackshark-r82") return <Suspense fallback={null}><AttackSharkKeyboardPanel snapshot={snapshot} /></Suspense>;
+  if (keyboard.family === "dareu") return <Suspense fallback={null}><DareuKeyboardPanel snapshot={snapshot} /></Suspense>;
   const locale = snapshot.preferences.locale;
   const { identity, polling, trigger } = keyboard;
   const busy = trigger.busy;
