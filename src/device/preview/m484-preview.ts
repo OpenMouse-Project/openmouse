@@ -9,6 +9,7 @@ import type { KeyboardIdentityView } from "../types.ts";
 const model = M484_MODELS[0];
 const identity = { board: model.board, hardwareCode: model.hardwareCode, deviceClass: model.deviceClass,
   makerCode: model.makerCode, product: model.product, firmware: model.writeFirmware, build: model.writeBuild };
+const capabilities = ["keySettings", "lighting", "pollingRate", "antiShake", "travel", "rawHall", "calibration", "restore", "keymap"] as const;
 const lighting = (raw: readonly number[]) => decodeM484Lighting(encodeM484Request([7, 0, 0, 0, 12, ...raw]))!;
 const initialConfiguration = (): M484Configuration => ({
   capabilities: decodeM484Capabilities(encodeM484Request([1, 0, 0, 0, 6, 0, 2, 1, 0, 100]))!,
@@ -40,11 +41,12 @@ export class M484PreviewClient implements KeyboardClient {
   }
 
   private workspace(): Partial<KeyboardWorkspace> {
+    const m484 = { identity, model, configuration: this.configuration, writable: true, catalogued: true, capabilities };
     const status: KeyboardStatus = {
       brand: this.brand, name: this.name, connectionType: "Wired", connectionDetail: "Preview",
       firmware: [identity.firmware, identity.build], firmwareVersion: identity.firmware,
       serial: null, layout: "ANSI", activeProfile: null, profileCount: null, profileNames: [], ui: { family: "redragon" },
-      m484: { identity, model, configuration: this.configuration, writable: true },
+      m484,
     };
     return { vendorStatus: status, m484AntiShake: this.antiShake };
   }
