@@ -916,17 +916,21 @@ function KeymapEditor({
                         <h4 className="dareu-key-group-head">{group.label}</h4>
                         <div className="dareu-keycap-list">
                           {group.items.map((usage) => {
+                            const bindingData: readonly [number, number, number, number, number] =
+                              usage >= 0xe0 && usage <= 0xe7
+                                ? [modMask | (1 << (usage - 0xe0)), 0, 0, 0, 0]
+                                : [modMask, usage, 0, 0, 0];
                             const isActive =
                               effectiveBinding.functionId === 6 &&
-                              (effectiveBinding.data[0] ?? 0) === modMask &&
-                              (effectiveBinding.data[1] ?? 0) === usage;
+                              (effectiveBinding.data[0] ?? 0) === bindingData[0] &&
+                              (effectiveBinding.data[1] ?? 0) === bindingData[1];
                             return (
                               <button
                                 key={usage}
                                 type="button"
                                 className={`dareu-keycap-chip${isActive ? " is-active" : ""}`}
                                 disabled={busy}
-                                onClick={() => assignKey(6, [modMask, usage, 0, 0, 0])}
+                                onClick={() => assignKey(6, bindingData)}
                               >
                                 {DAREU_HID_USAGE_LABELS[usage]}
                               </button>
@@ -1420,6 +1424,7 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                         disabled={busy || isSel}
                         onClick={() => {
                           if (isSel) return;
+                          setIsRecording(false);
                           setSelectedMacroId(m.id);
                           setDraftEvents(m.events);
                         }}
