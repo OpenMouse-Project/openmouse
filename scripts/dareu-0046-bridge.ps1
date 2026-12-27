@@ -59,14 +59,17 @@ public class DareuMiniBridge {
   }
 
   static bool IsDevicePresent() {
-    lock (hidLock) {
-      IntPtr h = CreateFile(devicePath, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, IntPtr.Zero, OPEN_EXISTING, 0, IntPtr.Zero);
-      if (h == new IntPtr(-1)) {
-        CloseHid();
-        return false;
+    lock (clientOwnerLock) {
+      lock (hidLock) {
+        IntPtr h = CreateFile(devicePath, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, IntPtr.Zero, OPEN_EXISTING, 0, IntPtr.Zero);
+        if (h == new IntPtr(-1)) {
+          CloseHid();
+          activeOwner = null;
+          return false;
+        }
+        CloseHandle(h);
+        return true;
       }
-      CloseHandle(h);
-      return true;
     }
   }
 
@@ -171,22 +174,25 @@ public class DareuMiniBridge {
             return ser.Serialize(new Dictionary<string, object> { { "id", id }, { "ok", false }, { "error", "Device busy (owned by another tab)." } });
           }
           activeOwner = client;
-        }
-        try {
-          lock (hidLock) { EnsureOpen(); }
-        } catch {
-          lock (clientOwnerLock) {
-            if (activeOwner == client) activeOwner = null;
+          try {
+            lock (hidLock) { EnsureOpen(); }
+          } catch {
+            activeOwner = null;
+            throw;
           }
-          throw;
         }
         return ser.Serialize(new Dictionary<string, object> { { "id", id }, { "ok", true } });
       }
       if (type == "close") {
         lock (clientOwnerLock) {
-          if (activeOwner == client) activeOwner = null;
+          if (activeOwner != null && activeOwner != client) {
+            return ser.Serialize(new Dictionary<string, object> { { "id", id }, { "ok", false }, { "error", "Device not owned by this client." } });
+          }
+          if (activeOwner == client) {
+            activeOwner = null;
+            lock (hidLock) { CloseHid(); }
+          }
         }
-        lock (hidLock) { CloseHid(); }
         return ser.Serialize(new Dictionary<string, object> { { "id", id }, { "ok", true } });
       }
       if (type == "list") {
@@ -229,12 +235,18 @@ public class DareuMiniBridge {
         byte[] buf = new byte[65];
         int copy = Math.Min(buf.Length, rawList.Count);
         for (int i = 0; i < copy; i++) buf[i] = rawList[i];
-        lock (hidLock) {
-          EnsureOpen();
-          if (!HidD_SetFeature(hidHandle, buf, buf.Length)) {
-            int err = Marshal.GetLastWin32Error();
-            CloseHid();
-            throw new Exception("HidD_SetFeature failed err=" + err);
+        lock (clientOwnerLock) {
+          if (activeOwner != client) {
+            return ser.Serialize(new Dictionary<string, object> { { "id", id }, { "ok", false }, { "error", "Device not owned by this client." } });
+          }
+          lock (hidLock) {
+            EnsureOpen();
+            if (!HidD_SetFeature(hidHandle, buf, buf.Length)) {
+              int err = Marshal.GetLastWin32Error();
+              CloseHid();
+              activeOwner = null;
+              throw new Exception("HidD_SetFeature failed err=" + err);
+            }
           }
         }
         return ser.Serialize(new Dictionary<string, object> { { "id", id }, { "ok", true } });
@@ -243,12 +255,18 @@ public class DareuMiniBridge {
         int reportId = req.ContainsKey("reportId") ? Convert.ToInt32(req["reportId"]) : 0;
         byte[] buf = new byte[65];
         buf[0] = (byte)(reportId & 0xff);
-        lock (hidLock) {
-          EnsureOpen();
-          if (!HidD_GetFeature(hidHandle, buf, buf.Length)) {
-            int err = Marshal.GetLastWin32Error();
-            CloseHid();
-            throw new Exception("HidD_GetFeature failed err=" + err);
+        lock (clientOwnerLock) {
+          if (activeOwner != client) {
+            return ser.Serialize(new Dictionary<string, object> { { "id", id }, { "ok", false }, { "error", "Device not owned by this client." } });
+          }
+          lock (hidLock) {
+            EnsureOpen();
+            if (!HidD_GetFeature(hidHandle, buf, buf.Length)) {
+              int err = Marshal.GetLastWin32Error();
+              CloseHid();
+              activeOwner = null;
+              throw new Exception("HidD_GetFeature failed err=" + err);
+            }
           }
         }
         var data = new int[64];

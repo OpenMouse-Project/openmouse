@@ -991,14 +991,27 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
     () => draftEvents.reduce((sum, ev) => sum + (ev.kind === "delay" ? ev.ms : 0), 0),
     [draftEvents],
   );
+  const hasUnknownTail = useMemo(
+    () => draftEvents.some((ev) => ev.kind === "raw" && ev.unknownLength),
+    [draftEvents],
+  );
 
   useEffect(() => {
     if (!isRecording) return;
     let lastTs = lastRecTime || performance.now();
+    const ignoredCodes = new Set<string>();
+    const isFormControl = (target: EventTarget | null): boolean =>
+      target instanceof HTMLInputElement ||
+      target instanceof HTMLSelectElement ||
+      target instanceof HTMLTextAreaElement;
+    const isButtonNav = (target: EventTarget | null, code: string): boolean =>
+      target instanceof HTMLButtonElement && (code === "Tab" || code === "Enter" || code === "Space");
     const onDown = (e: globalThis.KeyboardEvent): void => {
-      if (e.target instanceof HTMLButtonElement && (e.code === "Tab" || e.code === "Enter" || e.code === "Space")) {
+      if (isFormControl(e.target) || isButtonNav(e.target, e.code)) {
+        ignoredCodes.add(e.code);
         return;
       }
+      ignoredCodes.delete(e.code);
       const usage = CODE_TO_HID_USAGE[e.code];
       if (usage === undefined || e.repeat) return;
       e.preventDefault();
@@ -1013,7 +1026,7 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
       );
     };
     const onUp = (e: globalThis.KeyboardEvent): void => {
-      if (e.target instanceof HTMLButtonElement && (e.code === "Tab" || e.code === "Enter" || e.code === "Space")) {
+      if (ignoredCodes.delete(e.code) || isFormControl(e.target) || isButtonNav(e.target, e.code)) {
         return;
       }
       const usage = CODE_TO_HID_USAGE[e.code];
@@ -1308,7 +1321,7 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                   <button
                     type="button"
                     className={`om-btn${isRecording ? " is-primary" : ""}`}
-                    disabled={busy || dareu?.connectionMode === "2.4g"}
+                    disabled={busy || dareu?.connectionMode === "2.4g" || hasUnknownTail}
                     onClick={() => {
                       setLastRecTime(performance.now());
                       setIsRecording((prev) => !prev);
@@ -1392,7 +1405,7 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                 <button
                   type="button"
                   className="dareu-picker-btn"
-                  disabled={busy}
+                  disabled={busy || hasUnknownTail}
                   onClick={() =>
                     setDraftEvents((prev) => [
                       ...prev,
@@ -1406,20 +1419,20 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                 <button
                   type="button"
                   className="dareu-picker-btn"
-                  disabled={busy}
+                  disabled={busy || hasUnknownTail}
                   onClick={() => setDraftEvents((prev) => [...prev, { kind: "keyDown", usage: stepUsage }])}
                 >
                   {displayText(locale, " + Key down ")}</button>
                 <button
                   type="button"
                   className="dareu-picker-btn"
-                  disabled={busy}
+                  disabled={busy || hasUnknownTail}
                   onClick={() => setDraftEvents((prev) => [...prev, { kind: "keyUp", usage: stepUsage }])}
                 >
                   {displayText(locale, " + Key up ")}</button>
                 <select
                   value={mouseMask}
-                  disabled={busy}
+                  disabled={busy || hasUnknownTail}
                   onChange={(e) => setMouseMask(Number(e.currentTarget.value))}
                 >
                   <option value={1}>{displayText(locale, "Left Click")}</option>
@@ -1431,7 +1444,7 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                 <button
                   type="button"
                   className="dareu-picker-btn"
-                  disabled={busy}
+                  disabled={busy || hasUnknownTail}
                   onClick={() =>
                     setDraftEvents((prev) => [
                       ...prev,
@@ -1447,7 +1460,7 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                   min={1}
                   max={65535}
                   value={stepDelay}
-                  disabled={busy}
+                  disabled={busy || hasUnknownTail}
                   onChange={(e) => setStepDelay(Math.max(1, Math.min(65535, Number(e.currentTarget.value) || 10)))}
                   style={{
                     width: "76px",
@@ -1463,7 +1476,7 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                 <button
                   type="button"
                   className="dareu-picker-btn"
-                  disabled={busy}
+                  disabled={busy || hasUnknownTail}
                   onClick={() => setDraftEvents((prev) => [...prev, { kind: "delay", ms: Math.max(1, stepDelay) }])}
                 >
                   {displayText(locale, " + Delay (ms) ")}</button>

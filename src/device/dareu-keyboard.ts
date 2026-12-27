@@ -129,7 +129,7 @@ export type DareuMacroEvent =
   | { kind: "keyUp"; usage: number }
   | { kind: "mouse"; mask: number }
   | { kind: "delay"; ms: number }
-  | { kind: "raw"; bytes: number[] };
+  | { kind: "raw"; bytes: number[]; unknownLength?: boolean };
 
 export interface DareuMacroInfo {
   id: number;
@@ -201,7 +201,7 @@ export function decodeDareuMacroEvents(raw: Uint8Array): DareuMacroEvent[] {
       events.push({ kind: "raw", bytes: Array.from(raw.subarray(i, i + 6)) });
       i += 6;
     } else {
-      events.push({ kind: "raw", bytes: Array.from(raw.subarray(i)) });
+      events.push({ kind: "raw", bytes: Array.from(raw.subarray(i)), unknownLength: true });
       break;
     }
   }
@@ -227,6 +227,7 @@ export interface DareuWorkspace {
   keymapLayer0: Record<number, DareuKeyBinding>;
   keymapLayer1: Record<number, DareuKeyBinding>;
   macros: DareuMacroInfo[];
+  macrosStale?: boolean;
 }
 
 export type DareuKeyboardCommand =
@@ -623,6 +624,7 @@ export class DareuKeyboardClient implements KeyboardClient {
       keymapLayer0: this.lastWorkspace?.profileId === this.activeProfileId ? this.lastWorkspace.keymapLayer0 : {},
       keymapLayer1: this.lastWorkspace?.profileId === this.activeProfileId ? this.lastWorkspace.keymapLayer1 : {},
       macros: this.lastWorkspace?.macros ?? [],
+      macrosStale: this.lastWorkspace?.macrosStale,
     };
     this.lastWorkspace = ws;
     return ws;
@@ -809,7 +811,7 @@ export class DareuKeyboardClient implements KeyboardClient {
     if (command.kind === "dareuReadMacros") {
       const base = this.lastWorkspace ?? (await this.readWorkspace());
       const macros = await this.readMacros();
-      const next: DareuWorkspace = { ...base, macros };
+      const next: DareuWorkspace = { ...base, macros, macrosStale: false };
       this.lastWorkspace = next;
       return { dareu: next };
     }
@@ -823,7 +825,7 @@ export class DareuKeyboardClient implements KeyboardClient {
         await this.setMultiPacket(0, CMD_CLASS.MACRO, MACRO_CMD.NAME, [id], encoded, 1);
       }
       const macros = await this.readMacros();
-      const next: DareuWorkspace = { ...base, macros };
+      const next: DareuWorkspace = { ...base, macros, macrosStale: false };
       this.lastWorkspace = next;
       return { dareu: next };
     }
@@ -835,7 +837,7 @@ export class DareuKeyboardClient implements KeyboardClient {
       const macros = await this.readMacros();
       // Keep UI updated even if firmware ignores name read-back.
       const patched = macros.map((m) => (m.id === command.id ? { ...m, name: cleanName, nameKnown: true } : m));
-      const next: DareuWorkspace = { ...base, macros: patched };
+      const next: DareuWorkspace = { ...base, macros: patched, macrosStale: false };
       this.lastWorkspace = next;
       return { dareu: next };
     }
@@ -864,12 +866,16 @@ export class DareuKeyboardClient implements KeyboardClient {
         }
       } catch (err) {
         if (this.lastWorkspace) {
-          this.lastWorkspace = { ...this.lastWorkspace, macros: [] };
+          this.lastWorkspace = {
+            ...this.lastWorkspace,
+            macros: this.lastWorkspace.macros.filter((m) => m.id !== command.id),
+            macrosStale: true,
+          };
         }
         throw err;
       }
       const macros = await this.readMacros();
-      const next: DareuWorkspace = { ...base, macros };
+      const next: DareuWorkspace = { ...base, macros, macrosStale: false };
       this.lastWorkspace = next;
       return { dareu: next };
     }
@@ -877,7 +883,7 @@ export class DareuKeyboardClient implements KeyboardClient {
       const base = this.lastWorkspace ?? (await this.readWorkspace());
       await this.transact(0, CMD_CLASS.MACRO, MACRO_CMD.DELETE | SET_CMD, 0, [command.id]);
       const macros = await this.readMacros();
-      const next: DareuWorkspace = { ...base, macros };
+      const next: DareuWorkspace = { ...base, macros, macrosStale: false };
       this.lastWorkspace = next;
       return { dareu: next };
     }
