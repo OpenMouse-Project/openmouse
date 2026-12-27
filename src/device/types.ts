@@ -293,6 +293,7 @@ export interface ControlSnapshot {
   deviceArtwork: string | null;
   settingInProgress: boolean;
   refreshInProgress?: boolean;
+  activationInProgress?: boolean;
   atkR1SePlusPairingAvailable: boolean;
 
   /**

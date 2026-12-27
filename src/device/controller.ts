@@ -450,6 +450,7 @@ let lastProfileFormat: MouseStatus["onboardProfileFormat"] = null;
 
 let refreshTimer: number | null = null;
 let refreshInProgress = false;
+let pendingDeviceModel: { family: string; modelName: string | null; device: HIDDevice | null } | null = null;
 let dpiOptions: number[] = [];
 let settingInProgress = false;
 // Profile actions can rewrite the browser-local records for buttons, lighting
@@ -812,6 +813,7 @@ function buildSnapshot(): ControlSnapshot {
     deviceArtwork: deviceArtwork(status),
     settingInProgress,
     refreshInProgress,
+    activationInProgress,
     atkR1SePlusPairingAvailable: isVxeR1SePlusReceiver(activeDevice),
     receiverFirmware: latestReceiverFirmware,
     preferences: interfacePreferences,
@@ -2357,20 +2359,20 @@ export async function flashGameProfileSnapshot(
 // the mouse's stored profile (HITS tuning) stay live-only.
 let gameProfileWriting = false;
 
-// What "Apply now" replaced, by mouse: it is written back to the mouse it came from.
-const gameProfileRestores = new Map<string, GameProfileSnapshot>();
+// What "Apply now" replaced, by live device: it is written back only to the mouse it came from.
+const gameProfileRestores = new Map<HIDDevice, GameProfileSnapshot>();
 
 function activeDeviceKey(): string | null {
   return activeDevice ? deviceStorageKey(activeDevice) : null;
 }
 
 export async function applyGameProfileDraftNow(): Promise<"written" | "busy"> {
-  const key = activeDeviceKey();
-  if (!gameProfileDraft || !key || settingInProgress || !latestDeviceStatus || !hasPendingChanges()) return "busy";
+  const device = activeDevice;
+  if (!gameProfileDraft || !device || settingInProgress || !latestDeviceStatus || !hasPendingChanges()) return "busy";
   const before = pickSnapshot(latestDeviceStatus, gameProfileDraftSnapshot());
   recordDiagnosticCommand(`Game profile: apply now (replacing ${Object.keys(before).join(", ") || "nothing"})`);
   // Values from before the first apply win, so a second apply still restores the originals.
-  gameProfileRestores.set(key, mergeSnapshots(before, gameProfileRestores.get(key) ?? {}));
+  gameProfileRestores.set(device, mergeSnapshots(before, gameProfileRestores.get(device) ?? {}));
   const owner = gameProfileDraft.owner;
   gameProfileWriting = true;
   let written = false;
@@ -2386,8 +2388,7 @@ export async function applyGameProfileDraftNow(): Promise<"written" | "busy"> {
 
 /** True when "Apply now" changed the active mouse and that has not been put back yet. */
 export function hasGameProfileApplyToRestore(): boolean {
-  const key = activeDeviceKey();
-  return key !== null && gameProfileRestores.has(key);
+  return activeDevice !== null && gameProfileRestores.has(activeDevice);
 }
 
 /**
@@ -2396,21 +2397,21 @@ export function hasGameProfileApplyToRestore(): boolean {
  * busy is tried again by the next call.
  */
 export async function restoreGameProfileApply(): Promise<void> {
-  const key = activeDeviceKey();
-  const restore = key ? gameProfileRestores.get(key) : undefined;
-  if (!key || !restore) return;
+  const device = activeDevice;
+  const restore = device ? gameProfileRestores.get(device) : undefined;
+  if (!device || !restore) return;
   recordDiagnosticCommand(`Game profile: restore ${JSON.stringify(restore)}`);
   for (let attempt = 0; attempt < 10; attempt += 1) {
     const result = await flashGameProfileSnapshot(restore);
     if (result === "written" || result === "unchanged") {
-      gameProfileRestores.delete(key);
+      gameProfileRestores.delete(device);
       return;
     }
     // Another session owns the mouse now; the values stay for the next call.
     if (result === "stale") return;
     await wait(500);
     // The write goes to whichever mouse is active now, which must still be the one these values came from.
-    if (activeDeviceKey() !== key) return;
+    if (activeDevice !== device) return;
   }
 }
 
@@ -3792,8 +3793,20 @@ function saveInterfacePreferences(): void {
   emit();
 }
 
+function flushPendingDeviceModel(): void {
+  if (!pendingDeviceModel || settingInProgress || refreshInProgress || activationInProgress) return;
+  const pending = pendingDeviceModel;
+  pendingDeviceModel = null;
+  if (pending.device !== activeDevice) return;
+  setDeviceModel(pending.family, pending.modelName);
+}
+
 export function setDeviceModel(family: string, modelName: string | null): void {
-  if (settingInProgress || refreshInProgress || activationInProgress) return;
+  if (settingInProgress) return;
+  if (refreshInProgress || activationInProgress) {
+    pendingDeviceModel = { family, modelName, device: activeDevice };
+    return;
+  }
   const recordKey = activeDeviceRecordKey();
   const saved = saveSelectedDeviceModel(family, modelName, recordKey);
   if (!saved && !prefsSaveWarned) {
@@ -3820,6 +3833,7 @@ export function setDeviceModel(family: string, modelName: string | null): void {
         } finally {
           refreshInProgress = false;
           emit();
+          flushPendingDeviceModel();
         }
       })();
       return;
@@ -5590,6 +5604,7 @@ function activateClient(target: SupportedClient | KeyboardClient, autoConnect = 
       return;
     }
     activationInProgress = true;
+    emit();
     try {
       if (autoConnect && !isKeyboardClient(target)) {
         if (target.device === activeDevice) {
@@ -5619,6 +5634,8 @@ function activateClient(target: SupportedClient | KeyboardClient, autoConnect = 
       else await activateClientNow(target, { manualDeparture });
     } finally {
       activationInProgress = false;
+      emit();
+      flushPendingDeviceModel();
     }
     maybeLoadX11ConnectionSettings();
   });
@@ -8151,8 +8168,9 @@ export async function refreshKeychronReceiver(): Promise<void> {
     refreshInProgress = false;
     // applyStatus emits while the busy flag is still set. An unchanged poll
     // does not emit, so a snapshot published during the read would otherwise
-    // keep refreshInProgress true and leave the model selector disabled.
+    // keep refreshInProgress true after the read finishes.
     if (emitted || snapshot?.refreshInProgress === true) emit();
+    flushPendingDeviceModel();
   }
 }
 
@@ -8200,6 +8218,7 @@ export function loadX11Settings(): Promise<boolean> {
       refreshInProgress = false;
       settingInProgress = false;
       emit();
+      flushPendingDeviceModel();
     }
   };
   const request = async (): Promise<boolean> => {
@@ -10195,6 +10214,7 @@ async function refreshStatus(): Promise<MouseStatus | null> {
   } finally {
     refreshInProgress = false;
     if (emitted || snapshot?.refreshInProgress === true) emit();
+    flushPendingDeviceModel();
   }
   maybeLoadX11ConnectionSettings();
   return result;

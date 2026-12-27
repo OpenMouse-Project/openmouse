@@ -37,19 +37,20 @@ export function testSelect(client, status) {
   return exports;
 }
 
+const status = {
+  brand: "Attack Shark",
+  name: "Attack Shark X3",
+  dpi: 1600,
+  pollingRateHz: 1000,
+  batteryPercent: null,
+  batteryState: "Unknown",
+  activeProfile: 1,
+  connectionType: "Wireless",
+  ui: { family: "attackshark", sharedModelFamily: "attackshark-1d57" },
+};
+
 test("an unchanged refresh republishes the snapshot after the model selector was disabled", async () => {
   const control = controllerHarness();
-  const status = {
-    brand: "Attack Shark",
-    name: "Attack Shark X3",
-    dpi: 1600,
-    pollingRateHz: 1000,
-    batteryPercent: null,
-    batteryState: "Unknown",
-    activeProfile: 1,
-    connectionType: "Wireless",
-    ui: { family: "attackshark", sharedModelFamily: "attackshark-1d57" },
-  };
   let finish: (value: typeof status) => void = () => {};
   const reading = new Promise<typeof status>((resolve) => { finish = resolve; });
   const client = {
@@ -64,4 +65,31 @@ test("an unchanged refresh republishes the snapshot after the model selector was
   finish(status);
   await refresh;
   assert.equal(control.getSnapshot().refreshInProgress, false);
+});
+
+test("a model choice made during a refresh is applied after the read finishes", async () => {
+  const control = controllerHarness();
+  let finish: (value: typeof status) => void = () => {};
+  const reading = new Promise<typeof status>((resolve) => { finish = resolve; });
+  let reads = 0;
+  let selected: string | null | undefined;
+  const device = {};
+  const client = {
+    device,
+    readStatus: async () => {
+      reads += 1;
+      return reads === 1 ? reading : status;
+    },
+    getDpiOptions: async () => [800, 1600],
+    setSharedModel: (model: string | null) => { selected = model; },
+  };
+  control.testSelect(client, status);
+
+  const refresh = control.refreshDeviceStatus();
+  control.setDeviceModel("attackshark-1d57", "Attack Shark X3");
+  assert.equal(selected, undefined);
+
+  finish(status);
+  await refresh;
+  assert.equal(selected, "Attack Shark X3");
 });
