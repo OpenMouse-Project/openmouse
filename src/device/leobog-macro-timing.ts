@@ -1,7 +1,24 @@
+import { KMART_M802_MACRO_MAX_EVENTS } from "@openmouse/protocol/kmart";
 import {
+  LEOBOG_GM3_MACRO_MAX_STEPS,
   LEOBOG_GM3_MOUSE_BUTTON,
   type LeobogGm3MacroStep,
 } from "@openmouse/protocol/leobog";
+
+/** Families that share this editor; null hides it. The Sora stores a step's delay in 12 bits. */
+export function leobogMacroLimits(family: string | undefined): { maxSteps: number; maxDelayMs: number } | null {
+  if (family === "leobog-gm3") return { maxSteps: LEOBOG_GM3_MACRO_MAX_STEPS, maxDelayMs: 65_535 };
+  if (family === "ninjutso-sora-v1") return { maxSteps: KMART_M802_MACRO_MAX_EVENTS, maxDelayMs: 4_095 };
+  return null;
+}
+
+/** How a Sora button plays its macro; mirrors `KmartMacroPlayback` until the published protocol carries it. */
+export type MacroPlayback = { mode: "count"; count: number } | { mode: "whileHeld" } | { mode: "untilAnyKey" };
+
+/** The per-slot playback setting, or null for a device without one. */
+export function macroPlaybackOf(status: object | null | undefined): Array<MacroPlayback | null> | null {
+  return (status as { macroPlayback?: Array<MacroPlayback | null> | null } | null | undefined)?.macroPlayback ?? null;
+}
 
 /**
  * Ceiling for one recorded hold/gap.

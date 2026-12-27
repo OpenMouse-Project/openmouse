@@ -1,4 +1,5 @@
 import { selectableValues } from "../../../device/options.ts";
+import { leobogMacroLimits } from "../../../device/leobog-macro-timing.ts";
 import { isPulsarProProtocol } from "../../../device/traits.ts";
 import { isSlxStatus, slxProfiles, slxTmr } from "../../../device/finalmouse-slx.ts";
 import { isNoirKsnakeStatus } from "../../../device/noir.ts";
@@ -249,9 +250,9 @@ function computeCardAvailability(snapshot: ControlSnapshot): CardAvailability {
     wallhackScanning: ui?.family === "wallhack-mouse" && status.sensorScanningMode != null,
     wallhackCurves: status.dynamicSensitivityEnabled != null,
     wallhackMacros: ui?.family === "wallhack-mouse",
-    // The GM3 macro table is write-only, so the editor is always offered; it
-    // starts blank and holds whatever this session uploaded.
-    leobogMacros: ui?.family === "leobog-gm3",
+    // The GM3 and Sora macro tables are write-only, so the editor is always
+    // offered; it starts blank and holds whatever this session uploaded.
+    leobogMacros: leobogMacroLimits(ui?.family) !== null,
     x11Macros: ui?.x11MacroBindings === true,
     powerMode: host && Boolean(status.powerModes?.length),
     profiles: traits.logitech
@@ -332,9 +333,10 @@ function computeCardAvailability(snapshot: ControlSnapshot): CardAvailability {
     atkProfile: status.atkProfileCount !== undefined && status.activeProfile !== null,
     atkReceiver: status.atkReceiver !== undefined,
     atkF1Sensor: status.atkSensorMode != null,
-    // Write-only with no read command: gate on F1 presence and default the
-    // selector to Battery (vendor default) until the first write lands.
-    atkF1Dongle: status.atkSensorMode != null,
+    // A null dongle light is write-only and starts at Battery (vendor default).
+    // The driver leaves it undefined when there is no such light to set: over a
+    // cable, or on a receiver without the four-mode LED.
+    atkF1Dongle: status.atkSensorMode != null && status.atkDongleLight !== undefined,
     mxMasterButtons: traits.logitech && (snapshot.buttons?.length ?? 0) > 0,
     mxPersistentButtons: traits.logitech && (snapshot.logitechPersistentButtons?.length ?? 0) > 0,
     logitechForceButtons: traits.logitech

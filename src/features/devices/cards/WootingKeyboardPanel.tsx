@@ -399,7 +399,7 @@ export function WootingKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }
       </article>
       <article className="setting-card keyboard-workspace-card" hidden={snapshot.workspaceTab !== "performance"}>
         <div className="setting-heading"><div><h2>{t(locale, "kb.wootingMap")}</h2><small className="setting-note">{t(locale, "kb.selectionHint")}</small></div></div>
-        <WootingKeyMap snapshot={status?.analogSnapshot} locale={locale} defaultMm={savedActuation} overrides={overrideMap} rapidTrigger={rtMap.byMatrix} rapidTriggerBase={rtBase} selected={selectedIds} disabled={busy} onSelect={toggleKey} />
+        <WootingKeyMap snapshot={status?.analogSnapshot} locale={locale} defaultMm={savedActuation} overrides={overrideMap} rapidTrigger={rtMap.byMatrix} rapidTriggerBase={rtBase} selected={selectedIds} disabled={busy} onSelect={toggleKey} onSelectMany={(ids) => setSelectedIds(new Set(ids))} />
         <div className="keyboard-selection-actions">
           <span className="keyboard-selection-count">{tp(locale, "kb.selectedCount", { n: selectedCount })}</span>
           <button type="button" className="om-btn" disabled={busy || allSelected} onClick={() => setSelectedIds(new Set(SELECTABLE_KEYS.map((key) => key.id)))}>{t(locale, "kb.selectAll")}</button>
