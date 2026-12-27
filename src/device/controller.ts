@@ -2385,11 +2385,9 @@ let gameProfileWriting = false;
 const gameProfileRestores = new Map<HIDDevice | string, GameProfileSnapshot>();
 
 function gameProfileRestoreIdentity(device: HIDDevice): string | null {
-  // Lightspeed endpoints share the receiver's Bridge key. The slot storage key
-  // keeps two paired mice apart and still survives a receiver wrapper replacement.
-  if (device instanceof SharedLightspeedDevice) {
-    return device.openMouseTransport === "bridge" ? device.storageKey : null;
-  }
+  // Lightspeed endpoints are reconstructed with a new object. The slot storage
+  // key keeps two paired mice apart and still finds the Apply now baseline.
+  if (device instanceof SharedLightspeedDevice) return device.storageKey;
   const persistable = persistableDeviceKey(device);
   return persistable?.startsWith("bridge:") ? persistable : null;
 }

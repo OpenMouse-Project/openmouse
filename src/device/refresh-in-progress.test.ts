@@ -42,6 +42,9 @@ export function testGameProfileRestoreKey(device) {
 export function testBridgeLightspeedDevice(storageKey, key) {
   return new SharedLightspeedDevice(storageKey, "bridge", key);
 }
+export function testWebHidLightspeedDevice(storageKey) {
+  return new SharedLightspeedDevice(storageKey);
+}
 export function testStagePending() {
   stagePendingChange({
     key: "deep-sleep",
@@ -432,4 +435,13 @@ test("Apply now restore keys keep two Bridge Lightspeed endpoints apart", () => 
   const second = control.testBridgeLightspeedDevice(`lightspeed:bridge:${receiver}:slot:2:mouse:2`, receiver);
   assert.notEqual(control.testGameProfileRestoreKey(first), control.testGameProfileRestoreKey(second));
   assert.equal(control.testGameProfileRestoreKey(first), first.storageKey);
+});
+
+test("Apply now restore keys follow a reconstructed WebHID Lightspeed endpoint", () => {
+  const control = controllerHarness();
+  const storageKey = "lightspeed:1133:50475:1:slot:1:mouse:1";
+  const original = control.testWebHidLightspeedDevice(storageKey);
+  const replacement = control.testWebHidLightspeedDevice(storageKey);
+  assert.equal(control.testGameProfileRestoreKey(original), storageKey);
+  assert.equal(control.testGameProfileRestoreKey(replacement), storageKey);
 });
