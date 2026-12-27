@@ -440,6 +440,12 @@
   transform: none;
 }
 
+.dareu-keycap-chip:focus-visible,
+.dareu-keycap-chip.is-active:focus-visible,
+.dareu-keycap-chip.is-active:hover:not(:disabled):focus-visible {
+  box-shadow: var(--focus);
+}
+
 .dareu-badge {
   display: inline-flex;
   align-items: center;

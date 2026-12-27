@@ -613,6 +613,7 @@ function KeymapEditor({
   };
 
   const applyKnobPreset = async (mode: "volume" | "media" | "brightness"): Promise<void> => {
+    if (layer === 1) return;
     const presets: Record<
       "volume" | "media" | "brightness",
       readonly [
@@ -759,17 +760,20 @@ function KeymapEditor({
               {displayText(locale, " Modified ")}</span>
           </div>
           <div className="dareu-inline-controls">
-            <button type="button" className="dareu-picker-btn" disabled={busy} onClick={() => void applyKnobPreset("volume")}>
+            <button type="button" className="dareu-picker-btn" disabled={busy || layer === 1} onClick={() => void applyKnobPreset("volume")}>
               {displayText(locale, " Volume ")}</button>
-            <button type="button" className="dareu-picker-btn" disabled={busy} onClick={() => void applyKnobPreset("media")}>
+            <button type="button" className="dareu-picker-btn" disabled={busy || layer === 1} onClick={() => void applyKnobPreset("media")}>
               {displayText(locale, " Media ")}</button>
-            <button type="button" className="dareu-picker-btn" disabled={busy} onClick={() => void applyKnobPreset("brightness")}>
+            <button type="button" className="dareu-picker-btn" disabled={busy || layer === 1} onClick={() => void applyKnobPreset("brightness")}>
               {displayText(locale, " Brightness / LED ")}</button>
             <button
               type="button"
               className="dareu-picker-btn"
-              disabled={busy}
-              onClick={() => void control.applyKeyboardCommand({ kind: "dareuSetKey", keyId: 170, layer, functionId: 6, data: [0x00, 0x6f, 0, 0, 0] })}
+              disabled={busy || layer === 1}
+              onClick={() => {
+                if (layer === 1) return;
+                void control.applyKeyboardCommand({ kind: "dareuSetKey", keyId: 170, layer, functionId: 6, data: [0x00, 0x6f, 0, 0, 0] });
+              }}
             >
               {displayText(locale, " Center: Mute Mic (F20) ")}</button>
           </div>
@@ -1146,6 +1150,7 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
     if (!isRecording) return;
     let lastTs = lastRecTime || performance.now();
     const ignoredCodes = new Set<string>();
+    const recordedCodes = new Set<string>();
     const isFormControl = (target: EventTarget | null): boolean =>
       target instanceof HTMLInputElement ||
       target instanceof HTMLSelectElement ||
@@ -1161,6 +1166,7 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
       const usage = CODE_TO_HID_USAGE[e.code];
       if (usage === undefined || e.repeat) return;
       e.preventDefault();
+      recordedCodes.add(e.code);
       const now = performance.now();
       const delta = useFixedDelay ? Math.max(1, stepDelay) : Math.max(1, Math.min(5000, Math.round(now - lastTs)));
       lastTs = now;
@@ -1172,7 +1178,8 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
       );
     };
     const onUp = (e: globalThis.KeyboardEvent): void => {
-      if (ignoredCodes.delete(e.code) || isFormControl(e.target) || isButtonNav(e.target, e.code)) {
+      const wasRecorded = recordedCodes.delete(e.code);
+      if (!wasRecorded && (ignoredCodes.delete(e.code) || isFormControl(e.target) || isButtonNav(e.target, e.code))) {
         return;
       }
       const usage = CODE_TO_HID_USAGE[e.code];
@@ -1675,7 +1682,7 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                           <span style={{ fontFamily: "var(--font-mono)", color: "var(--info)" }}>
                             {ev.mask === 0
                               ? "Mouse Release"
-                              : `Mouse Down (${ev.mask === 1 ? "Left" : ev.mask === 2 ? "Right" : ev.mask === 4 ? "Middle" : ev.mask === 8 ? "Back" : "Fwd"})`}
+                              : `Mouse Down (${ev.mask === 1 ? "Left" : ev.mask === 2 ? "Right" : ev.mask === 4 ? "Middle" : ev.mask === 8 ? "Back" : ev.mask === 16 ? "Fwd" : `0x${ev.mask.toString(16)}`})`}
                           </span>
                         ) : ev.kind === "raw" ? (
                           <span style={{ fontFamily: "var(--font-mono)", color: "var(--text-3)" }}>
@@ -1692,7 +1699,7 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                         <button
                           type="button"
                           className="dareu-picker-btn"
-                          disabled={busy || idx === 0}
+                          disabled={busy || idx === 0 || (ev.kind === "raw" && Boolean(ev.unknownLength))}
                           title="Move up"
                           onClick={() =>
                             setDraftEvents((prev) => {
@@ -1722,7 +1729,7 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                         <button
                           type="button"
                           className="dareu-picker-btn"
-                          disabled={busy}
+                          disabled={busy || hasUnknownTail}
                           title="Duplicate"
                           onClick={() =>
                             setDraftEvents((prev) => [...prev.slice(0, idx + 1), { ...ev }, ...prev.slice(idx + 1)])
