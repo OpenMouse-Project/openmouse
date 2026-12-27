@@ -449,7 +449,8 @@ test("the original MCHOSE A7 Ultra gets its own render", () => {
   assert.equal(deviceImage(null, "MCHOSE A7X Ultra"), CDN + "unknown-device.png");
 });
 
-test("Ninjutso Sora V2/V3 and TEN family resolve by name", () => {
+test("Ninjutso Sora, Sora V2/V3 and TEN family resolve by name", () => {
+  assert.equal(deviceImage(null, "Ninjutso Sora"), CDN + "ninjutso-sora.png");
   assert.equal(deviceImage(null, "Ninjutso Sora V2"), CDN + "ninjutso-sora-v2.png");
   assert.equal(deviceImage(null, "Ninjutso Sora V3"), CDN + "ninjutso-sora-v3.png");
   assert.equal(deviceImage(null, "Ninjutso TEN / TEN AIR"), CDN + "ninjutso-ten.png");

@@ -101,6 +101,17 @@ export function parseMchoseProfileFile(text: string, productId: number): MchoseP
   return file as MchoseProfileFile;
 }
 
+export function mchosePrecisions(model: object | null | undefined): readonly number[] {
+  return (model as { precisions?: readonly number[] } | null | undefined)?.precisions ?? [0, 1, 2];
+}
+
+export function checkMchoseTravel(file: Pick<MchoseProfileFile, "product" | "travel">, layout: readonly { index: number }[], model: object | null | undefined): void {
+  const precisions = mchosePrecisions(model);
+  if (layout.some(({ index }) => !precisions.includes(file.travel[index]!.pressPrecision) || !precisions.includes(file.travel[index]!.releasePrecision))) {
+    throw new RangeError(`This profile uses a rapid trigger precision the ${file.product} doesn't support. Nothing was changed.`);
+  }
+}
+
 /** A travel record as the update that writes it back. */
 export function mchoseTravelRestore(index: number, key: MchoseKeyTravel): MchoseKeyTravelUpdate {
   return {

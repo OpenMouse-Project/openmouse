@@ -1,9 +1,10 @@
-import type { CSSProperties, ReactNode } from "react";
+import { useMemo, type CSSProperties, type ReactNode } from "react";
 import { KEYCHRON_ADVANCE_MODE, type KeychronKeySlot, type KeychronKeycodeContext } from "@openmouse/keyboard-protocol/keychron";
 import type { KeychronWorkspace } from "../../../device/keychron-keyboard";
 import { legendFor } from "../../../device/keychron-legend";
 import { stepsToMm } from "../../../device/keychron-travel";
 import { t, tp } from "../../../i18n/index";
+import { KeyDeckDragBox, useKeyDeckDragSelect } from "../../../shared/useKeyDeckDragSelect";
 import type { InterfaceLocale } from "../../settings/interface-preferences";
 
 export type KeychronKeyKind = "static" | "rapid" | "advanced";
@@ -24,7 +25,7 @@ const fixed = (value: number): string => String(Number(value.toFixed(3)));
  * from the board's current keymap (row and column when that could not be
  * read) and its actuation in millimetres.
  */
-export function KeychronKeyMap({ kc, locale, keymap, context, showTravel = true, selected, disabled, onSelect }: {
+export function KeychronKeyMap({ kc, locale, keymap, context, showTravel = true, selected, disabled, onSelect, onSelectMany }: {
   kc: KeychronWorkspace;
   locale: InterfaceLocale;
   /** Keycodes that label the keys: a layer of the board's keymap. */
@@ -36,13 +37,28 @@ export function KeychronKeyMap({ kc, locale, keymap, context, showTravel = true,
   disabled: boolean;
   /** `additive` is true for Shift, Ctrl or Command clicks. */
   onSelect: (row: number, col: number, additive: boolean) => void;
+  onSelectMany?: (ids: string[]) => void;
 }): ReactNode {
   const unit = kc.status.keychron?.unit ?? 0.1;
   const { layout, profile } = kc;
+  const selectedList = useMemo(() => [...selected], [selected]);
+  const drag = useKeyDeckDragSelect<string>({
+    disabled: disabled || !onSelectMany,
+    selected: selectedList,
+    parseKeyId: (raw) => (raw ? raw : null),
+    onChange: (next) => onSelectMany?.(next),
+  });
   return (
     <div className="keychron-map">
-      <div className="keychron-board" role="group" aria-label={t(locale, "kb.keychronKeys")}
-        style={{ "--kw": layout.width, aspectRatio: `${layout.width} / ${layout.height}` } as CSSProperties}>
+      <div
+        ref={drag.containerRef}
+        className={`keychron-board${onSelectMany ? " has-drag-select" : ""}`}
+        role="group"
+        aria-label={t(locale, "kb.keychronKeys")}
+        style={{ "--kw": layout.width, aspectRatio: `${layout.width} / ${layout.height}` } as CSSProperties}
+        {...(onSelectMany ? drag.handlers : undefined)}
+      >
+        {onSelectMany ? <KeyDeckDragBox box={drag.box} /> : null}
         {layout.keys.map((key) => {
           const slot = profile?.keys[key.row]?.[key.col];
           const kind = keyKind(slot);
@@ -58,7 +74,7 @@ export function KeychronKeyMap({ kc, locale, keymap, context, showTravel = true,
           };
           const className = `keychron-key${showTravel ? ` is-${kind}` : ""}${legend?.unknown ? " is-unknown" : ""}${selected.has(id) ? " is-selected" : ""}${key.encoder !== null ? " is-knob" : ""}`;
           return (
-            <button key={id} type="button" className={className} style={style} disabled={disabled} aria-pressed={selected.has(id)}
+            <button key={id} data-key-id={onSelectMany ? id : undefined} type="button" className={className} style={style} disabled={disabled} aria-pressed={selected.has(id)}
               title={legend?.title || place}
               aria-label={`${legend?.title || place}${mm === null || !showTravel ? "" : `, ${mm} mm`}`}
               onClick={(event: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }) => onSelect(key.row, key.col, event.shiftKey || event.ctrlKey || event.metaKey)}>

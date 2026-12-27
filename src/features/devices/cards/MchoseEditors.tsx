@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { appendTimedMacroEvent } from "../../../shared/macro-timing.ts";
+import { KeyDeckDragBox, parseNumericKeyId, useKeyDeckDragSelect } from "../../../shared/useKeyDeckDragSelect";
 import type { CSSProperties, ReactNode } from "react";
 import { Lightbulb, Play, SkipBack, SkipForward, Square, Sun, SunDim, Volume1, Volume2, VolumeX, type LucideIcon } from "lucide-react";
 import {
@@ -84,7 +85,7 @@ export function keycapLabel(text: string): string {
   return combo + (KEYCAP[key] ?? key);
 }
 
-export function KeyDeck({ locale, layout, label, sub, swatch, depth, muted, selected, onToggle, disabled, ariaLabel }: {
+export function KeyDeck({ locale, layout, label, sub, swatch, depth, muted, selected, onToggle, onSelectMany, disabled, ariaLabel }: {
   locale: InterfaceLocale;
   layout: readonly MchoseLayoutKey[];
   label: (key: MchoseLayoutKey) => string;
@@ -96,13 +97,28 @@ export function KeyDeck({ locale, layout, label, sub, swatch, depth, muted, sele
   muted?: (key: MchoseLayoutKey) => boolean;
   selected: ReadonlySet<number>;
   onToggle: (index: number) => void;
+  onSelectMany?: (indices: number[]) => void;
   disabled: boolean;
   ariaLabel: string;
 }): ReactNode {
   const rows = useMemo(() => keyRows(layout), [layout]);
+  const selectedList = useMemo(() => [...selected], [selected]);
+  const drag = useKeyDeckDragSelect<number>({
+    disabled: disabled || !onSelectMany,
+    selected: selectedList,
+    parseKeyId: parseNumericKeyId,
+    onChange: (next) => onSelectMany?.(next),
+  });
   return (
     <div className="keyboard-key-deck">
-      <div className="mchose-deck" role="group" aria-label={ariaLabel}>
+      <div
+        ref={drag.containerRef}
+        className={`mchose-deck${onSelectMany ? " has-drag-select" : ""}`}
+        role="group"
+        aria-label={ariaLabel}
+        {...(onSelectMany ? drag.handlers : undefined)}
+      >
+        {onSelectMany ? <KeyDeckDragBox box={drag.box} /> : null}
         {rows.map((keys, row) => (
           <div className="mchose-deck-row" key={row}>
             {keys.map((key) => {
@@ -113,7 +129,7 @@ export function KeyDeck({ locale, layout, label, sub, swatch, depth, muted, sele
               const Icon = KEYCAP_ICON[shown];
               return (
                 <button
-                  type="button" key={key.index} disabled={disabled}
+                  type="button" key={key.index} data-key-id={onSelectMany ? key.index : undefined} disabled={disabled}
                   className={`keyboard-key mchose-key${isSelected ? " is-selected" : ""}${muted?.(key) ? " is-muted" : ""}${!Icon && keycapLabel(shown).length > 3 && key.width < 1.5 ? " is-tight" : ""}`}
                   style={{ flexGrow: key.width }}
                   aria-pressed={isSelected}
@@ -897,7 +913,7 @@ export function KeyColorCard({ locale, mchose, disabled }: { locale: InterfaceLo
         <>
           <KeyDeck locale={locale} layout={mchose.layout} disabled={disabled} ariaLabel={t(locale, "kb.mchKeyColorsTitle")}
             label={(key) => deckLabel(mchose, key)} swatch={(key) => { const c = colors[key.index]; return c ? mchoseRgbToHex(c) : null; }}
-            selected={chosen} onToggle={toggle} />
+            selected={chosen} onToggle={toggle} onSelectMany={setSelected} />
           <div className="keyboard-selection-actions">
             <span className="keyboard-selection-count">{tp(locale, "kb.selectedCount", { n: selected.length })}</span>
             <button type="button" className="om-btn is-sm" disabled={disabled} onClick={() => setSelected(mchose.layout.map((key) => key.index))}>{t(locale, "kb.selectAll")}</button>

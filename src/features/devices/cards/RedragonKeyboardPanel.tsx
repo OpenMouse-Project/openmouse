@@ -12,6 +12,7 @@ import { M484NativeCalibrationCard } from "./M484NativeCalibrationCard";
 import { M484BackupCard } from "./M484BackupCard";
 import { M484LightingCard } from "./M484LightingCard";
 import { m484KeyThresholds } from "./m484-key-display";
+import { isRedragonK721Wrb } from "../workspace-tabs";
 import { M484KeymapCard } from "./M484KeymapCard";
 import { M484KeyDeck, type M484KeyAnnotation } from "./M484KeyDeck";
 
@@ -213,7 +214,7 @@ function M484SessionPanel({ snapshot, session }: { snapshot: ControlSnapshot; se
           <div className="setting-heading"><h2>{keyboard.name}</h2></div>
           <dl className="keyboard-identity">
             <div><dt>{t(locale, "kb.identityFirmware")}</dt><dd><bdi>{[keyboard.identity.firmwareVersion, state?.identity.build].filter(Boolean).join(" · ")}</bdi></dd></div>
-            {state ? <div><dt>{t(locale, "kb.boardId")}</dt><dd><bdi>{state.identity.board} · {state.model.databaseName}</bdi></dd></div> : null}
+            {state ? <div><dt>{t(locale, "kb.boardId")}</dt><dd><bdi>{[state.identity.board, state.model.databaseName].filter(Boolean).join(" · ")}</bdi></dd></div> : null}
           </dl>
           <button type="button" className="om-btn" disabled={disabled} onClick={() => void control.applyKeyboardCommand({ kind: "refresh" })}>
             {t(locale, "kb.refresh")}
@@ -241,7 +242,7 @@ function M484SessionPanel({ snapshot, session }: { snapshot: ControlSnapshot; se
           </article> : null}
         <article className="setting-card keyboard-workspace-card">
           <div className="setting-heading"><h2>{t(locale, "kb.keychronTravel")}</h2></div>
-          <M484KeyDeck layout={layout} label={t(locale, "kb.keychronKeys")} selected={selectedIds} disabled={disabled} select={pick} annotations={annotations} />
+          <M484KeyDeck layout={layout} label={t(locale, "kb.keychronKeys")} selected={selectedIds} disabled={disabled} select={pick} selectMany={setSelectedIndices} annotations={annotations} />
           <p className="setting-note">{t(locale, "kb.m484.thresholdLegend")}</p>
           <div className="keyboard-selection-actions">
             <span>{tp(locale, "kb.selectedCount", { n: selected.length })}</span>
@@ -257,7 +258,7 @@ function M484SessionPanel({ snapshot, session }: { snapshot: ControlSnapshot; se
         </article>
       </> : null}
       {workspaceTab === "advanced" && state?.writable ? <>
-        <M484NativeCalibrationCard state={state} locale={locale} session={session} disabled={disabled} />
+        {isRedragonK721Wrb(state) ? <M484NativeCalibrationCard state={state} locale={locale} session={session} disabled={disabled} /> : null}
         <M484CalibrationAuditCard state={state} locale={locale} session={session} disabled={disabled} />
       </> : null}
       {workspaceTab === "buttons" && state ? <M484KeymapCard identity={state.identity} fnMask={state.configuration.fnMask} locale={locale} disabled={disabled || !liveState?.writable} session={session} /> : null}
