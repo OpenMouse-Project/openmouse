@@ -1,3 +1,5 @@
+import { BLADE_MODEL, bladeShell } from "../device/shared-models.ts";
+
 /**
  * Top-down product art for the persistent device panel.
  *
@@ -23,6 +25,7 @@
 const filenameCache = new Map<string, string>();
 
 function resolveDeviceImageFilename(_device: HIDDevice | null | undefined, displayName = ""): string {
+  if (displayName === BLADE_MODEL) return bladeShell().image;
   const cached = filenameCache.get(displayName);
   if (cached !== undefined) return cached;
   const resolved = computeDeviceImageFilename(displayName);

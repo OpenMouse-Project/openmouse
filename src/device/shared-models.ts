@@ -1,5 +1,7 @@
 import type { MouseStatus } from "@openmouse/protocol/drivers/mouse-types";
 
+export const BLADE_MODEL = "Zeromouse Blade II";
+
 export interface SharedFamilyModel {
   readonly name: string;
   readonly brand: MouseStatus["brand"];
@@ -10,12 +12,29 @@ export interface SharedFamilyModel {
  * distinguish individual retail models. Keyed by `status.ui.family`.
  */
 export const SHARED_FAMILY_MODELS: Readonly<Record<string, readonly SharedFamilyModel[]>> = {
+  "finalmouse-ulx": [
+    { name: "Finalmouse UltralightX", brand: "Finalmouse" },
+    { name: BLADE_MODEL, brand: "Finalmouse" },
+  ],
   "sades-a825": [
     { name: "Sades Kaze", brand: "Sades" },
     { name: "EvoFox Phantom Air", brand: "Amkette" },
     { name: "AJAZZ NJ08", brand: "AJAZZ" },
   ],
 };
+
+// Cable and receiver use different USB IDs for the same physical shell.
+export const BLADE_SHELLS = [
+  { color: "Carbon", mode: "Extreme", image: "zeromouse-blade-ii-carbon-extreme.png" },
+  { color: "Carbon", mode: "Joined", image: "zeromouse-blade-ii-carbon-joined.png" },
+  { color: "Mercury", mode: "Extreme", image: "zeromouse-blade-ii-mercury-extreme.png" },
+  { color: "Mercury", mode: "Joined", image: "zeromouse-blade-ii-mercury-joined.png" },
+] as const;
+
+export function bladeShell() {
+  const saved = loadSelectedDeviceModel(BLADE_MODEL);
+  return BLADE_SHELLS.find((shell) => shell.image === saved) ?? BLADE_SHELLS[0];
+}
 
 const STORAGE_KEY = "openmouse-device-models-v1";
 const sessionModels = new Map<string, string | null>();

@@ -94,8 +94,8 @@ import { X11ShortcutCard } from "./cards/X11ShortcutCard";
 import { cardAvailability } from "./cards/availability";
 import { TeevolutionProfileCard } from "./cards/teevolution/ProfileCard";
 import { deviceImage } from "../../shared/device-images";
-import { SHARED_FAMILY_MODELS } from "../../device/shared-models";
-import { BatteryIcon, OptionMenu } from "../../shared/ui";
+import { BLADE_MODEL, BLADE_SHELLS, bladeShell, SHARED_FAMILY_MODELS } from "../../device/shared-models";
+import { BatteryIcon, OptionMenu, Segmented } from "../../shared/ui";
 import { BatteryHistoryPanel, CurrentSetupPanel, DeviceHero } from "./DeviceHero";
 import { DevicesHome } from "./DevicesHome";
 import { m484Can } from "./cards/m484-access";
@@ -351,32 +351,54 @@ function SharedModelCard({ snapshot }: {
 }): ReactNode {
   const family = snapshot.status?.ui?.family;
   const models = family ? SHARED_FAMILY_MODELS[family] : undefined;
-  if (!family || !models?.length) return null;
   const locale = snapshot.preferences.locale;
   const selected = snapshot.selectedDeviceModel ?? "";
+  const shell = snapshot.status?.name === BLADE_MODEL ? bladeShell() : null;
+  if (!shell && !models?.length) return null;
   return (
     <section id="shared-device-model-settings" className="om-panel">
       <div className="om-panel-head">
         <h2>{t(locale, "dev.modelCard")}</h2>
       </div>
-      <div className="setting-row">
-        <div className="setting-label">
-          <span className="setting-title">{t(locale, "dev.modelLabel")}</span>
-          <span className="setting-description">{t(locale, "dev.modelNote")}</span>
+      {family && models && (
+        <div className="setting-row">
+          <div className="setting-label">
+            <span className="setting-title">{t(locale, "dev.modelLabel")}</span>
+            <span className="setting-description">{t(locale, "dev.modelNote")}</span>
+          </div>
+          <div className="setting-control">
+            <OptionMenu
+              id="shared-device-model-select"
+              ariaLabel={t(locale, "dev.modelLabel")}
+              options={[
+                { value: "", label: t(locale, "dev.modelAuto") },
+                ...models.map((entry) => ({ value: entry.name, label: entry.name })),
+              ]}
+              value={selected}
+              onChange={(next) => control.setDeviceModel(family, next || null)}
+            />
+          </div>
         </div>
-        <div className="setting-control">
-          <OptionMenu
-            id="shared-device-model-select"
-            ariaLabel={t(locale, "dev.modelLabel")}
-            options={[
-              { value: "", label: t(locale, "dev.modelAuto") },
-              ...models.map((entry) => ({ value: entry.name, label: entry.name })),
-            ]}
-            value={selected}
-            onChange={(next) => control.setDeviceModel(family, next || null)}
-          />
-        </div>
-      </div>
+      )}
+      {shell && (["color", "mode"] as const).map((field) => {
+        const label = t(locale, field === "color" ? "dpi.color" : "pow.mode");
+        const other = field === "color" ? "mode" : "color";
+        return (
+          <div className="setting-row" key={field}>
+            <span className="setting-title">{label}</span>
+            <div className="setting-control">
+              <Segmented
+                id={`blade-${field}`}
+                ariaLabel={label}
+                options={BLADE_SHELLS.filter((s) => s[other] === shell[other])
+                  .map((s) => ({ value: s.image, label: s[field] }))}
+                value={shell.image}
+                onChange={control.setBladeShell}
+              />
+            </div>
+          </div>
+        );
+      })}
     </section>
   );
 }

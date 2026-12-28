@@ -100,6 +100,7 @@ import {
 } from "./atk";
 import {
   applySharedModelOverride,
+  BLADE_MODEL,
   loadSelectedDeviceModel,
   saveSelectedDeviceModel,
 } from "./shared-models";
@@ -3789,13 +3790,22 @@ function saveInterfacePreferences(): void {
   emit();
 }
 
-export function setDeviceModel(family: string, modelName: string | null): void {
-  const recordKey = activeDeviceRecordKey();
-  const saved = saveSelectedDeviceModel(family, modelName, recordKey);
-  if (!saved && !prefsSaveWarned) {
+function rememberModel(family: string, value: string | null, recordKey?: string | null): void {
+  if (!saveSelectedDeviceModel(family, value, recordKey) && !prefsSaveWarned) {
     prefsSaveWarned = true;
     pushToast("warning", "Settings will not be saved", "This browser blocked storage, so the change applies until reload.");
   }
+}
+
+export function setBladeShell(image: string): void {
+  rememberModel(BLADE_MODEL, image);
+  artworkKey = null;
+  emit();
+}
+
+export function setDeviceModel(family: string, modelName: string | null): void {
+  const recordKey = activeDeviceRecordKey();
+  rememberModel(family, modelName, recordKey);
   if (latestDeviceStatus) {
     const effective = applySharedModelOverride(
       latestDeviceStatus,
