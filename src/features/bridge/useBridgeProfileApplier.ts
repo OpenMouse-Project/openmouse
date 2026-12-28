@@ -18,7 +18,7 @@
 // before the profile was applied, captured field by field the moment it was.
 import { useEffect, useRef } from "react";
 import * as control from "../../device/controller";
-import { savedDeviceIds, savedNameFits, UNIDENTIFIED_SHARK } from "../../device/old-device-names";
+import { savedDeviceIds, savedNameFits, sharesReceiverName, UNIDENTIFIED_SHARK } from "../../device/old-device-names";
 import { bridgeProfiles, type BridgeProfile } from "./bridge";
 import { subscribeBridgeStatus } from "./bridge-status-store";
 import {
@@ -56,7 +56,7 @@ async function ownProfile(active: BridgeProfile, names: readonly string[]): Prom
   const stored = saved.map((entry) => entry.device.name);
   const [shown] = names.flatMap((name) => savedDeviceIds(stored, name));
   const own = saved.find((entry) => entry.device.name === shown);
-  if (!own) return active;
+  if (!own) return names.some((name) => savedNameFits(active.device.name, name)) ? active : null;
   const waitsForFocus = own.application.activation === "focused" && active.application.activation !== "focused";
   return own.enabled === false || waitsForFocus ? null : own;
 }
@@ -103,7 +103,7 @@ export function useBridgeProfileApplier(snapshot: ControlSnapshot): void {
       const { status, rawName } = deviceStatusRef.current;
       const active = bridge?.activeProfile ?? null;
       const names = status ? [status.name, rawName ?? status.name] : [];
-      if (!active || names.includes(active.device.name) || !names.some((name) => savedNameFits(active.device.name, name))) {
+      if (!active || names.includes(active.device.name) || !names.some((name) => sharesReceiverName(active.device.name, name))) {
         apply(active && names.includes(active.device.name) ? active : null, owner);
         return;
       }

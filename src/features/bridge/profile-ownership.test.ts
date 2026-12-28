@@ -137,8 +137,8 @@ test("a rejected setter keeps originals when the hardware may have changed befor
 
 test("a profile saved under a mouse's old name applies once the mouse is identified", async () => {
   const h = harness("Attack Shark R1");
-  h.rename("Attack Shark X11"); h.notify();
-  h.rename("Attack Shark mouse (2.4 GHz receiver)", { dpi: 0 }); h.notify();
+  h.rename("Attack Shark X11"); h.notify(); await settle();
+  h.rename("Attack Shark mouse (2.4 GHz receiver)", { dpi: 0 }); h.notify(); await settle();
   assert.equal(h.calls.length, 0);
   h.rename("Attack Shark X3"); h.notify(); await settle();
   assert.equal(h.calls.length, 1);
@@ -207,4 +207,14 @@ test("a first game's DPI is not given back as the mouse's own when that was neve
   h.calls[1].resolve("written"); await settle();
   h.render(400); h.notify(false);
   assert.deepEqual({ ...(h.calls[2].snapshot as object) }, {});
+});
+
+test("a mouse gets its own profile when another one on the same receiver is listed first", async () => {
+  const entry = (name: string, dpi: number) => ({ application: { name: "Game" }, device: { name }, settings: { dpi } });
+  const h = harness("Attack Shark X3", [entry("Attack Shark X3", 1600), entry("Attack Shark R1", 800)]);
+  h.rename("Attack Shark R1"); h.notify(); await settle();
+  assert.equal((h.calls[0].snapshot as any).dpi, 800);
+  const none = harness("Attack Shark X3", [entry("Attack Shark X3", 1600)]);
+  none.rename("Attack Shark R1"); none.notify(); await settle();
+  assert.equal(none.calls.length, 0);
 });

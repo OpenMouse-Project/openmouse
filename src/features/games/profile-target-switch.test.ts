@@ -198,7 +198,7 @@ test("a profile saved under a mouse's old name opens under the new name", async 
 test("clearing turns the profile under a mouse's old name off without deleting it", async () => {
   const h = harness([sharkProfile("R1", 800)], {}, ["Attack Shark X6"], "Attack Shark");
   await h.ready(); h.clear(); await settle();
-  assert.deepEqual(h.profiles().map((entry: any) => [entry.device.name, entry.settings.dpi, entry.enabled]), [["Attack Shark X6", null, false], ["Attack Shark R1", 800, false]]);
+  assert.deepEqual(h.profiles().map((entry: any) => [entry.device.name, entry.settings.dpi, entry.enabled]), [["Attack Shark R1", 800, false], ["Attack Shark X6", null, false]]);
   h.remount(); await h.ready();
   assert.deepEqual(h.draft(), {}); assert.equal(h.enabled(), false);
 });
@@ -218,7 +218,14 @@ test("the profile a mouse uses on its cable survives an edit on the receiver", a
   const wired = { ...sharkProfile("R1", 800), device: { id: "Attack Shark:Attack Shark mouse (wired)", name: "Attack Shark mouse (wired)" } };
   const h = harness([wired], {}, ["Attack Shark X11"], "Attack Shark");
   await h.ready(); h.edit(1600); h.tick(); await settle();
-  assert.deepEqual(stored(h), [["Attack Shark X11", 1600, true], ["Attack Shark mouse (wired)", 800, true]]);
+  assert.deepEqual(stored(h), [["Attack Shark mouse (wired)", 800, true], ["Attack Shark X11", 1600, false]]);
+});
+
+test("an old profile that is off does not move the mouse's own one ahead of other mice", async () => {
+  const other = { ...sharkProfile("R1", 400), device: { id: "Logitech:G502", name: "G502" } };
+  const h = harness([{ ...sharkProfile("R1", 800), enabled: false }, other], {}, ["Attack Shark X3"], "Attack Shark");
+  await h.ready(); h.edit(1600); h.toggle(); await settle();
+  assert.deepEqual(stored(h).map(([name]: any) => name), ["Attack Shark R1", "G502", "Attack Shark X3"]);
 });
 
 test("an edit made before the mouse was identified wins over an older profile", async () => {
@@ -257,5 +264,5 @@ test("an edit made just before the mouse is identified is kept", async () => {
   h.rename(0, "Attack Shark X6"); await settle();
   assert.deepEqual(h.draft(), { dpi: 900 });
   h.edit(950); h.tick(); await settle();
-  assert.deepEqual(stored(h), [["Attack Shark X6", 950, false], [`Attack Shark ${UNIDENTIFIED}`, 900, false]]);
+  assert.deepEqual(stored(h), [[`Attack Shark ${UNIDENTIFIED}`, 900, false], ["Attack Shark X6", 950, false]]);
 });

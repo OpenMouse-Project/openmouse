@@ -271,7 +271,8 @@ export function GameProfilePanel({
               snapshot: next.settings,
             },
           };
-          const at = oldIds.length ? remaining.findIndex(isOld) : remaining.length;
+          const old = remaining.findIndex((entry) => isOld(entry) && entry.enabled !== false);
+          const at = old === -1 ? remaining.length : old;
           await saveBridgeProfiles([...remaining.slice(0, at), profile, ...remaining.slice(at)]);
         } else {
           await saveBridgeProfiles(remaining);
