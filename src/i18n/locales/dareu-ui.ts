@@ -93,7 +93,7 @@ export const DAREU_UI_STRINGS = {
   "kb.dareu.delayMs": "+ Delay (ms)",
   "kb.dareu.delay": "Delay",
   "kb.dareu.onboardProfiles": "Onboard Profiles",
-  "kb.dareu.switchingProfilesReloadsLighting_": "Switching profiles reloads lighting and keymap settings directly from keyboard memory.",
+  "kb.dareu.switchingProfilesReloadsLighting_": "Switching profiles reloads lighting and device settings from keyboard memory. Click \"Read from keyboard\" in Keys to refresh bindings.",
   "kb.dareu.activeProfile": "Active: Profile",
   "kb.dareu.active": "Active",
   "kb.dareu.reset": "Reset",
@@ -113,4 +113,5 @@ export const DAREU_UI_STRINGS = {
   "kb.dareu.factoryReset": "Factory Reset",
   "kb.dareu.holdFnEsc": "Hold Fn + Esc",
   "kb.dareu.windowsMac": "Windows / Mac",
+  "kb.dareu.unknown": "Unknown",
 } as const;

@@ -586,10 +586,12 @@ export class DareuKeyboardClient implements KeyboardClient {
   }
 
   private async readWorkspace(): Promise<DareuWorkspace> {
-    const profRaw = await this.transact(0, CMD_CLASS.PROFILE, PROFILE_CMD.ACTIVE | GET_CMD).catch(() => null);
-    if (profRaw && profRaw[DATA_INDEX.HDR_PROFILE] > 0) {
-      this.activeProfileId = profRaw[DATA_INDEX.HDR_PROFILE];
+    const profRaw = await this.transact(0, CMD_CLASS.PROFILE, PROFILE_CMD.ACTIVE | GET_CMD);
+    const profileId = profRaw[DATA_INDEX.HDR_PROFILE] ?? 0;
+    if (profileId <= 0) {
+      throw new Error("Dareu keyboard returned an invalid active profile ID.");
     }
+    this.activeProfileId = profileId;
     const polling = await this.readPolling().catch(() => ({ currentHz: null, supportedHz: [] }));
     const winMacMode = await this.readWinMacMode();
     const batRaw = await this.transact(3, CMD_CLASS.POWER, POWER_CMD.BAT_STATUS | GET_CMD).catch(() => null);
@@ -821,13 +823,23 @@ export class DareuKeyboardClient implements KeyboardClient {
       // Allocate initial macro buffer (256 bytes) so subsequent saves fit cleanly in onboard flash.
       await this.transact(3, CMD_CLASS.MACRO, MACRO_CMD.CREATE | SET_CMD, 0, [id, 0x01, 0x00]);
       const encoded = new TextEncoder().encode(command.name.trim() || `Macro ${id}`);
+      let nameError: unknown = null;
       if (encoded.length > 0) {
-        await this.setMultiPacket(0, CMD_CLASS.MACRO, MACRO_CMD.NAME, [id], encoded, 1);
+        try {
+          await this.setMultiPacket(0, CMD_CLASS.MACRO, MACRO_CMD.NAME, [id], encoded, 1);
+        } catch (err) {
+          nameError = err;
+        }
       }
-      const macros = await this.readMacros();
-      const next: DareuWorkspace = { ...base, macros, macrosStale: false };
-      this.lastWorkspace = next;
-      return { dareu: next };
+      const macros = await this.readMacros().catch(() => null);
+      if (macros) {
+        const next: DareuWorkspace = { ...base, macros, macrosStale: false };
+        this.lastWorkspace = next;
+        if (nameError) throw nameError;
+        return { dareu: next };
+      }
+      if (nameError) throw nameError;
+      return { dareu: base };
     }
     if (command.kind === "dareuRenameMacro") {
       const base = this.lastWorkspace ?? (await this.readWorkspace());

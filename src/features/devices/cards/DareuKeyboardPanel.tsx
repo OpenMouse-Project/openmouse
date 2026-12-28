@@ -1128,8 +1128,9 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
   const busy = keyboard.trigger.busy;
   const dareu = keyboard.workspace.dareu ?? null;
 
-  const [sleepEnabled, setSleepEnabled] = useState(dareu?.sleep?.enabled ?? true);
-  const [sleepSeconds, setSleepSeconds] = useState(dareu?.sleep?.seconds ?? 180);
+  const [sleepEnabled, setSleepEnabled] = useState<boolean>(dareu?.sleep?.enabled ?? false);
+  const [sleepSeconds, setSleepSeconds] = useState<number>(dareu?.sleep?.seconds ?? 180);
+  const sleepLoaded = dareu?.sleep != null;
   const [macroName, setMacroName] = useState("Macro 1");
   const [selectedMacroId, setSelectedMacroId] = useState<number | null>(null);
   const [draftEvents, setDraftEvents] = useState<DareuMacroEvent[]>([]);
@@ -1212,12 +1213,12 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
     }
   }, [snapshot.workspaceTab, dareu?.connectionMode, selectedMacro]);
 
-  const nextMacroId = useMemo(() => {
+  const nextMacroId = useMemo<number | null>(() => {
     const used = new Set((dareu?.macros ?? []).map((m) => m.id));
     for (let i = 1; i <= 32; i++) {
       if (!used.has(i)) return i;
     }
-    return 1;
+    return null;
   }, [dareu?.macros]);
 
   useEffect(() => {
@@ -1315,10 +1316,15 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
           <label className="keyboard-field">
             <span>{t(locale, "kb.dareu.pollingRate2")}</span>
             <select
-              value={dareu?.pollingRateHz ?? 1000}
+              value={dareu?.pollingRateHz ?? ""}
               disabled={busy}
-              onChange={(e) => void control.applyKeyboardCommand({ kind: "dareuSetPollingRate", hz: Number(e.currentTarget.value) })}
+              onChange={(e) => {
+                const hz = Number(e.currentTarget.value);
+                if (!hz) return;
+                void control.applyKeyboardCommand({ kind: "dareuSetPollingRate", hz });
+              }}
             >
+              {dareu?.pollingRateHz == null ? <option value="" disabled>{t(locale, "kb.dareu.unknown")}</option> : null}
               {DAREU_POLLING_RATES.map(([, hz]) => (
                 <option key={hz} value={hz}>{hz} Hz</option>
               ))}
@@ -1371,6 +1377,7 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
             className="dareu-inline-controls"
             onSubmit={(e) => {
               e.preventDefault();
+              if (nextMacroId === null) return;
               void control.applyKeyboardCommand({ kind: "dareuCreateMacro", id: nextMacroId, name: macroName });
             }}
           >
@@ -1391,8 +1398,8 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                 fontSize: "var(--fs-meta)",
               }}
             />
-            <button type="submit" className="om-btn is-primary" disabled={busy || dareu?.connectionMode === "2.4g"}>
-              {t(locale, "kb.dareu.createMacro")}{nextMacroId}
+            <button type="submit" className="om-btn is-primary" disabled={busy || dareu?.connectionMode === "2.4g" || nextMacroId === null}>
+              {nextMacroId === null ? "Slots full (32/32)" : <>{t(locale, "kb.dareu.createMacro")}{nextMacroId}</>}
             </button>
           </form>
 
@@ -1480,7 +1487,7 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                   <button
                     type="button"
                     className={`om-btn${isRecording ? " is-primary" : ""}`}
-                    disabled={busy || dareu?.connectionMode === "2.4g" || hasUnknownTail}
+                    disabled={busy || (!isRecording && (dareu?.connectionMode === "2.4g" || hasUnknownTail))}
                     onClick={() => {
                       setLastRecTime(performance.now());
                       setIsRecording((prev) => !prev);
@@ -1720,7 +1727,14 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                         <button
                           type="button"
                           className="dareu-picker-btn"
-                          disabled={busy || idx === draftEvents.length - 1}
+                          disabled={
+                            busy ||
+                            idx === draftEvents.length - 1 ||
+                            (() => {
+                              const nextEv = draftEvents[idx + 1];
+                              return nextEv?.kind === "raw" && Boolean(nextEv.unknownLength);
+                            })()
+                          }
                           title="Move down"
                           onClick={() =>
                             setDraftEvents((prev) => {
@@ -1835,7 +1849,7 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
               <input
                 type="checkbox"
                 checked={sleepEnabled}
-                disabled={busy}
+                disabled={busy || !sleepLoaded}
                 onChange={(e) => setSleepEnabled(e.currentTarget.checked)}
               />
             </label>
@@ -1843,7 +1857,7 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
               <span>{t(locale, "kb.dareu.timeout")}</span>
               <select
                 value={sleepSeconds}
-                disabled={busy || !sleepEnabled}
+                disabled={busy || !sleepLoaded || !sleepEnabled}
                 onChange={(e) => setSleepSeconds(Number(e.currentTarget.value))}
               >
                 <option value={60}>{t(locale, "kb.dareu.1Min")}</option>
@@ -1855,7 +1869,7 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
               </select>
             </label>
           </div>
-          <button type="submit" className="om-btn is-primary" disabled={busy}>{t(locale, "kb.dareu.apply")}</button>
+          <button type="submit" className="om-btn is-primary" disabled={busy || !sleepLoaded}>{t(locale, "kb.dareu.apply")}</button>
         </form>
       </article>
       <article className="setting-card" hidden={snapshot.workspaceTab !== "advanced"}>
