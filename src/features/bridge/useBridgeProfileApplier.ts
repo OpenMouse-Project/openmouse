@@ -18,8 +18,8 @@
 // before the profile was applied, captured field by field the moment it was.
 import { useEffect, useRef } from "react";
 import * as control from "../../device/controller";
-import { savedNameFits } from "../../device/old-device-names";
-import type { BridgeProfile } from "./bridge";
+import { savedNameFits, UNIDENTIFIED_SHARK } from "../../device/old-device-names";
+import { bridgeProfiles, type BridgeProfile } from "./bridge";
 import { subscribeBridgeStatus } from "./bridge-status-store";
 import {
   mergeSnapshots,
@@ -39,23 +39,34 @@ export function profileTarget(profile: BridgeProfile): GameProfileSnapshot {
   return target;
 }
 
+function readValues({ dpi, pollingRateHz, ...rest }: GameProfileSnapshot): GameProfileSnapshot {
+  return { ...rest, ...(dpi ? { dpi } : {}), ...(pollingRateHz ? { pollingRateHz } : {}) };
+}
+
 function signature(profile: BridgeProfile, name: string): string {
   return `${name}|${profile.application.name}|${profile.device.name}|${JSON.stringify(profile.settings)}`;
 }
 
+function sameApplication(left: BridgeProfile["application"], right: BridgeProfile["application"]): boolean {
+  return left.localId || right.localId ? left.localId === right.localId : left.name.toLowerCase() === right.name.toLowerCase();
+}
+
+async function ownProfile(active: BridgeProfile, names: readonly string[]): Promise<BridgeProfile | null> {
+  const own = (await bridgeProfiles()).find((entry) => names.includes(entry.device.name) && sameApplication(entry.application, active.application));
+  if (!own) return active;
+  return own.enabled === false ? null : own;
+}
+
 export function useBridgeProfileApplier(snapshot: ControlSnapshot): void {
-  const others = snapshot.devices.filter((device) => !device.selected).map((device) => device.profileDeviceName ?? device.name);
   const deviceStatusRef = useRef({
     owner: control.getGameProfileOwner(),
     status: snapshot.deviceStatus,
     rawName: snapshot.profileDeviceName ?? snapshot.deviceStatus?.name ?? null,
-    others,
   });
   deviceStatusRef.current = {
     owner: control.getGameProfileOwner(),
     status: snapshot.deviceStatus,
     rawName: snapshot.profileDeviceName ?? snapshot.deviceStatus?.name ?? null,
-    others,
   };
   const localeRef = useRef(snapshot.preferences.locale);
   localeRef.current = snapshot.preferences.locale;
@@ -84,14 +95,30 @@ export function useBridgeProfileApplier(snapshot: ControlSnapshot): void {
         writing.current = null;
       }
       if (!owner || writing.current) return;
+      if (deviceStatusRef.current.owner !== owner) return;
+      const { status, rawName } = deviceStatusRef.current;
+      const active = bridge?.activeProfile ?? null;
+      const names = status ? [status.name, rawName ?? status.name] : [];
+      if (!active || names.includes(active.device.name) || !names.some((name) => savedNameFits(active.device.name, name))) {
+        apply(active && names.includes(active.device.name) ? active : null, owner);
+        return;
+      }
+      const lookup = {};
+      writing.current = lookup;
+      void ownProfile(active, names).then((profile) => {
+        if (writing.current !== lookup) return;
+        writing.current = null;
+        if (!disposed && control.isGameProfileOwner(owner) && deviceStatusRef.current.owner === owner) apply(profile, owner);
+      }).catch(() => {
+        if (writing.current === lookup) writing.current = null;
+      });
+    });
+
+    function apply(profile: BridgeProfile | null, owner: NonNullable<ReturnType<typeof control.getGameProfileOwner>>): void {
       const operation = {};
       const current = () => !disposed && ownerRef.current === owner && control.isGameProfileOwner(owner);
-      if (deviceStatusRef.current.owner !== owner) return;
       const status = deviceStatusRef.current.status;
-      const { rawName, others: otherNames } = deviceStatusRef.current;
-      const profile = bridge?.activeProfile ?? null;
-
-      if (!profile || !status || ![status.name, rawName ?? status.name].some((name) => savedNameFits(profile.device.name, name, otherNames))) {
+      if (!profile || !status) {
         // Nothing (recognized) is active for this mouse right now. If we were
         // the one who applied a profile, put back what was there before it.
         const prior = priorSettings.current;
@@ -108,13 +135,15 @@ export function useBridgeProfileApplier(snapshot: ControlSnapshot): void {
         return;
       }
 
+      if (status.name === UNIDENTIFIED_SHARK && status.ui?.x11ConfigurationAvailable) return;
+
       const sig = signature(profile, status.name);
       if (sig === appliedSignature.current) return;
 
       const target = profileTarget(profile);
       // Capture only fields not already held: when one game's profile gives way
       // to another's, the originals from before the first one still win.
-      const prior = mergeSnapshots(pickSnapshot(status, target), priorSettings.current ?? {});
+      const prior = mergeSnapshots(readValues(pickSnapshot(status, target)), priorSettings.current ?? {});
       // Fields the previous profile changed but this one doesn't go back to
       // their originals, so the new game starts from the user's own settings.
       const toWrite = mergeSnapshots(priorSettings.current ?? {}, target);
@@ -134,7 +163,7 @@ export function useBridgeProfileApplier(snapshot: ControlSnapshot): void {
       }).catch(() => {}).finally(() => {
         if (writing.current === operation) writing.current = null;
       });
-    });
+    }
     return () => { disposed = true; unsubscribe(); };
   }, []);
 }

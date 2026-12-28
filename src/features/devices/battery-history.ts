@@ -1,4 +1,4 @@
-import { oldDeviceNames } from "../../device/old-device-names.ts";
+import { oldDeviceNames, UNIDENTIFIED_SHARK } from "../../device/old-device-names.ts";
 
 export type BatteryMode = "charging" | "discharging";
 
@@ -37,10 +37,14 @@ function normalizedHistoryKey(deviceName: string): string {
   return deviceName.replace(/\s+/g, "").toUpperCase();
 }
 
+function renamedFrom(deviceName: string): readonly string[] {
+  return deviceName === UNIDENTIFIED_SHARK ? ["Attack Shark R1"] : oldDeviceNames(deviceName);
+}
+
 function batteryHistoryKeys(history: BatteryHistory, deviceName: string): string[] {
   const normalized = normalizedHistoryKey(deviceName);
-  const renamedFrom = Array.isArray(history[deviceName]) ? [] : oldDeviceNames(deviceName);
-  return [deviceName, ...(HISTORY_ALIASES[normalized] ?? []), ...renamedFrom];
+  const first = Array.isArray(history[deviceName]) ? [] : renamedFrom(deviceName);
+  return [deviceName, ...(HISTORY_ALIASES[normalized] ?? []), ...first];
 }
 
 function loadHistory(storage: Storage): BatteryHistory {
@@ -109,7 +113,7 @@ export function saveBatterySample(
   history[deviceName] = retainedSamples;
   for (const key of keys) {
     if (key === deviceName) continue;
-    if (SHARED_HISTORY_ALIASES.has(normalizedHistoryKey(key)) || oldDeviceNames(deviceName).includes(key)) {
+    if (SHARED_HISTORY_ALIASES.has(normalizedHistoryKey(key)) || renamedFrom(deviceName).includes(key)) {
       const retainedAlias = pruneSamples(history[key], cutoff);
       if (retainedAlias.length) history[key] = retainedAlias;
       else delete history[key];

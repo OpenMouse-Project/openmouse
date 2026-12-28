@@ -57,6 +57,7 @@ import {
 } from "./rival650-buttons.ts";
 import { forgetMouseReceiver, persistableDeviceKey, receiverKey, rememberMouseReceiver } from "./mouse-receivers";
 import { rememberDeviceName, rememberedDeviceName, sidebarKeyboardBrand } from "./device-names";
+import { noteIdentifiedMouse } from "./old-device-names";
 import { keepM484FaultedStatus } from "../features/devices/cards/m484-access";
 import { lunafurySettingLabel, lunafurySettingPriority } from "./lunafury-labels.ts";
 import {
@@ -479,6 +480,7 @@ const deviceStatuses = new Map<HIDDevice, MouseStatus>();
 function recordDeviceStatus(device: HIDDevice, status: MouseStatus): void {
   deviceStatuses.set(device, status);
   rememberDeviceName(device, status.name);
+  noteIdentifiedMouse(status.name);
 }
 
 let latestDiagnosticsSnapshot: Record<string, unknown> | null = null;

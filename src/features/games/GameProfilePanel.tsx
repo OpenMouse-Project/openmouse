@@ -89,6 +89,8 @@ export function GameProfilePanel({
 }): ReactNode {
   const locale = snapshot.preferences.locale;
   const devices = snapshot.devices;
+  const devicesRef = useRef(devices);
+  devicesRef.current = devices;
 
   const [catalogEntry, setCatalogEntry] = useState<CatalogGame | null>(null);
   const [targetIndex, setTargetIndex] = useState<number | null>(null);
@@ -161,9 +163,10 @@ export function GameProfilePanel({
       for (const profile of profiles.filter((entry) => matchesGame(entry, game))) {
         targetProfiles.current.set(profile.device.id, { settings: profileTarget(profile), enabled: profile.enabled !== false, focusOnly: profile.application.activation === "focused" });
       }
+      const devices = devicesRef.current;
       const selected = devices.find((device) => device.selected);
       const candidates = profiles.filter((profile) => matchesGame(profile, game));
-      const savedId = (device: SidebarDevice) => savedDeviceIds(candidates.map((profile) => profile.device.id), deviceId(device), devices.map(deviceId))[0];
+      const savedId = (device: SidebarDevice) => savedDeviceIds(candidates.map((profile) => profile.device.id), deviceId(device))[0];
       const existing = candidates.find((profile) => selected && profile.device.id === savedId(selected))
         ?? candidates.find((profile) => devices.some((device) => savedId(device) === profile.device.id));
       savedRef.current = existing ? profileTarget(existing) : {};
@@ -182,7 +185,8 @@ export function GameProfilePanel({
   }, [gameIdentity(game)]);
 
   const target = targetIndex !== null ? devices[targetIndex] : undefined;
-  activeTarget.current = target ? deviceId(target) : null;
+  const targetId = target ? deviceId(target) : null;
+  activeTarget.current = targetId;
   const editing = Boolean(target?.selected) && snapshot.deviceStatus !== null;
 
   // The cards edit whichever mouse is connected, so the draft only runs while
@@ -192,6 +196,16 @@ export function GameProfilePanel({
   // ours: restarting there would clear the staged changes before the writer
   // reads them (HITS writes nothing), so the draft stays open through it.
   const busyElsewhere = snapshot.settingInProgress && !applying;
+  const shownTarget = useRef({ targetId, targetIndex, draftOwner });
+  useEffect(() => {
+    const before = shownTarget.current;
+    shownTarget.current = { targetId, targetIndex, draftOwner };
+    if (!loaded || !target || before.targetId === null || before.targetId === targetId
+      || before.targetIndex !== targetIndex || before.draftOwner !== draftOwner) return;
+    pendingSave.current?.();
+    showStored(target);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, targetId, targetIndex, draftOwner]);
   useEffect(() => {
     if (!loaded || !editing || busyElsewhere) return;
     const reopening = lastDraft.current !== null;
@@ -199,7 +213,7 @@ export function GameProfilePanel({
     adoptDraft.current = !reopening;
     return () => control.endGameProfileDraft(draftOwner);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded, editing, draftOwner, targetIndex, busyElsewhere]);
+  }, [loaded, editing, draftOwner, targetIndex, targetId, busyElsewhere]);
 
   // Closing the page puts back what "Apply now" replaced. That holds while the
   // game runs too: the applier can only take over once the draft has ended, and
@@ -240,7 +254,7 @@ export function GameProfilePanel({
         // only decides whether Bridge applies it.
         const keep = next.autoApply || Object.keys(next.settings).length > 0;
         const saved = profiles.filter((profile) => matchesGame(profile, game)).map((profile) => profile.device.id);
-        const remaining = savedDeviceIds(saved, id, devices.map(deviceId)).reduce((list, old) => replaceGameProfile(list, game, old, null), profiles);
+        const remaining = savedDeviceIds(saved, id).reduce((list, old) => replaceGameProfile(list, game, old, null), profiles);
         if (keep) {
           const profile: BridgeProfile = {
             application: { ...profileApplication(game), ...(focus ? { activation: "focused" as const } : {}) },
@@ -313,13 +327,8 @@ export function GameProfilePanel({
   // Leaving the page mid-debounce still saves the last edit.
   useEffect(() => () => pendingSave.current?.(), []);
 
-  function selectTarget(index: number): void {
-    const device = devices[index];
-    if (!device) return;
-    if (index === targetIndex) return;
-    pendingSave.current?.();
-    control.endGameProfileDraft(draftOwner);
-    const [savedId] = savedDeviceIds([...targetProfiles.current.keys()], deviceId(device), devices.map(deviceId));
+  function showStored(device: SidebarDevice): void {
+    const [savedId] = savedDeviceIds([...targetProfiles.current.keys()], deviceId(device));
     const stored = savedId ? targetProfiles.current.get(savedId) : undefined;
     savedRef.current = stored?.settings ?? {};
     savedKey.current = snapshotKey(savedRef.current);
@@ -327,6 +336,15 @@ export function GameProfilePanel({
     setAutoApply(stored?.enabled ?? false);
     if (game.source !== "local") setFocusOnly(stored?.focusOnly ?? false);
     setSaveFailed(stored?.error ?? false);
+  }
+
+  function selectTarget(index: number): void {
+    const device = devices[index];
+    if (!device) return;
+    if (index === targetIndex) return;
+    pendingSave.current?.();
+    control.endGameProfileDraft(draftOwner);
+    showStored(device);
     setTargetIndex(index);
     if (!device.selected && control.hasGameProfileApplyToRestore()) {
       // What Apply now changed goes back to the mouse it was written to, before the other one is selected.

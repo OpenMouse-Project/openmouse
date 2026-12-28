@@ -67,11 +67,11 @@ function harness(initialProfiles?: any[], gameMetadata: object = {}, names = ["A
   } });
   function render() {
     cursor = 0; effects = [];
-    tree = exports.GameProfilePanel({ snapshot: { devices: names.map((name, index) => ({ selected: selected === index, index, name, detail: brand })), preferences: { locale: "en" }, deviceStatus: { name: names[selected] }, settingInProgress: false, gameProfileDraft: draft !== null, pending: { keys: [] } }, game: { id: "local:test", source: "local", name: "Test", executables: ["test.exe"], ...gameMetadata }, onBack() {} });
+    tree = exports.GameProfilePanel({ snapshot: { devices: names.map((name: string, index: number) => ({ selected: selected === index, index, name, detail: brand })), preferences: { locale: "en" }, deviceStatus: { name: names[selected] }, settingInProgress: false, gameProfileDraft: draft !== null, pending: { keys: [] } }, game: { id: "local:test", source: "local", name: "Test", executables: ["test.exe"], ...gameMetadata }, onBack() {} });
     effects.forEach((effect) => effect());
   }
   function nodes(node: any): any[] { if (!node || typeof node !== "object") return []; if (Array.isArray(node)) return node.flatMap((entry) => nodes(entry)); return [node, ...nodes(node.props?.children)]; }
-  return { render, hasText(text: string) { return nodes(tree).some((node) => node.props?.children === text); }, async ready() { render(); await settle(); render(); render(); }, select(index: number) { nodes(tree).filter((node) => node.type === "button" && node.props.className?.includes("game-profile-select"))[index].props.onClick(); }, toggle() { nodes(tree).find((node) => node.props?.role === "switch").props.onClick(); }, focusSwitch: () => nodes(tree).filter((node) => node.props?.role === "switch")[1], apps: () => plain(apps), order, clear() { nodes(tree).find((node) => node.props?.className?.includes("game-profile-clear")).props.onClick(); }, retry() { nodes(tree).find((node) => node.props?.className?.includes("game-profile-retry")).props.onClick(); }, enabled: () => nodes(tree).find((node) => node.props?.role === "switch").props["aria-checked"], edit(dpi: number) { draft = { dpi }; render(); }, tick() { const pending = [...timers.values()]; timers.clear(); pending.forEach((callback) => callback()); }, requests, profiles: () => plain(profiles), draft: () => plain(draft), ignoreWrites(value: boolean) { ignoreWrites = value; }, delay() { delayed = true; }, toasts, changeOwnerBeforeRender() { owner = {}; draft = null; }, newSession() { owner = {}; draft = null; render(); render(); }, remount() { slots.length = 0; draft = null; render(); }, unmount() { slots.forEach((slot) => slot?.cleanup?.()); } };
+  return { rename(index: number, name: string) { names[index] = name; render(); render(); }, render, hasText(text: string) { return nodes(tree).some((node) => node.props?.children === text); }, async ready() { render(); await settle(); render(); render(); }, select(index: number) { nodes(tree).filter((node) => node.type === "button" && node.props.className?.includes("game-profile-select"))[index].props.onClick(); }, toggle() { nodes(tree).find((node) => node.props?.role === "switch").props.onClick(); }, focusSwitch: () => nodes(tree).filter((node) => node.props?.role === "switch")[1], apps: () => plain(apps), order, clear() { nodes(tree).find((node) => node.props?.className?.includes("game-profile-clear")).props.onClick(); }, retry() { nodes(tree).find((node) => node.props?.className?.includes("game-profile-retry")).props.onClick(); }, enabled: () => nodes(tree).find((node) => node.props?.role === "switch").props["aria-checked"], edit(dpi: number) { draft = { dpi }; render(); }, tick() { const pending = [...timers.values()]; timers.clear(); pending.forEach((callback) => callback()); }, requests, profiles: () => plain(profiles), draft: () => plain(draft), ignoreWrites(value: boolean) { ignoreWrites = value; }, delay() { delayed = true; }, toasts, changeOwnerBeforeRender() { owner = {}; draft = null; }, newSession() { owner = {}; draft = null; render(); render(); }, remount() { slots.length = 0; draft = null; render(); }, unmount() { slots.forEach((slot) => slot?.cleanup?.()); } };
 }
 
 test("switch mid-debounce flushes only A and old completion cannot change B or a later A session", async () => {
@@ -201,12 +201,44 @@ test("clearing a profile saved under a mouse's old name removes it", async () =>
   assert.deepEqual(h.profiles(), []);
 });
 
-test("the old name stays with the connected mouse that really has it", async () => {
-  const h = harness([sharkProfile("R1", 800)], {}, ["Attack Shark R1", "Attack Shark X3"], "Attack Shark");
+test("saving a mouse's own profile drops the one left under its old name", async () => {
+  const h = harness([sharkProfile("R1", 800), sharkProfile("X3", 1600)], {}, ["Attack Shark X3"], "Attack Shark");
   await h.ready();
-  assert.deepEqual(h.draft(), { dpi: 800 });
-  h.select(1); h.render(); h.render();
+  assert.deepEqual(h.draft(), { dpi: 1600 });
+  h.edit(1700); h.tick(); await settle();
+  assert.deepEqual(h.profiles().map((entry: any) => [entry.device.name, entry.settings.dpi]), [["Attack Shark X3", 1700]]);
+});
+
+test("a real R1 keeps its profile when an X3 is used too", async (context) => {
+  const values = new Map<string, string>();
+  const before = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => values.set(key, value) } });
+  context.after(() => { if (before) Object.defineProperty(globalThis, "localStorage", before); });
+  oldNames.noteIdentifiedMouse("Attack Shark R1");
+  const h = harness([sharkProfile("R1", 800)], {}, ["Attack Shark X3"], "Attack Shark");
+  await h.ready();
   assert.deepEqual(h.draft(), {});
   h.edit(1600); h.tick(); await settle();
   assert.deepEqual(h.profiles().map((entry: any) => [entry.device.name, entry.settings.dpi]), [["Attack Shark R1", 800], ["Attack Shark X3", 1600]]);
+});
+
+const UNIDENTIFIED = "mouse (2.4 GHz receiver)";
+
+test("a mouse that is not identified yet leaves the saved profiles alone and shows its own once it is", async () => {
+  const h = harness([sharkProfile("X3", 1600)], {}, [`Attack Shark ${UNIDENTIFIED}`], "Attack Shark");
+  await h.ready();
+  assert.deepEqual(h.draft(), {});
+  h.rename(0, "Attack Shark X3");
+  assert.deepEqual(h.draft(), { dpi: 1600 }); assert.equal(h.enabled(), true);
+  h.tick(); await settle();
+  assert.deepEqual(h.profiles().map((entry: any) => [entry.device.name, entry.settings.dpi]), [["Attack Shark X3", 1600]]);
+});
+
+test("an edit made just before the mouse is identified is kept", async () => {
+  const h = harness([], {}, [`Attack Shark ${UNIDENTIFIED}`], "Attack Shark");
+  await h.ready(); h.edit(900);
+  h.rename(0, "Attack Shark X6"); await settle();
+  assert.deepEqual(h.draft(), { dpi: 900 });
+  h.edit(950); h.tick(); await settle();
+  assert.deepEqual(h.profiles().map((entry: any) => [entry.device.name, entry.settings.dpi]), [["Attack Shark X6", 950]]);
 });

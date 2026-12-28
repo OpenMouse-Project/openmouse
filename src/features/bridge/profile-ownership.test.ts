@@ -6,8 +6,10 @@ import ts from "typescript";
 import * as snapshots from "../../device/game-profile-snapshot.ts";
 import * as oldNames from "../../device/old-device-names.ts";
 
-function harness(saved = "Same model", others: string[] = []) {
+function harness(saved = "Same model", profiles: unknown[] = []) {
   let mouse = "Same model";
+  let ui: object | undefined;
+  let rate = 1000;
   let owner: object | null = {};
   let listener: (value: unknown) => void = () => {};
   const refs: { current: unknown }[] = [];
@@ -22,17 +24,18 @@ function harness(saved = "Same model", others: string[] = []) {
   vm.runInNewContext(code, { exports, require: (name: string) => {
     if (name === "react") return { useRef: (initial: unknown) => refs[cursor++] ??= { current: initial }, useEffect: (effect: () => unknown) => { if (!mounted) { effect(); mounted = true; } } };
     if (name.endsWith("controller")) return control;
+    if (name.endsWith("/bridge")) return { bridgeProfiles: async () => profiles };
     if (name.endsWith("bridge-status-store")) return { subscribeBridgeStatus: (callback: typeof listener) => { listener = callback; return () => {}; } };
     if (name.endsWith("game-profile-snapshot")) return snapshots;
     if (name.endsWith("old-device-names")) return oldNames;
     if (name.endsWith("i18n/index")) return { t: (_locale: string, key: string) => key };
     throw new Error(`Unexpected import ${name}`);
   } });
-  const render = (dpi = 800) => { cursor = 0; (exports as any).useBridgeProfileApplier({ devices: [{ selected: true, name: mouse }, ...others.map((name) => ({ selected: false, name }))], deviceStatus: { name: mouse, dpi }, preferences: { locale: "en" } }); };
+  const render = (dpi = 800) => { cursor = 0; (exports as any).useBridgeProfileApplier({ deviceStatus: { name: mouse, dpi, pollingRateHz: rate, ui }, preferences: { locale: "en" } }); };
   render();
-  return { calls, toasts, render, rename(name: string) { mouse = name; render(); }, switchDevice(renderNow = true) { owner = {}; if (renderNow) render(1200); }, owner: () => owner, notify(active = true) { listener({ activeProfile: active ? { application: { name: "Game" }, device: { name: saved }, settings: { dpi: 1600 } } : null }); } };
+  return { calls, toasts, render, rename(name: string, status: { dpi?: number; pollingRateHz?: number; ui?: object } = {}) { mouse = name; ui = status.ui; rate = status.pollingRateHz ?? 1000; render(status.dpi); }, switchDevice(renderNow = true) { owner = {}; if (renderNow) render(1200); }, owner: () => owner, notify(active = true) { listener({ activeProfile: active ? { application: { name: "Game" }, device: { name: saved }, settings: { dpi: 1600 } } : null }); } };
 }
-const settle = async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); };
+const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 test("bridge events before the new render cannot capture the previous device status", async () => {
   const h = harness();
@@ -132,25 +135,49 @@ test("a rejected setter keeps originals when the hardware may have changed befor
   assert.equal((h.calls[2].snapshot as any).dpi, 800);
 });
 
-test("a profile saved under a mouse's old name still applies, and again once the mouse is identified", async () => {
+test("a profile saved under a mouse's old name applies once the mouse is identified", async () => {
   const h = harness("Attack Shark R1");
   h.rename("Attack Shark X11"); h.notify();
+  h.rename("Attack Shark mouse (2.4 GHz receiver)", { dpi: 0 }); h.notify();
   assert.equal(h.calls.length, 0);
-  h.rename("Attack Shark mouse (2.4 GHz receiver)"); h.notify();
+  h.rename("Attack Shark X3"); h.notify(); await settle();
   assert.equal(h.calls.length, 1);
   h.calls[0].resolve("written"); await settle();
-  h.notify();
-  assert.equal(h.calls.length, 1);
-  h.rename("Attack Shark X3"); h.notify();
+  h.notify(); await settle(); h.notify(false);
   assert.equal(h.calls.length, 2);
-  h.calls[1].resolve("unchanged"); await settle();
-  h.notify(); h.notify(false);
-  assert.equal(h.calls.length, 3);
-  assert.equal((h.calls[2].snapshot as any).dpi, 800);
+  assert.equal((h.calls[1].snapshot as any).dpi, 800);
 });
 
-test("a profile saved for another connected mouse does not apply by its old name", () => {
-  const h = harness("Attack Shark R1", ["Attack Shark R1"]);
-  h.rename("Attack Shark X3"); h.notify();
+test("a profile saved before the mouse was identified restores the values read afterwards", async () => {
+  const h = harness("Attack Shark mouse (2.4 GHz receiver)");
+  h.rename("Attack Shark mouse (2.4 GHz receiver)", { ui: { x11ConfigurationAvailable: true } }); h.notify();
+  assert.equal(h.calls.length, 0);
+  h.rename("Attack Shark mouse (2.4 GHz receiver)", { dpi: 0 }); h.notify();
+  assert.equal(h.calls.length, 1);
+  h.calls[0].resolve("unchanged"); await settle();
+  h.rename("Attack Shark R1", { dpi: 900 }); h.notify(); await settle();
+  assert.equal(h.calls.length, 2);
+  h.calls[1].resolve("written"); await settle();
+  h.notify(false);
+  assert.equal((h.calls[2].snapshot as any).dpi, 900);
+});
+
+test("a mouse's own profile wins over one saved under its old name", async () => {
+  const own = (enabled: boolean) => [{ application: { name: "Other" }, device: { name: "Attack Shark X3" }, settings: { dpi: 400 } }, { application: { name: "game" }, device: { name: "Attack Shark X3" }, enabled, settings: { dpi: 3200 } }];
+  const on = harness("Attack Shark R1", own(true));
+  on.rename("Attack Shark X3"); on.notify(); await settle();
+  assert.equal(on.calls.length, 1);
+  assert.equal((on.calls[0].snapshot as any).dpi, 3200);
+  on.calls[0].resolve("written"); await settle();
+  on.notify(); await settle();
+  assert.equal(on.calls.length, 1);
+  const off = harness("Attack Shark R1", own(false));
+  off.rename("Attack Shark X3"); off.notify(); await settle();
+  assert.equal(off.calls.length, 0);
+});
+
+test("a profile looked up for one mouse is not written to the next one", async () => {
+  const h = harness("Attack Shark R1");
+  h.rename("Attack Shark X3"); h.notify(); h.switchDevice(); await settle();
   assert.equal(h.calls.length, 0);
 });
