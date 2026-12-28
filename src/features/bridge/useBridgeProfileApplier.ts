@@ -47,11 +47,13 @@ export function useBridgeProfileApplier(snapshot: ControlSnapshot): void {
     owner: control.getGameProfileOwner(),
     status: snapshot.deviceStatus,
     rawName: snapshot.profileDeviceName ?? snapshot.deviceStatus?.name ?? null,
+    draftOpen: snapshot.gameProfileDraft === true,
   });
   deviceStatusRef.current = {
     owner: control.getGameProfileOwner(),
     status: snapshot.deviceStatus,
     rawName: snapshot.profileDeviceName ?? snapshot.deviceStatus?.name ?? null,
+    draftOpen: snapshot.gameProfileDraft === true,
   };
   const localeRef = useRef(snapshot.preferences.locale);
   localeRef.current = snapshot.preferences.locale;
@@ -72,7 +74,12 @@ export function useBridgeProfileApplier(snapshot: ControlSnapshot): void {
   const handleRef = useRef<(bridge: BridgeStatus | null) => void>(() => {});
   const disposedRef = useRef(false);
   const restoreWasPending = useRef(false);
+  const restoring = useRef(false);
+  const valuesWerePending = useRef(false);
   if (control.hasGameProfileApplyToRestore()) restoreWasPending.current = true;
+  const valuesPending = snapshot.deviceStatus?.ui?.family === "attackshark"
+    && snapshot.deviceStatus.ui.valuesVerified === false;
+  if (valuesPending) valuesWerePending.current = true;
 
   useEffect(() => {
     disposedRef.current = false;
@@ -89,6 +96,17 @@ export function useBridgeProfileApplier(snapshot: ControlSnapshot): void {
       // the temporary profile values as the settings to give back after the game.
       if (control.hasGameProfileApplyToRestore()) {
         restoreWasPending.current = true;
+        // A closed Games page no longer restores on unmount. Finish that restore
+        // here, and never start a second one while the first is still running.
+        if (!deviceStatusRef.current.draftOpen && !restoring.current) {
+          restoring.current = true;
+          void control.restoreGameProfileApply().catch(() => {}).finally(() => {
+            restoring.current = false;
+            if (!disposedRef.current && lastBridge.current !== undefined && !control.hasGameProfileApplyToRestore()) {
+              handleRef.current(lastBridge.current);
+            }
+          });
+        }
         return;
       }
       const operation = {};
@@ -96,6 +114,8 @@ export function useBridgeProfileApplier(snapshot: ControlSnapshot): void {
       if (deviceStatusRef.current.owner !== owner) return;
       const status = deviceStatusRef.current.status;
       const rawName = deviceStatusRef.current.rawName;
+      // Sleeping Attack Shark mice publish placeholder DPI and polling values.
+      if (status?.ui?.family === "attackshark" && status.ui.valuesVerified === false) return;
       const profile = bridge?.activeProfile ?? null;
 
       if (!profile || !status || (profile.device.name !== status.name && profile.device.name !== rawName)) {
@@ -154,9 +174,14 @@ export function useBridgeProfileApplier(snapshot: ControlSnapshot): void {
     const pending = control.hasGameProfileApplyToRestore();
     const restoreFinished = restoreWasPending.current && !pending;
     restoreWasPending.current = pending;
-    // Retry only after Apply now restore finishes. Snapshot updates from a
-    // failed flash must wait for the next Bridge poll.
-    if (!restoreFinished || lastBridge.current === undefined) return;
+    const valuesPendingNow = snapshot.deviceStatus?.ui?.family === "attackshark"
+      && snapshot.deviceStatus.ui.valuesVerified === false;
+    const valuesReady = valuesWerePending.current && !valuesPendingNow;
+    valuesWerePending.current = valuesPendingNow;
+    // Retry after Apply now restore finishes, or after a sleeping Attack Shark
+    // reports verified values. Snapshot updates from a failed flash wait for
+    // the next Bridge poll.
+    if ((!restoreFinished && !valuesReady) || lastBridge.current === undefined) return;
     handleRef.current(lastBridge.current);
   }, [snapshot]);
 }

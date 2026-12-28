@@ -493,12 +493,12 @@ export function SleepCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNod
     return (
       <article id="sleep-settings" className={`setting-card${staged ? " is-staged" : ""}`}>
         <div className="setting-heading compact" style={{ gridColumn: "1 / -1" }}>
-          <div><h2>{displayText(locale, "Sleep")}</h2></div>
+          <div><h2>{t(locale, "adv.sleep")}</h2></div>
         </div>
         <div className="setting-row" style={{ gridColumn: "1 / -1", paddingInline: 0, borderTop: 0 }}>
           <div className="setting-label">
             <span className="setting-title">{t(locale, "adv.autoSleep")}</span>
-            <span className="setting-description">{displayText(locale, "Turns off tracking after the mouse sits idle.")}</span>
+            <span className="setting-description">{t(locale, "adv.sleepIdleHint")}</span>
           </div>
           <OptionMenu
             id="sleep-select"
@@ -512,7 +512,7 @@ export function SleepCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNod
         <div className="setting-row" data-pending-key="deep-sleep" style={{ gridColumn: "1 / -1", paddingInline: 0 }}>
           <div className="setting-label">
             <span className="setting-title">{t(locale, "x11.deepSleep")}</span>
-            <span className="setting-description">{displayText(locale, "Puts the mouse into deeper sleep to save more battery.")}</span>
+            <span className="setting-description">{t(locale, "adv.deepSleepHint")}</span>
           </div>
           <OptionMenu
             id="deep-sleep-select"
@@ -753,7 +753,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
       <SwitchRow
         id="motion-sync-toggle"
         label={displayText(locale, lunafurySettingLabel(status, locale, "motionSync") ?? "Motion Sync")}
-        title={displayText(locale, "Smooths cursor movement for steadier tracking. Adds a tiny input delay.")}
+        title={t(locale, "adv.motionSyncHint")}
         value={status.motionSync}
         hidden={ui?.hideMotionSync === true}
         disabled={motionSyncBlocked || locked}
@@ -765,7 +765,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
       <SwitchRow
         id="angle-snapping-toggle"
         label={displayText(locale, angleSnappingLabel)}
-        title={displayText(locale, "Helps straighten nearly flat or vertical lines. Best left off for gaming.")}
+        title={t(locale, "adv.angleSnappingHint")}
         value={status.angleSnapping}
         hidden={ui?.hideAngleSnapping === true || traits.finalmouse}
         disabled={locked}
@@ -774,7 +774,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
       <SwitchRow
         id="ripple-control-toggle"
         label={displayText(locale, lunafurySettingLabel(status, locale, "rippleControl") ?? "Ripple control")}
-        title={displayText(locale, "Reduces tiny cursor wobble at very high sensitivity, with a slight delay.")}
+        title={t(locale, "adv.rippleControlHint")}
         value={status.rippleControl}
         hidden={ui?.hideRippleControl === true || traits.finalmouse || status.eggSmoothingTuning != null}
         disabled={locked}

@@ -15,7 +15,10 @@ function harness() {
   const calls: { snapshot: unknown; owner: unknown; resolve: (result: string) => void }[] = [];
   const toasts: unknown[][] = [];
   let restorePending = false;
-  const control = { getGameProfileOwner: () => owner, isGameProfileOwner: (value: unknown) => value === owner, hasGameProfileApplyToRestore: () => restorePending, flashGameProfileSnapshot: (snapshot: unknown, target: unknown) => new Promise<string>((resolve) => calls.push({ snapshot, owner: target, resolve })), pushToast: (...args: unknown[]) => toasts.push(args) };
+  let restoreCalls = 0;
+  let draftOpen = false;
+  let deviceStatus: { name: string; dpi: number; ui?: { family?: string; valuesVerified?: boolean } } = { name: "Same model", dpi: 800 };
+  const control = { getGameProfileOwner: () => owner, isGameProfileOwner: (value: unknown) => value === owner, hasGameProfileApplyToRestore: () => restorePending, restoreGameProfileApply: async () => { restoreCalls += 1; restorePending = false; }, flashGameProfileSnapshot: (snapshot: unknown, target: unknown) => new Promise<string>((resolve) => calls.push({ snapshot, owner: target, resolve })), pushToast: (...args: unknown[]) => toasts.push(args) };
   const exports = {};
   const source = readFileSync(new URL("./useBridgeProfileApplier.ts", import.meta.url), "utf8");
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
@@ -41,10 +44,10 @@ function harness() {
   const render = (dpi = 800) => {
     cursor = 0;
     effectCursor = 0;
-    (exports as any).useBridgeProfileApplier({ deviceStatus: { name: "Same model", dpi }, preferences: { locale: "en" } });
+    (exports as any).useBridgeProfileApplier({ deviceStatus: { ...deviceStatus, dpi }, gameProfileDraft: draftOpen, preferences: { locale: "en" } });
   };
   render();
-  return { calls, toasts, render, switchDevice(renderNow = true) { owner = {}; if (renderNow) render(1200); }, owner: () => owner, setRestorePending(value: boolean) { restorePending = value; }, notify(active = true) { listener({ activeProfile: active ? { application: { name: "Game" }, device: { name: "Same model" }, settings: { dpi: 1600 } } : null }); } };
+  return { calls, toasts, render, restoreCalls: () => restoreCalls, switchDevice(renderNow = true) { owner = {}; if (renderNow) render(1200); }, owner: () => owner, setRestorePending(value: boolean) { restorePending = value; }, setDraftOpen(value: boolean) { draftOpen = value; }, setStatus(next: typeof deviceStatus) { deviceStatus = next; }, notify(active = true) { listener({ activeProfile: active ? { application: { name: "Game" }, device: { name: "Same model" }, settings: { dpi: 1600 } } : null }); } };
 }
 const settle = async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); };
 
@@ -142,13 +145,37 @@ test("automatic apply waits until Apply now restore has put the originals back",
   h.setRestorePending(true);
   h.notify();
   assert.equal(h.calls.length, 0);
-  h.setRestorePending(false);
+  await settle();
+  assert.equal(h.restoreCalls(), 1);
   h.render(800);
   assert.equal(h.calls.length, 1);
   assert.equal((h.calls[0].snapshot as any).dpi, 1600);
   h.calls[0].resolve("written"); await settle();
   h.notify(false);
   assert.equal((h.calls[1].snapshot as any).dpi, 800);
+});
+
+test("automatic apply does not restore while a game-profile draft is open", async () => {
+  const h = harness();
+  h.setDraftOpen(true);
+  h.setRestorePending(true);
+  h.render(800);
+  h.notify();
+  await settle();
+  assert.equal(h.restoreCalls(), 0);
+  assert.equal(h.calls.length, 0);
+});
+
+test("automatic apply waits until a sleeping Attack Shark reports verified values", async () => {
+  const h = harness();
+  h.setStatus({ name: "Same model", dpi: 800, ui: { family: "attackshark", valuesVerified: false } });
+  h.render(800);
+  h.notify();
+  assert.equal(h.calls.length, 0);
+  h.setStatus({ name: "Same model", dpi: 800, ui: { family: "attackshark", valuesVerified: true } });
+  h.render(800);
+  assert.equal(h.calls.length, 1);
+  assert.equal((h.calls[0].snapshot as any).dpi, 1600);
 });
 
 test("a failed profile write waits for the next Bridge poll instead of retrying on every snapshot", async () => {

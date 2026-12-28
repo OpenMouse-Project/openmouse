@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import * as control from "../../../device/controller";
 import type { MouseStatus } from "@openmouse/protocol/drivers/mouse-types";
 import type { ControlSnapshot } from "../../../device/types";
-import { displayText, t, tp } from "../../../i18n/index";
+import { t, tp } from "../../../i18n/index";
 import { OptionMenu, Segmented, SwitchRow } from "../../../shared/ui";
 
 export function ExtraProtocolButtonsCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNode {
@@ -142,11 +142,11 @@ export function ExtraProtocolAdvancedCard({ snapshot }: { snapshot: ControlSnaps
       <article key="maintenance" className="setting-card">
         <div className="setting-heading compact"><div><h2>{t(locale, "extra.maintenance")}</h2></div></div>
         {actions.includes("resetProfile") ? (
-          <p className="setting-note">{displayText(locale, status.ui?.family === "attackshark"
-            ? "Restores default DPI stages, polling rate (500 Hz), sensor options, sleep timers, debounce, and button mappings."
-            : "Restores the active profile to its default settings.")}</p>
+          <p className="setting-note">{t(locale, status.ui?.family === "attackshark"
+            ? "extra.resetProfileAttackShark"
+            : "extra.resetProfileHint")}</p>
         ) : null}
-        <div className="field-label spaced">
+        <div className="field-label spaced maintenance-actions">
           {actions.map((action) => (
             <button key={action} type="button" className={`om-btn${action === "resetProfile" ? "" : " is-danger"}`} disabled={busy} onClick={() => control.stageMaintenanceAction(action)}>
               {t(locale, `extra.${action}`)}

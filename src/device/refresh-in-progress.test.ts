@@ -149,7 +149,7 @@ async function waitFor(predicate: () => boolean): Promise<void> {
   assert.fail("timed out waiting for the controller to become idle");
 }
 
-test("an unchanged refresh republishes the snapshot after the model selector was disabled", async () => {
+test("an unchanged refresh does not redraw the page", async () => {
   const control = controllerHarness();
   let finish: (value: typeof status) => void = () => {};
   const reading = new Promise<typeof status>((resolve) => { finish = resolve; });
@@ -158,13 +158,17 @@ test("an unchanged refresh republishes the snapshot after the model selector was
     readStatus: async () => reading,
   };
   control.testSelect(client, status);
+  let redraws = 0;
+  control.subscribe(() => { redraws += 1; });
 
   const refresh = control.refreshDeviceStatus();
   assert.equal(control.getSnapshot().refreshInProgress, true);
+  assert.equal(redraws, 0);
 
   finish(status);
   await refresh;
   assert.equal(control.getSnapshot().refreshInProgress, false);
+  assert.equal(redraws, 0);
 });
 
 test("a model choice made during a refresh is applied after the read finishes", async () => {

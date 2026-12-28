@@ -367,7 +367,7 @@ function SharedModelCard({ snapshot }: {
       <div className="setting-row">
         <div className="setting-label">
           <span className="setting-title">{t(locale, "dev.modelLabel")}</span>
-          <span className="setting-description">{t(locale, "dev.modelNote")}</span>
+          <span className="setting-description">{t(locale, family === "attackshark-1d57" ? "dev.modelNoteAttackShark" : "dev.modelNote")}</span>
         </div>
         <div className="setting-control">
           <OptionMenu
