@@ -16,6 +16,11 @@ export function testSelect(client, status) {
   latestDeviceStatus = status;
   lastRenderedStatusKey = JSON.stringify(status);
 }
+export function testDisconnect() {
+  active = null;
+  activeDevice = null;
+  latestDeviceStatus = null;
+}
 export function testSetSettingInProgress(value) {
   settingInProgress = value;
 }
@@ -148,6 +153,36 @@ async function waitFor(predicate: () => boolean): Promise<void> {
   }
   assert.fail("timed out waiting for the controller to become idle");
 }
+
+test("a disconnect during the shared-model re-read does not restore the old status", async () => {
+  const control = controllerHarness();
+  let finishRead: (value: typeof status) => void = () => {};
+  let secondReadStarted: () => void = () => {};
+  const started = new Promise<void>((resolve) => { secondReadStarted = resolve; });
+  const secondRead = new Promise<typeof status>((resolve) => { finishRead = resolve; });
+  let reads = 0;
+  const client = {
+    device: {},
+    getSharedModelFamily: () => "attackshark-1d57",
+    setSharedModel() {},
+    getDpiOptions: async () => [800, 1600],
+    readStatus: async () => {
+      reads += 1;
+      if (reads === 1) return status;
+      secondReadStarted();
+      return secondRead;
+    },
+  };
+  control.testSelect(client, status);
+
+  const refresh = control.refreshDeviceStatus();
+  await started;
+  control.testDisconnect();
+  finishRead({ ...status, dpi: 3200 });
+  await refresh;
+  assert.equal(control.getSnapshot().status, null);
+  assert.equal(control.getSnapshot().hasActiveDevice, false);
+});
 
 test("an unchanged refresh does not redraw the page", async () => {
   const control = controllerHarness();

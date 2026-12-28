@@ -2357,6 +2357,8 @@ export async function flashGameProfileSnapshot(
   if (writer && sharedModelApi(writer)) {
     await reconcileSharedModelBeforeWrite(writer);
     if (!isGameProfileOwner(owner) || activeSettingsClient() !== writer) return "stale";
+    if (gameProfileDraft || settingInProgress || !latestDeviceStatus) return "busy";
+    if (attackSharkValuesPending(latestDeviceStatus)) return "busy";
   }
   const stash = stashEverything();
   try {
@@ -10403,6 +10405,7 @@ async function refreshStatus(): Promise<MouseStatus | null> {
     const currentClient = activeSettingsClient();
     if (client !== currentClient || client.device !== activeDevice) return null;
     status = await reconcileSharedModelAfterRead(client, status);
+    if (client !== activeSettingsClient() || client.device !== activeDevice) return null;
     const key = JSON.stringify(status);
     if (key !== lastRenderedStatusKey) {
       if ((isA(client, CM()?.MchoseHidClient)
