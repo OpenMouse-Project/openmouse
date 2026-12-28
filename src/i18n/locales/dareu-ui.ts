@@ -115,6 +115,7 @@ export const DAREU_UI_STRINGS = {
   "kb.dareu.windowsMac": "Windows / Mac",
   "kb.dareu.unknown": "Unknown",
   "kb.dareu.unread": "Unread",
+  "kb.dareu.macro": "Macro",
   "kb.dareu.savedMacros": "Saved macros",
   "kb.dareu.playbackMode": "Playback",
   "kb.dareu.repeatCount": "Repeat count",

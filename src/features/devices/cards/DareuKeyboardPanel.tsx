@@ -606,6 +606,13 @@ function KeymapEditor({
 
   const currentBinding = selectedKey ? activeMap[selectedKey.id] : undefined;
   const effectiveBinding = selectedKey ? (currentBinding ?? getDefaultForKey(selectedKey)) : null;
+  const savedMacroMode = currentBinding?.functionId === 7 ? ((currentBinding.data[1] ?? 0) as 0 | 1 | 2) : null;
+  const savedMacroCount = currentBinding?.functionId === 7 ? (currentBinding.data[2] ?? 1) : null;
+  useEffect(() => {
+    if (savedMacroMode === null || savedMacroCount === null) return;
+    setMacroRepeatMode(savedMacroMode);
+    setMacroRepeatCount(savedMacroCount);
+  }, [selectedKeyId, layer, savedMacroMode, savedMacroCount]);
 
   const assignKey = (functionId: number, data: readonly [number, number, number, number, number]): void => {
     if (!selectedKey) return;
@@ -834,7 +841,7 @@ function KeymapEditor({
                   { id: "keyboard", label: "Keys" },
                   { id: "media", label: "Media" },
                   { id: "mouse", label: "Mouse" },
-                  { id: "macro", label: "Macro" },
+                  { id: "macro", label: t(locale, "kb.dareu.macro") },
                   { id: "extension", label: "More" },
                 ] as const
               ).map((tab) => (
@@ -1158,7 +1165,9 @@ function KeymapEditor({
                     {macros.map((m) => {
                       const isActive =
                         effectiveBinding.functionId === 7 &&
-                        (effectiveBinding.data[0] ?? 0) === m.id;
+                        (effectiveBinding.data[0] ?? 0) === m.id &&
+                        (effectiveBinding.data[1] ?? 0) === macroRepeatMode &&
+                        (effectiveBinding.data[2] ?? 0) === (macroRepeatMode === 0 ? macroRepeatCount : 1);
                       return (
                         <button
                           key={m.id}
