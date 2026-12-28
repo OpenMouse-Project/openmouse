@@ -18,7 +18,7 @@
 // before the profile was applied, captured field by field the moment it was.
 import { useEffect, useRef } from "react";
 import * as control from "../../device/controller";
-import { savedNameFits, UNIDENTIFIED_SHARK } from "../../device/old-device-names";
+import { savedDeviceIds, savedNameFits, UNIDENTIFIED_SHARK } from "../../device/old-device-names";
 import { bridgeProfiles, type BridgeProfile } from "./bridge";
 import { subscribeBridgeStatus } from "./bridge-status-store";
 import {
@@ -52,9 +52,13 @@ function sameApplication(left: BridgeProfile["application"], right: BridgeProfil
 }
 
 async function ownProfile(active: BridgeProfile, names: readonly string[]): Promise<BridgeProfile | null> {
-  const own = (await bridgeProfiles()).find((entry) => names.includes(entry.device.name) && sameApplication(entry.application, active.application));
+  const saved = (await bridgeProfiles()).filter((entry) => sameApplication(entry.application, active.application));
+  const stored = saved.map((entry) => entry.device.name);
+  const [shown] = names.flatMap((name) => savedDeviceIds(stored, name));
+  const own = saved.find((entry) => entry.device.name === shown);
   if (!own) return active;
-  return own.enabled === false ? null : own;
+  const waitsForFocus = own.application.activation === "focused" && active.application.activation !== "focused";
+  return own.enabled === false || waitsForFocus ? null : own;
 }
 
 export function useBridgeProfileApplier(snapshot: ControlSnapshot): void {
@@ -124,7 +128,7 @@ export function useBridgeProfileApplier(snapshot: ControlSnapshot): void {
         const prior = priorSettings.current;
         if (!prior) return;
         writing.current = operation;
-        void control.flashGameProfileSnapshot(prior, owner).then((result) => {
+        void control.flashGameProfileSnapshot(readValues(prior), owner).then((result) => {
           if (!current() || (result !== "written" && result !== "unchanged")) return;
           appliedSignature.current = null;
           priorSettings.current = null;
@@ -143,15 +147,15 @@ export function useBridgeProfileApplier(snapshot: ControlSnapshot): void {
       const target = profileTarget(profile);
       // Capture only fields not already held: when one game's profile gives way
       // to another's, the originals from before the first one still win.
-      const prior = mergeSnapshots(readValues(pickSnapshot(status, target)), priorSettings.current ?? {});
+      const prior = mergeSnapshots(pickSnapshot(status, target), priorSettings.current ?? {});
       // Fields the previous profile changed but this one doesn't go back to
       // their originals, so the new game starts from the user's own settings.
-      const toWrite = mergeSnapshots(priorSettings.current ?? {}, target);
+      const toWrite = mergeSnapshots(readValues(priorSettings.current ?? {}), target);
 
       writing.current = operation;
       void control.flashGameProfileSnapshot(toWrite, owner).then((result) => {
         if (!current() || result === "busy" || result === "stale") return;
-        priorSettings.current = prior;
+        priorSettings.current = result === "written" || result === "partial" ? prior : readValues(prior);
         if (result !== "written" && result !== "unchanged") {
           appliedSignature.current = null;
           return;

@@ -185,7 +185,9 @@ export function GameProfilePanel({
   }, [gameIdentity(game)]);
 
   const target = targetIndex !== null ? devices[targetIndex] : undefined;
-  const targetId = target ? deviceId(target) : null;
+  const heldTargetId = useRef<string | null>(null);
+  if (!applying) heldTargetId.current = target ? deviceId(target) : null;
+  const targetId = heldTargetId.current;
   activeTarget.current = targetId;
   const editing = Boolean(target?.selected) && snapshot.deviceStatus !== null;
 
@@ -252,9 +254,12 @@ export function GameProfilePanel({
         const profiles = await bridgeProfiles();
         // A profile is stored whenever it sets anything or is on; the toggle
         // only decides whether Bridge applies it.
-        const keep = next.autoApply || Object.keys(next.settings).length > 0;
         const saved = profiles.filter((profile) => matchesGame(profile, game)).map((profile) => profile.device.id);
-        const remaining = savedDeviceIds(saved, id).reduce((list, old) => replaceGameProfile(list, game, old, null), profiles);
+        const oldIds = savedDeviceIds(saved, id).filter((old) => old !== id);
+        const isOld = (profile: BridgeProfile): boolean => matchesGame(profile, game) && oldIds.includes(profile.device.id);
+        const keep = next.autoApply || Object.keys(next.settings).length > 0 || oldIds.length > 0;
+        const remaining = replaceGameProfile(profiles, game, id, null).map((profile) =>
+          isOld(profile) && (!next.autoApply || (focus && profile.application.activation !== "focused")) ? { ...profile, enabled: false } : profile);
         if (keep) {
           const profile: BridgeProfile = {
             application: { ...profileApplication(game), ...(focus ? { activation: "focused" as const } : {}) },
@@ -266,7 +271,8 @@ export function GameProfilePanel({
               snapshot: next.settings,
             },
           };
-          await saveBridgeProfiles([...remaining, profile]);
+          const at = oldIds.length ? remaining.findIndex(isOld) : remaining.length;
+          await saveBridgeProfiles([...remaining.slice(0, at), profile, ...remaining.slice(at)]);
         } else {
           await saveBridgeProfiles(remaining);
         }

@@ -5,8 +5,8 @@ const R1_SEEN_KEY = "openmouse-attackshark-r1-seen";
 
 const OLD_NAMES: Readonly<Record<string, readonly string[]>> = {
   [R1]: [UNIDENTIFIED_SHARK, WIRED],
-  "Attack Shark X3": [R1, UNIDENTIFIED_SHARK, WIRED],
-  "Attack Shark X6": [R1, UNIDENTIFIED_SHARK, WIRED],
+  "Attack Shark X3": [UNIDENTIFIED_SHARK, R1, WIRED],
+  "Attack Shark X6": [UNIDENTIFIED_SHARK, R1, WIRED],
   "Attack Shark X11": [UNIDENTIFIED_SHARK, WIRED],
 };
 
@@ -27,9 +27,18 @@ export function noteIdentifiedMouse(name: string): void {
   }
 }
 
+function r1Seen(): boolean {
+  return storage()?.getItem(R1_SEEN_KEY) === "1";
+}
+
 export function oldDeviceNames(name: string): readonly string[] {
   const names = OLD_NAMES[name] ?? [];
-  return names.includes(R1) && storage()?.getItem(R1_SEEN_KEY) === "1" ? names.filter((old) => old !== R1) : names;
+  return names.includes(R1) && r1Seen() ? names.filter((old) => old !== R1) : names;
+}
+
+export function oldHistoryNames(name: string): readonly string[] {
+  if (name !== UNIDENTIFIED_SHARK) return oldDeviceNames(name);
+  return r1Seen() ? [] : [R1];
 }
 
 export function savedNameFits(saved: string, name: string): boolean {

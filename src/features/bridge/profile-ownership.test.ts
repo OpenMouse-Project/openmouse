@@ -33,7 +33,7 @@ function harness(saved = "Same model", profiles: unknown[] = []) {
   } });
   const render = (dpi = 800) => { cursor = 0; (exports as any).useBridgeProfileApplier({ deviceStatus: { name: mouse, dpi, pollingRateHz: rate, ui }, preferences: { locale: "en" } }); };
   render();
-  return { calls, toasts, render, rename(name: string, status: { dpi?: number; pollingRateHz?: number; ui?: object } = {}) { mouse = name; ui = status.ui; rate = status.pollingRateHz ?? 1000; render(status.dpi); }, switchDevice(renderNow = true) { owner = {}; if (renderNow) render(1200); }, owner: () => owner, notify(active = true) { listener({ activeProfile: active ? { application: { name: "Game" }, device: { name: saved }, settings: { dpi: 1600 } } : null }); } };
+  return { calls, toasts, render, rename(name: string, status: { dpi?: number; pollingRateHz?: number; ui?: object } = {}) { mouse = name; ui = status.ui; rate = status.pollingRateHz ?? 1000; render(status.dpi); }, switchDevice(renderNow = true) { owner = {}; if (renderNow) render(1200); }, owner: () => owner, notify(active = true, game = "Game", dpi = 1600) { listener({ activeProfile: active ? { application: { name: game }, device: { name: saved }, settings: { dpi } } : null }); } };
 }
 const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
 
@@ -180,4 +180,31 @@ test("a profile looked up for one mouse is not written to the next one", async (
   const h = harness("Attack Shark R1");
   h.rename("Attack Shark X3"); h.notify(); h.switchDevice(); await settle();
   assert.equal(h.calls.length, 0);
+});
+
+test("the profile the game page shows for a mouse is the one applied", async () => {
+  const entry = (name: string, dpi: number, enabled: boolean) => ({ application: { name: "Game" }, device: { name }, enabled, settings: { dpi } });
+  const neutral = "Attack Shark mouse (2.4 GHz receiver)";
+  const off = harness("Attack Shark R1", [entry("Attack Shark R1", 1600, true), entry(neutral, 900, false)]);
+  off.rename("Attack Shark X3"); off.notify(); await settle();
+  assert.equal(off.calls.length, 0);
+  const on = harness("Attack Shark R1", [entry("Attack Shark R1", 1600, true), entry(neutral, 900, true)]);
+  on.rename("Attack Shark X3"); on.notify(); await settle();
+  assert.equal((on.calls[0].snapshot as any).dpi, 900);
+});
+
+test("a mouse's own focus-only profile is not applied while only the old one is active", async () => {
+  const h = harness("Attack Shark R1", [{ application: { name: "Game", activation: "focused" }, device: { name: "Attack Shark X3" }, settings: { dpi: 3200 } }]);
+  h.rename("Attack Shark X3"); h.notify(); await settle();
+  assert.equal(h.calls.length, 0);
+});
+
+test("a first game's DPI is not given back as the mouse's own when that was never read", async () => {
+  const h = harness();
+  h.render(0); h.notify();
+  h.calls[0].resolve("written"); await settle();
+  h.render(1600); h.notify(true, "Other", 400);
+  h.calls[1].resolve("written"); await settle();
+  h.render(400); h.notify(false);
+  assert.deepEqual({ ...(h.calls[2].snapshot as object) }, {});
 });
