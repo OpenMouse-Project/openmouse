@@ -15,6 +15,12 @@ const STATIC_PRECACHE = [
   "/icon-512-maskable.png",
 ];
 
+// These panels used to ship with the device view. Keep first use offline
+// possible without eagerly executing their code.
+const OFFLINE_PANELS = new Set([
+  "ArbiterKeyboardPanel", "LogitechKeyboardPanel", "KochiKeyboardPanel", "WootingKeyboardPanel",
+]);
+
 /** Pages the build emits, mirroring the rollup inputs in vite.config.ts. */
 export const PRECACHE_PAGES = ["index.html"];
 
@@ -148,8 +154,7 @@ async function networkFirst(request) {
 }
 
 /**
- * Fills the cache as same-origin assets are requested. The precache list only
- * covers what the pages link, so lazily imported chunks land here instead.
+ * Fills the cache on demand for same-origin assets outside the precache list.
  * Device art is served from R2 and never reaches this handler.
  */
 async function cacheFirst(request) {
@@ -211,6 +216,22 @@ export function pwa(appVersion: string): Plugin {
           for (const [, asset] of String(emitted.source).matchAll(/(?:href|src)="(\/assets\/[^"]+)"/g)) {
             urls.add(asset);
           }
+        }
+
+        // Stop at already linked assets (especially main, which imports
+        // unrelated lazy features) and at cycles between panel chunks.
+        function precachePanel(file: string): void {
+          const output = bundle[file];
+          if (!output || !file.startsWith("assets/") || urls.has(`/${file}`)) return;
+          urls.add(`/${file}`);
+          if (output.type !== "chunk") return;
+          output.imports.forEach(precachePanel);
+          output.dynamicImports.forEach(precachePanel);
+          output.viteMetadata?.importedCss.forEach(precachePanel);
+          output.viteMetadata?.importedAssets.forEach(precachePanel);
+        }
+        for (const output of Object.values(bundle)) {
+          if (output.type === "chunk" && OFFLINE_PANELS.has(output.name)) precachePanel(output.fileName);
         }
 
         const precache = [...urls].sort();
