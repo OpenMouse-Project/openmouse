@@ -1,4 +1,8 @@
-import { DAREU_EXTENSION_ACTIONS, describeDareuKeyBinding } from "@openmouse/keyboard-protocol/dareu";
+import {
+  DAREU_EXTENSION_ACTIONS,
+  describeDareuKeyBinding,
+  type DareuMacroInfo,
+} from "@openmouse/keyboard-protocol/dareu";
 
 type KeyData = readonly [number, number, number, number, number];
 
@@ -25,9 +29,18 @@ export const DAREU_KEY_EXTRA_ACTIONS: readonly { label: string; functionId: numb
     .map((action) => ({ ...action, label: FUNCTION_LABELS[action.functionId] ?? action.label }))
     .sort((a, b) => a.functionId - b.functionId);
 
-export function dareuBindingLabel(functionId: number, data: readonly number[]): string {
+export function dareuBindingLabel(
+  functionId: number,
+  data: readonly number[],
+  macros?: readonly DareuMacroInfo[],
+): string {
   if (functionId === 1) {
     return DAREU_KEY_MOUSE_BUTTONS.find((button) => button.data[0] === data[0])?.label ?? "Mouse";
+  }
+  if (functionId === 7) {
+    const id = data[0] ?? 0;
+    const match = macros?.find((m) => m.id === id);
+    return match ? `${match.name} (#${id})` : `Macro #${id}`;
   }
   return FUNCTION_LABELS[functionId]
     ?? describeDareuKeyBinding(functionId, data as Parameters<typeof describeDareuKeyBinding>[1]);

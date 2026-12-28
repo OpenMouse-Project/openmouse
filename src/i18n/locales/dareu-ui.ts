@@ -115,4 +115,11 @@ export const DAREU_UI_STRINGS = {
   "kb.dareu.windowsMac": "Windows / Mac",
   "kb.dareu.unknown": "Unknown",
   "kb.dareu.unread": "Unread",
+  "kb.dareu.savedMacros": "Saved macros",
+  "kb.dareu.playbackMode": "Playback",
+  "kb.dareu.repeatCount": "Repeat count",
+  "kb.dareu.holdToRepeat": "Hold to repeat",
+  "kb.dareu.toggleRepeat": "Toggle on/off",
+  "kb.dareu.times": "Times",
+  "kb.dareu.noMacrosLoadedClickRead": "No macros loaded yet. Click Read from keyboard to load onboard macros.",
 } as const;
