@@ -66,7 +66,7 @@ export const DAREU_UI_STRINGS = {
   "kb.dareu.pollingRate2": "Polling rate",
   "kb.dareu.noLedRegionsReportedYetClickRe": "No LED regions reported yet. Click Refresh on Overview.",
   "kb.dareu.onboardMacros": "Onboard Macros",
-  "kb.dareu.readCreateAndDeleteMacroSlotsS": "Read, create, and delete macro slots stored inside EK75 PRO memory (`CLASS_MACRO`).",
+  "kb.dareu.readCreateAndDeleteMacroSlotsS": "Read, create, and delete macro slots stored inside EK75 PRO memory. Assigning a macro to a key is not possible here yet.",
   "kb.dareu.macroEditingIsNotAvailableIn": "Macro editing is not available in",
   "kb.dareu.24gWireless": "2.4G wireless",
   "kb.dareu.modePleaseSwitchToA": "mode. Please switch to a",

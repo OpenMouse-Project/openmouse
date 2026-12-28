@@ -17,6 +17,8 @@ function makeMockDevice(opts: {
   productId?: number;
   hasFeature?: boolean;
   hasInput?: boolean;
+  activeProfile?: () => number;
+  answers?: () => boolean;
 } = {}): HIDDevice & { sent: Uint8Array[] } {
   const sent: Uint8Array[] = [];
   let lastCmdClass = 0;
@@ -52,6 +54,10 @@ function makeMockDevice(opts: {
     },
     async receiveFeatureReport() {
       const rx = new Uint8Array(64).fill(0);
+      if (opts.answers?.() === false) {
+        rx[0] = 0x03;
+        return new DataView(rx.buffer);
+      }
       rx[0] = 0x02;
       rx[2] = lastCmdClass;
       rx[3] = lastCmd;
@@ -64,7 +70,7 @@ function makeMockDevice(opts: {
       } else if (lastCmdClass === 0 && lastCmd === 0x84) {
         rx[6] = 0; rx[7] = 1; // 1000 Hz
       } else if (lastCmdClass === 5 && lastCmd === 0x83) {
-        rx[4] = 1; // Profile 1
+        rx[4] = opts.activeProfile?.() ?? 1;
       } else if (lastCmdClass === 7 && lastCmd === 0x80) {
         rx[6] = 1; rx[7] = 100; rx[8] = 100; rx[9] = 0; // Battery 100%
       } else if (lastCmdClass === 7 && lastCmd === 0x82) {
@@ -154,4 +160,46 @@ test("Dareu macro encoder/decoder round-trips key, mouse, and 1/2-byte delays", 
   const encoded = encodeDareuMacroEvents(sample);
   assert.deepEqual([...encoded], [4, 0x04, 10, 30, 5, 0x04, 11, 0x01, 0xf4, 1, 1, 10, 15, 1, 0]);
   assert.deepEqual(decodeDareuMacroEvents(encoded), sample);
+});
+
+const lighting = { kind: "dareuSetLighting" as const, regionId: 1, effect: 2, flag: 0, speed: 3, brightness: 190 };
+
+test("a setting works again after a refresh the keyboard did not answer", async () => {
+  let answers = true;
+  const client = new DareuKeyboardClient(makeMockDevice({ answers: () => answers }));
+  await client.command({ kind: "refresh" });
+  answers = false;
+  await assert.rejects(client.command({ kind: "refresh" }));
+  answers = true;
+  const ws = await client.command(lighting);
+  assert.equal(ws.dareu?.profileId, 1);
+});
+
+test("nothing is written when another profile turns out to be active", async () => {
+  let answers = true;
+  let profile = 1;
+  const dev = makeMockDevice({ answers: () => answers, activeProfile: () => profile });
+  const client = new DareuKeyboardClient(dev);
+  await client.command({ kind: "refresh" });
+  answers = false;
+  await assert.rejects(client.command({ kind: "refresh" }));
+  answers = true;
+  profile = 2;
+  dev.sent.length = 0;
+  await assert.rejects(client.command(lighting), /Profile 2 is active/);
+  assert.equal(dev.sent.some((packet) => packet[2] === 3 && (packet[3] === 2 || packet[3] === 3)), false);
+  assert.equal(client.recoveredWorkspace()?.dareu?.profileId, 2);
+  assert.equal(client.recoveredWorkspace(), null);
+  await client.command(lighting);
+  assert.equal(dev.sent.find((packet) => packet[2] === 3 && packet[3] === 2)?.[4], 2);
+});
+
+test("an unanswered key map read keeps the loaded keys", async () => {
+  const client = new DareuKeyboardClient(makeMockDevice());
+  await client.command({ kind: "refresh" });
+  await client.command({ kind: "dareuSetKey", keyId: 61, layer: 0, functionId: 6, data: [0, 5, 0, 0, 0] });
+  (client as unknown as { inner: { readKeymap(): Promise<object> } }).inner.readKeymap = async () => ({});
+  await assert.rejects(client.command({ kind: "dareuReadKeymap", layer: 0 }), /did not answer/);
+  const ws = await client.command(lighting);
+  assert.deepEqual(ws.dareu?.keymapLayer0[61]?.data, [0, 5, 0, 0, 0]);
 });

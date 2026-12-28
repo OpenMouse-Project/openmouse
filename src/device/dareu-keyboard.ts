@@ -72,6 +72,8 @@ export class DareuKeyboardClient implements KeyboardClient {
   readonly device: HIDDevice;
   private readonly inner: DareuKeyboardHidClient;
   private lastWorkspace: DareuWorkspace | null = null;
+  private profileUnconfirmed = false;
+  private recovered: DareuWorkspace | null = null;
 
   constructor(device: HIDDevice) {
     this.device = device;
@@ -92,6 +94,8 @@ export class DareuKeyboardClient implements KeyboardClient {
 
   async close(): Promise<void> {
     this.lastWorkspace = null;
+    this.recovered = null;
+    this.profileUnconfirmed = false;
     await this.inner.close();
   }
 
@@ -110,22 +114,20 @@ export class DareuKeyboardClient implements KeyboardClient {
   }
 
   async readPolling(): Promise<KeyboardPollingView> {
-    if (!this.lastWorkspace) {
-      await this.refreshWorkspace();
-    }
+    await this.confirmProfile();
     return this.inner.readPolling();
   }
 
   async setPollingRate(hz: number): Promise<KeyboardPollingView> {
-    if (!this.lastWorkspace) {
-      await this.refreshWorkspace();
-    }
+    await this.confirmProfile();
     await this.inner.setPollingRate(hz);
     return this.inner.readPolling();
   }
 
   private async refreshWorkspace(): Promise<DareuWorkspace> {
+    this.profileUnconfirmed = true;
     const ws = await this.inner.readWorkspace();
+    this.profileUnconfirmed = false;
     const keepKeymaps = this.lastWorkspace?.profileId === ws.profileId;
     const merged: DareuWorkspace = keepKeymaps
       ? {
@@ -138,29 +140,56 @@ export class DareuKeyboardClient implements KeyboardClient {
     return merged;
   }
 
+  private async confirmProfile(): Promise<DareuWorkspace> {
+    const known = this.lastWorkspace;
+    if (known && !this.profileUnconfirmed) return known;
+    const ws = await this.refreshWorkspace();
+    if (known && known.profileId !== ws.profileId) {
+      this.recovered = ws;
+      throw new Error(`Profile ${ws.profileId} is active on the keyboard. Check its settings and try again.`);
+    }
+    return ws;
+  }
+
+  recoveredWorkspace(): Partial<KeyboardWorkspace> | null {
+    const dareu = this.recovered;
+    this.recovered = null;
+    return dareu ? { dareu } : null;
+  }
+
   async command(command: KeyboardCommand): Promise<Partial<KeyboardWorkspace>> {
     if (command.kind === "refresh") {
       return { dareu: await this.refreshWorkspace() };
     }
     if (command.kind === "dareuSetProfile") {
+      this.profileUnconfirmed = true;
       const ws = await this.inner.setActiveProfile(command.profileId - 1);
+      this.profileUnconfirmed = false;
       this.lastWorkspace = ws;
       return { dareu: ws };
     }
     if (command.kind === "dareuResetProfile") {
+      this.profileUnconfirmed = true;
+      if (this.lastWorkspace?.profileId === command.profileId) {
+        this.lastWorkspace = { ...this.lastWorkspace, keymapLayer0: {}, keymapLayer1: {} };
+      }
       const ws = await this.inner.resetProfile(command.profileId - 1);
+      this.profileUnconfirmed = false;
       this.lastWorkspace = ws;
       return { dareu: ws };
     }
     if (command.kind === "dareuSetPollingRate") {
+      await this.confirmProfile();
       await this.inner.setPollingRate(command.hz);
       return { dareu: await this.refreshWorkspace() };
     }
     if (command.kind === "dareuSetSleep") {
+      await this.confirmProfile();
       await this.inner.setSleep(command.enabled, command.seconds);
       return { dareu: await this.refreshWorkspace() };
     }
     if (command.kind === "dareuSetLighting") {
+      await this.confirmProfile();
       const colorList: readonly (readonly [number, number, number])[] =
         command.colorList !== undefined
           ? command.colorList
@@ -181,16 +210,19 @@ export class DareuKeyboardClient implements KeyboardClient {
       return { dareu: await this.refreshWorkspace() };
     }
     if (command.kind === "dareuReadKeymap") {
-      const base = this.lastWorkspace ?? (await this.refreshWorkspace());
+      const base = await this.confirmProfile();
       const map = await this.inner.readKeymap(command.layer);
+      if (Object.keys(map).length === 0) {
+        throw new Error("The keyboard did not answer. Press a key to wake it, then read again.");
+      }
       const next: DareuWorkspace =
         command.layer === 0 ? { ...base, keymapLayer0: map } : { ...base, keymapLayer1: map };
       this.lastWorkspace = next;
       return { dareu: next };
     }
     if (command.kind === "dareuSetKey") {
+      const base = await this.confirmProfile();
       await this.inner.setKeyAssign(command.keyId, command.layer, command.functionId, command.data);
-      const base = this.lastWorkspace ?? (await this.refreshWorkspace());
       const binding: DareuKeyBinding = {
         keyId: command.keyId,
         layer: command.layer,

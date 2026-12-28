@@ -3,6 +3,7 @@ import { DAREU_UI_STRINGS } from "./locales/dareu-ui.ts";
 import type { InterfaceLocale } from "../features/settings/interface-preferences";
 
 const en = {
+  ...DAREU_UI_STRINGS,
   "receiver.assign": "Assign an action",
   "receiver.search": "Search actions",
   "receiver.all": "All",
@@ -321,7 +322,6 @@ const en = {
   "kb.m484.directionClockwise": "Clockwise",
   "kb.m484.directionCounterclockwise": "Counterclockwise",
   ...M484_UI_STRINGS,
-  ...DAREU_UI_STRINGS,
   "kb.logitechGameModeHint": "Select extra keys to block. Toggle Game Mode on your keyboard.",
   "kb.logitechGameModeReplace": "Apply replaces the custom list. This browser remembers your selection.",
   "kb.logitechGameModeFixed": "Blocked by default",
