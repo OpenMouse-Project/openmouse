@@ -31,6 +31,7 @@ export function DeviceHero({
   const activeEntry = snapshot.devices.find((device) => device.selected) ?? null;
   const name = status?.name ?? keyboard?.name ?? activeEntry?.name ?? "";
   const imageKind = keyboard && !snapshot.deviceArtwork ? "keyboard" : "mouse";
+  const wideArt = imageKind === "keyboard" && keyboard?.family === "dareu";
   const imageDevice = snapshot.deviceArtwork
     ? active
     : keyboard
@@ -68,7 +69,7 @@ export function DeviceHero({
   };
 
   return (
-    <div className="om-device-layout">
+    <div className={`om-device-layout${wideArt ? " is-keyboard" : ""}`}>
       <header className="om-device-rail">
         <nav className="om-crumbs" aria-label={t(locale, "dev.breadcrumb")}>
           <button type="button" onClick={() => control.showDeviceList()}>{t(locale, "nav.devices")}</button>
@@ -107,7 +108,7 @@ export function DeviceHero({
             onClick={() => void control.loadX11Settings()}>{t(locale, "x11.loadSettings")}</button>
         ) : null}
         {image ? (
-          <div className="om-device-art">
+          <div className={`om-device-art${wideArt ? " is-keyboard" : ""}`}>
             <img
               src={image}
               alt={name}

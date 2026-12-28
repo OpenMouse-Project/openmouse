@@ -138,7 +138,7 @@ export function LogitechKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot 
         <LogitechInactivity locale={locale} busy={busy} timers={lighting.timers} />
       </> : <p className="setting-note">{t(locale, "kb.notReported")}</p>}
     </article> : null}
-    {tab === "lighting" && lighting && hasZones ? <LogitechZoneEditor locale={locale} busy={busy} lighting={lighting} mapped={g915XTkl} /> : null}
+    {tab === "lighting" && lighting && hasZones ? <LogitechZoneEditor locale={locale} busy={busy} lighting={lighting} g915XTkl={g915XTkl} /> : null}
     {tab === "lighting" && lighting?.startup
       ? <LogitechStartupEditor locale={locale} busy={busy} startup={lighting.startup} />
       : tab === "lighting" && g915XTkl ? <article className="setting-card keyboard-workspace-card">

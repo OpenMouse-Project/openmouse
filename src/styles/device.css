@@ -17,6 +17,8 @@
 .om-device-fact.is-note { white-space: normal; }
 .om-device-art { position: relative; width: var(--rail-art-stacked); aspect-ratio: 1 / 1; margin-top: 12px; }
 .om-device-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.om-device-art.is-keyboard { width: 100%; aspect-ratio: auto; margin-top: 14px; }
+.om-device-art.is-keyboard img { position: static; display: block; width: 100%; height: auto; }
 .om-device-artreq { justify-self: start; }
 .om-device-workspace { display: grid; gap: var(--panel-gap); min-width: 0; align-content: start; }
 .om-device-workspace > .om-tabs { justify-self: start; }
@@ -27,6 +29,7 @@
 }
 @container om-device (min-width: 1000px) {
   .om-device-layout { grid-template-columns: var(--rail-w) minmax(0, 1fr); }
+  .om-device-layout.is-keyboard { grid-template-columns: 340px minmax(0, 1fr); }
 }
 .om-crumbs { display: flex; align-items: center; gap: 4px; color: var(--text-3); font-size: var(--fs-crumb); }
 .om-crumbs button { padding: 2px 4px; margin-inline-start: -4px; border-radius: var(--r-xs); color: var(--text-3); font-weight: 500; }

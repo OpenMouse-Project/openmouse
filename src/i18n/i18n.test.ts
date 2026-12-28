@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { batteryStateText, connectionLink, connectionText, connectLabelText, ensureLocale, missingTranslations, t, tp } from "./index.ts";
+import { batteryStateText, connectionLink, connectionText, connectLabelText, displayText, ensureLocale, missingTranslations, t, tp } from "./index.ts";
 import { tr } from "./locales/tr.ts";
 
 test("i18n falls back to English until the locale table resolves", async () => {
@@ -60,4 +60,12 @@ test("Turkish preserves English template variables except the English plural suf
     assert.deepEqual(placeholders(tr[key]), expected, key);
     if (pluralSuffix) assert.ok(!tr[key].includes("{s}"), `${key} must not append an English plural suffix`);
   }
+});
+
+test("a new keyboard panel's English texts do not hide older translations", async () => {
+  await ensureLocale("de");
+  await ensureLocale("es");
+  assert.equal(displayText("de", "Reset"), "Zurücksetzen");
+  assert.equal(displayText("de", "Refresh"), "Aktualisieren");
+  assert.equal(displayText("es", "Standard"), "Estándar");
 });

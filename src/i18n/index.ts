@@ -1,7 +1,9 @@
 import { M484_UI_STRINGS } from "./locales/m484-ui.ts";
+import { DAREU_UI_STRINGS } from "./locales/dareu-ui.ts";
 import type { InterfaceLocale } from "../features/settings/interface-preferences";
 
 const en = {
+  ...DAREU_UI_STRINGS,
   "receiver.assign": "Assign an action",
   "receiver.search": "Search actions",
   "receiver.all": "All",

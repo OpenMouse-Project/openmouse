@@ -4,7 +4,7 @@ import { Keyboard, Power } from "lucide-react";
 import * as control from "../../../device/controller";
 import { t, tp, type I18nKey } from "../../../i18n/index";
 import type { InterfaceLocale } from "../../settings/interface-preferences";
-import { G915_ROWS } from "./logitech-g915-layout";
+import { G915_ROWS, logitechLightingRows } from "./logitech-g915-layout";
 import type { LogitechPerKeyEffect } from "./LogitechPerKeyEffects";
 
 const LogitechPerKeyEffects = lazy(() => import("./LogitechPerKeyEffects"));
@@ -59,11 +59,11 @@ const spaceZone = 0x2c - 3;
 // advertises their LED IDs even though the chassis has no number pad.
 const numpadLedKeys = ["Num", "/", "*", "−", "+", "↵", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "."];
 
-export function LogitechZoneEditor({ locale, busy, lighting, mapped }: Props & { mapped: boolean }): ReactNode {
+export function LogitechZoneEditor({ locale, busy, lighting, g915XTkl }: Props & { g915XTkl: boolean }): ReactNode {
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
   const present = new Set(lighting.zones.filter(zone => zone > 0 && zone < 255));
-  const auxiliary = mapped ? hardwareKeys.filter(entry => present.has(entry.zone)) : [];
-  const rows = mapped ? G915_ROWS : [];
+  const auxiliary = g915XTkl ? hardwareKeys.filter(entry => present.has(entry.zone)) : [];
+  const rows = logitechLightingRows(present, g915XTkl);
   const visible = new Set([...rows.flat(), ...auxiliary].map(entry => entry.zone));
   const extra = [...present].filter(zone => !visible.has(zone));
   const active = [...selected].filter(zone => present.has(zone));
@@ -95,15 +95,15 @@ export function LogitechZoneEditor({ locale, busy, lighting, mapped }: Props & {
         {auxiliary.map(entry => button(entry.zone, t(locale, entry.label)))}
       </div> : null}
       {rows.map((row, index) => <div key={index} className="logitech-lighting-row">
-        {row.filter(entry => present.has(entry.zone)).map(entry => button(entry.zone, entry.label, entry.zone === spaceZone))}
+        {row.map(entry => button(entry.zone, entry.label, entry.zone === spaceZone))}
       </div>)}
     </div> : null}
-    {extra.length ? <details open={!mapped}>
+    {extra.length ? <details open={!rows.length}>
       <summary>{t(locale, "kb.logitechOtherZones")}</summary>
-      {mapped ? <p className="setting-note">{t(locale, "kb.logitechFirmwareLedsHint")}</p> : null}
+      {g915XTkl ? <p className="setting-note">{t(locale, "kb.logitechFirmwareLedsHint")}</p> : null}
       <div className="logitech-lighting-row">
         {extra.map(zone => {
-          const keypadKey = mapped ? numpadLedKeys[zone - 80] : undefined;
+          const keypadKey = g915XTkl ? numpadLedKeys[zone - 80] : undefined;
           return button(zone, keypadKey
             ? tp(locale, "kb.logitechNumpad", { key: keypadKey })
             : tp(locale, "kb.logitechLedId", { id: `0x${zone.toString(16).toUpperCase().padStart(2, "0")}` }));
