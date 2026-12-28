@@ -791,9 +791,14 @@ function KeymapEditor({
                   <span className="dareu-badge" style={{ marginLeft: "6px", borderColor: "var(--bad)", color: "var(--bad)" }}>
                     {t(locale, "kb.dareu.lockedInFnMode")}</span>
                 ) : null}
+                {loadedCount > 0 && !currentBinding ? (
+                  <span className="dareu-badge" style={{ marginLeft: "6px", borderColor: "var(--warn)", color: "var(--warn)" }}>
+                    {t(locale, "kb.dareu.unread")}</span>
+                ) : null}
               </h2>
               <small className="setting-note">
-                {t(locale, "kb.dareu.current")}{describeDareuKeyBinding(effectiveBinding.functionId, effectiveBinding.data)} {t(locale, "kb.dareu.default")}{" "}
+                {t(locale, "kb.dareu.current")} {currentBinding ? describeDareuKeyBinding(currentBinding.functionId, currentBinding.data) : loadedCount > 0 ? t(locale, "kb.dareu.unread") : describeDareuKeyBinding(effectiveBinding.functionId, effectiveBinding.data)}{" "}
+                {t(locale, "kb.dareu.default")}{" "}
                 {describeDareuKeyBinding(getDefaultForKey(selectedKey).functionId, getDefaultForKey(selectedKey).data)}
                 {layer === 1 && selectedKey.id === 1 ? " · Hold Fn + Esc to Factory Reset" : ""}
                 {layer === 1 && selectedKey.id === 13 ? " · Hold Fn + F12 (3s) to switch Windows / Mac" : ""}

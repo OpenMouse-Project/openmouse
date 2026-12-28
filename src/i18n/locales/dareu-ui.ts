@@ -114,4 +114,5 @@ export const DAREU_UI_STRINGS = {
   "kb.dareu.holdFnEsc": "Hold Fn + Esc",
   "kb.dareu.windowsMac": "Windows / Mac",
   "kb.dareu.unknown": "Unknown",
+  "kb.dareu.unread": "Unread",
 } as const;
