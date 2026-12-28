@@ -236,6 +236,12 @@ test("changing a profile that is off leaves the one under the old name on", asyn
   assert.deepEqual(stored(h).map(([, , on]: any) => on), [false, false]);
 });
 
+test("clearing a profile that is off also turns off the one under the old name", async () => {
+  const h = harness([sharkProfile("R1", 800), { ...sharkProfile("X3", 1600), enabled: false }], {}, ["Attack Shark X3"], "Attack Shark");
+  await h.ready(); h.clear(); await settle();
+  assert.deepEqual(stored(h).map(([name, , on]: any) => [name, on]), [["Attack Shark R1", false], ["Attack Shark X3", false]]);
+});
+
 test("an edit made before the mouse was identified wins over an older profile", async () => {
   const neutral = { ...sharkProfile("R1", 900), device: { id: `Attack Shark:Attack Shark ${UNIDENTIFIED}`, name: `Attack Shark ${UNIDENTIFIED}` } };
   const h = harness([sharkProfile("R1", 800), neutral], {}, ["Attack Shark X3"], "Attack Shark");

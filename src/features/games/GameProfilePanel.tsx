@@ -235,7 +235,7 @@ export function GameProfilePanel({
   const changedCount = Object.keys(current).length;
 
   async function persist(
-    next: { settings: GameProfileSnapshot; targetIndex: number | null; autoApply: boolean; focusOnly?: boolean },
+    next: { settings: GameProfileSnapshot; targetIndex: number | null; autoApply: boolean; focusOnly?: boolean; cleared?: boolean },
     notify: NotifyKind,
   ): Promise<void> {
     const device = next.targetIndex !== null ? devices[next.targetIndex] : undefined;
@@ -259,7 +259,7 @@ export function GameProfilePanel({
         const isOld = (profile: BridgeProfile): boolean => matchesGame(profile, game) && oldIds.includes(profile.device.id);
         const keep = next.autoApply || Object.keys(next.settings).length > 0 || oldIds.length > 0;
         const wasOn = profiles.find((profile) => matchesGame(profile, game) && profile.device.id === id)?.enabled !== false;
-        const turnedOff = !next.autoApply && wasOn;
+        const turnedOff = !next.autoApply && (wasOn || next.cleared === true);
         const remaining = replaceGameProfile(profiles, game, id, null).map((profile) =>
           isOld(profile) && (turnedOff || (next.autoApply && focus && profile.application.activation !== "focused")) ? { ...profile, enabled: false } : profile);
         if (keep) {
@@ -413,7 +413,7 @@ export function GameProfilePanel({
     if (game.source !== "local") setFocusOnly(false);
     control.resetGameProfileDraft({});
     lastDraft.current = {};
-    void persist({ settings: {}, targetIndex, autoApply: false, focusOnly: false }, wasEnabled ? "disabled" : null);
+    void persist({ settings: {}, targetIndex, autoApply: false, focusOnly: false, cleared: true }, wasEnabled ? "disabled" : null);
   }
 
   async function applyNow(): Promise<void> {
