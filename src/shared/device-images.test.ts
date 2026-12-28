@@ -601,6 +601,14 @@ test("Redragon M913 Impact Elite resolves to its CDN artwork", () => {
   assert.equal(deviceImage(null, "Redragon M913"), CDN + "redragon-m913.png");
 });
 
+test("Redragon M910-KS and IROK MG68 resolve by name without claiming shared 3151:502d siblings", () => {
+  assert.equal(deviceImage(dev(0x258a, 0x002f), "Redragon M910-KS"), CDN + "redragon-m910-ks.png");
+  assert.equal(deviceImage(dev(0x258a, 0x002e), "Redragon Ranger Lite"), CDN + "redragon-m910-ks.png");
+  assert.equal(deviceImage(dev(0x3151, 0x502d), "IROK MG68", "keyboard"), CDN + "irok-mg68.png");
+  assert.notEqual(deviceImage(dev(0x3151, 0x502d), "Attack Shark R82 HE", "keyboard"), CDN + "irok-mg68.png");
+  assert.notEqual(deviceImage(dev(0x3151, 0x502d), "Attack Shark X68 HE", "keyboard"), CDN + "irok-mg68.png");
+});
+
 test("VortexSeries IGNIX F3 Pro resolves by verified name across wired and wireless without claiming shared 0xfa60 siblings", () => {
   const art = CDN + "vortexseries-ignix-f3-pro.png";
   assert.equal(deviceImage(dev(0x1d57, 0x211b), "VortexSeries IGNIX F3 Pro (Wired)"), art);

@@ -467,3 +467,24 @@ its outline is traced from Huawei's top-down product image
 shading, seams, wheel, DPI indicator and side light strips are drawn by hand, with no
 logo. Transparent 700×700 canvas. **Needs a maintainer upload** through an Artwork
 Request; until then the mapping falls back to a missing image.
+
+`redragon-m910-ks.png` is the top-down product photo of the black Redragon
+M910-KS Ranger Lite (`0x258a:0x002e` wired / `0x258a:0x002f` 2.4 GHz wireless)
+from Redragon's official store listing
+(`https://redragon.com/products/redragon-m910-ks-ranger-lite-wireless-gaming-mice`,
+`https://cdn.shopify.com/s/files/1/0655/1289/8735/files/2682663_4b708244-cca1-49c1-b840-227f82af3894_2_-Photoroom.png?v=1735965977`).
+The USB-C plug and wireless receiver were removed, keeping only the mouse,
+trimmed and centered at 644 px tall on a transparent 700×700 canvas. **Needs a
+maintainer upload** to the `openmouse-devices` R2 bucket. Vendor product art:
+confirm redistribution terms before publishing it in R2.
+
+`irok-mg68.png` is the top-down product photo of the black/red IROK MG68 Hall-effect
+keyboard (`0x3151:0x502d`, internal device id `2504`; matched by name rather than
+the shared USB ID) from MechKeys' IROK MG68 series listing
+(`https://mechkeys.com/products/irok-mg68`,
+`https://cdn.shopify.com/s/files/1/0631/9590/6271/files/irok-mg68-series-aluminium-alloy-hall-effect-keyboard-mechkeysshop-mg68-ace-black-271829.png?v=1774708923`).
+Title text and white background were removed with exterior flood-fill and edge
+de-haloing, trimmed and scaled to a transparent 1068×421 canvas matching the
+other keyboard artwork. **Needs a maintainer upload** to the `openmouse-devices`
+R2 bucket. Vendor product art: confirm redistribution terms before publishing
+it in R2.
