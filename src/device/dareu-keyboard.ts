@@ -91,6 +91,7 @@ export class DareuKeyboardClient implements KeyboardClient {
   }
 
   async close(): Promise<void> {
+    this.lastWorkspace = null;
     await this.inner.close();
   }
 
@@ -109,18 +110,32 @@ export class DareuKeyboardClient implements KeyboardClient {
   }
 
   async readPolling(): Promise<KeyboardPollingView> {
+    if (!this.lastWorkspace) {
+      await this.refreshWorkspace();
+    }
     return this.inner.readPolling();
   }
 
   async setPollingRate(hz: number): Promise<KeyboardPollingView> {
+    if (!this.lastWorkspace) {
+      await this.refreshWorkspace();
+    }
     await this.inner.setPollingRate(hz);
     return this.inner.readPolling();
   }
 
   private async refreshWorkspace(): Promise<DareuWorkspace> {
     const ws = await this.inner.readWorkspace();
-    this.lastWorkspace = ws;
-    return ws;
+    const keepKeymaps = this.lastWorkspace?.profileId === ws.profileId;
+    const merged: DareuWorkspace = keepKeymaps
+      ? {
+          ...ws,
+          keymapLayer0: this.lastWorkspace!.keymapLayer0,
+          keymapLayer1: this.lastWorkspace!.keymapLayer1,
+        }
+      : ws;
+    this.lastWorkspace = merged;
+    return merged;
   }
 
   async command(command: KeyboardCommand): Promise<Partial<KeyboardWorkspace>> {
