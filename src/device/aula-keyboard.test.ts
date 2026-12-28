@@ -620,3 +620,8 @@ test("AulaHfdKeyboardClient keeps RangeError non-faulted and faults on HID trans
 
   await client.close();
 });
+
+test("the picker does not offer the AULA F75 cable id while the app has no F75 client", () => {
+  assert.equal(HID_FILTERS.some(({ vendorId, productId }) => vendorId === 0x258a && productId === 0x010c), false);
+  assert.equal(HID_FILTERS.some(({ vendorId, productId }) => vendorId === 0x3554 && productId === 0xfa09), true);
+});
