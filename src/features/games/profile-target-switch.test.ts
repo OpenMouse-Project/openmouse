@@ -253,7 +253,7 @@ test("a real R1 keeps its profile when an X3 is used too", async (context) => {
   const values = new Map<string, string>();
   const before = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
   Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => values.set(key, value) } });
-  context.after(() => { if (before) Object.defineProperty(globalThis, "localStorage", before); });
+  context.after(() => { if (before) Object.defineProperty(globalThis, "localStorage", before); else Reflect.deleteProperty(globalThis, "localStorage"); });
   oldNames.noteIdentifiedMouse("Attack Shark R1");
   const h = harness([sharkProfile("R1", 800)], {}, ["Attack Shark X3"], "Attack Shark");
   await h.ready();
