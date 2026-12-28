@@ -1,4 +1,4 @@
-import { hidKeyForCode } from "../../profiles/hid-keys";
+import { hidKeyForCode } from "../../profiles/hid-keys.ts";
 
 // G915 X TKL maps standard USB HID usages to LED IDs. Draw physical positions
 // and only render keys that the device included in its presence bitmap.
@@ -31,3 +31,21 @@ function keyboardRows(): Key[][] {
 }
 export const G915_ROWS = keyboardRows();
 
+// The PRO X 60 reports a compact usage-3 bitmap (#2250). Check the full
+// keyboard range so a handful of coincidentally matching IDs isn't enough.
+// Extra firmware zones above the modifiers don't change the key layout.
+function hasCompactLayout(present: ReadonlySet<number>): boolean {
+  for (let zone = 1; zone <= 0x6f; zone++) {
+    const expected = zone <= 0x31 || (zone >= 0x33 && zone <= 0x36) || zone >= 0x61;
+    if (present.has(zone) !== expected) return false;
+  }
+  return true;
+}
+
+export function logitechLightingRows(present: ReadonlySet<number>, g915XTkl: boolean): Key[][] {
+  if (!g915XTkl && !hasCompactLayout(present)) return [];
+  const rows = G915_ROWS.map(row => row.filter(key => present.has(key.zone)));
+  // Only Esc survives the function row on the compact board.
+  if (!g915XTkl) return [[...rows[0], ...rows[1]], ...rows.slice(2)];
+  return rows;
+}
