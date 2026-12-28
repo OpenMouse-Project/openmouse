@@ -831,15 +831,11 @@ export class DareuKeyboardClient implements KeyboardClient {
           nameError = err;
         }
       }
-      const macros = await this.readMacros().catch(() => null);
-      if (macros) {
-        const next: DareuWorkspace = { ...base, macros, macrosStale: false };
-        this.lastWorkspace = next;
-        if (nameError) throw nameError;
-        return { dareu: next };
-      }
+      const macros = await this.readMacros();
+      const next: DareuWorkspace = { ...base, macros, macrosStale: false };
+      this.lastWorkspace = next;
       if (nameError) throw nameError;
-      return { dareu: base };
+      return { dareu: next };
     }
     if (command.kind === "dareuRenameMacro") {
       const base = this.lastWorkspace ?? (await this.readWorkspace());
