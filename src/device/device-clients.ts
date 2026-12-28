@@ -19,6 +19,7 @@ import { mouseReceiverRole, receiverKey } from "./mouse-receivers.ts";
 import { expandSharedLightspeed, SharedLightspeedDevice } from "./shared-lightspeed.ts";
 import { MchoseKeyboardClient } from "./mchose-keyboard.ts";
 import { AttackSharkR82KeyboardClient } from "./attackshark-r82-keyboard.ts";
+import { DareuKeyboardClient } from "./dareu-keyboard.ts";
 import type { PulsarClient, SupportedClient } from "@openmouse/protocol/drivers/registry";
 export { describeHidDevice } from "./hid-diagnostics.ts";
 export { type PulsarClient, type SupportedClient };
@@ -156,7 +157,7 @@ export function isKeyboardClient(client: SupportedClient | KeyboardClient): clie
     || client instanceof RazerKeyboardClient || client instanceof LogitechKeyboardClient || client instanceof SteelSeriesKeyboardClient
     || client instanceof KeychronKeyboardClient || client instanceof ArbiterKeyboardClient || client instanceof MchoseKeyboardClient
     || client instanceof AulaKeyboardClient || client instanceof AulaF99ProKeyboardClient || client instanceof AulaHfdKeyboardClient
-    || client instanceof RedragonKeyboardClient || client instanceof GloriousKeyboardClient || client instanceof HoltekKeyboardClient || client instanceof AjazzKeyboardClient || client instanceof AttackSharkKeyboardClient || client instanceof AttackSharkR82KeyboardClient || client instanceof ViaKeyboardClient;
+    || client instanceof RedragonKeyboardClient || client instanceof GloriousKeyboardClient || client instanceof HoltekKeyboardClient || client instanceof AjazzKeyboardClient || client instanceof AttackSharkKeyboardClient || client instanceof AttackSharkR82KeyboardClient || client instanceof DareuKeyboardClient || client instanceof ViaKeyboardClient;
 }
 
 /**
@@ -186,6 +187,7 @@ export function createKeyboardClient(device: HIDDevice): KeyboardClient | null {
   if (AulaKeyboardClient.isSupported(device)) return new AulaKeyboardClient(device);
   if (AttackSharkKeyboardClient.isSupported(device)) return new AttackSharkKeyboardClient(device);
   if (AttackSharkR82KeyboardClient.isSupported(device)) return new AttackSharkR82KeyboardClient(device);
+  if (DareuKeyboardClient.isSupported(device)) return new DareuKeyboardClient(device);
   if (keychronHallEffectEnabled() && KeychronKeyboardClient.isSupported(device)) return new KeychronKeyboardClient(device);
   // Ahead of VIA: the GMMK Eternal's stock firmware uses QMK's raw HID page.
   if (GloriousKeyboardClient.isSupported(device)) return new GloriousKeyboardClient(device);

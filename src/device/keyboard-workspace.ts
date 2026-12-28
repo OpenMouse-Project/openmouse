@@ -22,6 +22,7 @@ import type { HoltekKeyboardCommand } from './holtek-keyboard.ts';
 import type { HoltekKeyboardState } from '@openmouse/keyboard-protocol/holtek';
 import type { AjazzKeyboardCommand } from './ajazz-keyboard.ts';
 import type { AjazzAk820ProState } from '@openmouse/keyboard-protocol/ajazz';
+import type { DareuKeyboardCommand, DareuWorkspace } from './dareu-keyboard.ts';
 
 export interface WootingRgbView {
   core: WootingRgbCore | null;
@@ -73,6 +74,7 @@ export interface KeyboardWorkspace {
   aulaF99Pro?: AulaF99ProState | null;
   aulaHfd?: AulaHfdWorkspace | null;
   attackshark?: AttackSharkWorkspace | null;
+  dareu?: DareuWorkspace | null;
 }
 export const emptyKeyboardWorkspace = (): KeyboardWorkspace => ({ global: null, lighting: null, custom: [], shell: null, layer: null, styles: [], defaults: [], macro: null, higher: null, adc: null });
 export type KeyboardCommand =
@@ -118,6 +120,7 @@ export type KeyboardCommand =
   | { kind: "attacksharkMacroWrite"; slot: number; data: readonly number[] }
   | { kind: "attacksharkCalibrationRead" }
   | { kind: "attacksharkCalibration"; active: boolean }
+  | DareuKeyboardCommand
   | M484Command;
 
 function integer(value: number, max: number): void {

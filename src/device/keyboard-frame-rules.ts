@@ -565,4 +565,19 @@ export const KEYBOARD_FRAME_RULES: Record<KeyboardClient["family"], () => Keyboa
       return bytes.subarray(3, 7).every((byte) => byte === 0) ? 9 : 3;
     };
   },
+
+  dareu: () => {
+    const classes = new Set([0, 1, 3, 5, 6, 7]);
+    return ({ reportId, bytes }) => {
+      if (reportId !== 0 || bytes.length < 6) return 0;
+      const cmdClass = bytes[2] ?? -1;
+      if (!classes.has(cmdClass)) return 0;
+      const cmd = (bytes[3] ?? 0) & 0x7f;
+      // Mask serial number (0/2) and macro name/memory (6/4, 6/5) payloads; show header only.
+      if ((cmdClass === 0 && cmd === 2) || (cmdClass === 6 && (cmd === 4 || cmd === 5))) {
+        return 6;
+      }
+      return 6;
+    };
+  },
 };

@@ -1,8 +1,10 @@
 import { M484_UI_STRINGS } from "./m484-ui.ts";
+import { DAREU_UI_STRINGS } from "./dareu-ui.ts";
 
 /** English fallback for new vendor keyboard controls; translate per locale as available. */
 export const VENDOR_KEYBOARD_UI_STRINGS = {
   ...M484_UI_STRINGS,
+  ...DAREU_UI_STRINGS,
   "kb.m484.directionNumber": "Direction {n}",
   "kb.writeOnly": "Command accepted; the current effect is not reported by the keyboard.",
   "kb.keychronCaveatUnverified": "Experimental. Built from Keychron Launcher and not yet verified on hardware: every write is unverified.",
