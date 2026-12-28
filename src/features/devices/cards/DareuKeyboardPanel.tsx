@@ -189,7 +189,7 @@ function RegionCard({
         <div>
           <h2>{title}</h2>
           <small className="setting-note">
-            {displayText(locale, " Region ")}{region.regionId} · {EFFECT_NAME_BY_ID.get(region.effect) ?? `Effect #${region.effect}`} · {Math.round((region.brightness / 255) * 100)}%
+            {t(locale, "kb.dareu.region")}{region.regionId} · {EFFECT_NAME_BY_ID.get(region.effect) ?? `Effect #${region.effect}`} · {Math.round((region.brightness / 255) * 100)}%
           </small>
         </div>
         {region.regionId !== 1 ? (
@@ -200,7 +200,7 @@ function RegionCard({
               disabled={busy}
               onChange={(e) => setSyncToMain(e.currentTarget.checked)}
             />
-            <span>{displayText(locale, "Sync to Key Backlight")}</span>
+            <span>{t(locale, "kb.dareu.syncToKeyBacklight")}</span>
           </label>
         ) : null}
       </div>
@@ -242,7 +242,7 @@ function RegionCard({
 
         <div className="dareu-control-row">
           <div className="dareu-control-head">
-            <span>{displayText(locale, "Effect")}</span>
+            <span>{t(locale, "kb.dareu.effect")}</span>
             <span className="dareu-control-val">{EFFECT_NAME_BY_ID.get(effect) ?? `#${effect}`}</span>
           </div>
           <div className="dareu-effect-grid" role="group" aria-label={`${title} effects`}>
@@ -262,13 +262,13 @@ function RegionCard({
 
         {effect === 0 ? (
           <small className="setting-note">
-            {displayText(locale, "Lighting is turned off. Pick an effect above to customize brightness, speed, or color.")}
+            {t(locale, "kb.dareu.lightingIsTurnedOffPickAnEffec")}
           </small>
         ) : (
           <>
             <div className="dareu-control-row">
               <div className="dareu-control-head">
-                <span>{displayText(locale, "Brightness")}</span>
+                <span>{t(locale, "kb.dareu.brightness")}</span>
                 <span className="dareu-control-val">{brightnessPct}%</span>
               </div>
               <input
@@ -288,7 +288,7 @@ function RegionCard({
               <div className="dareu-inline-controls">
                 {!speedDisabled ? (
                   <div className="dareu-control-row">
-                    <span className="dareu-control-head">{displayText(locale, "Speed")}</span>
+                    <span className="dareu-control-head">{t(locale, "kb.dareu.speed")}</span>
                     <div className="dareu-segmented" role="group" aria-label={`${title} speed`}>
                       {[
                         { val: 1, label: "Slow" },
@@ -311,7 +311,7 @@ function RegionCard({
 
                 {customColorSupported ? (
                   <div className="dareu-control-row">
-                    <span className="dareu-control-head">{displayText(locale, "Color mode")}</span>
+                    <span className="dareu-control-head">{t(locale, "kb.dareu.colorMode")}</span>
                     <div className="dareu-segmented" role="group" aria-label={`${title} color mode`}>
                       <button
                         type="button"
@@ -319,21 +319,21 @@ function RegionCard({
                         disabled={busy}
                         onClick={() => setRainbow(true)}
                       >
-                        {displayText(locale, " Rainbow ")}</button>
+                        {t(locale, "kb.dareu.rainbow")}</button>
                       <button
                         type="button"
                         className={`dareu-seg-btn${!rainbow ? " is-active" : ""}`}
                         disabled={busy}
                         onClick={() => setRainbow(false)}
                       >
-                        {displayText(locale, " Single color ")}</button>
+                        {t(locale, "kb.dareu.singleColor")}</button>
                     </div>
                   </div>
                 ) : null}
 
                 {customColorSupported && !rainbow ? (
                   <div className="dareu-control-row">
-                    <span className="dareu-control-head">{displayText(locale, "Color")}</span>
+                    <span className="dareu-control-head">{t(locale, "kb.dareu.color")}</span>
                     <div className="dareu-swatch-row">
                       <input
                         type="color"
@@ -360,7 +360,7 @@ function RegionCard({
 
                 {directionSupported ? (
                   <div className="dareu-control-row">
-                    <span className="dareu-control-head">{displayText(locale, "Direction")}</span>
+                    <span className="dareu-control-head">{t(locale, "kb.dareu.direction")}</span>
                     <div className="dareu-segmented" role="group" aria-label={`${title} direction`}>
                       <button
                         type="button"
@@ -368,14 +368,14 @@ function RegionCard({
                         disabled={busy}
                         onClick={() => setFlag(0)}
                       >
-                        {displayText(locale, " Forward ")}</button>
+                        {t(locale, "kb.dareu.forward")}</button>
                       <button
                         type="button"
                         className={`dareu-seg-btn${flag !== 0 ? " is-active" : ""}`}
                         disabled={busy}
                         onClick={() => setFlag(2)}
                       >
-                        {displayText(locale, " Backward ")}</button>
+                        {t(locale, "kb.dareu.backward")}</button>
                     </div>
                   </div>
                 ) : null}
@@ -386,7 +386,7 @@ function RegionCard({
 
         <div>
           <button type="submit" className="om-btn is-primary" disabled={busy}>
-            {displayText(locale, " Apply lighting ")}</button>
+            {t(locale, "kb.dareu.applyLighting")}</button>
         </div>
       </form>
     </article>
@@ -649,7 +649,7 @@ function KeymapEditor({
       <article className="setting-card">
         <div className="setting-heading dareu-toolbar">
           <div>
-            <h2>{displayText(locale, "EK75 PRO Keymap")}</h2>
+            <h2>{t(locale, "kb.dareu.ek75ProKeymap")}</h2>
             <small className="setting-note">
               {loadedCount > 0
                 ? `Loaded ${loadedCount}/${DAREU_EK75_KEYS.length} keys from keyboard (${layer === 0 ? "Standard" : "Fn Mode"}).`
@@ -663,13 +663,13 @@ function KeymapEditor({
                 className={`dareu-seg-btn${!isMac ? " is-active" : ""}`}
                 onClick={() => setPreviewOs("win")}
               >
-                {displayText(locale, " Win ")}</button>
+                {t(locale, "kb.dareu.win")}</button>
               <button
                 type="button"
                 className={`dareu-seg-btn${isMac ? " is-active" : ""}`}
                 onClick={() => setPreviewOs("mac")}
               >
-                {displayText(locale, " Mac ")}</button>
+                {t(locale, "kb.dareu.mac")}</button>
             </div>
             <div className="dareu-segmented" role="group" aria-label="Keymap layer">
               <button
@@ -678,14 +678,14 @@ function KeymapEditor({
                 disabled={busy}
                 onClick={() => setLayer(0)}
               >
-                {displayText(locale, " Standard ")}</button>
+                {t(locale, "kb.dareu.standard")}</button>
               <button
                 type="button"
                 className={`dareu-seg-btn${layer === 1 ? " is-active" : ""}`}
                 disabled={busy}
                 onClick={() => setLayer(1)}
               >
-                {displayText(locale, " Fn Mode ")}</button>
+                {t(locale, "kb.dareu.fnMode")}</button>
             </div>
             <button
               type="button"
@@ -697,7 +697,7 @@ function KeymapEditor({
                 await control.applyKeyboardCommand({ kind: "dareuReadKeymap", layer });
               }}
             >
-              {displayText(locale, " Read from keyboard ")}</button>
+              {t(locale, "kb.dareu.readFromKeyboard")}</button>
           </div>
         </div>
 
@@ -749,23 +749,23 @@ function KeymapEditor({
               <>
                 <span>
                   <i className="dareu-legend-dot" style={{ background: "var(--bad)" }} />
-                  {displayText(locale, " Locked ")}</span>
+                  {t(locale, "kb.dareu.locked")}</span>
                 <span>
                   <i className="dareu-legend-dot" style={{ background: "var(--warn)" }} />
-                  {displayText(locale, " Default Fn ")}</span>
+                  {t(locale, "kb.dareu.defaultFn")}</span>
               </>
             ) : null}
             <span>
               <i className="dareu-legend-dot" style={{ background: "var(--accent)" }} />
-              {displayText(locale, " Modified ")}</span>
+              {t(locale, "kb.dareu.modified")}</span>
           </div>
           <div className="dareu-inline-controls">
             <button type="button" className="dareu-picker-btn" disabled={busy || layer === 1} onClick={() => void applyKnobPreset("volume")}>
-              {displayText(locale, " Volume ")}</button>
+              {t(locale, "kb.dareu.volume")}</button>
             <button type="button" className="dareu-picker-btn" disabled={busy || layer === 1} onClick={() => void applyKnobPreset("media")}>
-              {displayText(locale, " Media ")}</button>
+              {t(locale, "kb.dareu.media")}</button>
             <button type="button" className="dareu-picker-btn" disabled={busy || layer === 1} onClick={() => void applyKnobPreset("brightness")}>
-              {displayText(locale, " Brightness / LED ")}</button>
+              {t(locale, "kb.dareu.brightnessLed")}</button>
             <button
               type="button"
               className="dareu-picker-btn"
@@ -775,7 +775,7 @@ function KeymapEditor({
                 void control.applyKeyboardCommand({ kind: "dareuSetKey", keyId: 170, layer, functionId: 6, data: [0x00, 0x6f, 0, 0, 0] });
               }}
             >
-              {displayText(locale, " Center: Mute Mic (F20) ")}</button>
+              {t(locale, "kb.dareu.centerMuteMicF20")}</button>
           </div>
         </div>
       </article>
@@ -785,15 +785,15 @@ function KeymapEditor({
           <div className="setting-heading dareu-toolbar">
             <div>
               <h2>
-                {displayText(locale, " Key: ")}{formatKeyLabel(selectedKey, isMac)}{" "}
-                <span className="dareu-badge">{displayText(locale, "ID ")}{selectedKey.id}</span>
+                {t(locale, "kb.dareu.key")}{formatKeyLabel(selectedKey, isMac)}{" "}
+                <span className="dareu-badge">{t(locale, "kb.dareu.id")}{selectedKey.id}</span>
                 {layer === 1 && FN_LOCKED_KEY_IDS.has(selectedKey.id) ? (
                   <span className="dareu-badge" style={{ marginLeft: "6px", borderColor: "var(--bad)", color: "var(--bad)" }}>
-                    {displayText(locale, " Locked in Fn Mode ")}</span>
+                    {t(locale, "kb.dareu.lockedInFnMode")}</span>
                 ) : null}
               </h2>
               <small className="setting-note">
-                {displayText(locale, " Current: ")}{describeDareuKeyBinding(effectiveBinding.functionId, effectiveBinding.data)} {displayText(locale, " · Default:")}{" "}
+                {t(locale, "kb.dareu.current")}{describeDareuKeyBinding(effectiveBinding.functionId, effectiveBinding.data)} {t(locale, "kb.dareu.default")}{" "}
                 {describeDareuKeyBinding(getDefaultForKey(selectedKey).functionId, getDefaultForKey(selectedKey).data)}
                 {layer === 1 && selectedKey.id === 1 ? " · Hold Fn + Esc to Factory Reset" : ""}
                 {layer === 1 && selectedKey.id === 13 ? " · Hold Fn + F12 (3s) to switch Windows / Mac" : ""}
@@ -808,12 +808,12 @@ function KeymapEditor({
                 assignKey(def.functionId, def.data);
               }}
             >
-              {displayText(locale, " Reset to default ")}</button>
+              {t(locale, "kb.dareu.resetToDefault")}</button>
           </div>
 
           {layer === 1 && FN_LOCKED_KEY_IDS.has(selectedKey.id) ? (
             <div className="dareu-banner-warn">
-              {displayText(locale, " This key is hardware-reserved in ")}<strong>{displayText(locale, "Fn Mode")}</strong> {displayText(locale, " and cannot be remapped. Switch back to ")}<strong>{displayText(locale, "Standard")}</strong> {displayText(locale, " layer to customize it. ")}</div>
+              {t(locale, "kb.dareu.thisKeyIsHardwareReservedIn")}<strong>{t(locale, "kb.dareu.fnMode")}</strong> {t(locale, "kb.dareu.andCannotBeRemappedSwitchBackT")}<strong>{t(locale, "kb.dareu.standard")}</strong> {t(locale, "kb.dareu.layerToCustomizeIt")}</div>
           ) : (
             <div className="dareu-stack">
             <div className="dareu-segmented" role="group" aria-label="Action category">
@@ -841,7 +841,7 @@ function KeymapEditor({
               <div className="dareu-stack dareu-key-picker">
                 <div className="dareu-key-picker-bar">
                   <div className="dareu-mod-pills" role="group" aria-label="Modifiers">
-                    <span className="dareu-control-head">{displayText(locale, "Modifiers")}</span>
+                    <span className="dareu-control-head">{t(locale, "kb.dareu.modifiers")}</span>
                     {[
                       { bit: 0x01, label: "Ctrl" },
                       { bit: 0x02, label: "Shift" },
@@ -868,7 +868,7 @@ function KeymapEditor({
                         className="dareu-mod-clear"
                         onClick={() => setModMask(0)}
                       >
-                        {displayText(locale, "Clear")}
+                        {t(locale, "kb.dareu.clear")}
                       </button>
                     ) : null}
                   </div>
@@ -885,27 +885,27 @@ function KeymapEditor({
                     [
                       {
                         id: "letters",
-                        label: displayText(locale, "Letters"),
+                        label: t(locale, "kb.dareu.letters"),
                         items: filteredUsages.filter((u) => u >= 0x04 && u <= 0x1d),
                       },
                       {
                         id: "numbers",
-                        label: displayText(locale, "Numbers & symbols"),
+                        label: t(locale, "kb.dareu.numbersSymbols"),
                         items: filteredUsages.filter((u) => (u >= 0x1e && u <= 0x27) || (u >= 0x2d && u <= 0x38)),
                       },
                       {
                         id: "function",
-                        label: displayText(locale, "Function"),
+                        label: t(locale, "kb.dareu.function"),
                         items: filteredUsages.filter((u) => (u >= 0x3a && u <= 0x45) || u === 0x6f),
                       },
                       {
                         id: "nav",
-                        label: displayText(locale, "Navigation & editing"),
+                        label: t(locale, "kb.dareu.navigationEditing"),
                         items: filteredUsages.filter((u) => (u >= 0x28 && u <= 0x2c) || u === 0x39 || (u >= 0x46 && u <= 0x52)),
                       },
                       {
                         id: "mods",
-                        label: displayText(locale, "Modifiers"),
+                        label: t(locale, "kb.dareu.modifiers"),
                         items: filteredUsages.filter((u) => u >= 0xe0 && u <= 0xe7),
                       },
                     ] as const
@@ -949,21 +949,21 @@ function KeymapEditor({
                   [
                     {
                       id: "editing",
-                      label: displayText(locale, "Editing"),
+                      label: t(locale, "kb.dareu.editing"),
                       items: DAREU_SHORTCUT_PRESETS.filter((s) =>
                         ["Copy", "Cut", "Paste", "Undo", "Redo", "Select All", "Save", "Find"].includes(s.label),
                       ),
                     },
                     {
                       id: "tabs",
-                      label: displayText(locale, "Browser tabs"),
+                      label: t(locale, "kb.dareu.browserTabs"),
                       items: DAREU_SHORTCUT_PRESETS.filter((s) =>
                         ["New Tab", "Close Tab", "Reopen Tab"].includes(s.label),
                       ),
                     },
                     {
                       id: "windows",
-                      label: displayText(locale, "Windows & apps"),
+                      label: t(locale, "kb.dareu.windowsApps"),
                       items: DAREU_SHORTCUT_PRESETS.filter(
                         (s) =>
                           ![
@@ -975,7 +975,7 @@ function KeymapEditor({
                     },
                     {
                       id: "mic",
-                      label: displayText(locale, "Microphone"),
+                      label: t(locale, "kb.dareu.microphone"),
                       items: DAREU_SHORTCUT_PRESETS.filter((s) =>
                         ["Mute Mic (Win)", "Mute Mic (F20)"].includes(s.label),
                       ),
@@ -1015,7 +1015,7 @@ function KeymapEditor({
                   [
                     {
                       id: "audio",
-                      label: displayText(locale, "Audio & playback"),
+                      label: t(locale, "kb.dareu.audioPlayback"),
                       items: DAREU_MEDIA_ACTIONS.filter(
                         (a) =>
                           (a.data[0] === 0 && a.data[1] !== 0x6f && a.data[1] !== 0x70) ||
@@ -1024,19 +1024,19 @@ function KeymapEditor({
                     },
                     {
                       id: "display",
-                      label: displayText(locale, "Display"),
+                      label: t(locale, "kb.dareu.display"),
                       items: DAREU_MEDIA_ACTIONS.filter(
                         (a) => a.data[0] === 0 && (a.data[1] === 0x6f || a.data[1] === 0x70),
                       ),
                     },
                     {
                       id: "browser",
-                      label: displayText(locale, "Browser"),
+                      label: t(locale, "kb.dareu.browser"),
                       items: DAREU_MEDIA_ACTIONS.filter((a) => a.data[0] === 2),
                     },
                     {
                       id: "apps",
-                      label: displayText(locale, "System apps"),
+                      label: t(locale, "kb.dareu.systemApps"),
                       items: DAREU_MEDIA_ACTIONS.filter((a) => a.data[0] === 1 && a.data[1] !== 0x83),
                     },
                   ] as const
@@ -1069,7 +1069,7 @@ function KeymapEditor({
 
             {pickerTab === "mouse" ? (
               <section className="dareu-key-group">
-                <h4 className="dareu-key-group-head">{displayText(locale, "Mouse buttons")}</h4>
+                <h4 className="dareu-key-group-head">{t(locale, "kb.dareu.mouseButtons")}</h4>
                 <div className="dareu-keycap-list">
                   {DAREU_MOUSE_ACTIONS.map((item) => {
                     const isActive =
@@ -1093,7 +1093,7 @@ function KeymapEditor({
 
             {pickerTab === "extension" ? (
               <section className="dareu-key-group">
-                <h4 className="dareu-key-group-head">{displayText(locale, "System & special")}</h4>
+                <h4 className="dareu-key-group-head">{t(locale, "kb.dareu.systemSpecial")}</h4>
                 <div className="dareu-keycap-list">
                   {DAREU_EXTENSION_ACTIONS.map((item) => {
                     const isActive = effectiveBinding.functionId === item.functionId;
@@ -1240,14 +1240,14 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
         <div className="setting-heading">
           <div>
             <h2>{keyboard.name}</h2>
-            <small className="setting-note">{displayText(locale, "Dareu Togran HID (EK75 PRO)")}</small>
+            <small className="setting-note">{t(locale, "kb.dareu.dareuTogranHidEk75Pro")}</small>
           </div>
           <button type="button" className="om-btn" disabled={busy} onClick={() => void control.applyKeyboardCommand({ kind: "refresh" })}>
-            {displayText(locale, " Refresh ")}</button>
+            {t(locale, "kb.dareu.refresh")}</button>
         </div>
         <div className="dareu-kpi-grid">
           <div className="dareu-kpi">
-            <span className="dareu-kpi-label">{displayText(locale, "Battery")}</span>
+            <span className="dareu-kpi-label">{t(locale, "kb.dareu.battery")}</span>
             <span className="dareu-kpi-val">
               {dareu?.battery ? `${Math.max(0, Math.min(100, dareu.battery.level))}%` : notReported}
             </span>
@@ -1273,23 +1273,23 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
             ) : null}
           </div>
           <div className="dareu-kpi">
-            <span className="dareu-kpi-label">{displayText(locale, "Connection")}</span>
+            <span className="dareu-kpi-label">{t(locale, "kb.dareu.connection")}</span>
             <span className="dareu-kpi-val">
               {dareu?.connectionMode === "2.4g" ? "2.4G RF" : dareu?.connectionMode === "usb" ? "USB" : notReported}
             </span>
             <small className="setting-note">{dareu?.pollingRateHz ? `${dareu.pollingRateHz} Hz` : notReported}</small>
           </div>
           <div className="dareu-kpi">
-            <span className="dareu-kpi-label">{displayText(locale, "OS Mode")}</span>
+            <span className="dareu-kpi-label">{t(locale, "kb.dareu.osMode")}</span>
             <span className="dareu-kpi-val">
               {dareu?.winMacMode === 1 ? "macOS" : dareu?.winMacMode === 0 ? "Windows" : notReported}
             </span>
-            <small className="setting-note">{displayText(locale, "Hold Fn + F12 (3s)")}</small>
+            <small className="setting-note">{t(locale, "kb.dareu.holdFnF123s")}</small>
           </div>
           <div className="dareu-kpi">
-            <span className="dareu-kpi-label">{displayText(locale, "Firmware")}</span>
+            <span className="dareu-kpi-label">{t(locale, "kb.dareu.firmware")}</span>
             <span className="dareu-kpi-val">{displayText(locale, keyboard.identity.firmwareVersion ?? notReported)}</span>
-            <small className="setting-note">{displayText(locale, "Profile ")}{dareu?.profileId ?? 1} {displayText(locale, " · SN: ")}{keyboard.identity.serial ?? notReported}</small>
+            <small className="setting-note">{t(locale, "kb.dareu.profile")}{dareu?.profileId ?? 1} {t(locale, "kb.dareu.sn")}{keyboard.identity.serial ?? notReported}</small>
           </div>
         </div>
       </article>
@@ -1307,13 +1307,13 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
       <article className="setting-card" hidden={snapshot.workspaceTab !== "performance"}>
         <div className="setting-heading">
           <div>
-            <h2>{displayText(locale, "Polling Rate")}</h2>
-            <small className="setting-note">{displayText(locale, "USB / 2.4G report rate")}</small>
+            <h2>{t(locale, "kb.dareu.pollingRate")}</h2>
+            <small className="setting-note">{t(locale, "kb.dareu.usb24gReportRate")}</small>
           </div>
         </div>
         <div className="keyboard-field-grid">
           <label className="keyboard-field">
-            <span>{displayText(locale, "Polling rate")}</span>
+            <span>{t(locale, "kb.dareu.pollingRate2")}</span>
             <select
               value={dareu?.pollingRateHz ?? 1000}
               disabled={busy}
@@ -1340,7 +1340,7 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
           ))
         ) : (
           <article className="setting-card">
-            <p className="setting-note">{displayText(locale, "No LED regions reported yet. Click Refresh on Overview.")}</p>
+            <p className="setting-note">{t(locale, "kb.dareu.noLedRegionsReportedYetClickRe")}</p>
           </article>
         )}
       </div>
@@ -1349,9 +1349,9 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
         <article className="setting-card">
           <div className="setting-heading dareu-toolbar">
             <div>
-              <h2>{displayText(locale, "Onboard Macros")}</h2>
+              <h2>{t(locale, "kb.dareu.onboardMacros")}</h2>
               <small className="setting-note">
-                {displayText(locale, " Read, create, and delete macro slots stored inside EK75 PRO memory (`CLASS_MACRO`). ")}</small>
+                {t(locale, "kb.dareu.readCreateAndDeleteMacroSlotsS")}</small>
             </div>
             <button
               type="button"
@@ -1359,12 +1359,12 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
               disabled={busy}
               onClick={() => void control.applyKeyboardCommand({ kind: "dareuReadMacros" })}
             >
-              {displayText(locale, " Read from keyboard ")}</button>
+              {t(locale, "kb.dareu.readFromKeyboard")}</button>
           </div>
 
           {dareu?.connectionMode === "2.4g" ? (
             <div className="dareu-banner-warn">
-              {displayText(locale, " Macro editing is not available in ")}<strong>{displayText(locale, "2.4G wireless")}</strong> {displayText(locale, " mode. Please switch to a ")}<strong>{displayText(locale, "USB wired")}</strong> {displayText(locale, " connection before creating, editing, or deleting macros. ")}</div>
+              {t(locale, "kb.dareu.macroEditingIsNotAvailableIn")}<strong>{t(locale, "kb.dareu.24gWireless")}</strong> {t(locale, "kb.dareu.modePleaseSwitchToA")}<strong>{t(locale, "kb.dareu.usbWired")}</strong> {t(locale, "kb.dareu.connectionBeforeCreatingEditingO")}</div>
           ) : null}
 
           <form
@@ -1392,7 +1392,7 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
               }}
             />
             <button type="submit" className="om-btn is-primary" disabled={busy || dareu?.connectionMode === "2.4g"}>
-              {displayText(locale, " Create macro #")}{nextMacroId}
+              {t(locale, "kb.dareu.createMacro")}{nextMacroId}
             </button>
           </form>
 
@@ -1415,7 +1415,7 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                       <span className="dareu-badge">#{m.id}</span>
                       <strong>{m.name}</strong>
                       <small className="setting-note">
-                        {m.events.length} {displayText(locale, " steps · ")}{m.sizeBytes} {displayText(locale, " bytes ")}</small>
+                        {m.events.length} {t(locale, "kb.dareu.steps")}{m.sizeBytes} {t(locale, "kb.dareu.bytes")}</small>
                     </div>
                     <div className="dareu-inline-controls">
                       <button
@@ -1446,7 +1446,7 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                           void control.applyKeyboardCommand({ kind: "dareuDeleteMacro", id: m.id });
                         }}
                       >
-                        {displayText(locale, " Delete ")}</button>
+                        {t(locale, "kb.dareu.delete")}</button>
                     </div>
                   </div>
                 );
@@ -1473,7 +1473,7 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                     #{selectedMacro.id}: {selectedMacro.name}
                   </strong>
                   <span className="dareu-badge">
-                    {draftEvents.length} {displayText(locale, " steps · ")}{draftDurationMs}ms
+                    {draftEvents.length} {t(locale, "kb.dareu.steps")}{draftDurationMs}ms
                   </span>
                 </div>
                 <div className="dareu-inline-controls">
@@ -1486,7 +1486,7 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                       setIsRecording((prev) => !prev);
                     }}
                   >
-                    {isRecording ? <><span className="dareu-rec-dot" />{displayText(locale, "Stop recording")}</> : "Record live"}
+                    {isRecording ? <><span className="dareu-rec-dot" />{t(locale, "kb.dareu.stopRecording")}</> : "Record live"}
                   </button>
                   <button
                     type="button"
@@ -1497,7 +1497,7 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                       setDraftEvents([]);
                     }}
                   >
-                    {displayText(locale, " Clear ")}</button>
+                    {t(locale, "kb.dareu.clear")}</button>
                   <button
                     type="button"
                     className="om-btn is-primary"
@@ -1511,7 +1511,7 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                       });
                     }}
                   >
-                    {displayText(locale, " Save to keyboard ")}</button>
+                    {t(locale, "kb.dareu.saveToKeyboard")}</button>
                 </div>
               </div>
 
@@ -1538,14 +1538,14 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                     setRenameText("");
                   }}
                 >
-                  {displayText(locale, " Rename ")}</button>
+                  {t(locale, "kb.dareu.rename")}</button>
                 <label className="dareu-check-row">
                   <input
                     type="checkbox"
                     checked={useFixedDelay}
                     onChange={(e) => setUseFixedDelay(e.currentTarget.checked)}
                   />
-                  <span>{displayText(locale, "Fixed delay while recording (")}{stepDelay}{displayText(locale, "ms)")}</span>
+                  <span>{t(locale, "kb.dareu.fixedDelayWhileRecording")}{stepDelay}{t(locale, "kb.dareu.ms")}</span>
                 </label>
               </div>
 
@@ -1574,31 +1574,31 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                     ])
                   }
                 >
-                  {displayText(locale, " + Tap key ")}</button>
+                  {t(locale, "kb.dareu.tapKey")}</button>
                 <button
                   type="button"
                   className="dareu-picker-btn"
                   disabled={busy || hasUnknownTail}
                   onClick={() => setDraftEvents((prev) => [...prev, { kind: "keyDown", usage: stepUsage }])}
                 >
-                  {displayText(locale, " + Key down ")}</button>
+                  {t(locale, "kb.dareu.keyDown")}</button>
                 <button
                   type="button"
                   className="dareu-picker-btn"
                   disabled={busy || hasUnknownTail}
                   onClick={() => setDraftEvents((prev) => [...prev, { kind: "keyUp", usage: stepUsage }])}
                 >
-                  {displayText(locale, " + Key up ")}</button>
+                  {t(locale, "kb.dareu.keyUp")}</button>
                 <select
                   value={mouseMask}
                   disabled={busy || hasUnknownTail}
                   onChange={(e) => setMouseMask(Number(e.currentTarget.value))}
                 >
-                  <option value={1}>{displayText(locale, "Left Click")}</option>
-                  <option value={2}>{displayText(locale, "Right Click")}</option>
-                  <option value={4}>{displayText(locale, "Middle Click")}</option>
-                  <option value={8}>{displayText(locale, "Mouse Back")}</option>
-                  <option value={16}>{displayText(locale, "Mouse Forward")}</option>
+                  <option value={1}>{t(locale, "kb.dareu.leftClick")}</option>
+                  <option value={2}>{t(locale, "kb.dareu.rightClick")}</option>
+                  <option value={4}>{t(locale, "kb.dareu.middleClick")}</option>
+                  <option value={8}>{t(locale, "kb.dareu.mouseBack")}</option>
+                  <option value={16}>{t(locale, "kb.dareu.mouseForward")}</option>
                 </select>
                 <button
                   type="button"
@@ -1613,7 +1613,7 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                     ])
                   }
                 >
-                  {displayText(locale, " + Mouse click ")}</button>
+                  {t(locale, "kb.dareu.mouseClick")}</button>
                 <input
                   type="number"
                   min={1}
@@ -1638,7 +1638,7 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                   disabled={busy || hasUnknownTail}
                   onClick={() => setDraftEvents((prev) => [...prev, { kind: "delay", ms: Math.max(1, stepDelay) }])}
                 >
-                  {displayText(locale, " + Delay (ms) ")}</button>
+                  {t(locale, "kb.dareu.delayMs")}</button>
               </div>
 
               {draftEvents.length ? (
@@ -1660,7 +1660,7 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                         </small>
                         {ev.kind === "delay" ? (
                           <label className="dareu-inline-controls" style={{ gap: "6px" }}>
-                            <span>{displayText(locale, "Delay")}</span>
+                            <span>{t(locale, "kb.dareu.delay")}</span>
                             <input
                               type="number"
                               min={1}
@@ -1768,11 +1768,11 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
         <article className="setting-card">
           <div className="setting-heading dareu-toolbar">
             <div>
-              <h2>{displayText(locale, "Onboard Profiles")}</h2>
+              <h2>{t(locale, "kb.dareu.onboardProfiles")}</h2>
               <small className="setting-note">
-                {displayText(locale, " Switching profiles reloads lighting and keymap settings directly from keyboard memory. ")}</small>
+                {t(locale, "kb.dareu.switchingProfilesReloadsLighting_")}</small>
             </div>
-            <span className="dareu-badge">{displayText(locale, "Active: Profile ")}{dareu?.profileId ?? 1}</span>
+            <span className="dareu-badge">{t(locale, "kb.dareu.activeProfile")}{dareu?.profileId ?? 1}</span>
           </div>
           <div className="dareu-effect-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))" }}>
             {[1, 2, 3].map((id) => {
@@ -1789,8 +1789,8 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                   }}
                 >
                   <div className="dareu-toolbar">
-                    <strong>{displayText(locale, "Profile ")}{id}</strong>
-                    {active ? <span className="dareu-badge">{displayText(locale, "Active")}</span> : null}
+                    <strong>{t(locale, "kb.dareu.profile")}{id}</strong>
+                    {active ? <span className="dareu-badge">{t(locale, "kb.dareu.active")}</span> : null}
                   </div>
                   <div className="dareu-inline-controls">
                     <button
@@ -1812,7 +1812,7 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                         void control.applyKeyboardCommand({ kind: "dareuResetProfile", profileId: id });
                       }}
                     >
-                      {displayText(locale, " Reset ")}</button>
+                      {t(locale, "kb.dareu.reset")}</button>
                   </div>
                 </div>
               );
@@ -1824,14 +1824,14 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
       <article className="setting-card" hidden={snapshot.workspaceTab !== "advanced"}>
         <div className="setting-heading">
           <div>
-            <h2>{displayText(locale, "Power & Sleep")}</h2>
-            <small className="setting-note">{displayText(locale, "Wireless auto-sleep timeout")}</small>
+            <h2>{t(locale, "kb.dareu.powerSleep")}</h2>
+            <small className="setting-note">{t(locale, "kb.dareu.wirelessAutoSleepTimeout")}</small>
           </div>
         </div>
         <form className="keyboard-fields" onSubmit={submitSleep}>
           <div className="keyboard-field-grid">
             <label className="keyboard-field">
-              <span>{displayText(locale, "Auto sleep")}</span>
+              <span>{t(locale, "kb.dareu.autoSleep")}</span>
               <input
                 type="checkbox"
                 checked={sleepEnabled}
@@ -1840,39 +1840,39 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
               />
             </label>
             <label className="keyboard-field">
-              <span>{displayText(locale, "Timeout")}</span>
+              <span>{t(locale, "kb.dareu.timeout")}</span>
               <select
                 value={sleepSeconds}
                 disabled={busy || !sleepEnabled}
                 onChange={(e) => setSleepSeconds(Number(e.currentTarget.value))}
               >
-                <option value={60}>{displayText(locale, "1 min")}</option>
-                <option value={180}>{displayText(locale, "3 min")}</option>
-                <option value={300}>{displayText(locale, "5 min")}</option>
-                <option value={600}>{displayText(locale, "10 min")}</option>
-                <option value={1200}>{displayText(locale, "20 min")}</option>
-                <option value={1800}>{displayText(locale, "30 min")}</option>
+                <option value={60}>{t(locale, "kb.dareu.1Min")}</option>
+                <option value={180}>{t(locale, "kb.dareu.3Min")}</option>
+                <option value={300}>{t(locale, "kb.dareu.5Min")}</option>
+                <option value={600}>{t(locale, "kb.dareu.10Min")}</option>
+                <option value={1200}>{t(locale, "kb.dareu.20Min")}</option>
+                <option value={1800}>{t(locale, "kb.dareu.30Min")}</option>
               </select>
             </label>
           </div>
-          <button type="submit" className="om-btn is-primary" disabled={busy}>{displayText(locale, "Apply")}</button>
+          <button type="submit" className="om-btn is-primary" disabled={busy}>{t(locale, "kb.dareu.apply")}</button>
         </form>
       </article>
       <article className="setting-card" hidden={snapshot.workspaceTab !== "advanced"}>
         <div className="setting-heading">
           <div>
-            <h2>{displayText(locale, "Hardware Shortcuts")}</h2>
-            <small className="setting-note">{displayText(locale, "Built-in EK75 PRO combinations")}</small>
+            <h2>{t(locale, "kb.dareu.hardwareShortcuts")}</h2>
+            <small className="setting-note">{t(locale, "kb.dareu.builtInEk75ProCombinations")}</small>
           </div>
         </div>
         <dl className="keyboard-identity">
           <div>
-            <dt>{displayText(locale, "Factory Reset")}</dt>
-            <dd><span className="dareu-badge">{displayText(locale, "Hold Fn + Esc")}</span></dd>
+            <dt>{t(locale, "kb.dareu.factoryReset")}</dt>
+            <dd><span className="dareu-badge">{t(locale, "kb.dareu.holdFnEsc")}</span></dd>
           </div>
           <div>
-            <dt>{displayText(locale, "Windows / Mac")}</dt>
-            <dd><span className="dareu-badge">{displayText(locale, "Hold Fn + F12 (3s)")}</span></dd>
+            <dt>{t(locale, "kb.dareu.windowsMac")}</dt>
+            <dd><span className="dareu-badge">{t(locale, "kb.dareu.holdFnF123s")}</span></dd>
           </div>
         </dl>
       </article>
