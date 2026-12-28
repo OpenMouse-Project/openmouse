@@ -4,8 +4,10 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
 import * as snapshots from "../../device/game-profile-snapshot.ts";
+import * as oldNames from "../../device/old-device-names.ts";
 
-function harness() {
+function harness(saved = "Same model", others: string[] = []) {
+  let mouse = "Same model";
   let owner: object | null = {};
   let listener: (value: unknown) => void = () => {};
   const refs: { current: unknown }[] = [];
@@ -22,12 +24,13 @@ function harness() {
     if (name.endsWith("controller")) return control;
     if (name.endsWith("bridge-status-store")) return { subscribeBridgeStatus: (callback: typeof listener) => { listener = callback; return () => {}; } };
     if (name.endsWith("game-profile-snapshot")) return snapshots;
+    if (name.endsWith("old-device-names")) return oldNames;
     if (name.endsWith("i18n/index")) return { t: (_locale: string, key: string) => key };
     throw new Error(`Unexpected import ${name}`);
   } });
-  const render = (dpi = 800) => { cursor = 0; (exports as any).useBridgeProfileApplier({ deviceStatus: { name: "Same model", dpi }, preferences: { locale: "en" } }); };
+  const render = (dpi = 800) => { cursor = 0; (exports as any).useBridgeProfileApplier({ devices: [{ selected: true, name: mouse }, ...others.map((name) => ({ selected: false, name }))], deviceStatus: { name: mouse, dpi }, preferences: { locale: "en" } }); };
   render();
-  return { calls, toasts, render, switchDevice(renderNow = true) { owner = {}; if (renderNow) render(1200); }, owner: () => owner, notify(active = true) { listener({ activeProfile: active ? { application: { name: "Game" }, device: { name: "Same model" }, settings: { dpi: 1600 } } : null }); } };
+  return { calls, toasts, render, rename(name: string) { mouse = name; render(); }, switchDevice(renderNow = true) { owner = {}; if (renderNow) render(1200); }, owner: () => owner, notify(active = true) { listener({ activeProfile: active ? { application: { name: "Game" }, device: { name: saved }, settings: { dpi: 1600 } } : null }); } };
 }
 const settle = async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); };
 
@@ -127,4 +130,27 @@ test("a rejected setter keeps originals when the hardware may have changed befor
   h.calls[1].resolve("written"); await settle();
   h.notify(false);
   assert.equal((h.calls[2].snapshot as any).dpi, 800);
+});
+
+test("a profile saved under a mouse's old name still applies, and again once the mouse is identified", async () => {
+  const h = harness("Attack Shark R1");
+  h.rename("Attack Shark X11"); h.notify();
+  assert.equal(h.calls.length, 0);
+  h.rename("Attack Shark mouse (2.4 GHz receiver)"); h.notify();
+  assert.equal(h.calls.length, 1);
+  h.calls[0].resolve("written"); await settle();
+  h.notify();
+  assert.equal(h.calls.length, 1);
+  h.rename("Attack Shark X3"); h.notify();
+  assert.equal(h.calls.length, 2);
+  h.calls[1].resolve("unchanged"); await settle();
+  h.notify(); h.notify(false);
+  assert.equal(h.calls.length, 3);
+  assert.equal((h.calls[2].snapshot as any).dpi, 800);
+});
+
+test("a profile saved for another connected mouse does not apply by its old name", () => {
+  const h = harness("Attack Shark R1", ["Attack Shark R1"]);
+  h.rename("Attack Shark X3"); h.notify();
+  assert.equal(h.calls.length, 0);
 });

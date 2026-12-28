@@ -1,3 +1,5 @@
+import { oldDeviceNames } from "../../device/old-device-names.ts";
+
 export type BatteryMode = "charging" | "discharging";
 
 export interface BatterySample {
@@ -35,9 +37,10 @@ function normalizedHistoryKey(deviceName: string): string {
   return deviceName.replace(/\s+/g, "").toUpperCase();
 }
 
-function batteryHistoryKeys(deviceName: string): string[] {
+function batteryHistoryKeys(history: BatteryHistory, deviceName: string): string[] {
   const normalized = normalizedHistoryKey(deviceName);
-  return [deviceName, ...(HISTORY_ALIASES[normalized] ?? [])];
+  const renamedFrom = Array.isArray(history[deviceName]) ? [] : oldDeviceNames(deviceName);
+  return [deviceName, ...(HISTORY_ALIASES[normalized] ?? []), ...renamedFrom];
 }
 
 function loadHistory(storage: Storage): BatteryHistory {
@@ -74,7 +77,7 @@ function mergedHistorySamples(history: BatteryHistory, deviceName: string, cutof
   const own = pruneSamples(history[deviceName], cutoff);
   const ownTimes = new Set(own.map((sample) => sample.timestamp));
   const legacy = new Map<number, BatterySample>();
-  for (const key of batteryHistoryKeys(deviceName).slice(1)) {
+  for (const key of batteryHistoryKeys(history, deviceName).slice(1)) {
     for (const sample of pruneSamples(history[key], cutoff)) {
       if (!ownTimes.has(sample.timestamp)) legacy.set(sample.timestamp, sample);
     }
@@ -91,7 +94,7 @@ export function saveBatterySample(
 ): BatterySample[] {
   const history = loadHistory(storage);
   const cutoff = now - MAX_SAMPLE_AGE_MS;
-  const keys = batteryHistoryKeys(deviceName);
+  const keys = batteryHistoryKeys(history, deviceName);
   const storedCount = Array.isArray(history[deviceName]) ? history[deviceName].length : 0;
   const migrated = keys.some((key) => key !== deviceName && Array.isArray(history[key]));
   const samples = mergedHistorySamples(history, deviceName, cutoff);
@@ -106,7 +109,7 @@ export function saveBatterySample(
   history[deviceName] = retainedSamples;
   for (const key of keys) {
     if (key === deviceName) continue;
-    if (SHARED_HISTORY_ALIASES.has(normalizedHistoryKey(key))) {
+    if (SHARED_HISTORY_ALIASES.has(normalizedHistoryKey(key)) || oldDeviceNames(deviceName).includes(key)) {
       const retainedAlias = pruneSamples(history[key], cutoff);
       if (retainedAlias.length) history[key] = retainedAlias;
       else delete history[key];

@@ -173,3 +173,15 @@ test("full-charge hours follow the polling rate on a model with a power table, a
   assert.equal(fullChargeHoursAt("PRO X3 SUPERSTRIKE", 3000), null);
   assert.equal(fullChargeHoursAt("Some other mouse", 1000), null);
 });
+
+test("a renamed mouse starts from its old history once and leaves that history alone", () => {
+  const storage = new MemoryStorage();
+  saveBatterySample(storage, "Attack Shark R1", 90, "discharging", 1000);
+  saveBatterySample(storage, "Attack Shark mouse (2.4 GHz receiver)", 88, "discharging", 2000);
+  const first = saveBatterySample(storage, "Attack Shark X3", 87, "discharging", 3000);
+  assert.deepEqual(first.map((sample) => sample.percent), [90, 88, 87]);
+  saveBatterySample(storage, "Attack Shark R1", 40, "discharging", 4000);
+  const next = saveBatterySample(storage, "Attack Shark X3", 86, "discharging", 5000);
+  assert.deepEqual(next.map((sample) => sample.percent), [90, 88, 87, 86]);
+  assert.deepEqual(cachedBatterySamples(storage, "Attack Shark R1", 5000).map((sample) => sample.percent), [90, 40]);
+});

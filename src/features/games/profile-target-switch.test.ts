@@ -4,12 +4,13 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
 import * as snapshots from "../../device/game-profile-snapshot.ts";
+import * as oldNames from "../../device/old-device-names.ts";
 import * as noir from "../../device/noir.ts";
 import * as local from "./local-applications.ts";
 
 const settle = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
 const plain = (value: unknown) => JSON.parse(JSON.stringify(value));
-function harness(initialProfiles?: any[], gameMetadata: object = {}) {
+function harness(initialProfiles?: any[], gameMetadata: object = {}, names = ["A", "B"], brand = "Fake") {
   let owner: object = {};
   let selected = 0;
   let draft: snapshots.GameProfileSnapshot | null = null;
@@ -53,6 +54,7 @@ function harness(initialProfiles?: any[], gameMetadata: object = {}) {
     if (name === "react/jsx-runtime") return { jsx: (type: unknown, props: unknown) => ({ type, props }), jsxs: (type: unknown, props: unknown) => ({ type, props }) };
     if (name.endsWith("controller")) return control;
     if (name.endsWith("game-profile-snapshot")) return snapshots;
+    if (name.endsWith("old-device-names")) return oldNames;
     if (name.endsWith("/bridge")) return { bridgeLocalApplications: async () => plain(apps), saveBridgeLocalApplications: async (next: any[]) => { order.push("apps"); apps = plain(next); }, bridgeProfiles: async () => plain(profiles), saveBridgeProfiles: async (next: any[]) => { order.push("profiles"); if (delayed) await new Promise<void>((resolve, reject) => requests.push({ profiles: plain(next), resolve: () => { profiles = plain(next); resolve(); }, reject: () => reject(new Error("offline")) })); else { if (!ignoreWrites) profiles = plain(next); requests.push({ profiles: plain(next), resolve() {}, reject() {} }); } } };
     if (name.endsWith("bridge-hid")) return { subscribeBridgeHidActive: () => () => {} };
     if (name.endsWith("local-applications")) return local;
@@ -65,7 +67,7 @@ function harness(initialProfiles?: any[], gameMetadata: object = {}) {
   } });
   function render() {
     cursor = 0; effects = [];
-    tree = exports.GameProfilePanel({ snapshot: { devices: ["A", "B"].map((name, index) => ({ selected: selected === index, index, name, detail: "Fake" })), preferences: { locale: "en" }, deviceStatus: { name: selected ? "B" : "A" }, settingInProgress: false, gameProfileDraft: draft !== null, pending: { keys: [] } }, game: { id: "local:test", source: "local", name: "Test", executables: ["test.exe"], ...gameMetadata }, onBack() {} });
+    tree = exports.GameProfilePanel({ snapshot: { devices: names.map((name, index) => ({ selected: selected === index, index, name, detail: brand })), preferences: { locale: "en" }, deviceStatus: { name: names[selected] }, settingInProgress: false, gameProfileDraft: draft !== null, pending: { keys: [] } }, game: { id: "local:test", source: "local", name: "Test", executables: ["test.exe"], ...gameMetadata }, onBack() {} });
     effects.forEach((effect) => effect());
   }
   function nodes(node: any): any[] { if (!node || typeof node !== "object") return []; if (Array.isArray(node)) return node.flatMap((entry) => nodes(entry)); return [node, ...nodes(node.props?.children)]; }
@@ -181,4 +183,30 @@ test("local focus toggle saves a pending edit first and locks until its own save
   assert.equal(h.apps()[0].activation, "focused");
   assert.equal(h.focusSwitch().props.disabled, false);
   assert.equal(h.focusSwitch().props["aria-checked"], true);
+});
+
+const sharkProfile = (model: string, dpi: number) => ({ application: { name: "Test", localId: "local:test", executable: "test.exe", path: "C:/test.exe" }, device: { id: `Attack Shark:Attack Shark ${model}`, name: `Attack Shark ${model}` }, enabled: true, settings: { dpi, snapshot: { dpi }, pollingRateHz: null } });
+
+test("a profile saved under a mouse's old name opens and moves to the new name", async () => {
+  const h = harness([sharkProfile("R1", 800)], {}, ["Attack Shark X3"], "Attack Shark");
+  await h.ready();
+  assert.deepEqual(h.draft(), { dpi: 800 }); assert.equal(h.enabled(), true);
+  h.edit(1600); h.tick(); await settle();
+  assert.deepEqual(h.profiles().map((entry: any) => [entry.device.id, entry.settings.dpi]), [["Attack Shark:Attack Shark X3", 1600]]);
+});
+
+test("clearing a profile saved under a mouse's old name removes it", async () => {
+  const h = harness([sharkProfile("R1", 800)], {}, ["Attack Shark X6"], "Attack Shark");
+  await h.ready(); h.clear(); await settle();
+  assert.deepEqual(h.profiles(), []);
+});
+
+test("the old name stays with the connected mouse that really has it", async () => {
+  const h = harness([sharkProfile("R1", 800)], {}, ["Attack Shark R1", "Attack Shark X3"], "Attack Shark");
+  await h.ready();
+  assert.deepEqual(h.draft(), { dpi: 800 });
+  h.select(1); h.render(); h.render();
+  assert.deepEqual(h.draft(), {});
+  h.edit(1600); h.tick(); await settle();
+  assert.deepEqual(h.profiles().map((entry: any) => [entry.device.name, entry.settings.dpi]), [["Attack Shark R1", 800], ["Attack Shark X3", 1600]]);
 });

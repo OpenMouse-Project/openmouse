@@ -21,6 +21,7 @@ import { subscribeBridgeHidActive } from "../bridge/bridge-hid";
 import { fetchGamesCatalog, gameArtwork, type CatalogGame } from "./games-catalog";
 import { AppIcon } from "./AppIcon";
 import { snapshotKey, type GameProfileSnapshot } from "../../device/game-profile-snapshot";
+import { savedDeviceIds } from "../../device/old-device-names";
 import type { ControlSnapshot, SidebarDevice, ToastKind, WorkspaceTab } from "../../device/types";
 import { t, tp, type I18nKey } from "../../i18n/index";
 import type { InterfaceLocale } from "../settings/interface-preferences";
@@ -162,16 +163,17 @@ export function GameProfilePanel({
       }
       const selected = devices.find((device) => device.selected);
       const candidates = profiles.filter((profile) => matchesGame(profile, game));
-      const existing = candidates.find((profile) => selected && profile.device.id === deviceId(selected))
-        ?? candidates.find((profile) => devices.some((device) => deviceId(device) === profile.device.id));
+      const savedId = (device: SidebarDevice) => savedDeviceIds(candidates.map((profile) => profile.device.id), deviceId(device), devices.map(deviceId))[0];
+      const existing = candidates.find((profile) => selected && profile.device.id === savedId(selected))
+        ?? candidates.find((profile) => devices.some((device) => savedId(device) === profile.device.id));
       savedRef.current = existing ? profileTarget(existing) : {};
       savedKey.current = snapshotKey(savedRef.current);
       setAutoApply(existing !== undefined && existing.enabled !== false);
       const application = applications.find((app) => app.id === game.id);
       setFocusOnly(local ? targetActivation(application ?? game) === "focused" : existing?.application.activation === "focused");
-      const matchedDevice = existing
-        ? devices.findIndex((device) => deviceId(device) === existing.device.id)
-        : -1;
+      const matchedDevice = !existing ? -1
+        : selected && savedId(selected) === existing.device.id ? devices.indexOf(selected)
+        : devices.findIndex((device) => savedId(device) === existing.device.id);
       setTargetIndex(matchedDevice !== -1 ? matchedDevice : selectedIndex(devices));
       setLoaded(true);
     }).catch(() => { if (!controller.signal.aborted) setLoadError(true); });
@@ -237,6 +239,8 @@ export function GameProfilePanel({
         // A profile is stored whenever it sets anything or is on; the toggle
         // only decides whether Bridge applies it.
         const keep = next.autoApply || Object.keys(next.settings).length > 0;
+        const saved = profiles.filter((profile) => matchesGame(profile, game)).map((profile) => profile.device.id);
+        const remaining = savedDeviceIds(saved, id, devices.map(deviceId)).reduce((list, old) => replaceGameProfile(list, game, old, null), profiles);
         if (keep) {
           const profile: BridgeProfile = {
             application: { ...profileApplication(game), ...(focus ? { activation: "focused" as const } : {}) },
@@ -248,9 +252,9 @@ export function GameProfilePanel({
               snapshot: next.settings,
             },
           };
-          await saveBridgeProfiles(replaceGameProfile(profiles, game, deviceId(device), profile));
+          await saveBridgeProfiles([...remaining, profile]);
         } else {
-          await saveBridgeProfiles(replaceGameProfile(profiles, game, deviceId(device), null));
+          await saveBridgeProfiles(remaining);
         }
         const acknowledged = (await bridgeProfiles()).find((profile) => matchesGame(profile, game) && profile.device.id === id);
         if (keep ? !acknowledged || (acknowledged.enabled !== false) !== next.autoApply || snapshotKey(profileTarget(acknowledged)) !== snapshotKey(next.settings) : acknowledged) throw new Error("Profile verification failed");
@@ -315,7 +319,8 @@ export function GameProfilePanel({
     if (index === targetIndex) return;
     pendingSave.current?.();
     control.endGameProfileDraft(draftOwner);
-    const stored = targetProfiles.current.get(deviceId(device));
+    const [savedId] = savedDeviceIds([...targetProfiles.current.keys()], deviceId(device), devices.map(deviceId));
+    const stored = savedId ? targetProfiles.current.get(savedId) : undefined;
     savedRef.current = stored?.settings ?? {};
     savedKey.current = snapshotKey(savedRef.current);
     lastDraft.current = null;

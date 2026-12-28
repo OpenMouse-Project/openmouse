@@ -18,6 +18,7 @@
 // before the profile was applied, captured field by field the moment it was.
 import { useEffect, useRef } from "react";
 import * as control from "../../device/controller";
+import { savedNameFits } from "../../device/old-device-names";
 import type { BridgeProfile } from "./bridge";
 import { subscribeBridgeStatus } from "./bridge-status-store";
 import {
@@ -38,20 +39,23 @@ export function profileTarget(profile: BridgeProfile): GameProfileSnapshot {
   return target;
 }
 
-function signature(profile: BridgeProfile): string {
-  return `${profile.application.name}|${profile.device.name}|${JSON.stringify(profile.settings)}`;
+function signature(profile: BridgeProfile, name: string): string {
+  return `${name}|${profile.application.name}|${profile.device.name}|${JSON.stringify(profile.settings)}`;
 }
 
 export function useBridgeProfileApplier(snapshot: ControlSnapshot): void {
+  const others = snapshot.devices.filter((device) => !device.selected).map((device) => device.profileDeviceName ?? device.name);
   const deviceStatusRef = useRef({
     owner: control.getGameProfileOwner(),
     status: snapshot.deviceStatus,
     rawName: snapshot.profileDeviceName ?? snapshot.deviceStatus?.name ?? null,
+    others,
   });
   deviceStatusRef.current = {
     owner: control.getGameProfileOwner(),
     status: snapshot.deviceStatus,
     rawName: snapshot.profileDeviceName ?? snapshot.deviceStatus?.name ?? null,
+    others,
   };
   const localeRef = useRef(snapshot.preferences.locale);
   localeRef.current = snapshot.preferences.locale;
@@ -84,10 +88,10 @@ export function useBridgeProfileApplier(snapshot: ControlSnapshot): void {
       const current = () => !disposed && ownerRef.current === owner && control.isGameProfileOwner(owner);
       if (deviceStatusRef.current.owner !== owner) return;
       const status = deviceStatusRef.current.status;
-      const rawName = deviceStatusRef.current.rawName;
+      const { rawName, others: otherNames } = deviceStatusRef.current;
       const profile = bridge?.activeProfile ?? null;
 
-      if (!profile || !status || (profile.device.name !== status.name && profile.device.name !== rawName)) {
+      if (!profile || !status || ![status.name, rawName ?? status.name].some((name) => savedNameFits(profile.device.name, name, otherNames))) {
         // Nothing (recognized) is active for this mouse right now. If we were
         // the one who applied a profile, put back what was there before it.
         const prior = priorSettings.current;
@@ -104,7 +108,7 @@ export function useBridgeProfileApplier(snapshot: ControlSnapshot): void {
         return;
       }
 
-      const sig = signature(profile);
+      const sig = signature(profile, status.name);
       if (sig === appliedSignature.current) return;
 
       const target = profileTarget(profile);
