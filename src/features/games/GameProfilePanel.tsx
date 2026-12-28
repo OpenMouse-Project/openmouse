@@ -258,8 +258,10 @@ export function GameProfilePanel({
         const oldIds = savedDeviceIds(saved, id).filter((old) => old !== id);
         const isOld = (profile: BridgeProfile): boolean => matchesGame(profile, game) && oldIds.includes(profile.device.id);
         const keep = next.autoApply || Object.keys(next.settings).length > 0 || oldIds.length > 0;
+        const wasOn = profiles.find((profile) => matchesGame(profile, game) && profile.device.id === id)?.enabled !== false;
+        const turnedOff = !next.autoApply && wasOn;
         const remaining = replaceGameProfile(profiles, game, id, null).map((profile) =>
-          isOld(profile) && (!next.autoApply || (focus && profile.application.activation !== "focused")) ? { ...profile, enabled: false } : profile);
+          isOld(profile) && (turnedOff || (next.autoApply && focus && profile.application.activation !== "focused")) ? { ...profile, enabled: false } : profile);
         if (keep) {
           const profile: BridgeProfile = {
             application: { ...profileApplication(game), ...(focus ? { activation: "focused" as const } : {}) },

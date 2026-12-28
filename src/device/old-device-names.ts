@@ -36,7 +36,7 @@ export function oldDeviceNames(name: string): readonly string[] {
 }
 
 export function oldHistoryNames(name: string): readonly string[] {
-  if (name !== UNIDENTIFIED_SHARK) return oldDeviceNames(name);
+  if (name !== UNIDENTIFIED_SHARK) return oldDeviceNames(name).filter((old) => old !== UNIDENTIFIED_SHARK);
   return r1Seen() ? [] : [R1];
 }
 

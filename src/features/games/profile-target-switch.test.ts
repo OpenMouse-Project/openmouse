@@ -228,6 +228,14 @@ test("an old profile that is off does not move the mouse's own one ahead of othe
   assert.deepEqual(stored(h).map(([name]: any) => name), ["Attack Shark R1", "G502", "Attack Shark X3"]);
 });
 
+test("changing a profile that is off leaves the one under the old name on", async () => {
+  const h = harness([sharkProfile("R1", 800), { ...sharkProfile("X3", 1600), enabled: false }], {}, ["Attack Shark X3"], "Attack Shark");
+  await h.ready(); h.edit(1700); h.tick(); await settle();
+  assert.deepEqual(stored(h), [["Attack Shark X3", 1700, false], ["Attack Shark R1", 800, true]]);
+  h.render(); h.toggle(); await settle(); h.render(); h.toggle(); await settle();
+  assert.deepEqual(stored(h).map(([, , on]: any) => on), [false, false]);
+});
+
 test("an edit made before the mouse was identified wins over an older profile", async () => {
   const neutral = { ...sharkProfile("R1", 900), device: { id: `Attack Shark:Attack Shark ${UNIDENTIFIED}`, name: `Attack Shark ${UNIDENTIFIED}` } };
   const h = harness([sharkProfile("R1", 800), neutral], {}, ["Attack Shark X3"], "Attack Shark");
