@@ -13,6 +13,7 @@ function controllerHarness() {
     .replaceAll("import.meta.env", "({ DEV: false })") + `
 export { activateClient, refreshStatus, showDisconnectedState };
 export function testStatus() { return latestDeviceStatus; }
+export function testDpiOptions() { return dpiOptions; }
 applyStatus = (status) => { latestDeviceStatus = status; };
 refreshSidebar = async () => {};
 startAutomaticRefresh = () => {};
@@ -107,4 +108,22 @@ test("X11 waits for receiver activity and leaves a failed connection read availa
   assert.equal(reads, 1);
   assert.equal(await control.loadX11Settings(), true);
   assert.equal(reads, 2);
+});
+
+test("the DPI choices follow the model the loaded settings identify", async () => {
+  const control = controllerHarness();
+  let identified = false;
+  const client = {
+    device: {},
+    getDpiOptions: () => identified ? [400, 18000] : [50],
+    readStatus: async () => receiverStatus(false),
+    async readX11Configuration() {
+      identified = true;
+      return receiverStatus(false, 800);
+    },
+  };
+  await control.activateClient(client);
+  assert.deepEqual([...control.testDpiOptions()], [50]);
+  assert.equal(await control.loadX11Settings(), true);
+  assert.deepEqual([...control.testDpiOptions()], [400, 18000]);
 });
