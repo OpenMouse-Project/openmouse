@@ -118,6 +118,7 @@ test("DareuKeyboardClient reads identity and refreshes workspace", async () => {
 test("DareuKeyboardClient sends SET commands for lighting and sleep", async () => {
   const dev = makeMockDevice();
   const client = new DareuKeyboardClient(dev);
+  await client.command({ kind: "refresh" });
   await client.command({
     kind: "dareuSetLighting",
     regionId: 1,

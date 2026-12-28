@@ -8,7 +8,7 @@ import {
   DAREU_EK75_PRO_DONGLE_PID,
   DAREU_EK75_PRO_USB_PID,
   DAREU_VENDOR_ID,
-} from "./dareu-keyboard.ts";
+} from "@openmouse/keyboard-protocol/dareu";
 
 /**
  * The Basilisk V3 Pro in Bluetooth mode. It enumerates under Razer's Bluetooth

@@ -21,19 +21,17 @@ import {
   DAREU_EK75_KEYS,
   DAREU_EXTENSION_ACTIONS,
   DAREU_HID_USAGE_LABELS,
+  DAREU_LIGHT_EFFECTS,
   DAREU_MEDIA_ACTIONS,
   DAREU_MOUSE_ACTIONS,
+  DAREU_POLLING_MAP as DAREU_POLLING_RATES,
   DAREU_SHORTCUT_PRESETS,
   describeDareuKeyBinding,
-  type DareuLayoutKey,
-} from "../../../device/dareu-ek75-layout";
-import {
-  DAREU_LIGHT_EFFECTS,
-  DAREU_POLLING_RATES,
   type DareuKeyBinding,
+  type DareuLayoutKey,
   type DareuLedRegionState,
   type DareuMacroEvent,
-} from "../../../device/dareu-keyboard";
+} from "@openmouse/keyboard-protocol/dareu";
 import type { ControlSnapshot } from "../../../device/types";
 import { displayText, t } from "../../../i18n/index";
 import "./dareu-keyboard.css";
