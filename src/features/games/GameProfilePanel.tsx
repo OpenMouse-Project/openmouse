@@ -107,7 +107,7 @@ export function GameProfilePanel({
   // The profile as Bridge last stored it; the draft opens on these values.
   const savedRef = useRef<GameProfileSnapshot>({});
   const savedKey = useRef("{}");
-  const targetProfiles = useRef(new Map<string, { settings: GameProfileSnapshot; enabled: boolean; focusOnly?: boolean; pending?: boolean; error?: boolean }>());
+  const targetProfiles = useRef(new Map<string, { settings: GameProfileSnapshot; enabled: boolean; focusOnly?: boolean; pending?: boolean; error?: boolean; cleared?: boolean }>());
   const pendingWrites = useRef(0);
   const pendingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeTarget = useRef<string | null>(null);
@@ -234,6 +234,10 @@ export function GameProfilePanel({
   }
   const changedCount = Object.keys(current).length;
 
+  function shownEntry(): string | undefined {
+    return activeTarget.current === null ? undefined : savedDeviceIds([...targetProfiles.current.keys()], activeTarget.current)[0];
+  }
+
   async function persist(
     next: { settings: GameProfileSnapshot; targetIndex: number | null; autoApply: boolean; focusOnly?: boolean; cleared?: boolean },
     notify: NotifyKind,
@@ -243,7 +247,7 @@ export function GameProfilePanel({
     const owner = draftOwner;
     const id = deviceId(device);
     const focus = game.source !== "local" && (next.focusOnly ?? focusOnlyRef.current);
-    const stored = { settings: next.settings, enabled: next.autoApply, focusOnly: focus, pending: true, error: false };
+    const stored = { settings: next.settings, enabled: next.autoApply, focusOnly: focus, pending: true, error: false, cleared: next.cleared === true };
     targetProfiles.current.set(id, stored);
     pendingWrites.current++;
     setSaving(true);
@@ -281,6 +285,10 @@ export function GameProfilePanel({
         }
         const acknowledged = (await bridgeProfiles()).find((profile) => matchesGame(profile, game) && profile.device.id === id);
         if (keep ? !acknowledged || (acknowledged.enabled !== false) !== next.autoApply || snapshotKey(profileTarget(acknowledged)) !== snapshotKey(next.settings) : acknowledged) throw new Error("Profile verification failed");
+        for (const old of remaining) {
+          const entry = isOld(old) && old.enabled === false ? targetProfiles.current.get(old.device.id) : undefined;
+          if (entry && !entry.pending) entry.enabled = false;
+        }
         if (activeTarget.current === id && control.getGameProfileOwner() === owner && targetProfiles.current.get(id) === stored) {
           savedRef.current = next.settings;
           savedKey.current = snapshotKey(next.settings);
@@ -296,7 +304,7 @@ export function GameProfilePanel({
         pendingWrites.current--;
         setSaving(pendingWrites.current > 0);
       }
-      if (activeTarget.current === id && control.getGameProfileOwner() === owner && targetProfiles.current.get(id) === stored) {
+      if (shownEntry() === id && control.getGameProfileOwner() === owner && targetProfiles.current.get(id) === stored) {
         setSaveFailed(!ok);
         notifyResult(locale, game.name, notify, ok);
       }
@@ -440,7 +448,7 @@ export function GameProfilePanel({
         {t(locale, "nav.games")}
       </button>
 
-      {saveFailed ? <div role="alert"><p className="feedback-error">{t(locale, "bridge.profileSaveFailed")}</p><button type="button" className="om-btn is-sm game-profile-retry" disabled={saving} onClick={() => { cancelPending(); void persist({ settings: current, targetIndex, autoApply }, autoApply ? "updated" : null); }}>{t(locale, "set.retry")}</button></div> : null}
+      {saveFailed ? <div role="alert"><p className="feedback-error">{t(locale, "bridge.profileSaveFailed")}</p><button type="button" className="om-btn is-sm game-profile-retry" disabled={saving} onClick={() => { cancelPending(); void persist({ settings: current, targetIndex, autoApply, cleared: targetProfiles.current.get(shownEntry() ?? "")?.cleared }, autoApply ? "updated" : null); }}>{t(locale, "set.retry")}</button></div> : null}
       {!loaded ? <p className="om-meta" role={loadError ? "alert" : "status"}>{t(locale, loadError ? "localApps.loadFailed" : "localApps.loading")}</p> : null}
 
       <div className="om-panel game-profile-layout">

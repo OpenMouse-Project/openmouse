@@ -280,3 +280,29 @@ test("an edit made just before the mouse is identified is kept", async () => {
   h.edit(950); h.tick(); await settle();
   assert.deepEqual(stored(h), [[`Attack Shark ${UNIDENTIFIED}`, 900, false], ["Attack Shark X6", 950, false]]);
 });
+
+test("an edit that could not be saved while the mouse was identified offers a retry", async () => {
+  const h = harness([], {}, [`Attack Shark ${UNIDENTIFIED}`], "Attack Shark");
+  await h.ready(); h.delay(); h.edit(900);
+  h.rename(0, "Attack Shark X6"); await settle();
+  h.requests.at(-1)!.reject(); await settle(); h.render();
+  h.retry(); await settle(); h.requests.at(-1)!.resolve(); await settle();
+  assert.deepEqual(stored(h), [["Attack Shark X6", 900, false]]);
+});
+
+test("a profile turned off under an old name also opens as off for the next mouse", async () => {
+  const h = harness([sharkProfile("R1", 800), sharkProfile("X3", 1600)], {}, ["Attack Shark X3", "Attack Shark X6"], "Attack Shark");
+  await h.ready(); h.clear(); await settle();
+  h.select(1); h.render(); h.render();
+  assert.equal(h.enabled(), false);
+  h.edit(1700); h.tick(); await settle();
+  assert.deepEqual(stored(h).find(([name]: any) => name === "Attack Shark X6"), ["Attack Shark X6", 1700, false]);
+});
+
+test("retrying a failed clear still turns off the profile under the old name", async () => {
+  const h = harness([sharkProfile("R1", 800), { ...sharkProfile("X3", 1600), enabled: false }], {}, ["Attack Shark X3"], "Attack Shark");
+  await h.ready(); h.delay(); h.clear(); await settle();
+  h.requests.at(-1)!.reject(); await settle(); h.render();
+  h.retry(); await settle(); h.requests.at(-1)!.resolve(); await settle();
+  assert.deepEqual(stored(h).map(([name, , on]: any) => [name, on]), [["Attack Shark R1", false], ["Attack Shark X3", false]]);
+});

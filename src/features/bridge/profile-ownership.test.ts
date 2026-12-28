@@ -218,3 +218,17 @@ test("a mouse gets its own profile when another one on the same receiver is list
   none.rename("Attack Shark R1"); none.notify(); await settle();
   assert.equal(none.calls.length, 0);
 });
+
+test("a game that closes while its profile is looked up does not get it applied", async () => {
+  const h = harness("Attack Shark R1");
+  h.rename("Attack Shark X3"); h.notify(); h.notify(false); await settle();
+  assert.equal(h.calls.length, 0);
+});
+
+test("a mouse identified while its profile is looked up gets the one under its new name", async () => {
+  const entry = (name: string, dpi: number) => ({ application: { name: "Game" }, device: { name }, settings: { dpi } });
+  const neutral = "Attack Shark mouse (2.4 GHz receiver)";
+  const h = harness("Attack Shark R1", [entry(neutral, 900), entry("Attack Shark X3", 3200)]);
+  h.rename(neutral); h.notify(); h.rename("Attack Shark X3"); await settle();
+  assert.deepEqual(h.calls.map((call) => (call.snapshot as any).dpi), [3200]);
+});

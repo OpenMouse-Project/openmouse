@@ -19,7 +19,7 @@
 import { useEffect, useRef } from "react";
 import * as control from "../../device/controller";
 import { savedDeviceIds, savedNameFits, sharesReceiverName, UNIDENTIFIED_SHARK } from "../../device/old-device-names";
-import { bridgeProfiles, type BridgeProfile } from "./bridge";
+import { bridgeProfiles, type BridgeProfile, type BridgeStatus } from "./bridge";
 import { subscribeBridgeStatus } from "./bridge-status-store";
 import {
   mergeSnapshots,
@@ -90,7 +90,13 @@ export function useBridgeProfileApplier(snapshot: ControlSnapshot): void {
 
   useEffect(() => {
     let disposed = false;
+    let latest: BridgeStatus | null = null;
     const unsubscribe = subscribeBridgeStatus((bridge) => {
+      latest = bridge;
+      follow(bridge);
+    });
+
+    function follow(bridge: BridgeStatus | null): void {
       const owner = control.getGameProfileOwner();
       if (ownerRef.current !== owner) {
         ownerRef.current = owner;
@@ -100,23 +106,28 @@ export function useBridgeProfileApplier(snapshot: ControlSnapshot): void {
       }
       if (!owner || writing.current) return;
       if (deviceStatusRef.current.owner !== owner) return;
-      const { status, rawName } = deviceStatusRef.current;
       const active = bridge?.activeProfile ?? null;
-      const names = status ? [status.name, rawName ?? status.name] : [];
+      const names = shownNames();
       if (!active || names.includes(active.device.name) || !names.some((name) => sharesReceiverName(active.device.name, name))) {
         apply(active && names.includes(active.device.name) ? active : null, owner);
         return;
       }
       const lookup = {};
       writing.current = lookup;
-      void ownProfile(active, names).then((profile) => {
+      const asked = JSON.stringify([active, names]);
+      void ownProfile(active, names).catch(() => undefined).then((profile) => {
         if (writing.current !== lookup) return;
         writing.current = null;
-        if (!disposed && control.isGameProfileOwner(owner) && deviceStatusRef.current.owner === owner) apply(profile, owner);
-      }).catch(() => {
-        if (writing.current === lookup) writing.current = null;
+        if (disposed || !control.isGameProfileOwner(owner) || deviceStatusRef.current.owner !== owner) return;
+        if (JSON.stringify([latest?.activeProfile ?? null, shownNames()]) !== asked) follow(latest);
+        else if (profile !== undefined) apply(profile, owner);
       });
-    });
+    }
+
+    function shownNames(): string[] {
+      const { status, rawName } = deviceStatusRef.current;
+      return status ? [status.name, rawName ?? status.name] : [];
+    }
 
     function apply(profile: BridgeProfile | null, owner: NonNullable<ReturnType<typeof control.getGameProfileOwner>>): void {
       const operation = {};

@@ -185,3 +185,10 @@ test("a renamed mouse starts from its old history once and leaves that history a
   assert.deepEqual(next.map((sample) => sample.percent), [90, 87, 86]);
   assert.deepEqual(cachedBatterySamples(storage, "Attack Shark R1", 5000).map((sample) => sample.percent), [90, 40]);
 });
+
+test("samples taken in the same moment all move to the new name", () => {
+  const storage = new MemoryStorage();
+  for (const percent of [90, 89, 88]) saveBatterySample(storage, "Attack Shark R1", percent, "discharging", 1000);
+  const moved = saveBatterySample(storage, "Attack Shark X3", 87, "discharging", 2000);
+  assert.deepEqual(moved.map((sample) => sample.percent), [90, 89, 88, 87]);
+});
