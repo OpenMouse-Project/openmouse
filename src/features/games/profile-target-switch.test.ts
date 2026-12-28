@@ -299,6 +299,20 @@ test("a profile turned off under an old name also opens as off for the next mous
   assert.deepEqual(stored(h).find(([name]: any) => name === "Attack Shark X6"), ["Attack Shark X6", 1700, false]);
 });
 
+test("saving another mouse does not undo a turn-on that is waiting for a retry", async () => {
+  const name = `Attack Shark ${UNIDENTIFIED}`;
+  const neutral = { ...sharkProfile("R1", 900), device: { id: `Attack Shark:${name}`, name }, enabled: false };
+  const h = harness([neutral], {}, [name, "Attack Shark X6"], "Attack Shark");
+  await h.ready(); h.delay(); h.toggle(); await settle();
+  h.requests.at(-1)!.reject(); await settle(); h.render();
+  h.select(1); h.render(); h.render(); h.edit(1700); h.tick(); await settle();
+  h.requests.at(-1)!.resolve(); await settle(); h.render();
+  h.select(0); h.render(); h.render();
+  assert.equal(h.enabled(), true);
+  h.retry(); await settle(); h.requests.at(-1)!.resolve(); await settle();
+  assert.deepEqual(stored(h).find(([saved]: any) => saved === name), [name, 900, true]);
+});
+
 test("retrying a failed clear still turns off the profile under the old name", async () => {
   const h = harness([sharkProfile("R1", 800), { ...sharkProfile("X3", 1600), enabled: false }], {}, ["Attack Shark X3"], "Attack Shark");
   await h.ready(); h.delay(); h.clear(); await settle();

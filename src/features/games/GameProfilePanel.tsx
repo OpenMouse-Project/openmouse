@@ -287,7 +287,7 @@ export function GameProfilePanel({
         if (keep ? !acknowledged || (acknowledged.enabled !== false) !== next.autoApply || snapshotKey(profileTarget(acknowledged)) !== snapshotKey(next.settings) : acknowledged) throw new Error("Profile verification failed");
         for (const old of remaining) {
           const entry = isOld(old) && old.enabled === false ? targetProfiles.current.get(old.device.id) : undefined;
-          if (entry && !entry.pending) entry.enabled = false;
+          if (entry && !entry.pending && !entry.error) entry.enabled = false;
         }
         if (activeTarget.current === id && control.getGameProfileOwner() === owner && targetProfiles.current.get(id) === stored) {
           savedRef.current = next.settings;
