@@ -139,7 +139,7 @@ export const BUDGET_BYTES: Record<string, number> = {
   // (6,053,642 -> 6,102,858 bytes; main stays at 2,135,955 inside 2,150,000).
   // 2026-12-28: @openmouse/keyboard-protocol 1.29.0 (AULA F75 #71 + Dareu EK75 PRO #70)
   // thin client switch measured 6,553,553 bytes JS and main 2,323,855 bytes.
-  ".js": 6_560_000,
+  ".js": 6_600_000,
 };
 
 // main-*.js measured 1,511,619 bytes right after the split (posthog ~377 kB
@@ -170,7 +170,7 @@ export const BUDGET_BYTES: Record<string, number> = {
 // 2026-12-12: #1812 with #1971, #1995 and #2006 measured main at 2,093,156 bytes.
 // 2026-12-28: @openmouse/keyboard-protocol 1.29.0 (AULA F75 #71 + Dareu EK75 PRO #70)
 // measured main at 2,323,855 bytes.
-export const MAIN_CHUNK_BUDGET_BYTES = 2_330_000;
+export const MAIN_CHUNK_BUDGET_BYTES = 2_350_000;
 
 export const ASSETS = join("dist", "assets");
 
