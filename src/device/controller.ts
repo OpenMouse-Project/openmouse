@@ -57,6 +57,7 @@ import {
 } from "./rival650-buttons.ts";
 import { forgetMouseReceiver, persistableDeviceKey, receiverKey, rememberMouseReceiver } from "./mouse-receivers";
 import { rememberDeviceName, rememberedDeviceName, sidebarKeyboardBrand } from "./device-names";
+import { noteIdentifiedMouse } from "./old-device-names";
 import { keepM484FaultedStatus } from "../features/devices/cards/m484-access";
 import { lunafurySettingLabel, lunafurySettingPriority } from "./lunafury-labels.ts";
 import {
@@ -479,6 +480,7 @@ const deviceStatuses = new Map<HIDDevice, MouseStatus>();
 function recordDeviceStatus(device: HIDDevice, status: MouseStatus): void {
   deviceStatuses.set(device, status);
   rememberDeviceName(device, status.name);
+  noteIdentifiedMouse(status.name);
 }
 
 let latestDiagnosticsSnapshot: Record<string, unknown> | null = null;
@@ -8118,6 +8120,14 @@ export function loadX11Settings(): Promise<boolean> {
   const device = activeDevice;
   const label = st("x11.loadSettings");
   const stillActive = (): boolean => x11SettingsRead === result && activeSettingsClient() === client && activeDevice === device;
+  const show = async (status: MouseStatus): Promise<boolean> => {
+    const options = await client.getDpiOptions();
+    if (!stillActive()) return false;
+    capabilities = readCapabilities(status);
+    dpiOptions = options;
+    applyStatus(status);
+    return true;
+  };
   const load = async (): Promise<boolean> => {
     const deadline = Date.now() + REFRESH_WAIT_TIMEOUT_MS;
     while (refreshInProgress && stillActive() && Date.now() <= deadline) await wait(25);
@@ -8130,17 +8140,12 @@ export function loadX11Settings(): Promise<boolean> {
     setReadStatus(label);
     try {
       const status = await client.readX11Configuration();
-      if (!stillActive()) return false;
-      applyStatus(status);
-      return true;
+      return stillActive() && await show(status);
     } catch (error) {
       if (stillActive()) {
         // Earlier reports in a stopped scan can still contain valid settings.
         const partial = await client.readStatus().catch(() => null);
-        if (stillActive()) {
-          if (partial) applyStatus(partial);
-          toastForError(label, error);
-        }
+        if (stillActive() && (!partial || await show(partial))) toastForError(label, error);
       }
       return false;
     } finally {

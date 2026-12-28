@@ -1,4 +1,5 @@
 import type { MouseLightingMode, MouseStatus } from "@openmouse/protocol/drivers/mouse-types";
+import { savedNameFits } from "./old-device-names.ts";
 
 /**
  * Exportable profile keys: a base64 blob a user can copy out of Settings,
@@ -134,5 +135,5 @@ export function decodeProfileKey(rawKey: string): DecodeResult {
 
 /** A key only carries over to the exact model it was exported from. */
 export function profileKeyMatchesDevice(payload: ProfileKeyPayload, status: MouseStatus): boolean {
-  return payload.brand === status.brand && payload.name === status.name;
+  return payload.brand === status.brand && savedNameFits(payload.name, status.name);
 }

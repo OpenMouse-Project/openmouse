@@ -21,6 +21,7 @@ import { subscribeBridgeHidActive } from "../bridge/bridge-hid";
 import { fetchGamesCatalog, gameArtwork, type CatalogGame } from "./games-catalog";
 import { AppIcon } from "./AppIcon";
 import { snapshotKey, type GameProfileSnapshot } from "../../device/game-profile-snapshot";
+import { savedDeviceIds } from "../../device/old-device-names";
 import type { ControlSnapshot, SidebarDevice, ToastKind, WorkspaceTab } from "../../device/types";
 import { t, tp, type I18nKey } from "../../i18n/index";
 import type { InterfaceLocale } from "../settings/interface-preferences";
@@ -88,6 +89,8 @@ export function GameProfilePanel({
 }): ReactNode {
   const locale = snapshot.preferences.locale;
   const devices = snapshot.devices;
+  const devicesRef = useRef(devices);
+  devicesRef.current = devices;
 
   const [catalogEntry, setCatalogEntry] = useState<CatalogGame | null>(null);
   const [targetIndex, setTargetIndex] = useState<number | null>(null);
@@ -104,7 +107,7 @@ export function GameProfilePanel({
   // The profile as Bridge last stored it; the draft opens on these values.
   const savedRef = useRef<GameProfileSnapshot>({});
   const savedKey = useRef("{}");
-  const targetProfiles = useRef(new Map<string, { settings: GameProfileSnapshot; enabled: boolean; focusOnly?: boolean; pending?: boolean; error?: boolean }>());
+  const targetProfiles = useRef(new Map<string, { settings: GameProfileSnapshot; enabled: boolean; focusOnly?: boolean; pending?: boolean; error?: boolean; cleared?: boolean }>());
   const pendingWrites = useRef(0);
   const pendingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeTarget = useRef<string | null>(null);
@@ -160,18 +163,20 @@ export function GameProfilePanel({
       for (const profile of profiles.filter((entry) => matchesGame(entry, game))) {
         targetProfiles.current.set(profile.device.id, { settings: profileTarget(profile), enabled: profile.enabled !== false, focusOnly: profile.application.activation === "focused" });
       }
+      const devices = devicesRef.current;
       const selected = devices.find((device) => device.selected);
       const candidates = profiles.filter((profile) => matchesGame(profile, game));
-      const existing = candidates.find((profile) => selected && profile.device.id === deviceId(selected))
-        ?? candidates.find((profile) => devices.some((device) => deviceId(device) === profile.device.id));
+      const savedId = (device: SidebarDevice) => savedDeviceIds(candidates.map((profile) => profile.device.id), deviceId(device))[0];
+      const existing = candidates.find((profile) => selected && profile.device.id === savedId(selected))
+        ?? candidates.find((profile) => devices.some((device) => savedId(device) === profile.device.id));
       savedRef.current = existing ? profileTarget(existing) : {};
       savedKey.current = snapshotKey(savedRef.current);
       setAutoApply(existing !== undefined && existing.enabled !== false);
       const application = applications.find((app) => app.id === game.id);
       setFocusOnly(local ? targetActivation(application ?? game) === "focused" : existing?.application.activation === "focused");
-      const matchedDevice = existing
-        ? devices.findIndex((device) => deviceId(device) === existing.device.id)
-        : -1;
+      const matchedDevice = !existing ? -1
+        : selected && savedId(selected) === existing.device.id ? devices.indexOf(selected)
+        : devices.findIndex((device) => savedId(device) === existing.device.id);
       setTargetIndex(matchedDevice !== -1 ? matchedDevice : selectedIndex(devices));
       setLoaded(true);
     }).catch(() => { if (!controller.signal.aborted) setLoadError(true); });
@@ -180,7 +185,10 @@ export function GameProfilePanel({
   }, [gameIdentity(game)]);
 
   const target = targetIndex !== null ? devices[targetIndex] : undefined;
-  activeTarget.current = target ? deviceId(target) : null;
+  const heldTargetId = useRef<string | null>(null);
+  if (!applying) heldTargetId.current = target ? deviceId(target) : null;
+  const targetId = heldTargetId.current;
+  activeTarget.current = targetId;
   const editing = Boolean(target?.selected) && snapshot.deviceStatus !== null;
 
   // The cards edit whichever mouse is connected, so the draft only runs while
@@ -190,6 +198,16 @@ export function GameProfilePanel({
   // ours: restarting there would clear the staged changes before the writer
   // reads them (HITS writes nothing), so the draft stays open through it.
   const busyElsewhere = snapshot.settingInProgress && !applying;
+  const shownTarget = useRef({ targetId, targetIndex, draftOwner });
+  useEffect(() => {
+    const before = shownTarget.current;
+    shownTarget.current = { targetId, targetIndex, draftOwner };
+    if (!loaded || !target || before.targetId === null || before.targetId === targetId
+      || before.targetIndex !== targetIndex || before.draftOwner !== draftOwner) return;
+    pendingSave.current?.();
+    showStored(target);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, targetId, targetIndex, draftOwner]);
   useEffect(() => {
     if (!loaded || !editing || busyElsewhere) return;
     const reopening = lastDraft.current !== null;
@@ -197,7 +215,7 @@ export function GameProfilePanel({
     adoptDraft.current = !reopening;
     return () => control.endGameProfileDraft(draftOwner);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded, editing, draftOwner, targetIndex, busyElsewhere]);
+  }, [loaded, editing, draftOwner, targetIndex, targetId, busyElsewhere]);
 
   // Closing the page puts back what "Apply now" replaced. That holds while the
   // game runs too: the applier can only take over once the draft has ended, and
@@ -216,8 +234,12 @@ export function GameProfilePanel({
   }
   const changedCount = Object.keys(current).length;
 
+  function shownEntry(): string | undefined {
+    return activeTarget.current === null ? undefined : savedDeviceIds([...targetProfiles.current.keys()], activeTarget.current)[0];
+  }
+
   async function persist(
-    next: { settings: GameProfileSnapshot; targetIndex: number | null; autoApply: boolean; focusOnly?: boolean },
+    next: { settings: GameProfileSnapshot; targetIndex: number | null; autoApply: boolean; focusOnly?: boolean; cleared?: boolean },
     notify: NotifyKind,
   ): Promise<void> {
     const device = next.targetIndex !== null ? devices[next.targetIndex] : undefined;
@@ -225,7 +247,7 @@ export function GameProfilePanel({
     const owner = draftOwner;
     const id = deviceId(device);
     const focus = game.source !== "local" && (next.focusOnly ?? focusOnlyRef.current);
-    const stored = { settings: next.settings, enabled: next.autoApply, focusOnly: focus, pending: true, error: false };
+    const stored = { settings: next.settings, enabled: next.autoApply, focusOnly: focus, pending: true, error: false, cleared: next.cleared === true };
     targetProfiles.current.set(id, stored);
     pendingWrites.current++;
     setSaving(true);
@@ -236,7 +258,14 @@ export function GameProfilePanel({
         const profiles = await bridgeProfiles();
         // A profile is stored whenever it sets anything or is on; the toggle
         // only decides whether Bridge applies it.
-        const keep = next.autoApply || Object.keys(next.settings).length > 0;
+        const saved = profiles.filter((profile) => matchesGame(profile, game)).map((profile) => profile.device.id);
+        const oldIds = savedDeviceIds(saved, id).filter((old) => old !== id);
+        const isOld = (profile: BridgeProfile): boolean => matchesGame(profile, game) && oldIds.includes(profile.device.id);
+        const keep = next.autoApply || Object.keys(next.settings).length > 0 || oldIds.length > 0;
+        const wasOn = profiles.find((profile) => matchesGame(profile, game) && profile.device.id === id)?.enabled !== false;
+        const turnedOff = !next.autoApply && (wasOn || next.cleared === true);
+        const remaining = replaceGameProfile(profiles, game, id, null).map((profile) =>
+          isOld(profile) && (turnedOff || (next.autoApply && focus && profile.application.activation !== "focused")) ? { ...profile, enabled: false } : profile);
         if (keep) {
           const profile: BridgeProfile = {
             application: { ...profileApplication(game), ...(focus ? { activation: "focused" as const } : {}) },
@@ -248,12 +277,18 @@ export function GameProfilePanel({
               snapshot: next.settings,
             },
           };
-          await saveBridgeProfiles(replaceGameProfile(profiles, game, deviceId(device), profile));
+          const old = remaining.findIndex((entry) => isOld(entry) && entry.enabled !== false);
+          const at = old === -1 ? remaining.length : old;
+          await saveBridgeProfiles([...remaining.slice(0, at), profile, ...remaining.slice(at)]);
         } else {
-          await saveBridgeProfiles(replaceGameProfile(profiles, game, deviceId(device), null));
+          await saveBridgeProfiles(remaining);
         }
         const acknowledged = (await bridgeProfiles()).find((profile) => matchesGame(profile, game) && profile.device.id === id);
         if (keep ? !acknowledged || (acknowledged.enabled !== false) !== next.autoApply || snapshotKey(profileTarget(acknowledged)) !== snapshotKey(next.settings) : acknowledged) throw new Error("Profile verification failed");
+        for (const old of remaining) {
+          const entry = isOld(old) && old.enabled === false ? targetProfiles.current.get(old.device.id) : undefined;
+          if (entry && !entry.pending && !entry.error) entry.enabled = false;
+        }
         if (activeTarget.current === id && control.getGameProfileOwner() === owner && targetProfiles.current.get(id) === stored) {
           savedRef.current = next.settings;
           savedKey.current = snapshotKey(next.settings);
@@ -269,7 +304,7 @@ export function GameProfilePanel({
         pendingWrites.current--;
         setSaving(pendingWrites.current > 0);
       }
-      if (activeTarget.current === id && control.getGameProfileOwner() === owner && targetProfiles.current.get(id) === stored) {
+      if (shownEntry() === id && control.getGameProfileOwner() === owner && targetProfiles.current.get(id) === stored) {
         setSaveFailed(!ok);
         notifyResult(locale, game.name, notify, ok);
       }
@@ -309,19 +344,24 @@ export function GameProfilePanel({
   // Leaving the page mid-debounce still saves the last edit.
   useEffect(() => () => pendingSave.current?.(), []);
 
-  function selectTarget(index: number): void {
-    const device = devices[index];
-    if (!device) return;
-    if (index === targetIndex) return;
-    pendingSave.current?.();
-    control.endGameProfileDraft(draftOwner);
-    const stored = targetProfiles.current.get(deviceId(device));
+  function showStored(device: SidebarDevice): void {
+    const [savedId] = savedDeviceIds([...targetProfiles.current.keys()], deviceId(device));
+    const stored = savedId ? targetProfiles.current.get(savedId) : undefined;
     savedRef.current = stored?.settings ?? {};
     savedKey.current = snapshotKey(savedRef.current);
     lastDraft.current = null;
     setAutoApply(stored?.enabled ?? false);
     if (game.source !== "local") setFocusOnly(stored?.focusOnly ?? false);
     setSaveFailed(stored?.error ?? false);
+  }
+
+  function selectTarget(index: number): void {
+    const device = devices[index];
+    if (!device) return;
+    if (index === targetIndex) return;
+    pendingSave.current?.();
+    control.endGameProfileDraft(draftOwner);
+    showStored(device);
     setTargetIndex(index);
     if (!device.selected && control.hasGameProfileApplyToRestore()) {
       // What Apply now changed goes back to the mouse it was written to, before the other one is selected.
@@ -381,7 +421,7 @@ export function GameProfilePanel({
     if (game.source !== "local") setFocusOnly(false);
     control.resetGameProfileDraft({});
     lastDraft.current = {};
-    void persist({ settings: {}, targetIndex, autoApply: false, focusOnly: false }, wasEnabled ? "disabled" : null);
+    void persist({ settings: {}, targetIndex, autoApply: false, focusOnly: false, cleared: true }, wasEnabled ? "disabled" : null);
   }
 
   async function applyNow(): Promise<void> {
@@ -408,7 +448,7 @@ export function GameProfilePanel({
         {t(locale, "nav.games")}
       </button>
 
-      {saveFailed ? <div role="alert"><p className="feedback-error">{t(locale, "bridge.profileSaveFailed")}</p><button type="button" className="om-btn is-sm game-profile-retry" disabled={saving} onClick={() => { cancelPending(); void persist({ settings: current, targetIndex, autoApply }, autoApply ? "updated" : null); }}>{t(locale, "set.retry")}</button></div> : null}
+      {saveFailed ? <div role="alert"><p className="feedback-error">{t(locale, "bridge.profileSaveFailed")}</p><button type="button" className="om-btn is-sm game-profile-retry" disabled={saving} onClick={() => { cancelPending(); void persist({ settings: current, targetIndex, autoApply, cleared: targetProfiles.current.get(shownEntry() ?? "")?.cleared }, autoApply ? "updated" : null); }}>{t(locale, "set.retry")}</button></div> : null}
       {!loaded ? <p className="om-meta" role={loadError ? "alert" : "status"}>{t(locale, loadError ? "localApps.loadFailed" : "localApps.loading")}</p> : null}
 
       <div className="om-panel game-profile-layout">
