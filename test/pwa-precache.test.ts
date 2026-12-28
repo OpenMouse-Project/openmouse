@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BYPASS, pageUrl, PRECACHE_PAGES, renderServiceWorker } from "../build/pwa-vite-plugin.ts";
+import { BYPASS, pageUrl, PRECACHE_PAGES, pwa, renderServiceWorker } from "../build/pwa-vite-plugin.ts";
 
 test("the root page is precached", () => {
   assert.deepEqual(PRECACHE_PAGES, ["index.html"]);
@@ -44,7 +44,7 @@ const html = (): Response => new Response("<!doctype html>", { headers: { "Conte
 const script = (): Response => new Response("export {};", { headers: { "Content-Type": "application/javascript" } });
 
 /** Runs the generated worker against an in-memory Cache API and a stub network. */
-function loadWorker(precache: string[], network: (url: string) => Response) {
+function loadWorker(precache: string[] | string, network: (url: string) => Response) {
   const stored = new Map<string, Response>();
   const cache = {
     // Like the real cache.add(): any ok response is stored, whatever its type.
@@ -69,7 +69,8 @@ function loadWorker(precache: string[], network: (url: string) => Response) {
     fetched.push(url);
     return network(url);
   };
-  new Function("self", "caches", "fetch", renderServiceWorker("test", precache))(self, caches, fetch);
+  const source = typeof precache === "string" ? precache : renderServiceWorker("test", precache);
+  new Function("self", "caches", "fetch", source)(self, caches, fetch);
 
   return {
     stored,
@@ -88,6 +89,37 @@ function loadWorker(precache: string[], network: (url: string) => Response) {
     },
   };
 }
+
+test("first offline use loads the four keyboard panels and their dependencies only", async () => {
+  const panels = ["Arbiter", "Logitech", "Kochi", "Wooting"].map(brand => brand + "KeyboardPanel");
+  const chunk = (name: string, imports: string[] = [], dynamicImports: string[] = []) => ({
+    type: "chunk", name, fileName: `assets/${name}-hash.js`, imports, dynamicImports,
+  });
+  const main = chunk("main", [], ["assets/other-hash.js"]);
+  const shared = chunk("shared", [main.fileName]);
+  const roots = panels.map(name => chunk(name, [shared.fileName], ["assets/child-hash.js"]));
+  const child = { ...chunk("child", [roots[0].fileName]), viteMetadata: {
+    importedCss: new Set(["assets/child.css"]), importedAssets: new Set(["assets/icon.svg"]),
+  } };
+  const bundle = {
+    "index.html": { type: "asset", source: `<script src="/${main.fileName}"></script>` },
+    "assets/child.css": { type: "asset" },
+    "assets/icon.svg": { type: "asset" },
+    ...Object.fromEntries([main, shared, ...roots, child, chunk("other")].map(item => [item.fileName, item])),
+  };
+  let source = "";
+  const hook = pwa("test").generateBundle;
+  assert.ok(hook && typeof hook === "object");
+  hook.handler.call({ emitFile: (asset: { source: string }) => { source = asset.source; } }, {}, bundle);
+  const worker = loadWorker(source, script);
+  await worker.install();
+  assert.ok(!worker.stored.has(`${ORIGIN}/assets/other-hash.js`));
+  worker.fetched.length = 0;
+  for (const file of [...roots, shared, child].map(item => item.fileName).concat("assets/child.css", "assets/icon.svg")) {
+    await worker.request(`/${file}`);
+  }
+  assert.deepEqual(worker.fetched, []);
+});
 
 test("an asset answered with the HTML fallback is not precached", async () => {
   const worker = loadWorker(["/", "/assets/main-new.js", "/assets/registry-old.js"], (url) =>

@@ -1,8 +1,4 @@
 import { displayText } from "../../../i18n/index";
-import { ArbiterKeyboardPanel } from "./ArbiterKeyboardPanel";
-import { LogitechKeyboardPanel } from "./LogitechKeyboardPanel";
-import { KochiKeyboardPanel } from "./KochiKeyboardPanel";
-import { WootingKeyboardPanel } from "./WootingKeyboardPanel";
 import { KeyboardWorkspaceCards } from "./KeyboardWorkspaceCards";
 import { lazy, Suspense, type ReactNode } from "react";
 import * as control from "../../../device/controller";
@@ -10,6 +6,10 @@ import type { ControlSnapshot, KeyboardTriggerKey } from "../../../device/types"
 import { t, tp } from "../../../i18n/index";
 import { RateSlider, StepperSlider } from "../../../shared/ui";
 import { KeyDeckDragBox, useKeyDeckDragSelect } from "../../../shared/useKeyDeckDragSelect";
+const ArbiterKeyboardPanel = lazy(() => import("./ArbiterKeyboardPanel").then(({ ArbiterKeyboardPanel }) => ({ default: ArbiterKeyboardPanel })));
+const LogitechKeyboardPanel = lazy(() => import("./LogitechKeyboardPanel").then(({ LogitechKeyboardPanel }) => ({ default: LogitechKeyboardPanel })));
+const KochiKeyboardPanel = lazy(() => import("./KochiKeyboardPanel").then(({ KochiKeyboardPanel }) => ({ default: KochiKeyboardPanel })));
+const WootingKeyboardPanel = lazy(() => import("./WootingKeyboardPanel").then(({ WootingKeyboardPanel }) => ({ default: WootingKeyboardPanel })));
 const AttackSharkExtraCards = lazy(() => import("./AttackSharkExtraCards").then(({ AttackSharkExtraCards }) => ({ default: AttackSharkExtraCards })));
 const RedragonKeyboardPanel = lazy(() => import("./RedragonKeyboardPanel").then(({ RedragonKeyboardPanel }) => ({ default: RedragonKeyboardPanel })));
 const KeychronKeyboardPanel = lazy(() => import("./KeychronKeyboardPanel").then(({ KeychronKeyboardPanel }) => ({ default: KeychronKeyboardPanel })));
@@ -80,13 +80,13 @@ export function KeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }): Reac
   const keyboard = snapshot.keyboard;
   if (!keyboard) return null;
   if (keyboard.family === "redragon") return <Suspense fallback={null}><RedragonKeyboardPanel key={keyboard.name} snapshot={snapshot} /></Suspense>;
-  if (keyboard.family === "kochi") return <KochiKeyboardPanel snapshot={snapshot} />;
+  if (keyboard.family === "kochi") return <Suspense fallback={null}><KochiKeyboardPanel snapshot={snapshot} /></Suspense>;
   if (keyboard.family === "keychron") return <Suspense fallback={null}><KeychronKeyboardPanel snapshot={snapshot} /></Suspense>;
-  if (keyboard.family === "wooting") return <WootingKeyboardPanel snapshot={snapshot} />;
+  if (keyboard.family === "wooting") return <Suspense fallback={null}><WootingKeyboardPanel snapshot={snapshot} /></Suspense>;
   if (keyboard.family === "razer") return <Suspense fallback={null}><RazerKeyboardPanel snapshot={snapshot} /></Suspense>;
-  if (keyboard.family === "logitech") return <LogitechKeyboardPanel snapshot={snapshot} />;
+  if (keyboard.family === "logitech") return <Suspense fallback={null}><LogitechKeyboardPanel snapshot={snapshot} /></Suspense>;
   if (keyboard.family === "steelseries") return <Suspense fallback={null}><SteelSeriesKeyboardPanel snapshot={snapshot} /></Suspense>;
-  if (keyboard.family === "arbiter") return <ArbiterKeyboardPanel snapshot={snapshot} />;
+  if (keyboard.family === "arbiter") return <Suspense fallback={null}><ArbiterKeyboardPanel snapshot={snapshot} /></Suspense>;
   if (keyboard.family === "glorious") return <Suspense fallback={null}><GloriousKeyboardPanel snapshot={snapshot} /></Suspense>;
   if (keyboard.family === "holtek") return <Suspense fallback={null}><HoltekKeyboardPanel snapshot={snapshot} /></Suspense>;
   if (keyboard.family === "ajazz") return <Suspense fallback={null}><AjazzKeyboardPanel snapshot={snapshot} /></Suspense>;
