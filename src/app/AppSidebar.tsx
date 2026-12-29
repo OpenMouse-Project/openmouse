@@ -12,7 +12,7 @@ import {
   Snowflake,
   type LucideIcon,
 } from "lucide-react";
-import { memo, useCallback, useEffect, useState, type ReactNode } from "react";
+import { memo, useCallback, useLayoutEffect, useState, type ReactNode } from "react";
 import type { ControlSnapshot, SidebarDevice } from "../device/types";
 import type { MouseStatus } from "@openmouse/protocol/drivers/mouse-types";
 import { deviceImageCandidates } from "../shared/device-images";
@@ -95,7 +95,7 @@ const SidebarDeviceRow = memo(function SidebarDeviceRow({
     device.kind,
   );
   const [candidateIndex, setCandidateIndex] = useState(0);
-  useEffect(() => {
+  useLayoutEffect(() => {
     setCandidateIndex(0);
   }, [device.name, device.kind, candidates[0], artwork]);
   const image = candidates[Math.min(candidateIndex, candidates.length - 1)]!;

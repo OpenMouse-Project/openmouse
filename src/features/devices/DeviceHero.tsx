@@ -1,6 +1,6 @@
 import { batteryStateText, connectionLink, connectionText, displayText, t, tp, type I18nKey } from "../../i18n/index";
 import { ChevronRight, ImageUp, Info, Lock, Unplug } from "lucide-react";
-import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import * as control from "../../device/controller";
 import { cachedBatterySamples, type BatterySample } from "./battery-history";
 import type { ControlSnapshot, WorkspaceTab } from "../../device/types";
@@ -41,7 +41,7 @@ export function DeviceHero({
     ? deviceImageCandidates(imageDevice, name, imageKind)
     : [];
   const [candidateIndex, setCandidateIndex] = useState(0);
-  useEffect(() => {
+  useLayoutEffect(() => {
     setCandidateIndex(0);
   }, [name, imageKind, candidates[0]]);
   const image = candidates.length > 0 ? candidates[Math.min(candidateIndex, candidates.length - 1)]! : null;
