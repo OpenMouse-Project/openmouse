@@ -64,6 +64,10 @@ export type DareuKeyboardCommand =
       layer: 0 | 1;
       functionId: number;
       data: readonly [number, number, number, number, number];
+    }
+  | {
+      kind: "dareuSetPerKeyFrame";
+      rows: readonly (readonly [number, number, number])[][];
     };
 
 export class DareuKeyboardClient implements KeyboardClient {
@@ -72,6 +76,8 @@ export class DareuKeyboardClient implements KeyboardClient {
   readonly device: HIDDevice;
   private readonly inner: DareuKeyboardHidClient;
   private lastWorkspace: DareuWorkspace | null = null;
+  private streamingEffectActive = false;
+  private lastPerKeyRows: Uint8Array[] | null = null;
   private profileUnconfirmed = false;
   private recovered: DareuWorkspace | null = null;
 
@@ -159,6 +165,8 @@ export class DareuKeyboardClient implements KeyboardClient {
 
   async command(command: KeyboardCommand): Promise<Partial<KeyboardWorkspace>> {
     if (command.kind === "refresh") {
+      this.streamingEffectActive = false;
+      this.lastPerKeyRows = null;
       return { dareu: await this.refreshWorkspace() };
     }
     if (command.kind === "dareuSetProfile") {
@@ -189,6 +197,8 @@ export class DareuKeyboardClient implements KeyboardClient {
       return { dareu: await this.refreshWorkspace() };
     }
     if (command.kind === "dareuSetLighting") {
+      this.streamingEffectActive = false;
+      this.lastPerKeyRows = null;
       await this.confirmProfile();
       const colorList: readonly (readonly [number, number, number])[] =
         command.colorList !== undefined
@@ -271,6 +281,102 @@ export class DareuKeyboardClient implements KeyboardClient {
       this.lastWorkspace = next;
       return { dareu: next };
     }
+    if (command.kind === "dareuSetPerKeyFrame") {
+      await this.sendPerKeyFrame(command.rows);
+      return {};
+    }
+    this.streamingEffectActive = false;
     throw new Error("This command is not supported by the Dareu EK75 PRO.");
+  }
+
+  private async sendPerKeyFrame(rows: readonly (readonly [number, number, number])[][]): Promise<void> {
+    if (!this.device.opened) await this.device.open();
+    const isDongle = this.device.productId === 0x0042;
+    const target = isDongle ? 0x10 : 0x00;
+    const profileId = this.lastWorkspace?.profileId ?? 1;
+    const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+    if (!this.streamingEffectActive) {
+      // Ensure Region 1 hardware brightness is at 255 (100%) before entering Effect 18
+      const briPkt = new Uint8Array(64).fill(0);
+      briPkt[0] = target;
+      briPkt[1] = 2;
+      briPkt[2] = 3;
+      briPkt[3] = 0x03;
+      briPkt[4] = profileId;
+      briPkt[6] = 1;
+      briPkt[7] = 255;
+      await this.device.sendFeatureReport(0, briPkt);
+      await wait(isDongle ? 50 : 8);
+      for (let i = 0; i < 10; i++) {
+        await wait(isDongle ? 10 : 4);
+        const rx = await this.device.receiveFeatureReport(0);
+        let buf = new Uint8Array(rx.buffer, rx.byteOffset, rx.byteLength);
+        if (buf.length >= 65) buf = buf.slice(1, 65);
+        if ((buf[0]! & 0x0f) === 2 && buf[2] === 3 && (buf[3]! & 0x7f) === 3) break;
+      }
+
+      // Switch Region 1 to Effect 18 (StreamingFrame, RAM-only)
+      const effPkt = new Uint8Array(64).fill(0);
+      effPkt[0] = target;
+      effPkt[1] = 5;
+      effPkt[2] = 3;
+      effPkt[3] = 0x02;
+      effPkt[4] = profileId;
+      effPkt[6] = 1;
+      effPkt[7] = 18;
+      effPkt[9] = 1;
+      await this.device.sendFeatureReport(0, effPkt);
+      await wait(isDongle ? 100 : 8);
+      for (let i = 0; i < 25; i++) {
+        await wait(isDongle ? 15 : 5);
+        const rx = await this.device.receiveFeatureReport(0);
+        let buf = new Uint8Array(rx.buffer, rx.byteOffset, rx.byteLength);
+        if (buf.length >= 65) buf = buf.slice(1, 65);
+        if ((buf[0]! & 0x0f) === 2 && buf[2] === 3 && (buf[3]! & 0x7f) === 2) break;
+      }
+      this.streamingEffectActive = true;
+    }
+
+    // Stream changed row packets (set-only, no receiveFeatureReport)
+    const nextCache: Uint8Array[] = [];
+    for (let r = 0; r < Math.min(6, rows.length); r++) {
+      const row = rows[r] ?? [];
+      const rgbBytes = new Uint8Array(45);
+      for (let c = 0; c < 15; c++) {
+        const [cr, cg, cb] = row[c] ?? [0, 0, 0];
+        rgbBytes[3 * c] = cr & 0xff;
+        rgbBytes[3 * c + 1] = cg & 0xff;
+        rgbBytes[3 * c + 2] = cb & 0xff;
+      }
+      nextCache.push(rgbBytes);
+      const prev = this.lastPerKeyRows?.[r];
+      let same = prev !== undefined && prev.length === 45;
+      if (same && prev) {
+        for (let i = 0; i < 45; i++) {
+          if (prev[i] !== rgbBytes[i]) {
+            same = false;
+            break;
+          }
+        }
+      }
+      if (same) continue;
+
+      const pkt = new Uint8Array(64).fill(0);
+      pkt[0] = target;
+      pkt[1] = 6 + 3 * 15;
+      pkt[2] = 3;
+      pkt[3] = 0x04;
+      pkt[4] = profileId;
+      pkt[6] = 1;
+      pkt[7] = r === 5 ? 0x81 : 0x01;
+      pkt[8] = r;
+      pkt[9] = 0;
+      pkt[10] = 14;
+      pkt.set(rgbBytes, 11);
+      await this.device.sendFeatureReport(0, pkt);
+      if (isDongle) await wait(5);
+    }
+    this.lastPerKeyRows = nextCache;
   }
 }

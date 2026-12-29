@@ -12,7 +12,7 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
-import { useEffect, useMemo, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import * as control from "../../../device/controller";
 import {
   DAREU_EK75_BACKLIGHT_EFFECT_IDS,
@@ -49,7 +49,7 @@ const SPEED_DISABLED_EFFECTS = new Set([0, 1, 4, 6]); // Off, Static, Reactive, 
 // Exact CustomEffectList from 0101.json for Region 1 (Key Backlight), minus effects
 // verified on EK75 PRO (PID 0046) hardware to ignore custom colors (5 = Wave,
 // 6 = Raindrop, 9 = Running Light). Effects NOT in this list use colorList = [].
-const CUSTOM_COLOR_EFFECTS = new Set([1, 2, 4, 11, 19, 20, 21, 22, 24, 25, 27, 28]);
+const CUSTOM_COLOR_EFFECTS = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]);
 const KEY_PICKER_USAGES: readonly number[] = Object.keys(DAREU_HID_USAGE_LABELS)
   .map(Number)
   .sort((a, b) => a - b);
@@ -110,16 +110,20 @@ function sameBinding(
   return true;
 }
 
+const EK75_PRO_VERIFIED_EFFECT_IDS = [0, 1, 2, 3, 4, 5, 6, 10, 11, 20, 21, 22] as const;
+
 function RegionCard({
   region,
   title,
   busy,
   locale,
+  onApplied,
 }: {
   region: DareuLedRegionState;
   title: string;
   busy: boolean;
   locale: ControlSnapshot["preferences"]["locale"];
+  onApplied?: () => void;
 }): ReactNode {
   const [effect, setEffect] = useState(region.effect);
   const [flag, setFlag] = useState(region.flag);
@@ -149,11 +153,17 @@ function RegionCard({
   ]);
 
   const availableEffects = useMemo(() => {
-    const ids = new Set<number>([0, ...(region.effectList.length ? region.effectList : DAREU_EK75_BACKLIGHT_EFFECT_IDS)]);
+    const baseIds =
+      region.regionId === 1
+        ? EK75_PRO_VERIFIED_EFFECT_IDS
+        : region.effectList.length
+          ? region.effectList
+          : DAREU_EK75_BACKLIGHT_EFFECT_IDS;
+    const ids = new Set<number>([0, ...baseIds]);
     return Array.from(ids)
       .sort((a, b) => a - b)
       .map((id) => ({ id, name: EFFECT_NAME_BY_ID.get(id) ?? `Effect #${id}` }));
-  }, [region.effectList]);
+  }, [region.effectList, region.regionId]);
 
   const brightnessDisabled = effect === 0;
   const speedDisabled = SPEED_DISABLED_EFFECTS.has(effect);
@@ -177,6 +187,9 @@ function RegionCard({
       region.regionId === 4 || rainbow || !CUSTOM_COLOR_EFFECTS.has(effect)
         ? []
         : [fromHexColor(colorHex)];
+    if (region.regionId === 1 || syncToMain) {
+      onApplied?.();
+    }
     void control.applyKeyboardCommand({
       kind: "dareuSetLighting",
       regionId: region.regionId,
@@ -563,6 +576,1291 @@ function formatKeyLabel(key: DareuLayoutKey, isMac: boolean): string {
     if (mac) return mac;
   }
   return key.label;
+}
+
+const KEY_LED_CELL: Readonly<Record<number, readonly [number, number] | readonly (readonly [number, number])[]>> = {
+  1: [0, 0], 2: [0, 1], 3: [0, 2], 4: [0, 3], 5: [0, 4], 6: [0, 5], 7: [0, 6], 8: [0, 7], 9: [0, 8], 10: [0, 9], 11: [0, 10], 12: [0, 11], 13: [0, 12],
+  17: [1, 0], 18: [1, 1], 19: [1, 2], 20: [1, 3], 21: [1, 4], 22: [1, 5], 23: [1, 6], 24: [1, 7], 25: [1, 8], 26: [1, 9], 27: [1, 10], 28: [1, 11], 29: [1, 12], 31: [1, 13], 34: [1, 14],
+  39: [2, 0], 40: [2, 1], 41: [2, 2], 42: [2, 3], 43: [2, 4], 44: [2, 5], 45: [2, 6], 46: [2, 7], 47: [2, 8], 48: [2, 9], 49: [2, 10], 50: [2, 11], 51: [2, 12], 52: [2, 13], 53: [2, 14],
+  60: [3, 0], 61: [3, 1], 62: [3, 2], 63: [3, 3], 64: [3, 4], 65: [3, 5], 66: [3, 6], 67: [3, 7], 68: [3, 8], 69: [3, 9], 70: [3, 10], 71: [3, 11], 73: [3, 13], 55: [3, 14],
+  78: [4, 0], 80: [4, 1], 81: [4, 2], 82: [4, 3], 83: [4, 4], 84: [4, 5], 85: [4, 6], 86: [4, 7], 87: [4, 8], 88: [4, 9], 89: [4, 10], 91: [4, 11], 92: [4, 12],
+  97: [5, 0], 98: [5, 1], 99: [5, 2],
+  102: [5, 5],
+  106: [5, 9], 107: [5, 10], 109: [5, 11], 110: [5, 12], 111: [5, 13], 112: [5, 14],
+};
+
+function getKeyLedCells(keyId: number): readonly (readonly [number, number])[] {
+  const entry = KEY_LED_CELL[keyId];
+  if (!entry) return [];
+  return typeof entry[0] === "number" ? [entry as readonly [number, number]] : (entry as readonly (readonly [number, number])[]);
+}
+
+function hslToRgbTuple(hueDeg: number): readonly [number, number, number] {
+  const h = ((hueDeg % 360) + 360) % 360 / 60;
+  const x = Math.round((1 - Math.abs((h % 2) - 1)) * 255);
+  if (h < 1) return [255, x, 0];
+  if (h < 2) return [x, 255, 0];
+  if (h < 3) return [0, 255, x];
+  if (h < 4) return [0, x, 255];
+  if (h < 5) return [x, 0, 255];
+  return [255, 0, x];
+}
+
+type SoftEffectMode =
+  | "manual"
+  | "custom_timeline"
+  | "custom_sparkle"
+  | "aurora"
+  | "fire"
+  | "cyberpunk"
+  | "plasma"
+  | "heartbeat"
+  | "breathing"
+  | "wave"
+  | "scanner"
+  | "rain"
+  | "mario"
+  | "ripple";
+
+type CustomTimelineFrame = {
+  durationMs: number;
+  grid: (readonly [number, number, number])[][];
+};
+
+function makeBlankGrid(): (readonly [number, number, number])[][] {
+  return Array.from({ length: 6 }, () =>
+    Array.from({ length: 15 }, (): readonly [number, number, number] => [0, 0, 0]),
+  );
+}
+
+const CODE_TO_CELL: Readonly<Record<string, readonly [number, number]>> = {
+  Escape: [0, 0], F1: [0, 1], F2: [0, 2], F3: [0, 3], F4: [0, 4], F5: [0, 5], F6: [0, 6], F7: [0, 7], F8: [0, 8], F9: [0, 9], F10: [0, 10], F11: [0, 11], F12: [0, 12],
+  Backquote: [1, 0], Digit1: [1, 1], Digit2: [1, 2], Digit3: [1, 3], Digit4: [1, 4], Digit5: [1, 5], Digit6: [1, 6], Digit7: [1, 7], Digit8: [1, 8], Digit9: [1, 9], Digit0: [1, 10], Minus: [1, 11], Equal: [1, 12], Backspace: [1, 13], PageUp: [1, 14],
+  Tab: [2, 0], KeyQ: [2, 1], KeyW: [2, 2], KeyE: [2, 3], KeyR: [2, 4], KeyT: [2, 5], KeyY: [2, 6], KeyU: [2, 7], KeyI: [2, 8], KeyO: [2, 9], KeyP: [2, 10], BracketLeft: [2, 11], BracketRight: [2, 12], Backslash: [2, 13], Delete: [2, 14],
+  CapsLock: [3, 0], KeyA: [3, 1], KeyS: [3, 2], KeyD: [3, 3], KeyF: [3, 4], KeyG: [3, 5], KeyH: [3, 6], KeyJ: [3, 7], KeyK: [3, 8], KeyL: [3, 9], Semicolon: [3, 10], Quote: [3, 11], Enter: [3, 13], PageDown: [3, 14],
+  ShiftLeft: [4, 0], KeyZ: [4, 1], KeyX: [4, 2], KeyC: [4, 3], KeyV: [4, 4], KeyB: [4, 5], KeyN: [4, 6], KeyM: [4, 7], Comma: [4, 8], Period: [4, 9], Slash: [4, 10], ShiftRight: [4, 11], ArrowUp: [4, 12],
+  ControlLeft: [5, 0], MetaLeft: [5, 1], AltLeft: [5, 2], Space: [5, 5], AltRight: [5, 9], ContextMenu: [5, 10], ControlRight: [5, 11], ArrowLeft: [5, 12], ArrowDown: [5, 13], ArrowRight: [5, 14],
+};
+
+const VIVID_SWATCHES = [
+  "#ff0022",
+  "#ff6600",
+  "#ffcc00",
+  "#00ff44",
+  "#00eeff",
+  "#0055ff",
+  "#aa00ff",
+  "#ff00aa",
+  "#ffffff",
+] as const;
+
+function richRgb(r: number, g: number, b: number): readonly [number, number, number] {
+  const lift = (v: number, scale = 1) =>
+    Math.round(Math.pow(Math.max(0, Math.min(255, v)) / 255, 0.92) * 255 * scale);
+  return [lift(r, 0.82), lift(g), lift(b)];
+}
+
+type SavedDareuPreset = {
+  id: string;
+  name: string;
+  mode: SoftEffectMode;
+  color: string;
+  brightness: number;
+  speed: number;
+  customGrid: readonly (readonly [number, number, number])[][];
+  timelineFrames: CustomTimelineFrame[];
+  timelineFade: boolean;
+};
+
+const SAVED_PRESETS_KEY = "openmouse.dareu.savedPresets.v1";
+
+function PerKeyPainterCard({
+  busy,
+  stopEpoch,
+  locale,
+}: {
+  busy: boolean;
+  stopEpoch: number;
+  locale: ControlSnapshot["preferences"]["locale"];
+}) {
+  const [brushHex, setBrushHex] = useState("#ff0044");
+  const [softMode, setSoftMode] = useState<SoftEffectMode>("manual");
+  const [softSpeed, setSoftSpeed] = useState<number>(2);
+  const [softBrightness, setSoftBrightness] = useState<number>(100);
+  const [bridgeOnline, setBridgeOnline] = useState<boolean | null>(null);
+  const [bridgeActiveMode, setBridgeActiveMode] = useState<string>("off");
+  const [presetName, setPresetName] = useState<string>("My EK75 Preset");
+  const [savedPresets, setSavedPresets] = useState<SavedDareuPreset[]>(() => {
+    try {
+      const raw = window.localStorage.getItem(SAVED_PRESETS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as SavedDareuPreset[];
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return [];
+  });
+  const [activePresetId, setActivePresetId] = useState<string | null>(null);
+  const [shareCodeInput, setShareCodeInput] = useState<string>("");
+  const [shareStatus, setShareStatus] = useState<string>("");
+  const importFileRef = useRef<HTMLInputElement | null>(null);
+  const [grid, setGrid] = useState<readonly (readonly [number, number, number])[][]>(() =>
+    Array.from({ length: 6 }, () => Array.from({ length: 15 }, (): readonly [number, number, number] => [0, 0, 0])),
+  );
+  const [customGrid, setCustomGrid] = useState<readonly (readonly [number, number, number])[][]>(() => makeBlankGrid());
+  const [timelineFrames, setTimelineFrames] = useState<CustomTimelineFrame[]>(() => {
+    try {
+      const raw = window.localStorage.getItem("openmouse.dareu.customTimeline.v1");
+      if (raw) {
+        const parsed = JSON.parse(raw) as { frames?: CustomTimelineFrame[] };
+        if (Array.isArray(parsed.frames) && parsed.frames.length > 0) return parsed.frames;
+      }
+    } catch {
+      // ignore
+    }
+    const f1 = makeBlankGrid();
+    f1[2][2] = [255, 20, 60];
+    f1[3][1] = [255, 20, 60];
+    f1[3][2] = [255, 20, 60];
+    f1[3][3] = [255, 20, 60];
+    const f2 = makeBlankGrid();
+    f2[4][12] = [0, 220, 255];
+    f2[5][12] = [0, 220, 255];
+    f2[5][13] = [0, 220, 255];
+    f2[5][14] = [0, 220, 255];
+    return [
+      { durationMs: 350, grid: f1 },
+      { durationMs: 350, grid: f2 },
+    ];
+  });
+  const [activeFrameIdx, setActiveFrameIdx] = useState(0);
+  const [timelineFade, setTimelineFade] = useState<boolean>(false);
+  const ripplesRef = useRef<Array<{ r: number; c: number; t0: number; color: readonly [number, number, number] }>>([]);
+  const rainDropsRef = useRef<number[]>(Array.from({ length: 15 }, (_, c) => -((c * 2) % 7)));
+  const stateRef = useRef({ brushHex, softSpeed, softBrightness, customGrid, timelineFrames, timelineFade });
+  stateRef.current = { brushHex, softSpeed, softBrightness, customGrid, timelineFrames, timelineFade };
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        "openmouse.dareu.customTimeline.v1",
+        JSON.stringify({ frames: timelineFrames }),
+      );
+    } catch {
+      // ignore
+    }
+  }, [timelineFrames]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(SAVED_PRESETS_KEY, JSON.stringify(savedPresets));
+    } catch {
+      // ignore
+    }
+  }, [savedPresets]);
+
+  // Sync current Bridge background effect when opening tab
+  useEffect(() => {
+    let alive = true;
+    void fetch("http://127.0.0.1:17846/v1/dareu/live-effect")
+      .then(async (res) => {
+        if (!res.ok) throw new Error("offline");
+        return (await res.json()) as { mode?: string; color?: [number, number, number]; brightness?: number; speed?: number };
+      })
+      .then((data) => {
+        if (!alive) return;
+        setBridgeOnline(true);
+        const mode = (data.mode ?? "off").toLowerCase();
+        setBridgeActiveMode(mode);
+        if (mode !== "off" && mode !== "manual") {
+          setSoftMode(mode as SoftEffectMode);
+          if (typeof data.brightness === "number") setSoftBrightness(data.brightness);
+          if (typeof data.speed === "number") setSoftSpeed(data.speed);
+          if (Array.isArray(data.color) && data.color.length === 3) {
+            const hex = `#${data.color.map((n) => Math.max(0, Math.min(255, n)).toString(16).padStart(2, "0")).join("")}`;
+            setBrushHex(hex);
+          }
+        }
+      })
+      .catch(() => {
+        if (alive) setBridgeOnline(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (stopEpoch > 0) {
+      setSoftMode("manual");
+      setBridgeActiveMode("off");
+    }
+  }, [stopEpoch]);
+
+  const applyToBridge = async (
+    mode: SoftEffectMode,
+    overrideGrid?: readonly (readonly [number, number, number])[][],
+    overrideFrames?: CustomTimelineFrame[],
+    overrideFade?: boolean,
+  ): Promise<boolean> => {
+    const payloadMode = mode === "manual" || mode === "ripple" ? "off" : mode;
+    const isCustomAnim = mode === "custom_sparkle";
+    const isTimeline = mode === "custom_timeline";
+    const framesToSend = overrideFrames ?? timelineFrames;
+    try {
+      const res = await fetch("http://127.0.0.1:17846/v1/dareu/live-effect", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: payloadMode,
+          color: fromHexColor(brushHex),
+          brightness: softBrightness,
+          speed: softSpeed,
+          ...(isCustomAnim ? { custom_grid: overrideGrid ?? customGrid } : {}),
+          ...(isTimeline
+            ? {
+                custom_frames: framesToSend.map((f) => ({ duration_ms: f.durationMs, grid: f.grid })),
+                custom_fade: overrideFade ?? timelineFade,
+              }
+            : {}),
+        }),
+      });
+      setBridgeOnline(res.ok);
+      if (res.ok) setBridgeActiveMode(payloadMode);
+      return res.ok;
+    } catch {
+      setBridgeOnline(false);
+      return false;
+    }
+  };
+
+  useEffect(() => {
+    if (softMode !== "manual") return;
+    void applyToBridge("manual");
+  }, [softMode]);
+
+  const sendGrid = (nextGrid: readonly (readonly [number, number, number])[][]) => {
+    if (softMode === "custom_timeline") {
+      const safeIdx = Math.min(activeFrameIdx, Math.max(0, timelineFrames.length - 1));
+      setTimelineFrames((prev) =>
+        prev.map((f, i) => (i === safeIdx ? { ...f, grid: nextGrid.map((r) => r.slice()) } : f)),
+      );
+      setGrid(nextGrid);
+      return;
+    }
+    setCustomGrid(nextGrid);
+    setGrid(nextGrid);
+    if (softMode === "custom_sparkle") {
+      void applyToBridge(softMode, nextGrid);
+    } else {
+      void control.streamDareuPerKeyFrame(nextGrid);
+    }
+  };
+
+  useEffect(() => {
+    if (softMode !== "ripple") return;
+    const onKeyDown = (e: globalThis.KeyboardEvent) => {
+      const cell = CODE_TO_CELL[e.code];
+      if (!cell) return;
+      const rgb = fromHexColor(brushHex);
+      ripplesRef.current.push({ r: cell[0], c: cell[1], t0: performance.now(), color: rgb });
+      if (ripplesRef.current.length > 8) ripplesRef.current.shift();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [softMode, brushHex]);
+
+  // Keep virtual keyboard synced with active frame while editing Custom Studio
+  useEffect(() => {
+    if (softMode !== "custom_timeline") return;
+    const f = timelineFrames[Math.min(activeFrameIdx, Math.max(0, timelineFrames.length - 1))];
+    if (f) setGrid(f.grid);
+  }, [softMode, activeFrameIdx, timelineFrames]);
+
+  useEffect(() => {
+    if (softMode === "manual" || softMode === "custom_timeline") return;
+    let cancelled = false;
+    let inFlight = false;
+    let bridgeOwned = false;
+    let timerId: number | undefined;
+    let worker: Worker | null = null;
+    let workerUrl: string | null = null;
+    const startTime = performance.now();
+
+    const bridgeSupported = softMode !== "ripple";
+    const pushBridgeEffect = async (): Promise<boolean> => {
+      if (!bridgeSupported) {
+        await applyToBridge("manual");
+        return false;
+      }
+      return applyToBridge(softMode);
+    };
+
+    const tick = async () => {
+      if (cancelled || inFlight) return;
+      inFlight = true;
+      const curState = stateRef.current;
+      const now = performance.now();
+      const speedMul = curState.softSpeed === 3 ? 1.65 : curState.softSpeed === 1 ? 0.6 : 1;
+      const brightScale = Math.max(0.1, Math.min(1, curState.softBrightness / 100));
+      const elapsedSec = ((now - startTime) / 1000) * speedMul;
+      const [rawR, rawG, rawB] = fromHexColor(curState.brushHex);
+      const br = rawR * brightScale;
+      const bg = rawG * brightScale;
+      const bb = rawB * brightScale;
+      let next: (readonly [number, number, number])[][];
+
+      if (softMode === "aurora") {
+        next = Array.from({ length: 6 }, (_, r) =>
+          Array.from({ length: 15 }, (_, c) => {
+            const w1 = Math.sin(c * 0.42 - elapsedSec * 1.9 + r * 0.35);
+            const w2 = Math.cos(c * 0.28 + elapsedSec * 1.3 - r * 0.5);
+            const hue = 145 + ((w1 + w2) * 0.5 + 0.5) * 140; // emerald -> cyan -> violet
+            const [ar, ag, ab] = hslToRgbTuple(hue);
+            const glow = 0.28 + 0.72 * ((w1 * w2 + 1) / 2);
+            return [
+              Math.round(ar * glow * brightScale),
+              Math.round(ag * glow * brightScale),
+              Math.round(ab * glow * brightScale),
+            ] as const;
+          }),
+        );
+      } else if (softMode === "fire") {
+        next = Array.from({ length: 6 }, (_, r) =>
+          Array.from({ length: 15 }, (_, c) => {
+            const baseHeat = Math.pow(r / 5, 1.25) * 0.85 + 0.08;
+            const wave1 = Math.sin(c * 1.45 - elapsedSec * 6.8 + r * 1.25);
+            const wave2 = Math.cos(c * 0.85 + elapsedSec * 4.9 - r * 0.9);
+            const flicker = Math.max(0, Math.min(1, (wave1 + wave2) * 0.5 + 0.5));
+            const heat = Math.max(0.04, Math.min(1, baseHeat + (flicker - 0.35) * 0.55));
+            const fr = Math.round(255 * Math.min(1, heat * 1.15) * brightScale);
+            const fg = Math.min(255, Math.round(210 * Math.pow(Math.max(0, heat - 0.38), 1.35) * 1.6 * brightScale));
+            const fb = Math.min(255, Math.round(70 * Math.max(0, heat - 0.78) * 4.5 * brightScale));
+            return [fr, fg, fb] as const;
+          }),
+        );
+      } else if (softMode === "cyberpunk") {
+        next = Array.from({ length: 6 }, (_, r) =>
+          Array.from({ length: 15 }, (_, c) => {
+            const rawBand = (Math.sin((c * 0.58 + r * 0.72) - elapsedSec * 3.1) + 1) / 2;
+            const band =
+              rawBand > 0.5
+                ? 0.5 + Math.pow((rawBand - 0.5) * 2, 0.45) * 0.5
+                : 0.5 - Math.pow((0.5 - rawBand) * 2, 0.45) * 0.5;
+            const cr = Math.round((255 * (1 - band) + 0 * band) * brightScale);
+            const cg = Math.round((15 * (1 - band) + 245 * band) * brightScale);
+            const cb = Math.round((135 * (1 - band) + 255 * band) * brightScale);
+            return [cr, cg, cb] as const;
+          }),
+        );
+      } else if (softMode === "plasma") {
+        next = Array.from({ length: 6 }, (_, r) =>
+          Array.from({ length: 15 }, (_, c) => {
+            const v =
+              Math.sin(c * 0.45 + elapsedSec * 2.4) +
+              Math.sin(r * 0.85 - elapsedSec * 1.9) +
+              Math.sin((c + r) * 0.4 + elapsedSec * 1.7);
+            const hue = ((v / 3 + 1) * 180 + elapsedSec * 45) % 360;
+            const [pr, pg, pb] = hslToRgbTuple(hue);
+            return [Math.round(pr * brightScale), Math.round(pg * brightScale), Math.round(pb * brightScale)] as const;
+          }),
+        );
+      } else if (softMode === "heartbeat") {
+        // Lub-dub double pulse every 1.15s expanding from center (2.5, 7)
+        const period = 1.15;
+        const p = (elapsedSec % period) / period;
+        const pulse1 = Math.exp(-Math.pow((p - 0.14) / 0.065, 2));
+        const pulse2 = 0.78 * Math.exp(-Math.pow((p - 0.31) / 0.075, 2));
+        const amp = Math.min(1, pulse1 + pulse2);
+        next = Array.from({ length: 6 }, (_, r) =>
+          Array.from({ length: 15 }, (_, c) => {
+            const dist = Math.hypot((r - 2.5) * 1.3, c - 7) / 8.5;
+            const local = Math.max(0.06, amp * Math.max(0.15, 1 - dist * 0.65));
+            return [Math.round(br * local), Math.round(bg * local), Math.round(bb * local)] as const;
+          }),
+        );
+      } else if (softMode === "breathing") {
+        const amp = 0.08 + 0.92 * ((Math.sin(elapsedSec * 2.2) + 1) / 2);
+        next = Array.from({ length: 6 }, () =>
+          Array.from({ length: 15 }, () => [Math.round(br * amp), Math.round(bg * amp), Math.round(bb * amp)] as const),
+        );
+      } else if (softMode === "wave") {
+        next = Array.from({ length: 6 }, (_, r) =>
+          Array.from({ length: 15 }, (_, c) => {
+            const [wr, wg, wb] = hslToRgbTuple((c * 22 + r * 14 - elapsedSec * 180) % 360);
+            return [Math.round(wr * brightScale), Math.round(wg * brightScale), Math.round(wb * brightScale)] as const;
+          }),
+        );
+      } else if (softMode === "scanner") {
+        const pos = ((Math.sin(elapsedSec * 2.8) + 1) / 2) * 14;
+        next = Array.from({ length: 6 }, () =>
+          Array.from({ length: 15 }, (_, c) => {
+            const k = Math.max(0, 1 - Math.abs(c - pos) / 2.6);
+            const gVal = k * k;
+            return [Math.round(br * gVal), Math.round(bg * gVal), Math.round(bb * gVal)] as const;
+          }),
+        );
+      } else if (softMode === "rain") {
+        const drops = rainDropsRef.current;
+        for (let c = 0; c < 15; c++) {
+          drops[c] = drops[c] + 0.45 * speedMul;
+          if (drops[c] > 8.5) drops[c] = -Math.random() * 5;
+        }
+        next = Array.from({ length: 6 }, (_, r) =>
+          Array.from({ length: 15 }, (_, c) => {
+            const d = drops[c] - r;
+            const k = d >= 0 && d < 3.2 ? 1 - d / 3.2 : 0;
+            return [Math.round(br * k), Math.round(bg * k), Math.round(bb * k)] as const;
+          }),
+        );
+      } else if (softMode === "custom_sparkle") {
+        next = Array.from({ length: 6 }, (_, r) =>
+          Array.from({ length: 15 }, (_, c) => {
+            const [kr, kg, kb] = curState.customGrid[r]?.[c] ?? [0, 0, 0];
+            if (kr === 0 && kg === 0 && kb === 0) return [0, 0, 0] as const;
+            const phase = r * 7 + c * 13;
+            const s = (Math.sin(elapsedSec * 4.6 + phase) + 1) / 2;
+            const k = 0.08 + 0.92 * Math.pow(s, 3);
+            return [
+              Math.round(kr * k * brightScale),
+              Math.round(kg * k * brightScale),
+              Math.round(kb * k * brightScale),
+            ] as const;
+          }),
+        );
+      } else if (softMode === "mario") {
+        const cycle = elapsedSec * 0.75;
+        const phase = cycle % 1;
+        const marioX = phase * 15;
+        const jumpPhase = (phase * 3) % 1;
+        const jumpH = Math.max(0, Math.sin(jumpPhase * Math.PI)) * 1.8;
+        const marioY = 4 - jumpH;
+        const cloudX = ((elapsedSec * 1.2) % 18) - 2;
+        next = Array.from({ length: 6 }, (_, r) =>
+          Array.from({ length: 15 }, (_, c) => {
+            const dx = Math.abs(c - marioX);
+            const bodyW = Math.max(0, 1 - dx / 1.35) * Math.max(0, 1 - Math.abs(r - marioY) / 1.1);
+            const capW = Math.max(0, 1 - dx / 1.25) * Math.max(0, 1 - Math.abs(r - (marioY - 1)) / 1.0);
+            const coin1 = Math.max(0, 1 - Math.abs(c - 4) / 1.1) * Math.max(0, 1 - Math.abs(r - 1.5) / 1.1);
+            const coin2 = Math.max(0, 1 - Math.abs(c - 10) / 1.1) * Math.max(0, 1 - Math.abs(r - 1.5) / 1.1);
+            const coinGlow = Math.min(1, coin1 + coin2) * (0.65 + 0.35 * Math.sin(elapsedSec * 5));
+            const cloudW = r === 0 ? Math.max(0, 1 - Math.abs(c - cloudX) / 2.2) * 0.75 : 0;
+
+            let rr = 0;
+            let gg = r === 5 ? 185 : 85;
+            let bb = r === 5 ? 30 : 235;
+            rr = rr * (1 - cloudW) + 235 * cloudW;
+            gg = gg * (1 - cloudW) + 245 * cloudW;
+            bb = bb * (1 - cloudW) + 255 * cloudW;
+            rr = rr * (1 - coinGlow) + 255 * coinGlow;
+            gg = gg * (1 - coinGlow) + 205 * coinGlow;
+            bb = bb * (1 - coinGlow) + 0 * coinGlow;
+            rr = rr * (1 - bodyW) + 25 * bodyW;
+            gg = gg * (1 - bodyW) + 95 * bodyW;
+            bb = bb * (1 - bodyW) + 255 * bodyW;
+            rr = rr * (1 - capW) + 255 * capW;
+            gg = gg * (1 - capW) + 20 * capW;
+            bb = bb * (1 - capW) + 20 * capW;
+            return [
+              Math.round(Math.min(255, Math.max(0, rr)) * brightScale),
+              Math.round(Math.min(255, Math.max(0, gg)) * brightScale),
+              Math.round(Math.min(255, Math.max(0, bb)) * brightScale),
+            ] as const;
+          }),
+        );
+      } else {
+        // ripple
+        ripplesRef.current = ripplesRef.current.filter((rp) => now - rp.t0 < 1200);
+        next = Array.from({ length: 6 }, (_, r) =>
+          Array.from({ length: 15 }, (_, c) => {
+            let rr = 0;
+            let gg = 0;
+            let bbb = 0;
+            for (const rp of ripplesRef.current) {
+              const age = ((now - rp.t0) / 1000) * speedMul;
+              const radius = age * 14;
+              const dist = Math.hypot((r - rp.r) * 1.15, c - rp.c);
+              const ring = Math.max(0, 1 - Math.abs(dist - radius) / 1.6) * Math.max(0, 1 - age / 1.1);
+              rr = Math.min(255, rr + Math.round(rp.color[0] * brightScale * ring));
+              gg = Math.min(255, gg + Math.round(rp.color[1] * brightScale * ring));
+              bbb = Math.min(255, bbb + Math.round(rp.color[2] * brightScale * ring));
+            }
+            return [rr, gg, bbb] as const;
+          }),
+        );
+      }
+
+      try {
+        if (!cancelled) {
+          const richNext = next.map((row) => row.map(([r, g, b]) => richRgb(r, g, b)));
+          if (typeof document === "undefined" || !document.hidden) {
+            setGrid(richNext);
+          }
+          if (!bridgeOwned) {
+            await control.streamDareuPerKeyFrame(richNext);
+          }
+        }
+      } catch {
+        // ignore transient frame drop
+      } finally {
+        inFlight = false;
+      }
+    };
+
+    void pushBridgeEffect().then((ok) => {
+      if (cancelled) return;
+      bridgeOwned = ok;
+      try {
+        const blob = new Blob(["setInterval(() => postMessage(0), 33);"], { type: "application/javascript" });
+        workerUrl = URL.createObjectURL(blob);
+        worker = new Worker(workerUrl);
+        worker.onmessage = () => {
+          void tick();
+        };
+      } catch {
+        timerId = window.setInterval(() => void tick(), 33);
+      }
+      void tick();
+    });
+
+    return () => {
+      cancelled = true;
+      worker?.terminate();
+      if (workerUrl) URL.revokeObjectURL(workerUrl);
+      if (timerId !== undefined) window.clearInterval(timerId);
+    };
+  }, [softMode]);
+
+  const paintKey = (keyId: number) => {
+    const cells = getKeyLedCells(keyId);
+    if (!cells.length) return;
+    const rgb = fromHexColor(brushHex);
+    const activeSource =
+      softMode === "custom_timeline"
+        ? (timelineFrames[Math.min(activeFrameIdx, Math.max(0, timelineFrames.length - 1))]?.grid ?? makeBlankGrid())
+        : customGrid;
+    const first = cells[0];
+    const cur = first ? activeSource[first[0]]?.[first[1]] : undefined;
+    const isSameColor = cur !== undefined && cur[0] === rgb[0] && cur[1] === rgb[1] && cur[2] === rgb[2];
+    const targetRgb: readonly [number, number, number] = isSameColor ? [0, 0, 0] : rgb;
+    const next = activeSource.map((row) => row.slice());
+    for (const [r, c] of cells) {
+      if (next[r] && c >= 0 && c < 15) {
+        next[r][c] = targetRgb;
+      }
+    }
+    sendGrid(next);
+  };
+
+  const applyRainbow = () => {
+    const scale = Math.max(0.1, Math.min(1, softBrightness / 100));
+    const next = Array.from({ length: 6 }, (_, r) =>
+      Array.from({ length: 15 }, (_, c) => {
+        const [rr, gg, bb] = hslToRgbTuple((c * 24 + r * 12) % 360);
+        return richRgb(rr * scale, gg * scale, bb * scale);
+      }),
+    );
+    sendGrid(next);
+  };
+
+  const applyWasd = () => {
+    const next = Array.from({ length: 6 }, () =>
+      Array.from({ length: 15 }, (): readonly [number, number, number] => [12, 18, 36]),
+    );
+    const highlight: Array<[number, readonly [number, number, number]]> = [
+      [41, [255, 48, 48]],
+      [61, [255, 48, 48]],
+      [62, [255, 48, 48]],
+      [63, [255, 48, 48]],
+      [91, [0, 230, 180]],
+      [110, [0, 230, 180]],
+      [111, [0, 230, 180]],
+      [112, [0, 230, 180]],
+    ];
+    for (const [keyId, rgb] of highlight) {
+      for (const [r, c] of getKeyLedCells(keyId)) {
+        next[r][c] = rgb;
+      }
+    }
+    sendGrid(next);
+  };
+
+  const applyFill = () => {
+    const rgb = fromHexColor(brushHex);
+    const next = Array.from({ length: 6 }, () =>
+      Array.from({ length: 15 }, () => rgb),
+    );
+    sendGrid(next);
+  };
+
+  const buildPresetPayload = () => ({
+    version: 1,
+    device: "dareu-ek75-pro",
+    name: presetName.trim() || "My EK75 Preset",
+    mode: softMode,
+    color: brushHex,
+    brightness: softBrightness,
+    speed: softSpeed,
+    customGrid,
+    timelineFrames,
+    timelineFade,
+  });
+
+  const importPresetText = (rawText: string, sourceFileName?: string) => {
+    try {
+      const trimmed = rawText.trim();
+      const jsonStr = trimmed.startsWith("EK75RGB1:")
+        ? decodeURIComponent(escape(atob(trimmed.slice("EK75RGB1:".length))))
+        : trimmed;
+      const data = JSON.parse(jsonStr) as Partial<ReturnType<typeof buildPresetPayload>>;
+      if (!data || typeof data !== "object") throw new Error("Invalid preset format");
+      const validGrid = (g: unknown): g is (readonly [number, number, number])[][] =>
+        Array.isArray(g) &&
+        g.length === 6 &&
+        g.every(
+          (row) =>
+            Array.isArray(row) &&
+            row.length === 15 &&
+            row.every(
+              (cell) =>
+                Array.isArray(cell) &&
+                cell.length === 3 &&
+                cell.every((v) => typeof v === "number"),
+            ),
+        );
+      const fallbackFromFile = sourceFileName ? sourceFileName.replace(/\.json$/i, "").trim() : "";
+      const importedName =
+        typeof data.name === "string" && data.name.trim()
+          ? data.name.trim()
+          : fallbackFromFile || "Custom Preset";
+      setPresetName(importedName);
+      if (typeof data.color === "string" && /^#[0-9a-fA-F]{6}$/.test(data.color)) {
+        setBrushHex(data.color);
+      }
+      if (typeof data.brightness === "number") {
+        setSoftBrightness(Math.max(10, Math.min(100, Math.round(data.brightness))));
+      }
+      if (typeof data.speed === "number") {
+        setSoftSpeed(Math.max(1, Math.min(3, Math.round(data.speed))));
+      }
+      if (typeof data.timelineFade === "boolean") {
+        setTimelineFade(data.timelineFade);
+      }
+      if (validGrid(data.customGrid)) {
+        setCustomGrid(data.customGrid);
+        setGrid(data.customGrid);
+      }
+      let cleanedFrames: CustomTimelineFrame[] | undefined;
+      if (Array.isArray(data.timelineFrames) && data.timelineFrames.length > 0) {
+        const cleaned = data.timelineFrames
+          .filter((f) => f && validGrid(f.grid))
+          .map((f) => ({
+            durationMs: Math.max(30, Math.min(10000, Number(f.durationMs) || 300)),
+            grid: f.grid,
+          }));
+        if (cleaned.length > 0) {
+          cleanedFrames = cleaned;
+          setTimelineFrames(cleaned);
+          setActiveFrameIdx(0);
+        }
+      }
+      const nextMode = typeof data.mode === "string" ? (data.mode as SoftEffectMode) : "manual";
+      const nextColor = typeof data.color === "string" && /^#[0-9a-fA-F]{6}$/.test(data.color) ? data.color : brushHex;
+      const nextBri = typeof data.brightness === "number" ? Math.max(10, Math.min(100, Math.round(data.brightness))) : softBrightness;
+      const nextSpd = typeof data.speed === "number" ? Math.max(1, Math.min(3, Math.round(data.speed))) : softSpeed;
+      const nextFade = typeof data.timelineFade === "boolean" ? data.timelineFade : timelineFade;
+      const nextCustomGrid = validGrid(data.customGrid) ? data.customGrid : customGrid;
+      const nextFrames = cleanedFrames ?? timelineFrames;
+
+      const newId = `preset-${Date.now()}`;
+      const newPreset: SavedDareuPreset = {
+        id: newId,
+        name: importedName,
+        mode: nextMode,
+        color: nextColor,
+        brightness: nextBri,
+        speed: nextSpd,
+        customGrid: nextCustomGrid,
+        timelineFrames: nextFrames,
+        timelineFade: nextFade,
+      };
+      setSavedPresets((prev) => [...prev.filter((p) => p.name !== importedName), newPreset]);
+      setActivePresetId(newId);
+
+      setSoftMode(nextMode);
+      if (nextMode === "manual" && validGrid(data.customGrid)) {
+        void control.streamDareuPerKeyFrame(data.customGrid);
+      } else if (nextMode !== "manual" && nextMode !== "ripple") {
+        void applyToBridge(
+          nextMode,
+          validGrid(data.customGrid) ? data.customGrid : undefined,
+          cleanedFrames,
+          typeof data.timelineFade === "boolean" ? data.timelineFade : undefined,
+        );
+      }
+      setShareCodeInput("");
+      setShareStatus(`Imported & added "${importedName}" button!`);
+    } catch {
+      setShareStatus("Invalid preset file or share code.");
+    }
+  };
+
+  const exportPresetFile = () => {
+    const payload = buildPresetPayload();
+    const slug = payload.name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "") || "dareu-ek75pro-led-preset";
+    const fileName = `${slug}.json`;
+    const json = JSON.stringify(payload, null, 2);
+    const blob = new Blob([json], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = fileName;
+    a.click();
+    URL.revokeObjectURL(url);
+    setShareStatus(`Exported ${fileName}`);
+  };
+
+  const copyShareCode = async () => {
+    try {
+      const json = JSON.stringify(buildPresetPayload());
+      const code = `EK75RGB1:${btoa(unescape(encodeURIComponent(json)))}`;
+      await navigator.clipboard.writeText(code);
+      setShareStatus("Copied share code!");
+    } catch {
+      setShareStatus("Could not copy to clipboard.");
+    }
+  };
+
+  const saveCurrentPresetButton = () => {
+    const name = presetName.trim() || "My EK75 Preset";
+    const newId = `preset-${Date.now()}`;
+    const entry: SavedDareuPreset = {
+      id: newId,
+      name,
+      mode: softMode,
+      color: brushHex,
+      brightness: softBrightness,
+      speed: softSpeed,
+      customGrid: customGrid.map((r) => r.slice()),
+      timelineFrames: timelineFrames.map((f) => ({ durationMs: f.durationMs, grid: f.grid.map((r) => r.slice()) })),
+      timelineFade,
+    };
+    setSavedPresets((prev) => [...prev.filter((p) => p.name !== name), entry]);
+    setActivePresetId(newId);
+    setShareStatus(`Saved "${name}" button!`);
+  };
+
+  const activateSavedPreset = (preset: SavedDareuPreset) => {
+    setActivePresetId(preset.id);
+    setPresetName(preset.name);
+    setBrushHex(preset.color);
+    setSoftBrightness(preset.brightness);
+    setSoftSpeed(preset.speed);
+    setCustomGrid(preset.customGrid);
+    setGrid(preset.customGrid);
+    setTimelineFrames(preset.timelineFrames);
+    setTimelineFade(preset.timelineFade);
+    setActiveFrameIdx(0);
+    setSoftMode(preset.mode);
+    if (preset.mode === "manual") {
+      void applyToBridge("manual").then(() => {
+        void control.streamDareuPerKeyFrame(preset.customGrid);
+      });
+    } else if (preset.mode !== "ripple") {
+      void applyToBridge(preset.mode, preset.customGrid, preset.timelineFrames, preset.timelineFade);
+    }
+    setShareStatus(`Loaded "${preset.name}"!`);
+  };
+
+  const clearImportedPreset = () => {
+    const blank = makeBlankGrid();
+    setShareCodeInput("");
+    setPresetName("My EK75 Preset");
+    setSoftMode("manual");
+    setTimelineFade(false);
+    setTimelineFrames([
+      { durationMs: 350, grid: makeBlankGrid() },
+      { durationMs: 350, grid: makeBlankGrid() },
+    ]);
+    setActiveFrameIdx(0);
+    setCustomGrid(blank);
+    setGrid(blank);
+    void applyToBridge("manual").then(() => {
+      void control.streamDareuPerKeyFrame(blank);
+    });
+    setShareStatus("Cleared preset & turned off LEDs.");
+  };
+
+  const applyOff = () => {
+    const next = Array.from({ length: 6 }, () =>
+      Array.from({ length: 15 }, (): readonly [number, number, number] => [0, 0, 0]),
+    );
+    sendGrid(next);
+  };
+
+  return (
+    <article className="setting-card">
+      <div className="setting-heading dareu-toolbar">
+        <div>
+          <h2>{t(locale, "kb.dareu.perKeyRgbTitle")}</h2>
+          <small className="setting-note">
+            {t(locale, "kb.dareu.perKeyRgbDesc")}
+          </small>
+        </div>
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "10px" }}>
+          <label
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "8px",
+              cursor: "pointer",
+              marginRight: "4px",
+            }}
+            title={`Pick brush color (${brushHex})`}
+          >
+            <span>{t(locale, "kb.dareu.color")}</span>
+            <span
+              style={{
+                width: "28px",
+                height: "28px",
+                borderRadius: "999px",
+                background: brushHex,
+                border: "2px solid rgba(255, 255, 255, 0.35)",
+                boxShadow: `0 0 10px ${brushHex}66`,
+                display: "inline-block",
+                position: "relative",
+                overflow: "hidden",
+              }}
+            >
+              <input
+                type="color"
+                value={brushHex}
+                onChange={(e) => setBrushHex(e.currentTarget.value)}
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  width: "100%",
+                  height: "100%",
+                  opacity: 0,
+                  cursor: "pointer",
+                }}
+              />
+            </span>
+          </label>
+          <div style={{ display: "inline-flex", alignItems: "center", gap: "5px", marginRight: "4px" }}>
+            {VIVID_SWATCHES.map((hex) => (
+              <button
+                key={hex}
+                type="button"
+                title={hex}
+                aria-label={`Color ${hex}`}
+                onClick={() => setBrushHex(hex)}
+                style={{
+                  width: "18px",
+                  height: "18px",
+                  borderRadius: "999px",
+                  padding: 0,
+                  background: hex,
+                  border: brushHex.toLowerCase() === hex ? "2px solid #fff" : "1px solid rgba(255,255,255,0.28)",
+                  boxShadow: brushHex.toLowerCase() === hex ? `0 0 8px ${hex}` : "none",
+                  cursor: "pointer",
+                }}
+              />
+            ))}
+          </div>
+          <button type="button" className="om-btn" disabled={busy} onClick={() => { setSoftMode("manual"); applyRainbow(); }}>
+            {t(locale, "kb.dareu.presetRainbow")}
+          </button>
+          <button type="button" className="om-btn" disabled={busy} onClick={() => { setSoftMode("manual"); applyWasd(); }}>
+            {t(locale, "kb.dareu.presetWasd")}
+          </button>
+          <button type="button" className="om-btn" disabled={busy} onClick={() => { setSoftMode("manual"); applyFill(); }}>
+            {t(locale, "kb.dareu.presetFill")}
+          </button>
+          <button type="button" className="om-btn" disabled={busy} onClick={() => { setSoftMode("manual"); applyOff(); }}>
+            {t(locale, "kb.dareu.presetOff")}
+          </button>
+        </div>
+      </div>
+
+      <div className="dareu-control-row" style={{ marginTop: "14px" }}>
+        <div className="dareu-control-head">
+          <span>{t(locale, "kb.dareu.liveEffectsTitle")}</span>
+          <span className="dareu-control-val">
+            {softMode === "manual"
+              ? "Manual"
+              : softMode === "ripple"
+                ? "Browser Focus Only"
+                : bridgeOnline
+                  ? `OpenMouse-Bridge (${bridgeActiveMode === softMode ? "Active" : "Syncing"})`
+                  : "OpenMouse-Bridge Offline"}
+          </span>
+        </div>
+        <small className="setting-note" style={{ display: "block", marginBottom: "10px" }}>
+          {bridgeOnline === false
+            ? "Note: Background Live Effects only run continuously when OpenMouse-Bridge is open."
+            : softMode === "ripple"
+              ? "Note: Ripple (Keypress) only reacts while this browser tab is focused."
+              : "Note: Live Effects require OpenMouse-Bridge to keep running in the background after you Alt+Tab or close this tab."}
+        </small>
+        <div className="dareu-effect-grid" role="group" aria-label="Live Per-Key Effects">
+          {(
+            [
+              ["manual", "Static / Paint"],
+              ["custom_timeline", "Custom Studio (ms)"],
+              ["custom_sparkle", "Custom Sparkle"],
+              ["aurora", "Aurora"],
+              ["fire", "Campfire"],
+              ["cyberpunk", "Cyberpunk"],
+              ["plasma", "Plasma"],
+              ["heartbeat", "Heartbeat"],
+              ["breathing", "Breathing"],
+              ["wave", "Rainbow Wave"],
+              ["scanner", "Scanner"],
+              ["rain", "Matrix Rain"],
+              ["mario", "Mario Run"],
+              ["ripple", "Ripple (Keypress)"],
+            ] as const
+          ).map(([mode, label]) => (
+            <button
+              key={mode}
+              type="button"
+              className={`dareu-effect-chip${softMode === mode ? " is-active" : ""}`}
+              onClick={() => {
+                setSoftMode(mode);
+                if (mode === "manual") {
+                  const blank = makeBlankGrid();
+                  setCustomGrid(blank);
+                  setGrid(blank);
+                  void applyToBridge("manual").then(() => {
+                    void control.streamDareuPerKeyFrame(blank);
+                  });
+                }
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {savedPresets.length > 0 ? (
+          <div style={{ marginTop: "10px" }}>
+            <small className="setting-note" style={{ display: "block", marginBottom: "6px" }}>
+              {t(locale, "kb.dareu.savedPresets")}
+            </small>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center" }}>
+              {savedPresets.map((preset) => (
+                <div key={preset.id} style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                  <button
+                    type="button"
+                    className={`dareu-effect-chip${activePresetId === preset.id ? " is-active" : ""}`}
+                    style={{ width: "auto", padding: "6px 12px" }}
+                    onClick={() => activateSavedPreset(preset)}
+                  >
+                    {preset.name}
+                  </button>
+                  <button
+                    type="button"
+                    className="om-btn"
+                    title={`Remove ${preset.name}`}
+                    style={{ padding: "4px 8px", minWidth: "auto" }}
+                    onClick={() => {
+                      setSavedPresets((prev) => prev.filter((p) => p.id !== preset.id));
+                      if (activePresetId === preset.id) setActivePresetId(null);
+                    }}
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+      </div>
+
+      <div className="dareu-inline-controls" style={{ marginTop: "14px", gap: "16px" }}>
+        <div className="dareu-control-row">
+          <div className="dareu-control-head">
+            <span>{t(locale, "kb.dareu.brightness")}</span>
+            <span className="dareu-control-val">{softBrightness}%</span>
+          </div>
+          <input
+            type="range"
+            className="dareu-range"
+            style={{ "--fill": `${softBrightness}%` } as CSSProperties}
+            min={10}
+            max={100}
+            step={5}
+            value={softBrightness}
+            onChange={(e) => setSoftBrightness(Number(e.currentTarget.value))}
+          />
+        </div>
+
+      {softMode !== "manual" ? (
+          <div className="dareu-control-row">
+            <span className="dareu-control-head">{t(locale, "kb.dareu.speed")}</span>
+            <div className="dareu-segmented" role="group" aria-label="Live effect speed">
+              {[
+                { val: 1, label: "Slow" },
+                { val: 2, label: "Normal" },
+                { val: 3, label: "Fast" },
+              ].map((s) => (
+                <button
+                  key={s.val}
+                  type="button"
+                  className={`dareu-seg-btn${softSpeed === s.val ? " is-active" : ""}`}
+                  onClick={() => setSoftSpeed(s.val)}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+      </div>
+
+      {softMode === "custom_timeline" ? (
+        <div
+          style={{
+            marginTop: "14px",
+            padding: "12px",
+            borderRadius: "8px",
+            border: "1px solid var(--border-1, rgba(255,255,255,0.14))",
+            background: "var(--surface-2, rgba(255,255,255,0.03))",
+          }}
+        >
+          <div className="dareu-control-head" style={{ marginBottom: "8px" }}>
+            <span>{t(locale, "kb.dareu.customStudioTitle")}</span>
+            <span className="dareu-control-val">
+              {timelineFrames.length} {t(locale, "kb.dareu.framesDot")} {timelineFrames.reduce((s, f) => s + f.durationMs, 0)} {t(locale, "kb.dareu.msLoop")}
+            </span>
+          </div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center", marginBottom: "10px" }}>
+            {timelineFrames.map((frame, i) => (
+              <button
+                key={i}
+                type="button"
+                className={`dareu-effect-chip${activeFrameIdx === i ? " is-active" : ""}`}
+                style={{ width: "auto", padding: "6px 10px" }}
+                onClick={() => setActiveFrameIdx(i)}
+              >
+                #{i + 1} · {frame.durationMs}ms
+              </button>
+            ))}
+            <button
+              type="button"
+              className="om-btn"
+              onClick={() => {
+                const cur = timelineFrames[activeFrameIdx];
+                const nextFrames = [
+                  ...timelineFrames,
+                  {
+                    durationMs: cur?.durationMs ?? 300,
+                    grid: cur ? cur.grid.map((r) => r.slice()) : makeBlankGrid(),
+                  },
+                ];
+                setTimelineFrames(nextFrames);
+                setActiveFrameIdx(nextFrames.length - 1);
+              }}
+            >
+              {t(locale, "kb.dareu.addFrame")}
+            </button>
+            {timelineFrames.length > 1 ? (
+              <button
+                type="button"
+                className="om-btn"
+                onClick={() => {
+                  const nextFrames = timelineFrames.filter((_, i) => i !== activeFrameIdx);
+                  setTimelineFrames(nextFrames);
+                  setActiveFrameIdx(Math.max(0, activeFrameIdx - 1));
+                }}
+              >
+                {t(locale, "kb.dareu.deleteFrame")}
+              </button>
+            ) : null}
+          </div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "16px", alignItems: "center" }}>
+            <label className="dareu-field" style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
+              <span>{t(locale, "kb.dareu.framePrefix")}{activeFrameIdx + 1} {t(locale, "kb.dareu.durationMs")}</span>
+              <input
+                type="number"
+                min={30}
+                max={10000}
+                step={25}
+                value={timelineFrames[activeFrameIdx]?.durationMs ?? 300}
+                onChange={(e) => {
+                  const val = Math.max(30, Math.min(10000, Number(e.currentTarget.value) || 300));
+                  setTimelineFrames((prev) =>
+                    prev.map((f, i) => (i === activeFrameIdx ? { ...f, durationMs: val } : f)),
+                  );
+                }}
+                style={{ width: "86px" }}
+              />
+            </label>
+            <label className="dareu-check-row" style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+              <input
+                type="checkbox"
+                checked={timelineFade}
+                onChange={(e) => setTimelineFade(e.currentTarget.checked)}
+              />
+              <span>{t(locale, "kb.dareu.smoothCrossfade")}</span>
+            </label>
+          </div>
+        </div>
+      ) : null}
+
+      {softMode !== "manual" ? (
+        <div className="dareu-btn-row" style={{ display: "flex", flexWrap: "wrap", marginTop: "14px", marginBottom: "4px", gap: "10px" }}>
+          <button
+            type="button"
+            className="om-btn is-primary"
+            onClick={() => {
+              void applyToBridge(softMode).then((ok) => {
+                setShareStatus(
+                  ok
+                    ? `Applied ${softMode} (${softBrightness}%, speed ${softSpeed}) to Bridge!`
+                    : "Bridge is offline — running in browser only.",
+                );
+              });
+            }}
+          >
+            {t(locale, "kb.dareu.applyLiveEffect")}
+          </button>
+          <button
+            type="button"
+            className="om-btn"
+            onClick={() => {
+              setSoftMode("manual");
+              applyOff();
+            }}
+          >
+            {t(locale, "kb.dareu.stopEffect")}
+          </button>
+        </div>
+      ) : null}
+
+      <div
+        className="dareu-keymap-board"
+        style={{
+          position: "relative",
+          width: "100%",
+          aspectRatio: `${DAREU_EK75_CANVAS_WIDTH} / ${DAREU_EK75_CANVAS_HEIGHT}`,
+          marginTop: "16px",
+        }}
+      >
+        {DAREU_EK75_KEYS.filter((k) => !KNOB_IDS.has(k.id)).map((key) => {
+          const cells = getKeyLedCells(key.id);
+          const first = cells[0];
+          const [r, g, b] = first ? grid[first[0]][first[1]] : [0, 0, 0];
+          const isLit = r > 0 || g > 0 || b > 0;
+          const lum = r * 0.299 + g * 0.587 + b * 0.114;
+          return (
+            <button
+              key={key.id}
+              type="button"
+              disabled={!cells.length}
+              onClick={() => paintKey(key.id)}
+              title={`${key.label} (ID ${key.id}${first ? ` -> R${first[0]}C${first[1]}` : ""})`}
+              style={{
+                position: "absolute",
+                left: `${(key.x / DAREU_EK75_CANVAS_WIDTH) * 100}%`,
+                top: `${(key.y / DAREU_EK75_CANVAS_HEIGHT) * 100}%`,
+                width: `${((key.w - 3) / DAREU_EK75_CANVAS_WIDTH) * 100}%`,
+                height: `${((key.h - 3) / DAREU_EK75_CANVAS_HEIGHT) * 100}%`,
+                backgroundColor: isLit ? `rgb(${r}, ${g}, ${b})` : "var(--surface-2, #1e222a)",
+                color: isLit ? (lum > 140 ? "#111" : "#fff") : "var(--text-2, #c8d0dc)",
+                border: "1px solid var(--border-1, rgba(255,255,255,0.14))",
+                borderRadius: "6px",
+                fontSize: "10px",
+                fontWeight: 600,
+                cursor: cells.length ? "pointer" : "not-allowed",
+                boxShadow: isLit ? `0 0 8px rgba(${r}, ${g}, ${b}, 0.55)` : "none",
+              }}
+            >
+              {key.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div
+        style={{
+          marginTop: "14px",
+          paddingTop: "12px",
+          borderTop: "1px solid var(--border-1, rgba(255,255,255,0.12))",
+          display: "flex",
+          flexWrap: "wrap",
+          gap: "10px",
+          alignItems: "center",
+          justifyContent: "space-between",
+        }}
+      >
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center" }}>
+          <input
+            type="text"
+            placeholder="Preset name"
+            aria-label="Custom LED preset name"
+            value={presetName}
+            onChange={(e) => setPresetName(e.currentTarget.value)}
+            style={{ width: "160px" }}
+          />
+          <button type="button" className="om-btn" onClick={saveCurrentPresetButton}>
+            {t(locale, "kb.dareu.savePreset")}
+          </button>
+          <button type="button" className="om-btn" onClick={exportPresetFile}>
+            {t(locale, "kb.dareu.exportJson")}
+          </button>
+          <button type="button" className="om-btn" onClick={() => void copyShareCode()}>
+            {t(locale, "kb.dareu.copyShareCode")}
+          </button>
+          <button type="button" className="om-btn" onClick={() => importFileRef.current?.click()}>
+            {t(locale, "kb.dareu.importJson")}
+          </button>
+          <input
+            ref={importFileRef}
+            type="file"
+            accept=".json,application/json"
+            style={{ display: "none" }}
+            onChange={(e) => {
+              const file = e.currentTarget.files?.[0];
+              if (!file) return;
+              void file.text().then((text) => importPresetText(text, file.name));
+              e.currentTarget.value = "";
+            }}
+          />
+        </div>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center" }}>
+          <input
+            type="text"
+            placeholder="Paste EK75RGB1:... code or JSON"
+            value={shareCodeInput}
+            onChange={(e) => setShareCodeInput(e.currentTarget.value)}
+            style={{ minWidth: "220px" }}
+          />
+          <button
+            type="button"
+            className="om-btn"
+            disabled={!shareCodeInput.trim()}
+            onClick={() => importPresetText(shareCodeInput)}
+          >
+            {t(locale, "kb.dareu.loadCode")}
+          </button>
+          <button
+            type="button"
+            className="om-btn"
+            onClick={clearImportedPreset}
+          >
+            {t(locale, "kb.dareu.clearPreset")}
+          </button>
+        </div>
+        {shareStatus ? <small className="setting-note">{shareStatus}</small> : null}
+      </div>
+    </article>
+  );
 }
 
 function KeymapEditor({
@@ -1228,6 +2526,7 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
   const dareu = keyboard.workspace.dareu ?? null;
 
   const [sleepEnabled, setSleepEnabled] = useState<boolean>(dareu?.sleep?.enabled ?? false);
+  const [softStopEpoch, setSoftStopEpoch] = useState(0);
   const [sleepSeconds, setSleepSeconds] = useState<number>(dareu?.sleep?.seconds ?? 180);
   const sleepLoaded = dareu?.sleep != null;
   const [macroName, setMacroName] = useState("Macro 1");
@@ -1434,6 +2733,7 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
       </article>
 
       <div className="dareu-stack" hidden={snapshot.workspaceTab !== "lighting"}>
+        <PerKeyPainterCard busy={busy} stopEpoch={softStopEpoch} locale={locale} />
         {dareu?.regions.length ? (
           dareu.regions.map((region) => (
             <RegionCard
@@ -1442,6 +2742,7 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
               title={region.regionId === 1 ? "Key Backlight" : region.regionId === 4 ? "Side LED" : `LED Region ${region.regionId}`}
               busy={busy}
               locale={locale}
+              onApplied={() => setSoftStopEpoch((n) => n + 1)}
             />
           ))
         ) : (
