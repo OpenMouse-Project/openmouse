@@ -19,6 +19,10 @@ export const yes = (locale: InterfaceLocale, value?: boolean | null) =>
 export function shared<T>(scope: Scope, left: T, right: T) {
   return scope === "left" ? left : scope === "right" ? right : left === right ? left : "mixed" as const;
 }
+// Two different pairs can both display as "mixed".
+export function changed<T>(scope: Scope, left: T, right: T, liveLeft: T, liveRight: T) {
+  return (scope !== "right" && left !== liveLeft) || (scope !== "left" && right !== liveRight);
+}
 export function slxSide(s: SlxStatus, side: Side, draftFrom?: SlxStatus) {
   const left = side === "left";
   const raw = left ? s.finalmouseClickModeL : s.finalmouseClickModeR;

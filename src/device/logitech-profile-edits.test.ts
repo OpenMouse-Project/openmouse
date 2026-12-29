@@ -345,6 +345,42 @@ test("an onboard HITS failure preserves live confirmation and leaves storage ret
   assert.deepEqual(h.staged(), []);
 });
 
+test("restaging a shared edit after a failed save persists even the side that matches live", async t => {
+  const h = superstrike(t);
+  const save = h.client.writeActiveProfile;
+  h.client.writeActiveProfile = async () => { throw new Error("cannot store"); };
+  h.control.editHits("right", { actuation: 6 });
+  h.control.editHits("both", { haptics: 0 });
+  assert.equal(await h.control.flashPendingChanges(), "partial");
+  h.control.editHits("both", { actuation: 3 });
+  h.control.editHits("both", { rapidTrigger: 2 });
+  assert.deepEqual(h.staged(), ["analog-button-0", "analog-button-1"]);
+  h.client.writeActiveProfile = save;
+  assert.equal(await h.control.flashPendingChanges(), "written");
+  await h.control.switchWorkspaceProfile(2);
+  await h.control.switchWorkspaceProfile(1);
+  assert.deepEqual(h.stateNow().live.analogButtonTuning.buttons.map((b: any) => [b.actuation, b.haptics]),
+    [[3, 0], [3, 0]]);
+  h.control.editHits("both", { haptics: 0 });
+  assert.deepEqual(h.staged(), []);
+});
+
+test("a failed second HITS write keeps the first side pending until discard", async t => {
+  const h = superstrike(t);
+  const write = h.client.setAnalogButtonTuning;
+  h.client.setAnalogButtonTuning = async (i, v) => {
+    if (i === 1) throw new Error("right failed");
+    await write(i, v);
+  };
+  h.control.editHits("both", { haptics: 0 });
+  assert.equal(await h.control.flashPendingChanges(), "partial");
+  h.control.editHits("both", { actuation: 3 });
+  assert.deepEqual(h.staged(), ["analog-button-0", "analog-button-1"]);
+  h.control.revertPendingChanges();
+  h.control.editHits("left", { haptics: 0 });
+  assert.deepEqual(h.staged(), []);
+});
+
 test("a live profile change blocks the entire batch before the first stored write", async t => {
   const h = superstrike(t);
   const calls: string[] = [];
@@ -352,6 +388,8 @@ test("a live profile change blocks the entire batch before the first stored writ
   h.control.editHits("left", { haptics: 0 });
   h.demo.status.activeProfile = 2;
   h.control.testSuperstrike(h.demo);
+  h.control.editHits("both", { actuation: 8 });
+  assert.deepEqual(h.staged(), ["logitech-profile-rate", "analog-button-0"]);
   h.client.writeActiveProfile = async () => { calls.push("profile"); };
   h.client.setAnalogButtonTuning = async () => { calls.push("live"); };
   assert.equal(await h.control.flashPendingChanges(), "failed");
@@ -381,6 +419,8 @@ test("a blocked browser save keeps Host bunny hop as last sent, never mouse conf
   assert.deepEqual(h.stateNow().feedback.results.map((r: any) => [r.destination, r.outcome]),
     [["host", "sent"], ["browser", "failed"]]);
   assert.equal(h.stateNow().live.hostBunnyHopMs, 150);
+  assert.equal(await h.control.flashGameProfileSnapshot({ hostBunnyHopMs: 200 }), "written");
+  assert.equal(h.stateNow().live.hostBunnyHopMs, 200);
 });
 
 test("a failed first side never claims a write on an unattempted second side", async t => {

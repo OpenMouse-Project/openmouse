@@ -2215,18 +2215,13 @@ function gameProfileFieldsOf(change: PendingChange): string[] | null {
 
 type PendingStash = {
   changes: PendingChange[];
-  analog: Map<0 | 1, AnalogTuning>;
   logitechPersistent: Map<number, string>;
   razerLayout: Map<number, string>;
   razerLayoutHypershift: Map<number, string>;
   manualFlashBatch: boolean;
 };
 
-// The HITS values waiting to be written sit in a map of their own, apart from
-// the pending changes that name them, so both are set aside together.
 function stashEverything(): PendingStash {
-  const analog = new Map(stagedAnalogButtons);
-  stagedAnalogButtons.clear();
   const logitechPersistent = new Map(stagedLogitechPersistentButtons);
   stagedLogitechPersistentButtons.clear();
   const razerLayout = new Map(stagedRazerLayoutButtons);
@@ -2236,7 +2231,6 @@ function stashEverything(): PendingStash {
   const manual = manualFlashBatch;
   return {
     changes: stashPendingChanges(),
-    analog,
     logitechPersistent,
     razerLayout,
     razerLayoutHypershift,
@@ -2247,8 +2241,6 @@ function stashEverything(): PendingStash {
 function restoreEverything(stash: PendingStash): void {
   manualFlashBatch = stash.manualFlashBatch;
   restorePendingChanges(stash.changes);
-  stagedAnalogButtons.clear();
-  for (const [button, tuning] of stash.analog) stagedAnalogButtons.set(button, tuning);
   stagedLogitechPersistentButtons.clear();
   for (const [controlId, encoded] of stash.logitechPersistent) stagedLogitechPersistentButtons.set(controlId, encoded);
   stagedRazerLayoutButtons.clear();
@@ -3823,6 +3815,9 @@ async function flashStagedChanges(canWrite?: () => boolean): Promise<FlashResult
     }
   }
   if (wanted && isGameProfileOwner(owner) && !skipped) {
+    // A late confirmation can leave later edits unsent without a failed receipt.
+    // Keep the rest of the batch visible until the user retries or discards it.
+    if (failure && hasPendingChanges() && interfacePreferences.instantFlash) manualFlashBatch = true;
     // Successful sends, independent replies, and stored writes have different
     // meanings. A HITS writer records each live side and its storage leg itself.
     const uncertain = new Set(workspaceFeedback?.uncertain);
@@ -6603,28 +6598,40 @@ export function loadAnalogPreset(left: AnalogTuning, right: AnalogTuning): void 
  * profile write instead of two: the runner calls only the last change of a group.
  */
 const ANALOG_BUTTON_GROUP = "logitech-analog-buttons";
-/** The values waiting to be written, by button. */
-const stagedAnalogButtons = new Map<0 | 1, AnalogTuning>();
+type AnalogButtonChange = PendingChange & {
+  button: 0 | 1;
+  tuning: AnalogTuning;
+  needsSave: boolean;
+};
+
+function pendingAnalogButtons(): AnalogButtonChange[] {
+  return pendingChanges().filter((c): c is AnalogButtonChange => c.group === ANALOG_BUTTON_GROUP);
+}
 
 async function writeStagedAnalogButtons(report?: (result: WriteResult) => void): Promise<void> {
   const client = logitechClient();
   if (!client) throw new Error(st("ctl.gone"));
-  const staged = ([0, 1] as const).flatMap((button) => {
-    const tuning = stagedAnalogButtons.get(button);
-    return tuning && isPendingChange(`analog-button-${button}`) ? [{ button, ...tuning }] : [];
-  });
+  const changes = pendingAnalogButtons().sort((a, b) => a.button - b.button);
+  const staged = changes.map(({ button, tuning }) => ({ ...tuning, button }));
   // Live first, so it takes effect at once.
   const onboard = !gameProfileWriting && latestDeviceStatus?.deviceMode === "Onboard"
     && latestDeviceStatus.onboardProfileFormat?.writable === true;
   const sector = onboard && report ? latestDeviceStatus?.activeProfile ?? undefined : undefined;
-  for (const entry of staged) {
+  if (!onboard && changes.some(c => c.needsSave)) {
+    report?.({ key: "hits", destination: "onboard", outcome: "failed" });
+    throw new Error(st("ws.saveFailed"));
+  }
+  for (const change of changes) {
     if (client !== logitechClient()) throw new Error(st("ctl.gone"));
     try {
-      await client.setAnalogButtonTuning(entry.button, entry);
+      // Even a lost acknowledgement can leave the live value updated.
+      // Keep the save pending until the whole group succeeds or is discarded.
+      change.needsSave = onboard;
+      await client.setAnalogButtonTuning(change.button, change.tuning);
       // HID++ checks the returned actuation, rapid trigger, enable bit and haptics.
-      report?.({ key: `analog-button-${entry.button}`, destination: "live", outcome: "confirmed" });
+      report?.({ key: change.key, destination: "live", outcome: "confirmed" });
     } catch (error) {
-      report?.({ key: `analog-button-${entry.button}`, destination: "live", outcome: "failed" });
+      report?.({ key: change.key, destination: "live", outcome: "failed" });
       throw error;
     }
   }
@@ -6650,13 +6657,14 @@ async function writeStagedAnalogButtons(report?: (result: WriteResult) => void):
       throw error;
     }
   }
-  stagedAnalogButtons.clear();
 }
 
 function stageAnalogButton(button: 0 | 1, tuning: AnalogTuning): void {
   const side = button === 0 ? "left" : "right";
-  stagedAnalogButtons.set(button, { ...tuning });
-  stageChange({
+  const previous = pendingAnalogButtons().find(c => c.button === button);
+  if (previous && targetChanged([previous], latestDeviceStatus)) return;
+  const change: AnalogButtonChange = {
+    button, tuning: { ...tuning }, needsSave: previous?.needsSave ?? false,
     key: `analog-button-${button}`,
     group: ANALOG_BUTTON_GROUP,
     label: `${side === "left" ? "Left" : "Right"} HITS tuning`,
@@ -6664,15 +6672,17 @@ function stageAnalogButton(button: 0 | 1, tuning: AnalogTuning): void {
     progress: `Setting ${side} hall-effect button tuning…`,
     preview: (status) => {
       const buttons = status.analogButtonTuning?.buttons;
-      if (buttons?.[button]) buttons[button] = { ...tuning };
+      if (buttons?.[button]) buttons[button] = { ...change.tuning };
     },
     apply: writeStagedAnalogButtons,
-  });
+  };
+  stageChange(change, { force: change.needsSave });
 }
 
 /** Stage a field edit without copying the other side's unrelated settings. */
 export function editHits(scope: "left" | "right" | "both", values: Partial<AnalogTuning>): void {
   if (!latestDeviceStatus || !logitechClient() || settingInProgress) return;
+  if (targetChanged(pendingChanges(), latestDeviceStatus)) return;
   const tuning = withPendingChanges(latestDeviceStatus).analogButtonTuning;
   if (!tuning || tuning.buttons.length !== 2) return;
   const { maxActuation, maxRapidTrigger, maxHaptics } = tuning;
@@ -8054,7 +8064,7 @@ export function applyHostBunnyHopMs(milliseconds: number): void {
       }
       await writer.setHostBunnyHopMs(milliseconds);
       if (client !== logitechClient()) return;
-      if (report) sessionHostBunnyHopMs = milliseconds;
+      sessionHostBunnyHopMs = milliseconds;
       const stored = saveHostBunnyHopMs(milliseconds);
       report?.({ key: HOST_BUNNY_HOP_KEY, destination: "host", outcome: "sent" });
       report?.({ key: HOST_BUNNY_HOP_KEY, destination: "browser", outcome: stored ? "saved" : "failed" });

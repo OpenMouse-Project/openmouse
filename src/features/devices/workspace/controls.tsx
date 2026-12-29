@@ -3,7 +3,9 @@ import { createContext, useContext, useRef, useState, type CSSProperties, type R
 import { t, tp } from "../../../i18n/index";
 import { useUiLocale } from "../../../shared/ui-locale";
 import type { ControlSnapshot } from "../../../device/types";
-import { readUnavailable, type WorkspaceDevice } from "../../../device/workspace-feedback";
+import { getSnapshot } from "../../../device/controller";
+import { liveTarget, readUnavailable, type WorkspaceDevice } from "../../../device/workspace-feedback";
+import { verifiedDeviceSettings } from "../../../device/traits";
 
 export type MouseSnapshot = ControlSnapshot & {
   status: NonNullable<ControlSnapshot["status"]>;
@@ -68,11 +70,23 @@ export function Toggle({ label, value, onChange, disabled, note }: {
   </div>;
 }
 
-export const IsPreview = createContext(false);
+export const WorkspaceContext = createContext({ preview: false, target: "" });
+
+// An onboard slot can be open for editing while a different profile is running.
+export function editTarget(s: ControlSnapshot) {
+  return JSON.stringify([s.activeDeviceRecordKey ?? s.activeDeviceKey, liveTarget(s.deviceStatus),
+    s.editedProfile, s.profile.entry?.sector, s.gameProfileDraft]);
+}
+
+export function canCommit(target: string) {
+  // Blur can fire during removal, before the new controls have mounted.
+  const now = getSnapshot();
+  return !!verifiedDeviceSettings(now.deviceStatus) && !locked(now) && target === editTarget(now);
+}
 
 export function Reading({ value, pending, stale }: { value?: string | null; pending?: boolean; stale?: boolean }) {
   const locale = useUiLocale();
-  const preview = useContext(IsPreview);
+  const { preview } = useContext(WorkspaceContext);
   return <div className="mw-row mw-reading">
     <small>{value == null ? t(locale, "diag.notReported")
       : preview ? `${t(locale, "ws.preview")} · ${value}` : tp(locale, stale ? "ws.lastReading" : "tmr.reported", { mode: value })}</small>
@@ -80,32 +94,42 @@ export function Reading({ value, pending, stale }: { value?: string | null; pend
   </div>;
 }
 
-/** Hold a drag locally, then stage once. This also keeps Instant flash to one write. */
-export function Slider({ label, min, max, step = 1, value, onChange, disabled, vertical, format = String,
-  mixed, unknown, detail, meter, numbers }: {
+type SliderProps = {
   label: string; min: number; max: number; step?: number; value?: number | null; onChange: (v: number) => void;
   disabled?: boolean; vertical?: boolean; format?: (value: number) => string; mixed?: boolean;
   detail?: ReactNode; meter?: ReactNode; numbers?: readonly number[]; unknown?: boolean;
-}) {
+};
+
+export function Slider(props: SliderProps) {
+  const { target } = useContext(WorkspaceContext);
+  return <SliderField key={target} target={target} {...props} />;
+}
+
+/** Hold a drag locally, then stage once. This also keeps Instant flash to one write. */
+function SliderField({ target, label, min, max, step = 1, value, onChange, disabled, vertical, format = String,
+  mixed, unknown, detail, meter, numbers }: SliderProps & { target: string }) {
   const locale = useUiLocale();
   const [draft, setDraft] = useState<number | null>(null);
   const [text, setText] = useState<string | null>(null);
   const [invalid, setInvalid] = useState(false);
-  const interacting = useRef(false);
-  const pending = useRef<number | null>(null);
+  const gesture = useRef<{ pointer: number | null; pending: number | null; cancelled: boolean } | null>(null);
   const current = draft ?? value;
   const index = current == null ? min : numbers ? numbers.indexOf(current) : current;
   const at = (v: number) => numbers ? numbers[v] : v;
   const valid = !(unknown && draft == null) && current != null && index >= min && index <= max;
   const push = (v: number) => {
-    if (!disabled && (v !== value || unknown) && v != null) onChange(v);
+    if (!disabled && (v !== value || unknown) && v != null && canCommit(target)) onChange(v);
   };
-  const finish = (cancelled = false) => {
-    const v = pending.current;
-    interacting.current = false;
-    pending.current = null;
+  const begin = (pointer: number | null, selectMin: boolean) => {
+    // The native thumb already sits at min for a mixed or unknown value.
+    gesture.current = { pointer, pending: selectMin && !valid ? at(min) : null, cancelled: false };
+  };
+  const finish = (pointer: number | null, cancelled = false) => {
+    const edit = gesture.current;
+    if (!edit || edit.pointer !== pointer) return;
+    gesture.current = null;
     setDraft(null);
-    if (!cancelled && v != null) push(v);
+    if (!cancelled && !edit.cancelled && edit.pending != null) push(edit.pending);
   };
   const commit = () => {
     if (text === null) return;
@@ -123,20 +147,26 @@ export function Slider({ label, min, max, step = 1, value, onChange, disabled, v
       disabled={disabled || max <= min || (!valid && !mixed && !unknown)} aria-valuetext={display}
       aria-orientation={vertical ? "vertical" : "horizontal"}
       onPointerDown={e => {
-        interacting.current = true;
+        if (e.button !== 0 || gesture.current) return;
+        begin(e.pointerId, true);
         e.currentTarget.setPointerCapture?.(e.pointerId);
       }}
-      onPointerUp={() => finish()} onPointerCancel={() => finish(true)} onLostPointerCapture={() => finish()}
-      onBlur={() => finish()}
+      onPointerUp={e => finish(e.pointerId)} onPointerCancel={e => finish(e.pointerId, true)}
+      onLostPointerCapture={e => finish(e.pointerId, true)}
+      onBlur={() => finish(null)}
       onKeyDown={e => {
-        if (e.key === "Escape") finish(true);
-        else if (/^(Arrow|Home|End|Page)/.test(e.key)) interacting.current = true;
+        if (e.key === "Escape" && gesture.current) {
+          gesture.current.cancelled = true;
+          setDraft(null);
+        } else if (!gesture.current && /^(Arrow|Home|End|Page)/.test(e.key)) begin(null, e.key === "Home");
       }}
-      onKeyUp={() => finish()}
+      onKeyUp={e => { if (/^(Arrow|Home|End|Page)/.test(e.key)) finish(null); }}
       onInput={e => {
         const v = at(e.currentTarget.valueAsNumber);
-        if (!interacting.current) push(v);
-        else { pending.current = v; setDraft(v); }
+        const edit = gesture.current;
+        if (!edit) push(v);
+        else if (!edit.cancelled) { edit.pending = v; setDraft(v); }
+        else e.currentTarget.value = String(valid ? index : min);
       }} />
     {meter}
   </div>;

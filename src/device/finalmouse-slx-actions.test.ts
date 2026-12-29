@@ -19,6 +19,8 @@ export function testStatus() { return latestDeviceStatus; }
 export function testRefresh(status) { applyStatus(status); }
 export function testToasts() { return toasts; }
 export function testFeedback() { return workspaceFeedback; }
+export function testInstant() { interfacePreferences.instantFlash = true; }
+export function testManualBatch() { return manualFlashBatch; }
 `;
 const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
 
@@ -296,12 +298,15 @@ test("restaging travel retains the first paired report and profile as its write 
 
 test("a matching late report only reconciles the mode that was sent", async () => {
   const h = finalmouseHarness(ready);
+  h.control.testInstant();
   h.replies.error = "FinalmouseClickUnconfirmed";
   h.replies.status = { ...ready, finalmouseClickIntentL: 3 };
   h.control.applyFinalmouseClickMode("left", "ultraclick");
   h.control.applyFinalmouseRtSensitivityBoth(180);
   assert.equal(await h.control.flashPendingChanges(), "partial");
   assert.deepEqual(h.staged(), ["finalmouse-tmr"]);
+  assert.equal(h.control.testManualBatch(), true);
+  assert.deepEqual(Array.from(h.control.testFeedback().results, (r: any) => r.outcome), ["confirmed"]);
   assert.equal(h.control.testStatus().finalmouseClickIntentL, 3);
   assert.equal(h.control.testStatus().finalmouseTmrHystL, 220);
   h.replies.status = { ...ready, finalmouseClickIntentL: 3, finalmouseTmrHystL: 180, finalmouseTmrHystR: 180 };

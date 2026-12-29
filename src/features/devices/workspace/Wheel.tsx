@@ -2,7 +2,7 @@ import { BUNNY_HOP_LIMITS, clampBunnyHopMs } from "@openmouse/protocol/drivers/l
 import * as control from "../../../device/controller";
 import { readUnavailable } from "../../../device/workspace-feedback";
 import { t, tp } from "../../../i18n/index";
-import { Choices, locked, Panel, Reading, Slider, unreported, type Page, type PanelProps } from "./controls";
+import { canCommit, Choices, editTarget, locked, Panel, Reading, Slider, unreported, type Page, type PanelProps } from "./controls";
 import { Editing, SwitchHost } from "./Performance";
 
 const ms = (value: number) => `${value} ms`;
@@ -54,6 +54,7 @@ export function Wheel(props: PanelProps & { go: (page: Page) => void }) {
   const on = value != null && value > 0;
   const disabled = locked(s) || !available || !host && !s.profileFormat?.writable;
   const apply = host ? control.applyHostBunnyHopMs : control.applyBunnyHopMs;
+  const target = editTarget(s);
   const format = (n?: number | null) => n == null ? t(l, "diag.unknown") : n === 0 ? t(l, "common.off") : ms(n);
   return <Panel title={t(l, "perf.bunnyHop")}>
     <Editing snapshot={s} go={go} />
@@ -64,12 +65,13 @@ export function Wheel(props: PanelProps & { go: (page: Page) => void }) {
         <small>{stored == null ? t(l, "diag.notReported") : tp(l, host ? "ws.lastSent" : "ws.stored", { value: format(stored) })}</small>
         {on && <div className="mw-field">
           <Slider label={t(l, "adv.passthrough")} {...{ min, max, step, value, disabled }} format={ms} onChange={apply} />
-          <input key={value} type="number" className="mw-time" min={min} max={max} step={step} defaultValue={value}
+          <input key={`${target}:${value}`} type="number" className="mw-time" min={min} max={max} step={step} defaultValue={value}
             aria-label={t(l, "perf.bunnyTime")} disabled={disabled} onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); }}
             onBlur={e => {
               const n = e.currentTarget.valueAsNumber;
-              if (Number.isFinite(n) && n !== value) apply(clampBunnyHopMs(n));
-              else e.currentTarget.value = String(value);
+              const next = Number.isFinite(n) ? clampBunnyHopMs(n) : value;
+              e.currentTarget.value = String(next);
+              if (next !== value && canCommit(target)) apply(next);
             }} />
         </div>}
         {host && <small>{t(l, "ws.noReadback")}</small>}

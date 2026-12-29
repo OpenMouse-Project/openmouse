@@ -129,18 +129,26 @@ export function loadHitsPresets(storage: Storage): HitsPreset[] {
   return readPresets(storage) ?? [];
 }
 
-// An unreadable list is safe to display as empty, but never safe to overwrite.
+// A blocked read must never replace the user's list. A readable but malformed
+// value has no usable entries and can be repaired by the next explicit save.
 function readPresets(storage: Storage): HitsPreset[] | null {
+  let raw: string | null;
   try {
-    const parsed: unknown = JSON.parse(storage.getItem(STORAGE_KEY) ?? "[]");
-    if (!Array.isArray(parsed)) return null;
-    return parsed.filter((entry): entry is HitsPreset =>
-      typeof entry === "object" && entry !== null
-      && typeof (entry as HitsPreset).name === "string" && (entry as HitsPreset).name !== ""
-      && presetFits(entry as HitsPreset, ABSOLUTE_LIMITS));
+    raw = storage.getItem(STORAGE_KEY);
   } catch {
     return null;
   }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw ?? "[]");
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(parsed)) return [];
+  return parsed.filter((entry): entry is HitsPreset =>
+    typeof entry === "object" && entry !== null
+    && typeof (entry as HitsPreset).name === "string" && (entry as HitsPreset).name !== ""
+    && presetFits(entry as HitsPreset, ABSOLUTE_LIMITS));
 }
 
 export function saveHitsPreset(storage: Storage, preset: HitsPreset): HitsPreset[] | null {

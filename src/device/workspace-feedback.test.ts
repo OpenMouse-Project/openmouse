@@ -3,7 +3,7 @@ import test from "node:test";
 import type { MouseStatus } from "@openmouse/protocol/drivers/mouse-types";
 import { checkWrite, destination, liveTarget, readUnavailable, targetChanged, workspaceDevice } from "./workspace-feedback.ts";
 import type { PendingChange } from "./pending-changes.ts";
-import { describeHits, describeSlx, shared, slxModes, slxSide, validDepth } from "../features/devices/workspace/click-values.ts";
+import { changed, describeHits, describeSlx, shared, slxModes, slxSide, validDepth } from "../features/devices/workspace/click-values.ts";
 import { valueSummary } from "../features/devices/workspace/value-summary.ts";
 import { runningSlot, slotName } from "../features/devices/workspace/profile-state.ts";
 import type { MouseSnapshot } from "../features/devices/workspace/controls";
@@ -101,6 +101,11 @@ test("incomplete analog mode reports never imply manual actuation or Ultraclick"
 });
 
 test("mixed HITS, unknown flags and zero travel have distinct representations", () => {
+  assert.ok(changed("both", 4, 6, 3, 6));
+  assert.ok(changed("both", false, true, true, false));
+  assert.ok(!changed("right", 4, 6, 3, 6));
+  assert.ok(!changed("left", 3, 4, 3, 6));
+  assert.ok(!changed("both", 3, 6, 3, 6));
   assert.equal(shared("both", true, false), "mixed");
   assert.equal(shared("both", false, false), false);
   const hits = { actuation: 3, rapidTrigger: 2, haptics: 0 };

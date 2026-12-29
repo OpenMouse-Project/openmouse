@@ -93,8 +93,12 @@ test("damaged or out-of-range stored presets are dropped, not trusted", () => {
     "not an object",
   ]));
   assert.deepEqual(loadHitsPresets(storage).map((entry) => entry.name), ["Good"]);
-  storage.setItem("openmouse-hits-presets-v1", "{ not json");
-  assert.deepEqual(loadHitsPresets(storage), []);
+  for (const damaged of ["{ not json", "{}"]) {
+    storage.setItem("openmouse-hits-presets-v1", damaged);
+    assert.deepEqual(loadHitsPresets(storage), []);
+    assert.deepEqual(saveHitsPreset(storage, preset("Recovered")), [preset("Recovered")]);
+    assert.deepEqual(loadHitsPresets(storage), [preset("Recovered")]);
+  }
 });
 
 test("the built-in presets are valid for the narrowest mouse and survive a share code", () => {

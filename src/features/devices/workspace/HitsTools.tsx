@@ -1,7 +1,7 @@
 import { useState } from "react";
 import * as control from "../../../device/controller";
-import { t, type I18nKey } from "../../../i18n/index";
-import { BUILT_IN_HITS_PRESETS, deleteHitsPreset, loadHitsPresets, presetFits, saveHitsPreset,
+import { displayText, t, type I18nKey } from "../../../i18n/index";
+import { BUILT_IN_HITS_PRESETS, PRO_HITS_PRESETS, deleteHitsPreset, loadHitsPresets, presetFits, saveHitsPreset,
   type HitsPreset } from "../../superstrike/hits-presets";
 import { HitsTestDialog } from "../../superstrike/HitsTestDialog";
 import { SaveHitsPresetDialog } from "../../superstrike/SaveHitsPresetDialog";
@@ -37,6 +37,11 @@ export function HitsTools({ snapshot: s }: { snapshot: MouseSnapshot }) {
           disabled={busy || !presetFits(p, tuning)} onClick={() => load(p)}>
           {t(l, names[i])}
         </button>)}
+      </div>
+      <strong>{displayText(l, "Pro players (G HUB)")}</strong>
+      <div className="mw-actions">
+        {PRO_HITS_PRESETS.map(p => <button className="om-btn is-sm" key={p.name} type="button"
+          disabled={busy || !presetFits(p, tuning)} onClick={() => load(p)}>{p.name}</button>)}
       </div>
       <div className="mw-actions">
         <button type="button" className="om-btn is-sm" disabled={busy || !values}

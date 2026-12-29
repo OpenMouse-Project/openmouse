@@ -6,7 +6,7 @@ import { readUnavailable } from "../../../device/workspace-feedback";
 import { t } from "../../../i18n/index";
 import { OptionMenu } from "../../../shared/ui";
 import { Choices, locked, Panel, Reading, Slider, Toggle, unreported, type MouseSnapshot, type PanelProps } from "./controls";
-import { indexOfSide, mm, modeName, nameOfSide, releaseLabels, shared, sides, slxModes, slxSide, um, validDepth, yes,
+import { changed, indexOfSide, mm, modeName, nameOfSide, releaseLabels, shared, sides, slxModes, slxSide, um, validDepth, yes,
   type ClickSetting, type Depth, type Scope } from "./click-values";
 import { HitsTools } from "./HitsTools";
 
@@ -121,7 +121,10 @@ function HitsFields({ s, scope, setting, meter, travel }: Fields) {
   const value = reading === "mixed" ? t(l, "tmr.mixed") : format(reading);
   const reported = field !== "rapidTrigger" ? value : actualToggle === "mixed" ? t(l, "tmr.mixed")
     : actualToggle ? `${yes(l, true)} · ${value}` : yes(l, actualToggle);
-  const pending = v !== reading || (field === "rapidTrigger" && actualToggle !== enabled);
+  const [liveLeft, liveRight] = live.buttons;
+  const pending = changed(scope, left[field], right[field], liveLeft[field], liveRight[field])
+    || (field === "rapidTrigger" && changed(scope, left.rapidTriggerEnabled, right.rapidTriggerEnabled,
+      liveLeft.rapidTriggerEnabled, liveRight.rapidTriggerEnabled));
   const label = t(l, field === "actuation" ? "tmr.actuation" : field === "haptics" ? "super.clickHaptics" : "tmr.rtSensitivity");
   return <>
     {field === "rapidTrigger" && <Toggle label={t(l, "ws.rapid")} value={enabled} disabled={disabled}
@@ -149,8 +152,7 @@ function SlxFields({ s, scope, setting, meter, travel }: Fields) {
   const modeMissing = unreported(s, "finalmouse-click-mode");
   const mode = modeMissing ? null : slxModes(scope, a.mode, b.mode);
   const reported = slxModes(scope, x.mode, y.mode);
-  // Both pairs can be mixed even when the two sides have swapped modes.
-  const modePending = clickPending && ((scope !== "right" && a.mode !== x.mode) || (scope !== "left" && b.mode !== y.mode));
+  const modePending = clickPending && changed(scope, a.mode, b.mode, x.mode, y.mode);
   const analog = shared(scope, a.analog, b.analog);
   const uncalibrated = sides.some(side => (scope === "both" || side === scope) && [a, b][indexOfSide(side)].uncalibrated);
   const block = slxUltraclickBlock(live);
@@ -165,6 +167,8 @@ function SlxFields({ s, scope, setting, meter, travel }: Fields) {
   const reset = setting === "reset";
   const v = reset ? shared(scope, a.reset, b.reset) : shared(scope, a.steps, b.steps);
   const reading = reset ? shared(scope, x.reset, y.reset) : shared(scope, x.steps, y.steps);
+  const travelPending = reset ? changed(scope, a.reset, b.reset, x.reset, y.reset)
+    : changed(scope, a.steps, b.steps, x.steps, y.steps);
   const format = reset ? um : mm;
   const release = modeMissing ? null : shared(scope, a.release, b.release);
   const intent = shared(scope, a.intent, b.intent);
@@ -195,7 +199,7 @@ function SlxFields({ s, scope, setting, meter, travel }: Fields) {
       unknown={unreported(s, "finalmouse-tmr") || (mode == null && !reset)}
       disabled={blocked || modeMissing || !slxTravelKnown(live) || (reset ? !slxResetKnown(live) : mode == null || preset || mode === "mixed")}
       meter={!reset ? meter : null} format={format}
-      detail={<><Reading pending={v !== reading}
+      detail={<><Reading pending={travelPending}
         value={staleTravel || reading == null || (!reset && (unknown || reported == null))
           ? null : reading === "mixed" ? t(l, "tmr.mixed") : format(reading)} />
         {!reset && travel}</>}

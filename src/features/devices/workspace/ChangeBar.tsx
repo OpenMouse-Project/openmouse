@@ -59,7 +59,8 @@ export function ChangeBar({ snapshot: s }: { snapshot: MouseSnapshot }) {
   const warning = !!sent || !!feedback?.stale || !!feedback?.conflict;
   const Icon = applying ? LoaderCircle : failed ? AlertTriangle : warning ? CircleHelp
     : count ? PenLine : results.length ? CheckCircle2 : Check;
-  const outcome = failed ?? sent ?? saved ?? results[0];
+  // Confirmed receipts describe the completed steps, not the remaining edits.
+  const outcome = failed ?? sent ?? (count ? undefined : saved ?? results[0]);
   const manual = editable && (!suppressed || !!failed || warning);
   const unsaved = count === 1 ? t(l, "pend.one") : `${count} ${t(l, "pend.many")}`;
   const status = applying ? t(l, "pend.applying")
@@ -79,7 +80,7 @@ export function ChangeBar({ snapshot: s }: { snapshot: MouseSnapshot }) {
     return { key, description: label(l, key, labels[index]), value: valueSummary(l, key, s), current, where };
   });
   const destinations = [...new Set(rows.map(row => row.where))].join(" · ");
-  const detail = applying ? null : failed && count ? unsaved
+  const detail = applying ? null : count && outcome ? unsaved
     : outcome ? [label(l, outcome.key), target(l, outcome)].join(" · ")
       : count ? destinations : s.preferences.instantFlash ? t(l, "ws.instant") : t(l, "pend.idleHint");
   return <footer className={`mw-bar${!count && !results.length && !warning && !applying ? " is-idle" : ""}`} aria-label={t(l, "pend.region")}>
@@ -101,7 +102,7 @@ export function ChangeBar({ snapshot: s }: { snapshot: MouseSnapshot }) {
       </div>)}
       {failed && s.pending.statusText && <small>{displayText(l, s.pending.statusText)}</small>}
     </div>}
-    <div role="status" className={`mw-outcome${failed ? " mw-error" : warning ? " mw-warn" : results.length ? " mw-ok" : ""}`}>
+    <div role="status" className={`mw-outcome${failed ? " mw-error" : warning ? " mw-warn" : results.length && !count ? " mw-ok" : ""}`}>
       <Icon size={17} strokeWidth={1.8} aria-hidden="true" />
       <div><strong>{status}</strong>{detail && <small>{detail}</small>}</div>
     </div>

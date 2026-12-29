@@ -10,7 +10,7 @@ import { ProfileAssignments } from "../../profiles/Profiles";
 import { ChangeBar } from "./ChangeBar";
 import type { ClickSetting, Scope } from "./click-values";
 import { ClickEditor } from "./ClickEditor";
-import { IsPreview, type Page, type PanelProps } from "./controls";
+import { editTarget, WorkspaceContext, type Page, type PanelProps } from "./controls";
 import { DevicePanel } from "./DevicePanel";
 import { Diagram } from "./Diagram";
 import { Performance } from "./Performance";
@@ -75,7 +75,7 @@ export default function MouseWorkspace({ snapshot: s, kind, onShareProfile, onOp
   const showDiagram = active !== "buttons";
   const editing = selected != null && selected !== running;
   const old = s.workspaceFeedback?.stale || s.workspaceFeedback?.switching != null || (s.pending.busy && s.pending.keys.includes("finalmouse-profile"));
-  return <IsPreview.Provider value={!!s.previewMode}><div className="mw" ref={ref}>
+  return <WorkspaceContext.Provider value={{ preview: !!s.previewMode, target: editTarget(s) }}><div className="mw" ref={ref}>
     <header className="mw-header">
       <div className="mw-name">
         <button type="button" className="mw-back" onClick={control.showDeviceList}>{t(l, "nav.devices")}</button>
@@ -141,5 +141,5 @@ export default function MouseWorkspace({ snapshot: s, kind, onShareProfile, onOp
     </details>}
     {active === "device" && <DevicePanel {...props} tools onOpenCapture={onOpenCapture} onShareProfile={onShareProfile} />}
     <ChangeBar snapshot={s} />
-  </div></IsPreview.Provider>;
+  </div></WorkspaceContext.Provider>;
 }
