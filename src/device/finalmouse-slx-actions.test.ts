@@ -16,7 +16,7 @@ type Call = [string, ...number[]];
 const source = readFileSync(new URL("./controller.ts", import.meta.url), "utf8").replaceAll("import.meta.env", "({ DEV: false })") + `
 export function testSelectFinalmouse(client, status) { clearActiveClients(); clearPendingChanges(); active = client; activeDevice = client.device; latestDeviceStatus = status; }
 export function testStatus() { return latestDeviceStatus; }
-export function testRefresh(status) { latestDeviceStatus = status; }
+export function testRefresh(status) { applyStatus(status); }
 export function testToasts() { return toasts; }
 export function testFeedback() { return workspaceFeedback; }
 `;
@@ -471,6 +471,36 @@ test("a late Ultraclick confirmation allows only the remaining travel write on r
   assert.equal(await h.control.flashPendingChanges(), "written");
   assert.deepEqual(h.staged(), []);
   assert.deepEqual(h.calls, [["setClickMode", 1, 1, 1, 2, 3, 0], ["setTmrActuation", 0.2, 0.15, 210, 200]]);
+});
+
+test("restaging a click keeps the last sent pair separate from its replacement", async () => {
+  const h = finalmouseHarness(ready);
+  h.control.applyFinalmouseClickMode("left", "ultraclick");
+  h.control.applyFinalmouseRtSensitivity("left", 210);
+  h.replies.error = "FinalmouseClickUnconfirmed";
+  h.replies.status = { ...ready };
+  assert.equal(await h.control.flashPendingChanges(), "failed");
+  h.control.applyFinalmouseRelease("left", 0);
+  h.control.applyFinalmouseRelease("right", 1);
+  const late = { ...ready, finalmouseClickIntentL: 3 };
+  h.replies.error = "";
+  for (const patch of [{ finalmouseProfileActive: 2 }, { finalmouseClickIntentR: 1 },
+    { finalmouseClickReleaseR: 1 }, { finalmouseClickIntentL: null }]) {
+    h.control.testRefresh({ ...late, ...patch });
+    h.replies.click = { ...late, ...patch };
+    await assert.rejects(h.flash(), /tmr.profileFirst|tmr.changed|tmr.missing/);
+    assert.equal(h.calls.length, 1);
+  }
+  h.replies.click = undefined;
+  h.control.testRefresh(late);
+  h.replies.status = { ...late, finalmouseClickReleaseL: 0, finalmouseClickReleaseR: 1, finalmouseTmrHystL: 210 };
+  assert.equal(await h.control.flashPendingChanges(), "written");
+  assert.deepEqual(h.staged(), []);
+  assert.deepEqual(h.calls, [
+    ["setClickMode", 1, 1, 1, 2, 3, 0],
+    ["setClickMode", 1, 1, 0, 1, 3, 0],
+    ["setTmrActuation", 0.2, 0.15, 210, 200],
+  ]);
 });
 
 const profiles = {

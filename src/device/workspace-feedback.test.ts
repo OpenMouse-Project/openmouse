@@ -3,7 +3,7 @@ import test from "node:test";
 import type { MouseStatus } from "@openmouse/protocol/drivers/mouse-types";
 import { checkWrite, destination, liveTarget, readUnavailable, targetChanged, workspaceDevice } from "./workspace-feedback.ts";
 import type { PendingChange } from "./pending-changes.ts";
-import { describeHits, describeSlx, shared, slxSide, validDepth } from "../features/devices/workspace/click-values.ts";
+import { describeHits, describeSlx, shared, slxModes, slxSide, validDepth } from "../features/devices/workspace/click-values.ts";
 import { valueSummary } from "../features/devices/workspace/value-summary.ts";
 import { runningSlot, slotName } from "../features/devices/workspace/profile-state.ts";
 import type { MouseSnapshot } from "../features/devices/workspace/controls";
@@ -111,4 +111,14 @@ test("mixed HITS, unknown flags and zero travel have distinct representations", 
   assert.deepEqual(validDepth(11, -1, true), [null, null]);
   assert.deepEqual(validDepth(null, 185, false), [null, 185]);
   assert.deepEqual(validDepth(65535, NaN, false), [null, null]);
+});
+
+test("a shared SLX selection distinguishes unknown readings from an explicit analog draft", () => {
+  const prior = { ...slx, finalmouseClickModeL: 0, finalmouseClickIntentL: null };
+  const next = { ...prior, finalmouseClickModeL: 1 };
+  assert.equal(slxSide(next, "left").mode, null);
+  assert.equal(slxSide(next, "left", prior).mode, 1);
+  assert.equal(slxModes("both", null, 0), null);
+  assert.equal(slxModes("both", "ultraclick", 1), "mixed");
+  assert.equal(slxModes("right", null, 0), 0);
 });

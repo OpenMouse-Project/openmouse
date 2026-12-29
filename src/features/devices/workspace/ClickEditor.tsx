@@ -6,7 +6,7 @@ import { readUnavailable } from "../../../device/workspace-feedback";
 import { t } from "../../../i18n/index";
 import { OptionMenu } from "../../../shared/ui";
 import { Choices, locked, Panel, Reading, Slider, Toggle, unreported, type MouseSnapshot, type PanelProps } from "./controls";
-import { indexOfSide, mm, modeName, nameOfSide, releaseLabels, shared, sides, slxSide, um, validDepth, yes,
+import { indexOfSide, mm, modeName, nameOfSide, releaseLabels, shared, sides, slxModes, slxSide, um, validDepth, yes,
   type ClickSetting, type Depth, type Scope } from "./click-values";
 import { HitsTools } from "./HitsTools";
 
@@ -143,18 +143,23 @@ function SlxFields({ s, scope, setting, meter, travel }: Fields) {
   const l = s.preferences.locale;
   const live = s.deviceStatus;
   const flags = s.workspaceFeedback;
-  const [a, b] = sides.map(side => slxSide(s.status, side));
+  const clickPending = s.pending.keys.includes("finalmouse-click-mode");
+  const [a, b] = sides.map(side => slxSide(s.status, side, clickPending ? live : undefined));
   const [x, y] = sides.map(side => slxSide(live, side));
   const modeMissing = unreported(s, "finalmouse-click-mode");
-  const mode = modeMissing ? null : shared(scope, a.mode, b.mode);
-  const reported = shared(scope, x.mode, y.mode);
+  const mode = modeMissing ? null : slxModes(scope, a.mode, b.mode);
+  const reported = slxModes(scope, x.mode, y.mode);
+  // Both pairs can be mixed even when the two sides have swapped modes.
+  const modePending = clickPending && ((scope !== "right" && a.mode !== x.mode) || (scope !== "left" && b.mode !== y.mode));
   const analog = shared(scope, a.analog, b.analog);
   const uncalibrated = sides.some(side => (scope === "both" || side === scope) && [a, b][indexOfSide(side)].uncalibrated);
   const block = slxUltraclickBlock(live);
   const blocked = locked(s) || slxButtonWritesBlocked(live) || s.status.finalmouseProfileActive !== live.finalmouseProfileActive
     || !!flags?.stale;
   const unknown = readUnavailable(live, flags, "finalmouse-click-mode");
-  const clickPending = s.pending.keys.includes("finalmouse-click-mode");
+  const previous = unknown || reported == null ? null : reported === "mixed"
+    ? `${nameOfSide(l, "left")} · ${modeName(l, x.mode)} / ${nameOfSide(l, "right")} · ${modeName(l, y.mode)}`
+    : modeName(l, reported);
   const staleTravel = readUnavailable(live, flags, "finalmouse-tmr");
   const preset = (scope !== "left" && b.ultra) || (scope !== "right" && a.ultra);
   const reset = setting === "reset";
@@ -171,7 +176,7 @@ function SlxFields({ s, scope, setting, meter, travel }: Fields) {
       <Choices<SlxClickChoice> label={t(l, "ws.mode")} disabled={blocked} value={mode === "mixed" ? null : mode} onChange={changeMode}
         options={[[0, t(l, "tmr.mechanical")], [1, t(l, "tmr.analog"), uncalibrated],
           ["ultraclick", t(l, "tmr.ultraclick"), !!block]]} />
-      {(mode !== reported || unknown) && <Reading value={unknown ? null : modeName(l, reported)} pending={clickPending} />}
+      {(modePending || unknown) && <Reading value={previous} pending={modePending} />}
       <small>{t(l, mode == null ? "diag.notReported" : mode === "mixed" ? "tmr.chooseMode" : mode === "ultraclick" ? "tmr.ultraNote"
         : uncalibrated ? "ws.calibration" : mode === 0 ? "ws.mechanical" : "ws.pressHint")}</small>
       {block && <small>{t(l, block === "firmware" ? "tmr.firmware" : block === "driver" ? "tmr.driver" : "tmr.missing")}</small>}
@@ -180,7 +185,7 @@ function SlxFields({ s, scope, setting, meter, travel }: Fields) {
       <div className="mw-row"><strong>{t(l, "tmr.smartRt")}</strong>
         <span>{mode == null ? t(l, "diag.unknown") : analog === "mixed" ? t(l, "tmr.mixed") : yes(l, analog)}</span>
       </div>
-      {clickPending && mode !== reported && <Reading pending value={unknown ? null : modeName(l, reported)} />}
+      {modePending && <Reading pending value={previous} />}
       <small>{t(l, mode != null && analog === true ? "tmr.srtNote" : "ws.analogOnly")}</small>
     </div>}
     {setting !== "release" && <Slider vertical={!reset}

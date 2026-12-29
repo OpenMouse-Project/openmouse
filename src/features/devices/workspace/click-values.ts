@@ -19,7 +19,7 @@ export const yes = (locale: InterfaceLocale, value?: boolean | null) =>
 export function shared<T>(scope: Scope, left: T, right: T) {
   return scope === "left" ? left : scope === "right" ? right : left === right ? left : "mixed" as const;
 }
-export function slxSide(s: SlxStatus, side: Side) {
+export function slxSide(s: SlxStatus, side: Side, draftFrom?: SlxStatus) {
   const left = side === "left";
   const raw = left ? s.finalmouseClickModeL : s.finalmouseClickModeR;
   const flag = left ? s.finalmouseClickIntentL : s.finalmouseClickIntentR;
@@ -27,7 +27,10 @@ export function slxSide(s: SlxStatus, side: Side) {
   // unambiguous on firmware known to predate Ultraclick.
   const knownFlag = flag != null && [0, 1, 2, 3].includes(flag);
   const legacy = flag == null && s.finalmouseUltraclickSupported === false;
-  const mode = raw === 0 || (raw === 1 && (knownFlag || legacy)) ? slxClickChoice(raw, flag) : null;
+  // A user can explicitly select analog from mechanical on a legacy device
+  // without the mouse being able to report which analog mode is running.
+  const selectedAnalog = flag == null && (left ? draftFrom?.finalmouseClickModeL : draftFrom?.finalmouseClickModeR) === 0;
+  const mode = raw === 0 || (raw === 1 && (knownFlag || legacy || selectedAnalog)) ? slxClickChoice(raw, flag) : null;
   const analog = raw === 1;
   const ultra = mode === "ultraclick";
   const travel = left ? s.finalmouseTmrThrL : s.finalmouseTmrThrR;
@@ -40,6 +43,10 @@ export function slxSide(s: SlxStatus, side: Side) {
     release: release != null && releaseLabels[release] ? release : null,
     intent: ultra ? true : flag === 0 ? true : flag === 1 ? false : null,
   };
+}
+
+export function slxModes(scope: Scope, left: SlxClickChoice | null, right: SlxClickChoice | null) {
+  return scope === "both" && (left == null || right == null) ? null : shared(scope, left, right);
 }
 
 export const modeName = (l: InterfaceLocale, mode: SlxClickChoice | null | "mixed") =>
