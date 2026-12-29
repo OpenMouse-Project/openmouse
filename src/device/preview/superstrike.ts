@@ -73,6 +73,7 @@ export function superstrikePreview(x3: boolean) {
     },
     writeActiveProfile: async (edits: Parameters<LogitechHidppClient["writeActiveProfile"]>[0]) => {
       const profile = profiles[(edits.sector ?? status.activeProfile!) - 1];
+      for (const { button, ...v } of edits.analogButtons ?? []) tuning[profile.sector - 1][button] = v;
       if (edits.name != null) profile.name = edits.name;
       if (edits.bunnyHoppingMs != null) profile.bunnyHoppingMs = edits.bunnyHoppingMs;
       if (edits.reportRateWiredHz) profile.reportRateWired = edits.reportRateWiredHz;

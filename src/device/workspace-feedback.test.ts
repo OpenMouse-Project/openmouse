@@ -88,6 +88,18 @@ test("ordinary 0.10 mm never identifies Ultraclick and mechanical reset stays of
   assert.match(valueSummary("en", "finalmouse-click-mode", { status: ultra }), /Ultraclick/);
 });
 
+test("incomplete analog mode reports never imply manual actuation or Ultraclick", () => {
+  for (const flag of [null, undefined, 7]) {
+    const partial = { ...slx, finalmouseClickIntentL: flag, finalmouseUltraclickSupported: true };
+    assert.equal(slxSide(partial, "left").mode, null);
+    assert.equal(describeSlx("en", partial, "left").press, null);
+    assert.equal(slxSide(partial, "right").mode, 0);
+  }
+  const legacy = { ...slx, finalmouseClickIntentL: null, finalmouseUltraclickSupported: false };
+  assert.equal(slxSide(legacy, "left").mode, 1);
+  assert.equal(describeSlx("en", legacy, "left").press, "0.10 mm");
+});
+
 test("mixed HITS, unknown flags and zero travel have distinct representations", () => {
   assert.equal(shared("both", true, false), "mixed");
   assert.equal(shared("both", false, false), false);

@@ -106,6 +106,15 @@ export function checkWrite(change: PendingChange, wanted: MouseStatus, actual: M
       ? "confirmed" : "different";
   }
   const slot = Number(key.split("-").at(-1));
+  if (key === "analog-button-0" || key === "analog-button-1") {
+    const requested = wanted.analogButtonTuning?.buttons[slot];
+    const reported = actual.analogButtonTuning?.buttons[slot];
+    if (!requested || !reported) return "sent";
+    const keys = (["actuation", "rapidTrigger", "haptics", "rapidTriggerEnabled"] as const)
+      .filter(k => requested[k] != null);
+    if (keys.some(k => reported[k] != null && reported[k] !== requested[k])) return "different";
+    return keys.length && keys.every(k => reported[k] != null) ? "confirmed" : "sent";
+  }
   if (key.startsWith("finalmouse-name-")) {
     if (actual.finalmouseProfileNames?.[slot] == null) return "sent";
     return actual.finalmouseProfileNames[slot] === wanted.finalmouseProfileNames?.[slot] ? "confirmed" : "different";

@@ -277,16 +277,69 @@ test("HITS Both edits one field, preserving left and right settings and the runn
   assert.equal(h.stateNow().live.analogButtonTuning.buttons[0].actuation, 7);
 });
 
+test("a newer HITS reading overrides a contradictory live receipt, separately from storage", async t => {
+  const h = superstrike(t, true);
+  const read = h.client.readStatus;
+  h.client.readStatus = async () => {
+    const latest = await read();
+    latest.analogButtonTuning!.buttons[0]!.rapidTriggerEnabled = true;
+    return latest;
+  };
+  h.control.editHits("both", { rapidTriggerEnabled: false });
+  assert.equal(await h.control.flashPendingChanges(), "partial");
+  assert.deepEqual(h.stateNow().feedback.results.map((r: any) => [r.key, r.outcome]), [
+    ["analog-button-0", "different"], ["analog-button-1", "confirmed"], ["hits", "saved"],
+  ]);
+  assert.equal(h.stateNow().live.analogButtonTuning.buttons[0].rapidTriggerEnabled, true);
+  assert.equal(h.stateNow().feedback.proposed.status.analogButtonTuning.buttons[0].rapidTriggerEnabled, false);
+});
+
+test("a hardware profile switch during HITS cannot redirect the flash write to another slot", async t => {
+  const h = superstrike(t);
+  h.control.openOnboardProfile(2);
+  h.control.editHits("left", { actuation: 7 });
+  const store = h.client.writeActiveProfile;
+  h.client.writeActiveProfile = async values => {
+    await h.client.setCurrentProfile(2);
+    assert.equal(values.sector, 1);
+    await store(values);
+  };
+  assert.equal(await h.control.flashPendingChanges(), "written");
+  const { feedback, live } = h.stateNow();
+  assert.equal(live.activeProfile, 2);
+  assert.equal(live.analogButtonTuning.buttons[0].actuation, 6);
+  assert.equal(feedback.results[0].outcome, "sent");
+  assert.deepEqual(feedback.results[1], { key: "hits", destination: "onboard", sector: 1, outcome: "saved" });
+  await h.control.switchWorkspaceProfile(1);
+  assert.equal(h.stateNow().live.analogButtonTuning.buttons[0].actuation, 7);
+});
+
+test("HITS cannot write an unidentified sector", async t => {
+  const h = superstrike(t);
+  h.demo.status.activeProfile = null;
+  h.control.testSuperstrike(h.demo);
+  const read = h.client.readStatus;
+  h.client.readStatus = async () => ({ ...await read(), activeProfile: null });
+  const writes: string[] = [];
+  h.client.writeActiveProfile = async () => { writes.push("write"); };
+  h.client.persistAnalogButtonTuning = async () => { writes.push("persist"); };
+  h.control.editHits("left", { haptics: 0 });
+  assert.equal(await h.control.flashPendingChanges(), "partial");
+  assert.deepEqual(writes, []);
+  assert.equal(h.stateNow().feedback.results[0].outcome, "confirmed");
+  assert.equal(h.stateNow().feedback.results.at(-1).outcome, "failed");
+});
+
 test("an onboard HITS failure preserves live confirmation and leaves storage retryable", async t => {
   const h = superstrike(t);
-  const persist = h.client.persistAnalogButtonTuning;
-  h.client.persistAnalogButtonTuning = async () => { throw new Error("cannot store"); };
+  const persist = h.client.writeActiveProfile;
+  h.client.writeActiveProfile = async () => { throw new Error("cannot store"); };
   h.control.editHits("both", { haptics: 0 });
   assert.equal(await h.control.flashPendingChanges(), "partial");
   assert.deepEqual(h.stateNow().feedback.results.map((r: any) => r.outcome), ["confirmed", "confirmed", "failed"]);
   assert.equal(h.stateNow().live.analogButtonTuning.buttons[0].haptics, 0);
   assert.deepEqual(h.staged(), ["analog-button-0", "analog-button-1"]);
-  h.client.persistAnalogButtonTuning = persist;
+  h.client.writeActiveProfile = persist;
   assert.equal(await h.control.flashPendingChanges(), "written");
   assert.equal(h.stateNow().feedback.results.at(-1).outcome, "saved");
   assert.deepEqual(h.staged(), []);
@@ -346,6 +399,7 @@ test("a lost connection stops a HITS batch before the second side or onboard sav
   const written: string[] = [];
   h.client.setAnalogButtonTuning = async index => { written.push(String(index)); h.control.testDisconnect(); };
   h.client.persistAnalogButtonTuning = async () => { written.push("storage"); };
+  h.client.writeActiveProfile = async () => { written.push("storage"); };
   h.control.editHits("both", { actuation: 2 });
   assert.equal(await h.control.flashPendingChanges(), "stale");
   assert.deepEqual(written, ["0"]);

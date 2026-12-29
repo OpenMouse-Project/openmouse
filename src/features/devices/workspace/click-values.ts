@@ -1,5 +1,5 @@
 import type { MouseStatus } from "@openmouse/protocol/drivers/mouse-types";
-import { slxClickChoice, SLX_ULTRACLICK_STEPS, type SlxClickChoice } from "../../../device/finalmouse-slx.ts";
+import { slxClickChoice, SLX_ULTRACLICK_STEPS, type SlxClickChoice, type SlxStatus } from "../../../device/finalmouse-slx.ts";
 import type { AnalogTuning } from "../../../device/types";
 import type { InterfaceLocale } from "../../settings/interface-preferences";
 import { t } from "../../../i18n/index.ts";
@@ -19,11 +19,15 @@ export const yes = (locale: InterfaceLocale, value?: boolean | null) =>
 export function shared<T>(scope: Scope, left: T, right: T) {
   return scope === "left" ? left : scope === "right" ? right : left === right ? left : "mixed" as const;
 }
-export function slxSide(s: MouseStatus, side: Side) {
+export function slxSide(s: SlxStatus, side: Side) {
   const left = side === "left";
   const raw = left ? s.finalmouseClickModeL : s.finalmouseClickModeR;
   const flag = left ? s.finalmouseClickIntentL : s.finalmouseClickIntentR;
-  const mode = raw === 0 || raw === 1 ? slxClickChoice(raw, flag) : null;
+  // Both analog modes use the same mode byte. An absent flag is only
+  // unambiguous on firmware known to predate Ultraclick.
+  const knownFlag = flag != null && [0, 1, 2, 3].includes(flag);
+  const legacy = flag == null && s.finalmouseUltraclickSupported === false;
+  const mode = raw === 0 || (raw === 1 && (knownFlag || legacy)) ? slxClickChoice(raw, flag) : null;
   const analog = raw === 1;
   const ultra = mode === "ultraclick";
   const travel = left ? s.finalmouseTmrThrL : s.finalmouseTmrThrR;
@@ -45,7 +49,7 @@ export const modeName = (l: InterfaceLocale, mode: SlxClickChoice | null | "mixe
 export function describeSlx(l: InterfaceLocale, s: MouseStatus, side: Side) {
   const b = slxSide(s, side);
   return {
-    press: b.ultra || b.mode === 0 ? modeName(l, b.mode) : b.analog && b.steps != null ? mm(b.steps) : null,
+    press: b.ultra || b.mode === 0 ? modeName(l, b.mode) : b.mode === 1 && b.steps != null ? mm(b.steps) : null,
     reset: b.mode === 0 ? t(l, "common.off") : b.analog && b.reset != null ? um(b.reset) : null,
     release: b.release == null ? null : t(l, releaseLabels[b.release]),
   };

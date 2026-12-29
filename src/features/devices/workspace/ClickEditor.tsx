@@ -172,7 +172,7 @@ function SlxFields({ s, scope, setting, meter, travel }: Fields) {
         options={[[0, t(l, "tmr.mechanical")], [1, t(l, "tmr.analog"), uncalibrated],
           ["ultraclick", t(l, "tmr.ultraclick"), !!block]]} />
       {(mode !== reported || unknown) && <Reading value={unknown ? null : modeName(l, reported)} pending={clickPending} />}
-      <small>{t(l, mode == null || mode === "mixed" ? "tmr.chooseMode" : mode === "ultraclick" ? "tmr.ultraNote"
+      <small>{t(l, mode == null ? "diag.notReported" : mode === "mixed" ? "tmr.chooseMode" : mode === "ultraclick" ? "tmr.ultraNote"
         : uncalibrated ? "ws.calibration" : mode === 0 ? "ws.mechanical" : "ws.pressHint")}</small>
       {block && <small>{t(l, block === "firmware" ? "tmr.firmware" : block === "driver" ? "tmr.driver" : "tmr.missing")}</small>}
     </div>}
@@ -187,11 +187,12 @@ function SlxFields({ s, scope, setting, meter, travel }: Fields) {
       label={t(l, reset ? "ws.distance" : "tmr.actuation")}
       min={reset ? SLX_TMR.rtMinUm : SLX_TMR.actuationMinSteps} max={reset ? SLX_TMR.rtMaxUm : SLX_TMR.actuationMaxSteps}
       step={reset ? SLX_TMR.rtStepUm : 1} value={v === "mixed" ? null : v} mixed={v === "mixed"}
-      unknown={unreported(s, "finalmouse-tmr") || (modeMissing && !reset)}
-      disabled={blocked || modeMissing || !slxTravelKnown(live) || (reset ? !slxResetKnown(live) : preset || mode === "mixed")}
+      unknown={unreported(s, "finalmouse-tmr") || (mode == null && !reset)}
+      disabled={blocked || modeMissing || !slxTravelKnown(live) || (reset ? !slxResetKnown(live) : mode == null || preset || mode === "mixed")}
       meter={!reset ? meter : null} format={format}
       detail={<><Reading pending={v !== reading}
-        value={staleTravel || reading == null ? null : reading === "mixed" ? t(l, "tmr.mixed") : format(reading)} />
+        value={staleTravel || reading == null || (!reset && (unknown || reported == null))
+          ? null : reading === "mixed" ? t(l, "tmr.mixed") : format(reading)} />
         {!reset && travel}</>}
       onChange={n => {
         if (reset) scope === "both" ? control.applyFinalmouseRtSensitivityBoth(n) : control.applyFinalmouseRtSensitivity(scope, n);

@@ -3828,7 +3828,21 @@ async function flashStagedChanges(canWrite?: () => boolean): Promise<FlashResult
     const uncertain = new Set(workspaceFeedback?.uncertain);
     for (const change of [...sent, ...attempted]) {
       const { key } = change;
-      if (change.group === ANALOG_BUTTON_GROUP || results.some(result => result.key === key)) continue;
+      const receipt = results.find(result => result.key === key);
+      if (change.group === ANALOG_BUTTON_GROUP) {
+        // A subsequent profile operation may have replaced the working values
+        // since the driver's immediate button read. Keep storage independent.
+        if (receipt?.outcome === "confirmed" && status) {
+          if (liveTarget(status) !== liveTarget(wanted)) receipt.outcome = "sent";
+          else if (checkWrite(change, wanted, status) === "different") {
+            receipt.outcome = "different";
+            failure ??= st("ws.different");
+            if (sent.includes(change)) written = Math.max(0, written - 1);
+          }
+        }
+        continue;
+      }
+      if (receipt) continue;
       const target = destination(change, sector);
       const verifiedClick = change === slxClick && !!slxClick.readback && !status;
       const incomplete = attempted.includes(change) || (change === slxClick && isPendingChange(key));
@@ -6602,6 +6616,7 @@ async function writeStagedAnalogButtons(report?: (result: WriteResult) => void):
   // Live first, so it takes effect at once.
   const onboard = !gameProfileWriting && latestDeviceStatus?.deviceMode === "Onboard"
     && latestDeviceStatus.onboardProfileFormat?.writable === true;
+  const sector = onboard && report ? latestDeviceStatus?.activeProfile ?? undefined : undefined;
   for (const entry of staged) {
     if (client !== logitechClient()) throw new Error(st("ctl.gone"));
     try {
@@ -6620,11 +6635,18 @@ async function writeStagedAnalogButtons(report?: (result: WriteResult) => void):
   if (onboard) {
     if (client !== logitechClient()) throw new Error(st("ctl.gone"));
     try {
-      await client.persistAnalogButtonTuning(staged);
-      // The driver selects the running sector itself and returns no slot number.
-      report?.({ key: "hits", destination: "onboard", outcome: "saved" });
+      if (report) {
+        // Each side has just passed setAnalogButtonTuning's validation and
+        // readback. Pin the flash write to the original running profile, even
+        // if a hardware button switches the mouse while the write is in flight.
+        if (!sector || sector < 1 || !Number.isInteger(sector)) throw new Error(st("diag.notReported"));
+        await client.writeActiveProfile({ sector, analogButtons: staged });
+      } else {
+        await client.persistAnalogButtonTuning(staged);
+      }
+      report?.({ key: "hits", destination: "onboard", sector, outcome: "saved" });
     } catch (error) {
-      report?.({ key: "hits", destination: "onboard", outcome: "failed" });
+      report?.({ key: "hits", destination: "onboard", sector, outcome: "failed" });
       throw error;
     }
   }
