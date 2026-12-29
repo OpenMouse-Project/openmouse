@@ -30,7 +30,7 @@ img[src$="/logitech-pro-x3-superstrike.png"] {
     [src$="/logitech-pro-x2-superstrike.png"], [src$="/logitech-pro-x3-superstrike.png"]
   )) {
     contain: paint;
-    overflow-clip-margin: 3px; /* sidebar connection dot */
+    overflow-clip-margin: 5px; /* sidebar connection dot and its 2px shadow ring */
     > img {
       position: absolute;
       inset: 50% auto auto 50%;
