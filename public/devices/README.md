@@ -84,8 +84,9 @@ name (receiver `0x046d:0xc54f`, mouse-protocol #117). Confirm redistribution
 terms before including it in a public release package.
 
 Both Superstrike renders have wide transparent margins. If either image is
-replaced, recheck its `object-view-box` in `src/styles/device.css` so the
-entire mouse stays visible at the same scale as the Superlight.
+replaced, recheck the `object-view-box` inset and the matching fallback dimensions in
+`src/styles/device.css` so the entire mouse stays visible at the same scale
+as the Superlight.
 
 The three `logitech-g502*.png` files were supplied from Lenovo, Logitech G,
 and MyXprs product-image URLs. They were normalized to matching 700×700
