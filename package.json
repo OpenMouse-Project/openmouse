@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@openmouse/keyboard-protocol": "1.29.0",
-    "@openmouse/protocol": "0.94.1",
+    "@openmouse/protocol": "0.94.2",
     "lucide-react": "^1.43.0",
     "posthog-js": "^1.438.17",
     "preact": "^10.29.8"
