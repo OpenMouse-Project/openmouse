@@ -99,3 +99,25 @@ test("unsupported Ultraclick stays unavailable without removing manual modes or 
   assert.equal(card({ finalmouseClickIntentL: 3, finalmouseUltraclickSupported: undefined }).field("release-right").disabled, true);
   assert.equal(card({}, { finalmouseProfileActive: 2 }).field("click-mode-left").disabled, true);
 });
+
+test("missing Intent does not present a confirmed analog mode without a draft", () => {
+  const live = { finalmouseClickIntentL: null, finalmouseClickIntentR: null };
+  for (const side of ["both", "left", "right"]) {
+    const h = card(live, undefined, side === "both" ? "both" : "independent");
+    const menu = h.field(`click-mode-${side}`);
+    assert.equal(menu.value, null);
+    assert.match(menu.ariaLabel, /Unknown/);
+    assert.doesNotMatch(h.text, /Pending/);
+  }
+  const h = card({ ...live, finalmouseClickModeL: 0 }, { finalmouseClickModeL: 1 }, "independent");
+  assert.equal(h.field("click-mode-left").value, 1);
+  assert.equal(h.field("click-mode-right").value, null);
+});
+
+test("swapping mixed modes shows both reported buttons in shared scope", () => {
+  const live = { finalmouseClickModeL: 0, finalmouseClickModeR: 1 };
+  const h = card(live, { finalmouseClickModeL: 1, finalmouseClickModeR: 0 }, "both");
+  assert.equal(h.field("click-mode-both").value, "mixed");
+  assert.match(h.text, /Pending · Mouse reported Left click · Mechanical.*Right click · TMR Analog/);
+  assert.doesNotMatch(card(live, { finalmouseClickReleaseR: 0 }, "both").text, /Pending/);
+});

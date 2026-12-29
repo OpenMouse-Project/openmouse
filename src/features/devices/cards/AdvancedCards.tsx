@@ -1257,18 +1257,32 @@ export function FinalmouseCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
   );
 }
 
-function tmrSidesDiffer(tmr: NonNullable<ReturnType<typeof slxTmr>>): boolean {
+type TmrReadings = NonNullable<ReturnType<typeof slxTmr>>;
+
+function tmrSidesDiffer(tmr: TmrReadings): boolean {
   if (tmr.relL !== tmr.relR || tmr.hystL !== tmr.hystR) return true;
   // Hidden manual preferences do not split a shared, locked preset.
-  if (tmrChoice(tmr, "both") === "ultraclick") return false;
+  if (tmrChoice(tmrModes(tmr), "both") === "ultraclick") return false;
   return tmr.modeL !== tmr.modeR || tmr.intL !== tmr.intR || tmr.thrL !== tmr.thrR;
 }
 
-function tmrChoice(tmr: NonNullable<ReturnType<typeof slxTmr>>, scope: "left" | "right" | "both") {
-  const left = slxClickChoice(tmr.modeL, tmr.intL);
-  const right = slxClickChoice(tmr.modeR, tmr.intR);
-  if (scope === "both" && left !== right) return "mixed";
-  return scope === "right" ? right : left;
+function tmrModes(tmr: TmrReadings | null, draftFrom?: TmrReadings | null) {
+  // Analog and Ultraclick share a mode byte. Only Intent distinguishes them,
+  // unless the user explicitly staged a switch from mechanical to analog.
+  const choice = (mode: number, intent: number | null, previous?: number) =>
+    mode === SLX_CLICK_ANALOG && intent == null && previous !== SLX_CLICK_MECHANICAL
+      ? null : slxClickChoice(mode, intent);
+  return {
+    left: tmr && choice(tmr.modeL, tmr.intL, draftFrom?.modeL),
+    right: tmr && choice(tmr.modeR, tmr.intR, draftFrom?.modeR),
+  };
+}
+
+function tmrChoice({ left, right }: ReturnType<typeof tmrModes>, scope: "left" | "right" | "both") {
+  if (scope === "left") return left;
+  if (scope === "right") return right;
+  if (left == null || right == null) return null;
+  return left === right ? left : "mixed";
 }
 
 function TmrSideControl({ snapshot, side, both }: {
@@ -1282,16 +1296,16 @@ function TmrSideControl({ snapshot, side, both }: {
   const locale = snapshot.preferences.locale;
   const src = both ? "left" : side;
   const suffix = both ? "both" : side;
-  const mode = tmrChoice(tmr, suffix);
+  const live = slxTmr(snapshot.deviceStatus);
+  const staged = snapshot.pending.keys.includes("finalmouse-click-mode");
+  const modes = tmrModes(tmr, staged ? live : null);
+  const reportedModes = tmrModes(live);
+  const mode = tmrChoice(modes, suffix);
+  const reported = tmrChoice(reportedModes, suffix);
   const ultra = mode === "ultraclick";
   const mixed = mode === "mixed";
-  const live = slxTmr(snapshot.deviceStatus);
-  // Analog and Ultraclick share a mode byte. Only Intent distinguishes them.
-  const reported = !live
-    || (suffix !== "right" && live.modeL === SLX_CLICK_ANALOG && live.intL == null)
-    || (suffix !== "left" && live.modeR === SLX_CLICK_ANALOG && live.intR == null)
-    ? null : tmrChoice(live, suffix);
-  const pending = snapshot.pending.keys.includes("finalmouse-click-mode") && mode !== reported;
+  const pending = staged && ((suffix !== "right" && modes.left !== reportedModes.left)
+    || (suffix !== "left" && modes.right !== reportedModes.right));
   const blocked = slxUltraclickBlock(snapshot.deviceStatus);
   const busy = snapshot.settingInProgress || slxButtonWritesBlocked(snapshot.deviceStatus)
     || status.finalmouseProfileActive !== snapshot.deviceStatus?.finalmouseProfileActive;
@@ -1300,6 +1314,9 @@ function TmrSideControl({ snapshot, side, both }: {
     : value === "mixed" ? t(locale, "tmr.mixed")
     : value === "ultraclick" ? t(locale, "tmr.ultraclick")
     : t(locale, value === SLX_CLICK_ANALOG ? "tmr.analog" : "tmr.mechanical");
+  const reportedLabel = reported === "mixed"
+    ? `${t(locale, "tmr.leftClick")} · ${modeLabel(reportedModes.left)} / ${t(locale, "tmr.rightClick")} · ${modeLabel(reportedModes.right)}`
+    : modeLabel(reported);
   const rel = src === "left" ? tmr.relL : tmr.relR;
   const intent = src === "left" ? tmr.intL : tmr.intR;
   const thr = ultra ? SLX_ULTRACLICK_STEPS : src === "left" ? tmr.thrL : tmr.thrR;
@@ -1360,7 +1377,7 @@ function TmrSideControl({ snapshot, side, both }: {
       {pending ? (
         <small className="setting-note" role="status">
           {snapshot.pending.busy ? t(locale, "pend.applying") : t(locale, "tmr.pending")}
-          {" · "}{tp(locale, "tmr.reported", { mode: modeLabel(reported) })}
+          {" · "}{tp(locale, "tmr.reported", { mode: reportedLabel })}
         </small>
       ) : null}
       {ultra ? <small className="setting-note">{t(locale, "tmr.ultraNote")}</small> : null}
@@ -1415,7 +1432,7 @@ function TmrSideControl({ snapshot, side, both }: {
       <div className="stat-row">
         <span>{t(locale, "tmr.smartRt")}</span>
         <output id={`finalmouse-srt-${suffix}`}>{t(locale, both && tmr.modeL !== tmr.modeR ? "tmr.mixed"
-          : (both ? tmr.modeL === SLX_CLICK_ANALOG : analog) ? "tmr.enabled" : "tmr.disabled")}</output>
+          : (src === "left" ? tmr.modeL : tmr.modeR) === SLX_CLICK_ANALOG ? "tmr.enabled" : "tmr.disabled")}</output>
       </div>
       {both && analog && !ultra && tmr.intL != null && tmr.intR != null && tmr.intL !== tmr.intR ? (
         <div className="field-label">
@@ -1429,7 +1446,7 @@ function TmrSideControl({ snapshot, side, both }: {
             onChange={value => applyIntent(value === 1)}
           />
         </div>
-      ) : !mixed && intent !== null ? (
+      ) : !mixed && mode !== null && intent !== null ? (
         <SwitchRow
           id={`finalmouse-intent-${suffix}`}
           label={t(locale, "tmr.intentTrigger")}

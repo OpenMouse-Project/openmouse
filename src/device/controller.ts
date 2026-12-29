@@ -3729,6 +3729,7 @@ async function flashStagedChanges(canWrite?: () => boolean): Promise<FlashResult
       if (writer === slxClick) {
         // Travel needs the new lock now. Keep the draft until the final poll.
         appliedClick = slxClick;
+        slxClick.sent = true;
         if (slxClick.readback) acceptSlxClick(slxClick.readback);
       } else {
         batch(() => {
@@ -3741,6 +3742,7 @@ async function flashStagedChanges(canWrite?: () => boolean): Promise<FlashResult
     recordDiagnosticError(error, st("ctl.unableFlash"));
     const name = (error as { name?: string } | null)?.name;
     unconfirmed = !!slxClick?.verify && name === "FinalmouseClickUnconfirmed";
+    if (unconfirmed && slxClick) slxClick.sent = true;
     failure = unconfirmed ? st("tmr.unconfirmed")
       : slxClick && name === "FinalmouseClickMismatch" ? st("tmr.mismatch")
       : error instanceof Error ? error.message : "Unable to flash the staged changes.";
@@ -3759,8 +3761,9 @@ async function flashStagedChanges(canWrite?: () => boolean): Promise<FlashResult
         unconfirmed = status.finalmouseClickIntentL == null || status.finalmouseClickIntentR == null;
         failure = st(unconfirmed ? "tmr.unconfirmed" : "tmr.mismatch");
         written--;
-      } else {
-        // Ordinary click writes only get confirmation from the full poll.
+      } else if (appliedClick.readback || matches || !isPendingChange("finalmouse-tmr")) {
+        // Without a matching poll, retain an ordinary click alongside failed
+        // travel so a later refresh can reconcile the two on retry.
         if (!appliedClick.readback && status && matches) updateSlxTravelBaseline(status);
         dropPendingChange(appliedClick.key);
       }
@@ -9428,6 +9431,7 @@ type SlxClickChange = SlxButtonChange & {
   // Manual edits live only in this draft while the preset owns a button.
   manual: Partial<Record<"left" | "right", { threshold: number; intent: number }>>;
   verify: boolean;
+  sent?: boolean;
   readback?: SlxClickReport | null;
 };
 
@@ -9508,13 +9512,20 @@ function stageFinalmouseClick(
       const live = latestDeviceStatus;
       if (!live || initial.finalmouseProfileActive !== live.finalmouseProfileActive) throw new Error(st("tmr.profileFirst"));
       if (slxButtonWritesBlocked(live) || (preset && slxUltraclickBlock(live))) throw new Error(st("tmr.missing"));
-      if (!sameSlxClick(initial, live)) throw new Error(st("tmr.changed"));
       const client = requireSlxWrite("setClickMode", text.what);
       if (preset) {
         // The mouse may have sent a newer paired report between status polls.
         const current = client.getClickReadback?.();
         if (!current || !sameSlxClick(current, live)) throw new Error(st("tmr.changed"));
       }
+      // A later poll can confirm a previous attempt after its flash ended.
+      // Accept only the exact pair on this profile, leaving travel guards intact.
+      if (change.sent && matchesDeviceStatus(change)) {
+        change.readback = live;
+        return;
+      }
+      if (!sameSlxClick(initial, live)) throw new Error(st("tmr.changed"));
+      change.readback = null;
       await client.setClickMode(
         modeL, modeR,
         relKnown ? relL : undefined, relKnown ? relR : undefined,

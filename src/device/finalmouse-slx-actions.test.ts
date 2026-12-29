@@ -423,3 +423,39 @@ test("a retry after a confirmed mode and a failed reset write preserves only the
   assert.deepEqual(h.staged(), []);
   assert.deepEqual(h.calls.map(([key]) => key), ["setClickMode", "setTmrActuation", "setTmrActuation"]);
 });
+
+test("a later refresh confirms an ordinary click after travel and the final poll fail", async () => {
+  const h = finalmouseHarness(ready);
+  h.control.applyFinalmouseIntent("left", true);
+  h.control.applyFinalmouseRtSensitivity("left", 210);
+  h.replies.travelError = true;
+  assert.equal(await h.control.flashPendingChanges(), "partial");
+  assert.deepEqual(h.staged(), ["finalmouse-click-mode", "finalmouse-tmr"]);
+  const confirmed = { ...ready, finalmouseClickIntentL: 0 };
+  h.control.testRefresh(confirmed);
+  h.replies.travelError = false;
+  h.replies.status = { ...confirmed, finalmouseTmrHystL: 210 };
+  assert.equal(await h.control.flashPendingChanges(), "written");
+  assert.deepEqual(h.staged(), []);
+  assert.deepEqual(h.calls.map(([key]) => key), ["setClickMode", "setTmrActuation", "setTmrActuation"]);
+});
+
+test("a late Ultraclick confirmation allows only the remaining travel write on retry", async () => {
+  const h = finalmouseHarness(ready);
+  h.control.applyFinalmouseClickMode("left", "ultraclick");
+  h.control.applyFinalmouseRtSensitivity("left", 210);
+  h.replies.error = "FinalmouseClickUnconfirmed";
+  assert.equal(await h.control.flashPendingChanges(), "failed");
+  const confirmed = { ...ready, finalmouseClickIntentL: 3 };
+  for (const patch of [{ finalmouseProfileActive: 2 }, { finalmouseClickReleaseR: 0 },
+    { finalmouseClickIntentR: null }, { finalmouseTmrThrR: 22 }]) {
+    h.control.testRefresh({ ...confirmed, ...patch });
+    await assert.rejects(h.flash(), /tmr.profileFirst|tmr.changed|tmr.missing/);
+    assert.equal(h.calls.length, 1);
+  }
+  h.control.testRefresh(confirmed);
+  h.replies.status = { ...confirmed, finalmouseTmrHystL: 210 };
+  assert.equal(await h.control.flashPendingChanges(), "written");
+  assert.deepEqual(h.staged(), []);
+  assert.deepEqual(h.calls, [["setClickMode", 1, 1, 1, 2, 3, 0], ["setTmrActuation", 0.2, 0.15, 210, 200]]);
+});
