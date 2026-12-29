@@ -62,6 +62,18 @@ test("a pending Ultraclick locks only the selected button and shows the last rep
   assert.equal(applying.field("click-mode-left").disabled, true);
 });
 
+test("a reported analog mode needs the Intent flag for each selected button", () => {
+  const draft = { finalmouseClickIntentL: 3, finalmouseClickIntentR: 2 };
+  for (const live of [{ finalmouseClickIntentL: null }, { finalmouseClickIntentR: null }]) {
+    const separate = card(live, draft, "independent");
+    assert.match(separate.text, /Mouse reported Unknown/);
+    assert.match(separate.text, /Mouse reported TMR Analog/);
+    const shared = card(live, draft, "both");
+    assert.match(shared.text, /Mouse reported Unknown/);
+    assert.equal(shared.field("click-mode-both").value, "ultraclick");
+  }
+});
+
 test("the shared menu represents mixed values without copying the left button", () => {
   const h = card({ finalmouseClickIntentL: 3, finalmouseTmrHystR: 180 }, undefined, "both");
   assert.equal(h.field("click-mode-both").value, "mixed");

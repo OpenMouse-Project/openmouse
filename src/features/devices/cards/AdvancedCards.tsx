@@ -1286,7 +1286,11 @@ function TmrSideControl({ snapshot, side, both }: {
   const ultra = mode === "ultraclick";
   const mixed = mode === "mixed";
   const live = slxTmr(snapshot.deviceStatus);
-  const reported = live ? tmrChoice(live, suffix) : null;
+  // Analog and Ultraclick share a mode byte. Only Intent distinguishes them.
+  const reported = !live
+    || (suffix !== "right" && live.modeL === SLX_CLICK_ANALOG && live.intL == null)
+    || (suffix !== "left" && live.modeR === SLX_CLICK_ANALOG && live.intR == null)
+    ? null : tmrChoice(live, suffix);
   const pending = snapshot.pending.keys.includes("finalmouse-click-mode") && mode !== reported;
   const blocked = slxUltraclickBlock(snapshot.deviceStatus);
   const busy = snapshot.settingInProgress || slxButtonWritesBlocked(snapshot.deviceStatus)

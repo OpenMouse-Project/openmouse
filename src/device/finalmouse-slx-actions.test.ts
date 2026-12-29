@@ -338,6 +338,73 @@ test("a newer full poll supersedes a matching command 31 without showing a stale
     assert.equal(h.control.testToasts()[0].kind, patch.finalmouseClickIntentL === null ? "warning" : "error");
     assert.equal(h.control.testStatus().finalmouseClickIntentL, h.replies.status.finalmouseClickIntentL);
     assert.equal(h.control.testStatus().finalmouseProfileActive, h.replies.status.finalmouseProfileActive);
+    assert.deepEqual(h.staged(), ["finalmouse-click-mode"]);
+    assert.equal(h.preview().finalmouseClickIntentL, 3);
+    await assert.rejects(h.flash(), /tmr.profileFirst|tmr.changed|tmr.missing/);
+    assert.equal(h.calls.length, 1);
+  }
+});
+
+test("a rejected preset keeps the manual edits saved in its draft", async () => {
+  const h = finalmouseHarness(ready);
+  h.control.applyFinalmouseTmrActuation("left", 0.29);
+  h.control.applyFinalmouseIntent("left", true);
+  h.control.applyFinalmouseClickMode("left", "ultraclick");
+  h.replies.status = ready;
+  assert.equal(await h.control.flashPendingChanges(), "failed");
+  h.control.applyFinalmouseClickMode("left", 1);
+  assert.equal(h.preview().finalmouseClickIntentL, 0);
+  assert.equal(h.preview().finalmouseTmrThrL, 29);
+});
+
+test("a contradictory poll and failed travel write leave both drafts retryable", async () => {
+  const h = finalmouseHarness(ready);
+  h.control.applyFinalmouseRtSensitivity("left", 210);
+  h.control.applyFinalmouseClickMode("left", "ultraclick");
+  h.replies.travelError = true;
+  h.replies.status = ready;
+  assert.equal(await h.control.flashPendingChanges(), "failed");
+  assert.deepEqual(h.staged(), ["finalmouse-click-mode", "finalmouse-tmr"]);
+  h.replies.travelError = false;
+  h.replies.status = { ...ready, finalmouseTmrHystL: 210 };
+  h.control.applyFinalmouseClickMode("left", 1);
+  assert.deepEqual(h.staged(), ["finalmouse-tmr"]);
+  assert.equal(await h.control.flashPendingChanges(), "written");
+  assert.deepEqual(h.calls.map(([key]) => key), ["setClickMode", "setTmrActuation", "setTmrActuation"]);
+});
+
+test("a failed travel write can retry after an ordinary click edit without resending it", async () => {
+  for (const [edit, patch] of [
+    ["applyFinalmouseClickMode", { finalmouseClickModeL: 0 }],
+    ["applyFinalmouseIntent", { finalmouseClickIntentL: 0 }],
+    ["applyFinalmouseRelease", { finalmouseClickReleaseL: 0 }],
+  ] as const) {
+    const h = finalmouseHarness(ready);
+    h.control.applyFinalmouseRtSensitivity("left", 210);
+    h.control[edit]("left", edit === "applyFinalmouseIntent" ? true : 0);
+    h.replies.status = { ...ready, ...patch };
+    h.replies.travelError = true;
+    assert.equal(await h.control.flashPendingChanges(), "partial");
+    assert.deepEqual(h.staged(), ["finalmouse-tmr"]);
+    h.replies.travelError = false;
+    h.replies.status = { ...h.replies.status, finalmouseTmrHystL: 210 };
+    assert.equal(await h.control.flashPendingChanges(), "written");
+    assert.deepEqual(h.staged(), []);
+    assert.deepEqual(h.calls.map(([key]) => key), ["setClickMode", "setTmrActuation", "setTmrActuation"]);
+  }
+});
+
+test("an ordinary click write cannot authorize unrelated changes on travel retry", async () => {
+  for (const patch of [{ finalmouseProfileActive: 2 }, { finalmouseClickReleaseR: 0 }, { finalmouseTmrThrR: 22 }]) {
+    const h = finalmouseHarness(ready);
+    h.control.applyFinalmouseIntent("left", true);
+    h.control.applyFinalmouseRtSensitivity("left", 210);
+    h.replies.status = { ...ready, finalmouseClickIntentL: 0, ...patch };
+    h.replies.travelError = true;
+    assert.equal(await h.control.flashPendingChanges(), "partial");
+    h.replies.travelError = false;
+    await assert.rejects(h.flash(), /tmr.profileFirst|tmr.changed/);
+    assert.equal(h.calls.length, 2);
   }
 });
 

@@ -3688,6 +3688,7 @@ async function flashStagedChanges(canWrite?: () => boolean): Promise<FlashResult
   let skipped = false;
   let unconfirmed = false;
   const slxClick = latestDeviceStatus?.finalmouseIsSlx ? slxClickDraft() : undefined;
+  let appliedClick: SlxClickChange | undefined;
   let failure: string | null = null;
   // HID++ replies are matched by feature and function only, so a profile read
   // still running in the background would take the write's sector reads and
@@ -3725,10 +3726,15 @@ async function flashStagedChanges(canWrite?: () => boolean): Promise<FlashResult
       }
       await writer.apply();
       if (!isGameProfileOwner(owner)) break;
-      batch(() => {
-        if (writer === slxClick && slxClick.readback) acceptSlxClick(slxClick.readback);
-        for (const change of group) dropPendingChange(change.key);
-      });
+      if (writer === slxClick) {
+        // Travel needs the new lock now. Keep the draft until the final poll.
+        appliedClick = slxClick;
+        if (slxClick.readback) acceptSlxClick(slxClick.readback);
+      } else {
+        batch(() => {
+          for (const change of group) dropPendingChange(change.key);
+        });
+      }
       written += group.length;
     }
   } catch (error) {
@@ -3744,12 +3750,20 @@ async function flashStagedChanges(canWrite?: () => boolean): Promise<FlashResult
   const status = client ? await statusAfterWrite(client).catch(() => null) : null;
   if (isGameProfileOwner(owner)) {
     if (status) applyStatus(status);
-    if (status && slxClick?.readback && !failure && !skipped &&
-      (status.finalmouseProfileActive !== slxClick.initial.finalmouseProfileActive || !matchesDeviceStatus(slxClick))) {
-      // A more recent poll supersedes even a successful command 31 query.
-      unconfirmed = status.finalmouseClickIntentL == null || status.finalmouseClickIntentR == null;
-      failure = st(unconfirmed ? "tmr.unconfirmed" : "tmr.mismatch");
-      written--;
+    if (appliedClick) {
+      const matches = status && status.finalmouseProfileActive === appliedClick.initial.finalmouseProfileActive
+        && matchesDeviceStatus(appliedClick);
+      if (appliedClick.readback && status && !matches) {
+        // A newer poll supersedes command 31, even if a later write also failed.
+        updateSlxTravelBaseline(appliedClick.initial);
+        unconfirmed = status.finalmouseClickIntentL == null || status.finalmouseClickIntentR == null;
+        failure = st(unconfirmed ? "tmr.unconfirmed" : "tmr.mismatch");
+        written--;
+      } else {
+        // Ordinary click writes only get confirmation from the full poll.
+        if (!appliedClick.readback && status && matches) updateSlxTravelBaseline(status);
+        dropPendingChange(appliedClick.key);
+      }
     }
     if (unconfirmed && slxClick?.verify && status && isPendingChange(slxClick.key)
       && status.finalmouseProfileActive === slxClick.initial.finalmouseProfileActive
@@ -9431,8 +9445,15 @@ function sameSlxClick(a: SlxClickReport, b: SlxClickReport): boolean {
   return slxClickFields.every(key => a[key] === b[key]);
 }
 
-/** Carry only the six confirmed fields into a dependent travel edit. Other
+/** Carry only the six click fields into a dependent travel edit. Other
  * settings and the original profile must still match if the user retries. */
+function updateSlxTravelBaseline(report: SlxClickReport): void {
+  const travel = pendingChanges().find(change => change.key === "finalmouse-tmr") as SlxButtonChange | undefined;
+  if (!travel) return;
+  travel.initial = { ...travel.initial };
+  for (const key of slxClickFields) travel.initial[key] = report[key];
+}
+
 function acceptSlxClick(report: SlxClickReport): void {
   if (!latestDeviceStatus) return;
   const click: SlxClickReport = {};
@@ -9440,8 +9461,7 @@ function acceptSlxClick(report: SlxClickReport): void {
   latestDeviceStatus = { ...latestDeviceStatus, ...click };
   latestDiagnosticStatus = latestDeviceStatus;
   lastRenderedStatusKey = null;
-  const travel = pendingChanges().find(change => change.key === "finalmouse-tmr") as SlxButtonChange | undefined;
-  if (travel) travel.initial = { ...travel.initial, ...click };
+  updateSlxTravelBaseline(click);
 }
 
 function slxClickState(status: SlxStatus): SlxClickState {
