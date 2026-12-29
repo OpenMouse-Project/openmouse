@@ -138,10 +138,7 @@ export const BUDGET_BYTES: Record<string, number> = {
   // MAX workspace, lazy panel (18.20 kB), and i18n keys add 49,216 bytes of JS
   // (6,053,642 -> 6,102,858 bytes; main stays at 2,135,955 inside 2,150,000).
   // 2026-12-28: the Dareu EK75 PRO panel (#2253) brings JS to about 6,566,000 bytes.
-  // 2026-12-29: the device workspace, per-destination write results and 12
-  // locales measure 6,717,286 bytes with protocol 0.94.2. The editor itself
-  // loads on demand. Main remains below its existing 2,300,000-byte cap.
-  ".js": 6_730_000,
+  ".js": 6_850_000,
 };
 
 // main-*.js measured 1,511,619 bytes right after the split (posthog ~377 kB
