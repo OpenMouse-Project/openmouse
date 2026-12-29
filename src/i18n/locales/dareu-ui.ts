@@ -7,7 +7,7 @@ export const DAREU_UI_STRINGS = {
   "kb.dareu.brightness": "Brightness",
   "kb.dareu.speed": "Speed",
   "kb.dareu.colorMode": "Color mode",
-  "kb.dareu.rainbow": "Rainbow",
+  "kb.dareu.rainbow": "Random color",
   "kb.dareu.singleColor": "Single color",
   "kb.dareu.color": "Color",
   "kb.dareu.direction": "Direction",
