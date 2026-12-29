@@ -43,7 +43,7 @@ export function DeviceHero({
   const [candidateIndex, setCandidateIndex] = useState(0);
   useEffect(() => {
     setCandidateIndex(0);
-  }, [name, imageKind]);
+  }, [name, imageKind, candidates[0]]);
   const image = candidates.length > 0 ? candidates[Math.min(candidateIndex, candidates.length - 1)]! : null;
   const atPlaceholder = candidates.length > 0 && candidateIndex >= candidates.length - 1;
   const needsArtwork = Boolean(status && active && atPlaceholder);

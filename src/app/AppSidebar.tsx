@@ -73,6 +73,7 @@ const SidebarDeviceRow = memo(function SidebarDeviceRow({
   spareState,
   collapsed,
   open,
+  artwork,
 }: {
   device: SidebarDevice;
   live: boolean;
@@ -85,6 +86,7 @@ const SidebarDeviceRow = memo(function SidebarDeviceRow({
   // Bumps when a lazy locale table resolves; row text otherwise keeps the
   // English fallback because no other prop changes on table load.
   localeTableRevision: number;
+  artwork: string | null;
 }): ReactNode {
   const locale = useUiLocale();
   const candidates = deviceImageCandidates(
@@ -95,7 +97,7 @@ const SidebarDeviceRow = memo(function SidebarDeviceRow({
   const [candidateIndex, setCandidateIndex] = useState(0);
   useEffect(() => {
     setCandidateIndex(0);
-  }, [device.name, device.kind]);
+  }, [device.name, device.kind, candidates[0], artwork]);
   const image = candidates[Math.min(candidateIndex, candidates.length - 1)]!;
   const openDevice = useCallback(() => open(device.index), [open, device.index]);
   return (
@@ -175,6 +177,7 @@ function SidebarDeviceRowOutlet({
       collapsed={collapsed}
       open={open}
       localeTableRevision={snapshot.localeTableRevision}
+      artwork={snapshot.deviceArtwork}
     />
   );
 }
