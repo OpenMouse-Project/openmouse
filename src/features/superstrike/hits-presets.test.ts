@@ -74,7 +74,7 @@ test("presets save, replace by name, delete and survive reloading", () => {
   const reloaded = loadHitsPresets(storage);
   assert.equal(reloaded.length, 2, "the same name replaces, it does not duplicate");
   assert.equal(reloaded.find((entry) => entry.name === "Competitive")?.left.actuation, 3);
-  assert.deepEqual(deleteHitsPreset(storage, "Default").map((entry) => entry.name), ["Competitive"]);
+  assert.deepEqual(deleteHitsPreset(storage, "Default")?.map((entry) => entry.name), ["Competitive"]);
 });
 
 test("a blank name is not saved, and a long one is shortened", () => {
@@ -112,4 +112,21 @@ test("a preset matches what is on the mouse, ignoring a rapid trigger step that 
   assert.equal(presetMatches(preset, { left: side(false, 1), right: side(false, 4) }), true);
   assert.equal(presetMatches({ left: side(true, 2), right: side(true, 2) }, { left: side(true, 1), right: side(true, 2) }), false);
   assert.equal(presetMatches(preset, { left: { ...side(false, 2), actuation: 6 }, right: side(false, 2) }), false);
+});
+
+test("a blocked local save or delete never presents a preset change as saved", () => {
+  const storage = new MemoryStorage();
+  const saved = saveHitsPreset(storage, preset("Mine"));
+  storage.setItem = () => { throw new Error("Storage blocked"); };
+  assert.equal(saveHitsPreset(storage, preset("Second")), null);
+  assert.equal(deleteHitsPreset(storage, "Mine"), null);
+  assert.deepEqual(loadHitsPresets(storage), saved);
+});
+
+test("a blocked read never replaces the existing preset list", () => {
+  const storage = new MemoryStorage();
+  storage.getItem = () => { throw new Error("No access"); };
+  storage.setItem = () => assert.fail("Must not overwrite inaccessible presets");
+  assert.equal(saveHitsPreset(storage, preset("New")), null);
+  assert.equal(deleteHitsPreset(storage, "Old"), null);
 });

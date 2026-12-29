@@ -9,6 +9,7 @@ import * as snapshots from "./game-profile-snapshot.ts";
 import * as dpiPresets from "./dpi-presets.ts";
 import * as traits from "./traits.ts";
 import * as slx from "./finalmouse-slx.ts";
+import * as feedback from "./workspace-feedback.ts";
 
 type Call = [string, ...number[]];
 
@@ -17,6 +18,7 @@ export function testSelectFinalmouse(client, status) { clearActiveClients(); cle
 export function testStatus() { return latestDeviceStatus; }
 export function testRefresh(status) { latestDeviceStatus = status; }
 export function testToasts() { return toasts; }
+export function testFeedback() { return workspaceFeedback; }
 `;
 const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
 
@@ -29,9 +31,14 @@ function finalmouseHarness(status: Record<string, unknown>) {
     before: status,
     click: undefined as Record<string, unknown> | null | undefined,
     travelError: false,
+    stream: undefined as undefined | ((sample: unknown) => void),
   };
   class FakeFinalmouseClient {
     device = {};
+    onTmrTravel(listener: (sample: unknown) => void) {
+      replies.stream = listener;
+      return () => { replies.stream = undefined; };
+    }
     async setClickMode(...args: number[]): Promise<void> {
       calls.push(["setClickMode", ...args]);
       if (replies.error) throw Object.assign(new Error("write failed"), { name: replies.error });
@@ -52,6 +59,10 @@ function finalmouseHarness(status: Record<string, unknown>) {
       if (!replies.status) throw new Error("No status");
       return replies.status;
     }
+    async setProfileEnabled(n: number, value: boolean) { calls.push(["enable", n, Number(value)]); }
+    async setProfileName(n: number, value: string) { calls.push(["rename", n, new TextEncoder().encode(value).length]); }
+    async setActiveProfile(n: number) { calls.push(["switch", n]); }
+    async setTournamentScrollMode(n: number) { calls.push(["scroll", n]); }
     async setIndicatorColor(...args: number[]): Promise<void> { calls.push(["setIndicatorColor", ...args]); }
     async setDongleLedMode(...args: number[]): Promise<void> { calls.push(["setDongleLedMode", ...args]); }
   }
@@ -59,12 +70,13 @@ function finalmouseHarness(status: Record<string, unknown>) {
   const exports: any = {};
   const mocks = new Map();
   const localStorage = { getItem: () => null };
-  const context = { exports, document: { title: "" }, structuredClone, Date, __BUILD_CHANNEL__: "stable", __BUILD_ID__: "test", __APP_VERSION__: "test", localStorage, window: { localStorage, setTimeout: () => 1, clearTimeout() {} }, setTimeout, clearTimeout, console, require: (name: string) => {
+  const context = { exports, TextEncoder, document: { title: "" }, structuredClone, Date, __BUILD_CHANNEL__: "stable", __BUILD_ID__: "test", __APP_VERSION__: "test", localStorage, window: { localStorage, setTimeout: () => 1, clearTimeout() {} }, setTimeout, clearTimeout, console, require: (name: string) => {
     if (name.endsWith("pending-changes")) return pending;
     if (name.endsWith("game-profile-snapshot")) return snapshots;
     if (name.endsWith("dpi-presets")) return dpiPresets;
     if (name.endsWith("/traits")) return traits;
     if (name.endsWith("finalmouse-slx.ts")) return slx;
+    if (name.endsWith("workspace-feedback.ts")) return feedback;
     if (name.endsWith("driver-classes")) return { driverModules: () => driverModules, ensureDriverModules: async () => driverModules };
     if (name.endsWith("interface-preferences")) return { loadInterfacePreferences: () => ({ locale: "en", reducedMotion: true }) };
     if (name.endsWith("i18n/index")) return { connectionLink, connectionText, t: (_locale: string, key: string) => key, tp: (_locale: string, key: string) => key };
@@ -304,7 +316,8 @@ test("a confirmed click reply remains visible when a subsequent full refresh fai
   h.control.applyFinalmouseClickMode("left", "ultraclick");
   assert.equal(await h.control.flashPendingChanges(), "written");
   assert.equal(h.control.testStatus().finalmouseClickIntentL, 3);
-  assert.equal(h.control.testToasts()[0].title, "tmr.confirmed");
+  assert.equal(h.control.testFeedback().results[0].outcome, "confirmed");
+  assert.equal(h.control.testFeedback().stale, true);
   assert.deepEqual(h.staged(), []);
 });
 
@@ -458,4 +471,83 @@ test("a late Ultraclick confirmation allows only the remaining travel write on r
   assert.equal(await h.control.flashPendingChanges(), "written");
   assert.deepEqual(h.staged(), []);
   assert.deepEqual(h.calls, [["setClickMode", 1, 1, 1, 2, 3, 0], ["setTmrActuation", 0.2, 0.15, 210, 200]]);
+});
+
+const profiles = {
+  ...ready, finalmouseProfileCount: 3, finalmouseProfileEnabledMask: 7, finalmouseProfileNames: { 0: "One", 1: "Two", 2: "Three" },
+  finalmouseReadback: { dpi: true, pollingRateHz: true },
+};
+
+test("SLX name and enable changes stay bound to each target and need a matching device reply", async () => {
+  const h = finalmouseHarness(profiles);
+  h.control.applyFinalmouseProfileEnabled(1, false);
+  h.control.applyFinalmouseProfileName(3, "Outside");
+  h.control.applyFinalmouseProfileName(0, "水".repeat(11));
+  h.control.applyFinalmouseProfileName(0, "\0hello");
+  assert.deepEqual(h.staged(), []);
+  h.control.applyFinalmouseProfileName(0, "水".repeat(10));
+  h.control.applyFinalmouseProfileName(2, "Third");
+  h.control.applyFinalmouseProfileEnabled(2, false);
+  const preview = h.preview();
+  assert.deepEqual(structuredClone(preview.finalmouseProfileNames), { 0: "水".repeat(10), 1: "Two", 2: "Third" });
+  assert.equal(h.control.testStatus().finalmouseProfileNames[2], "Three");
+  assert.equal(preview.finalmouseProfileEnabledMask, 3);
+  h.replies.status = { ...profiles, finalmouseProfileNames: { 0: "水".repeat(10), 1: "Two" }, finalmouseProfileEnabledMask: 3 };
+  assert.equal(await h.control.flashPendingChanges(), "written");
+  assert.deepEqual(h.calls, [["rename", 0, 30], ["rename", 2, 5], ["enable", 2, 0]]);
+  const results = structuredClone(h.control.testFeedback().results);
+  assert.deepEqual(results.map((r: any) => [r.sector, r.outcome]), [[1, "confirmed"], [3, "sent"], [3, "confirmed"]]);
+});
+
+test("SLX switching waits for a report and keeps unrelated changes out of the switch", async () => {
+  const h = finalmouseHarness({ ...profiles, finalmouseProfileEnabledMask: 3 });
+  await h.control.switchWorkspaceProfile(2);
+  assert.deepEqual(h.calls, []);
+  h.control.applyFinalmouseSetting("tournamentScroll", 2);
+  await h.control.switchWorkspaceProfile(0);
+  assert.deepEqual(h.calls, []);
+  h.control.revertPendingChanges();
+  h.replies.status = { ...profiles, finalmouseProfileActive: 0, dpi: 1200 };
+  await h.control.switchWorkspaceProfile(0);
+  assert.deepEqual(h.calls, [["switch", 0]]);
+  assert.equal(h.control.testStatus().dpi, 1200);
+  assert.equal(h.control.testFeedback().results[0].outcome, "confirmed");
+  await h.control.switchWorkspaceProfile(1);
+  assert.equal(h.control.testStatus().finalmouseProfileActive, 0);
+  assert.equal(h.control.testFeedback().results[0].outcome, "different");
+});
+
+test("an old Finalmouse driver's echo is only a send, and a stale profile blocks a live write", async () => {
+  const h = finalmouseHarness({ ...ready, finalmouseTournamentScrollMode: 0 });
+  h.control.applyFinalmouseSetting("tournamentScroll", 2);
+  h.replies.status = { ...ready, finalmouseTournamentScrollMode: 2 };
+  assert.equal(await h.control.flashPendingChanges(), "written");
+  assert.equal(h.control.testFeedback().results[0].outcome, "sent");
+  assert.equal(h.control.testFeedback().previous.finalmouseTournamentScrollMode, 0);
+  assert.equal(h.control.testFeedback().proposed.status.finalmouseTournamentScrollMode, 2);
+  assert.ok(feedback.readUnavailable(h.control.testStatus(), h.control.testFeedback(), "finalmouse-tournament-scroll"));
+  h.control.applyFinalmouseSetting("tournamentScroll", 1);
+  h.control.testRefresh({ ...ready, finalmouseProfileActive: 2 });
+  assert.equal(await h.control.flashPendingChanges(), "failed");
+  assert.deepEqual(h.calls, [["scroll", 2]]);
+  assert.deepEqual(h.staged(), ["finalmouse-tournament-scroll"]);
+});
+
+
+test("SLX travel uses only valid samples from the subscribed mouse", () => {
+  const h = finalmouseHarness(ready);
+  const events: unknown[] = [];
+  const stop = h.control.watchButtonDepth((...v: unknown[]) => events.push(v));
+  const send = h.replies.stream!;
+  assert.deepEqual(events, []);
+  send({ lUm: 150, lValid: true, rUm: 230, rValid: false });
+  send({ lUm: 0, lValid: true, rUm: 220, rValid: true });
+  h.control.testSelectFinalmouse({ device: {} }, ready);
+  send({ lUm: 175, lValid: true, rUm: 195, rValid: true });
+  stop();
+  assert.equal(h.replies.stream, undefined);
+  assert.deepEqual(events, [[150, null], [0, 220]]);
+  const ulx = finalmouseHarness({ ...ready, finalmouseIsSlx: false });
+  ulx.control.watchButtonDepth(() => { throw new Error("ULX must not stream SLX travel"); })();
+  assert.equal(ulx.replies.stream, undefined);
 });

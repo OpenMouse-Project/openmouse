@@ -126,22 +126,29 @@ function cleanName(name: string): string {
 }
 
 export function loadHitsPresets(storage: Storage): HitsPreset[] {
+  return readPresets(storage) ?? [];
+}
+
+// An unreadable list is safe to display as empty, but never safe to overwrite.
+function readPresets(storage: Storage): HitsPreset[] | null {
   try {
     const parsed: unknown = JSON.parse(storage.getItem(STORAGE_KEY) ?? "[]");
-    if (!Array.isArray(parsed)) return [];
+    if (!Array.isArray(parsed)) return null;
     return parsed.filter((entry): entry is HitsPreset =>
       typeof entry === "object" && entry !== null
       && typeof (entry as HitsPreset).name === "string" && (entry as HitsPreset).name !== ""
       && presetFits(entry as HitsPreset, ABSOLUTE_LIMITS));
   } catch {
-    return [];
+    return null;
   }
 }
 
 export function saveHitsPreset(storage: Storage, preset: HitsPreset): HitsPreset[] | null {
   const name = cleanName(preset.name);
   if (!name) return null;
-  const others = loadHitsPresets(storage).filter((existing) => existing.name !== name);
+  const previous = readPresets(storage);
+  if (!previous) return null;
+  const others = previous.filter((existing) => existing.name !== name);
   const next = [...others, { ...preset, name }].slice(-MAX_PRESETS);
   try {
     storage.setItem(STORAGE_KEY, JSON.stringify(next));
@@ -151,11 +158,14 @@ export function saveHitsPreset(storage: Storage, preset: HitsPreset): HitsPreset
   return next;
 }
 
-export function deleteHitsPreset(storage: Storage, name: string): HitsPreset[] {
-  const next = loadHitsPresets(storage).filter((existing) => existing.name !== name);
+export function deleteHitsPreset(storage: Storage, name: string): HitsPreset[] | null {
+  const previous = readPresets(storage);
+  if (!previous) return null;
+  const next = previous.filter((existing) => existing.name !== name);
   try {
     storage.setItem(STORAGE_KEY, JSON.stringify(next));
   } catch {
+    return null;
   }
   return next;
 }

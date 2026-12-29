@@ -100,6 +100,10 @@ import { BatteryHistoryPanel, CurrentSetupPanel, DeviceHero } from "./DeviceHero
 import { DevicesHome } from "./DevicesHome";
 import { m484Can } from "./cards/m484-access";
 import { availableKeyboardWorkspaceTabs, availableWorkspaceTab, availableWorkspaceTabs, receiverPanel } from "./workspace-tabs";
+import { workspaceDevice } from "../../device/workspace-feedback";
+import type { MouseSnapshot } from "./workspace/controls";
+
+const MouseWorkspace = lazy(() => import("./workspace/MouseWorkspace"));
 
 const IncottMacroCard = lazy(() => import("./cards/IncottMacroCard").then(({ IncottMacroCard }) => ({ default: IncottMacroCard })));
 const RedragonMacroCard = lazy(() => import("./cards/RedragonMacroCard").then(({ RedragonMacroCard }) => ({ default: RedragonMacroCard })));
@@ -796,6 +800,16 @@ export function OverviewPage({
 
   const showingDeviceDashboard = (status !== null || snapshot.keyboard !== null)
     && snapshot.deviceView === "device";
+  const kind = workspaceDevice(snapshot.deviceStatus);
+  if (showingDeviceDashboard && status && snapshot.deviceStatus && kind && !keyboard && !snapshot.gameProfileDraft) {
+    return <section className="page page-overview om-page om-device-page mw-page" ref={panel}>
+      <M484RecoveryCard />
+      <Suspense fallback={<p>{status.name}</p>}>
+        <MouseWorkspace key={snapshot.activeDeviceRecordKey ?? snapshot.activeDeviceKey ?? status.name}
+          kind={kind} snapshot={snapshot as MouseSnapshot} onOpenCapture={onOpenCapture} onShareProfile={onShareProfile} />
+      </Suspense>
+    </section>;
+  }
 
   const visibleTabs: readonly WorkspaceTab[] = tabs.includes("profiles")
     ? [...tabs.filter((tab) => tab !== "profiles"), "profiles"]

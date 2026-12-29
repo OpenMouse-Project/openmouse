@@ -3,6 +3,7 @@ import { matchesCommandQuery } from "./command-search";
 import { UNKNOWN_DEVICE_FILENAME } from "../../shared/device-images";
 import { useUiLocale } from "../../shared/ui-locale";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { workspaceDevice } from "../../device/workspace-feedback";
 import { bridgeDefaultProfile, bridgeProfiles, saveBridgeDefaultProfile, saveBridgeProfiles, updateBridgeDefaultSnapshot, type BridgeProfile } from "../bridge/bridge";
 import { isBridgeHidActive, subscribeBridgeHidActive } from "../bridge/bridge-hid";
 import * as control from "../../device/controller";
@@ -104,7 +105,9 @@ function stableSnapshot(snapshot: ControlSnapshot): ControlSnapshot | null {
     lastGood = snapshot;
     return snapshot;
   }
-  return snapshot.settingInProgress && lastGood?.status?.name === snapshot.status?.name ? lastGood : null;
+  return snapshot.settingInProgress && lastGood?.status?.name === snapshot.status?.name
+    && lastGood?.activeDeviceKey === snapshot.activeDeviceKey && lastGood?.activeDeviceRecordKey === snapshot.activeDeviceRecordKey
+    && lastGood?.editedProfile === snapshot.editedProfile ? lastGood : null;
 }
 
 /**
@@ -132,7 +135,8 @@ function HostProfileNotice({ snapshot }: { snapshot: ControlSnapshot }): ReactNo
     <div id="logitech-button-map">
       <article className="setting-card superstrike-tuning-card button-map-card button-map-host">
         <div className="setting-heading superstrike-tuning-heading"><div><h2>{displayText(__uiLocale, "Button assignments")}</h2></div></div>
-        <p className="setting-description"> {displayText(__uiLocale, "You are on the Host profile, which runs from software. Button assignments are stored in the mouse's onboard profiles, so open one to edit them. Bunny hop is set on this profile.")} </p>
+        <p className="setting-description"> {workspaceDevice(snapshot.deviceStatus) ? t(__uiLocale, "ws.hostNotice")
+          : displayText(__uiLocale, "You are on the Host profile, which runs from software. Button assignments are stored in the mouse's onboard profiles, so open one to edit them. Bunny hop is set on this profile.")} </p>
         {target ? (
           <button type="button" className="connect-button" onClick={() => control.openOnboardProfile(target.sector)}> {displayText(__uiLocale, "Open")} {control.describeProfileEntry(target).name}
           </button>
@@ -146,7 +150,7 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
   const __uiLocale = useUiLocale();
   const [, redraw] = useState({});
   useEffect(() => watchKeyLegends(() => redraw({})), []);
-  const bridgeActive = useBridgeRunning();
+  const bridgeActive = useBridgeRunning() && !live.previewMode;
   const toggleReady = bridgeActive || live.gameProfileDraft;
   const onHostPage = onHostPageWithBridge(live, bridgeActive);
   const host = inHostMode(live) || onHostPage;
@@ -155,14 +159,22 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
   const savedProfile = useRef<BridgeProfile | null>(null);
   // Until Bridge has answered, an edit would save a profile without the settings it already holds.
   const [loaded, setLoaded] = useState(false);
+  const [write, setWrite] = useState<"saving" | "saved" | "failed" | null>(null);
+  const session = useRef<AbortSignal | null>(null);
+  const writing = useRef(false);
   useEffect(() => {
     if (!onHostPage) return;
     setLoaded(false);
+    setSaved({});
+    setWrite(null);
+    writing.current = false;
     const controller = new AbortController();
+    session.current = controller.signal;
     let retry: ReturnType<typeof setTimeout> | undefined;
     // Editing stays off until Bridge answers, so a failed read is tried again rather than left for good.
     const load = (): void => {
       void bridgeDefaultProfile(controller.signal).then((profile) => {
+        if (controller.signal.aborted) return;
         savedProfile.current = profile;
         setSaved(profile?.settings.snapshot?.hostButtons ?? {});
         setLoaded(true);
@@ -175,8 +187,8 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
       controller.abort();
       clearTimeout(retry);
     };
-  }, [onHostPage, live.status?.name]);
-  const hostReady = !onHostPage || loaded;
+  }, [onHostPage, live.status?.name, live.activeDeviceKey, live.activeDeviceRecordKey]);
+  const hostReady = !onHostPage || (loaded && write !== "saving");
   const hostButtons: Record<number, HostAction> = live.gameProfileDraft ? live.status?.hostButtons ?? {} : saved;
   // Several buttons change in one update: each would otherwise start from the same saved copy.
   const updateHostButtons = (changes: Array<[number, HostAction | null]>): void => {
@@ -185,14 +197,15 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
       return;
     }
     const name = live.status?.name;
-    if (!name || !loaded) return;
+    const signal = session.current;
+    if (!name || !loaded || !signal || signal.aborted || writing.current) return;
     const next = { ...saved };
     for (const [bit, action] of changes) {
       if (action) next[bit] = action;
       else delete next[bit];
     }
-    const previous = { buttons: saved, profile: savedProfile.current };
-    setSaved(next);
+    writing.current = true;
+    setWrite("saving");
     const base = savedProfile.current;
     const profile: BridgeProfile = {
       application: base?.application ?? { name: "Default", executable: "", path: "" },
@@ -204,13 +217,16 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
         snapshot: { ...(base?.settings.snapshot ?? {}), hostButtons: next },
       },
     };
-    savedProfile.current = profile;
-    void saveBridgeDefaultProfile(profile).catch(() => {
-      // It never reached Bridge, so it must not read as saved.
-      setSaved(previous.buttons);
-      savedProfile.current = previous.profile;
-      control.pushToast("error", displayText(__uiLocale, "Could not save the side buttons. Is Bridge running?"));
-    });
+    void saveBridgeDefaultProfile(profile).then(() => {
+      if (signal.aborted) return;
+      savedProfile.current = profile;
+      setSaved(next);
+      setWrite("saved");
+    }).catch(() => {
+      if (signal.aborted) return;
+      setWrite("failed");
+      control.pushToast("error", t(__uiLocale, "ws.bridgeFailed"));
+    }).finally(() => { if (!signal.aborted) writing.current = false; });
   };
   const setHostButton = (bit: number, action: HostAction | null): void => updateHostButtons([[bit, action]]);
   const [pickedLayer, setLayer] = useState<Layer>("primary");
@@ -324,6 +340,7 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
   const assignmentFor = (button: number) => assignments.find((assignment) => assignment.button === button);
   const isLocked = (spot: ButtonSpot): boolean => (host ? !HOST_BUTTONS.includes(spot.button) : spot.locked && layer === "primary");
   const textFor = (spot: ButtonSpot): string => {
+    if (onHostPage && !loaded && HOST_BUTTONS.includes(spot.button)) return t(__uiLocale, "diag.unknown");
     if (host) return hostText(hostButtons[hostBit(spot.button)], spot.button);
     const staged = snapshot.stagedProfileButtonAssignments.find((item) => item.layer === layer && item.button === spot.button);
     if (staged) return staged.macro?.name ?? pending[`${layer}-${spot.button}`] ?? "Pending";
@@ -495,12 +512,13 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
             </button>
             {layout ? <div className="button-map-reset">
               <button type="button" disabled={!canAssign} onClick={() => void reset([selected as number])}>{displayText(__uiLocale, "Reset button")}</button>
-              <button type="button" disabled={live.settingInProgress} onClick={() => void reset(unlocked)}>{displayText(__uiLocale, "Reset all")}</button>
+              <button type="button" disabled={live.settingInProgress || !hostReady} onClick={() => void reset(unlocked)}>{displayText(__uiLocale, "Reset all")}</button>
             </div> : null}
             <small className="button-map-help" role="status">{displayText(__uiLocale, help)}</small>
             {onHostPage ? (
-              <small className="button-map-help">
-                {displayText(__uiLocale, "Saved in Bridge and used whenever no game's profile is active, while the mouse is on the Host profile. A game's profile overrides it while that game runs.")}
+              <small className="button-map-help" role="status">
+                {t(__uiLocale, !loaded ? "ws.bridgeLoading" : write === "saving" ? "pend.applying" : write === "failed"
+                  ? "ws.bridgeFailed" : write === "saved" ? "ws.bridgeSaved" : "ws.bridgeHint")}
               </small>
             ) : null}
             <div className="button-map-list">
@@ -561,9 +579,11 @@ export function ButtonMap({ snapshot: live }: { snapshot: ControlSnapshot }): Re
                     type="button"
                     className="button-map-dot"
                     aria-label={displayText(__uiLocale, `Select ${spot.label}`)}
+                    aria-pressed={selected === spot.button}
                     onClick={() => setSelected(spot.button)}
                   >{engravedButtonNumber(spot.button)}</button>
-                  <button type="button" className="button-map-label" data-button-number={engravedButtonNumber(spot.button)} onClick={() => setSelected(spot.button)}>
+                  <button type="button" className="button-map-label" aria-pressed={selected === spot.button}
+                    data-button-number={engravedButtonNumber(spot.button)} onClick={() => setSelected(spot.button)}>
                     <strong>{displayText(__uiLocale, spot.label)}</strong>
                     <span>{displayText(__uiLocale, textFor(spot))}</span>
                   </button>

@@ -84,6 +84,7 @@ import {
   withPendingChanges,
   type PendingChange,
 } from "./pending-changes";
+import { checkWrite, destination, liveTarget, targetChanged, readback, readUnavailable, workspaceDevice, type WorkspaceFeedback, type WriteResult } from "./workspace-feedback.ts";
 import {
   draftProfileSnapshot,
   editableProfileFields,
@@ -543,6 +544,9 @@ let diagnosticsView: DiagnosticsView = {
 let customDpiEditing = false;
 let customDpiText = "";
 let pendingBusy = false;
+let workspaceFeedback: WorkspaceFeedback | undefined;
+// A failed localStorage update must not bring back an older "last sent" value.
+let sessionHostBunnyHopMs: number | undefined;
 let pendingStatusText: string | null = null;
 let profilesExpanded = false;
 let eggPollingDivider: number | null = null;
@@ -784,6 +788,8 @@ function buildSnapshot(): ControlSnapshot {
     : sidebarDevices;
   return {
     deviceStatus: effectiveDeviceStatus,
+    workspaceFeedback: changes.length && targetChanged(changes, deviceStatus)
+      ? { ...workspaceFeedback, results: workspaceFeedback?.results ?? [], conflict: true } : workspaceFeedback,
     status,
     selectedDeviceModel,
     profileDeviceName: deviceStatus?.name ?? null,
@@ -1056,7 +1062,7 @@ function requireClientMethod<K extends string>(
 }
 
 /** Whether the connected client exposes a given method, for capabilities that are read-only on some firmware. */
-function clientHasMethod(method: string): boolean {
+export function clientHasMethod(method: string): boolean {
   const client = active as unknown as Record<string, unknown> | null;
   return typeof client?.[method] === "function";
 }
@@ -2115,7 +2121,15 @@ function stageChange(change: PendingChange, { force = false } = {}): void {
     // Reset repairs the profile cache too, so it must run even when the current
     // hardware snapshot already appears to match the factory mapping.
     // Neither does a match count while a backup that may change the value is staged.
+    if (!gameProfileDraft && !gameProfileWriting && workspaceDevice(latestDeviceStatus)
+      && change.group !== PROFILE_SECTOR_GROUP && !change.key.startsWith("finalmouse-name-")
+      && !change.key.startsWith("finalmouse-enabled-")) change.liveTarget = liveTarget(latestDeviceStatus);
+    if (workspaceFeedback && !gameProfileDraft) {
+      workspaceFeedback = { ...workspaceFeedback, results: [] };
+      pendingStatusText = null;
+    }
     if (!force && change.key !== "ksnake-button-reset" && change.key !== "button-defaults"
+      && !(latestDeviceStatus && workspaceDevice(latestDeviceStatus) && readUnavailable(latestDeviceStatus, workspaceFeedback, change.key))
       && !isPendingChange(SAVED_SETTINGS_KEY)
       && matchesDeviceStatus(change)) {
       dropPendingChange(change.key);
@@ -2170,6 +2184,10 @@ function matchesDeviceStatus(change: PendingChange): boolean {
 export function revertPendingChanges(): void {
   if (settingInProgress || !hasPendingChanges()) return;
   batch(() => {
+    if (workspaceFeedback) {
+      workspaceFeedback = { ...workspaceFeedback, results: [] };
+      pendingStatusText = null;
+    }
     clearPendingChanges();
     // clearPendingChanges() notifies the onPendingChanges listener, which
     // already drops stale nape assignments — but belt-and-braces here so a
@@ -3683,6 +3701,20 @@ async function flashStagedChanges(canWrite?: () => boolean): Promise<FlashResult
   }
   settingInProgress = true;
   pendingBusy = true;
+  const workspace = !gameProfileWriting && workspaceDevice(latestDeviceStatus);
+  const targets = workspace ? batches.flat() : [];
+  const wanted = workspace && latestDeviceStatus ? withPendingChanges(latestDeviceStatus) : null;
+  const sector = wanted ? editedProfileEntry()?.sector : undefined;
+  const previous = wanted ? latestDeviceStatus ?? undefined : undefined;
+  const previousUnavailable = previous ? targets
+    .filter(c => readUnavailable(previous, workspaceFeedback, c.key)).map(c => c.key) : undefined;
+  const proposed = wanted ? { status: wanted, dpiSlotPlan: structuredClone(dpiSlotPlan),
+    stagedProfileRates: { ...stagedProfileRates }, stagedBunnyHopMs, stagedProfileName } : undefined;
+  const sent: PendingChange[] = [];
+  const results: WriteResult[] = [];
+  const report = wanted ? (result: WriteResult) => { results.push(result); } : undefined;
+  let attempted: PendingChange[] = [];
+  if (wanted) workspaceFeedback = { ...workspaceFeedback, results: [] };
   emit();
   let written = 0;
   let skipped = false;
@@ -3724,8 +3756,19 @@ async function flashStagedChanges(canWrite?: () => boolean): Promise<FlashResult
         skipped = true;
         break;
       }
-      await writer.apply();
+      // Do not start even the unrelated first write of an obsolete batch.
+      if (wanted && targetChanged(targets, latestDeviceStatus)) throw new Error(st("ws.profileChanged"));
+      if (wanted && (!latestDeviceStatus || workspaceFeedback?.stale
+        || !verifiedDeviceSettings(latestDeviceStatus))) throw new Error(st("ws.stale"));
+      if (workspace === "superstrike" && latestDeviceStatus?.deviceMode !== "Host"
+        && group.some(c => ["dpi", "polling-rate", "lift-off-distance", "logitech-host-bunny-hop"].includes(c.key))) {
+        throw new Error(st("ws.switchHost"));
+      }
+      attempted = group;
+      await writer.apply(report);
       if (!isGameProfileOwner(owner)) break;
+      sent.push(...group);
+      attempted = [];
       if (writer === slxClick) {
         // Travel needs the new lock now. Keep the draft until the final poll.
         appliedClick = slxClick;
@@ -3779,6 +3822,48 @@ async function flashStagedChanges(canWrite?: () => boolean): Promise<FlashResult
       failure = hasPendingChanges() ? `${st("tmr.confirmed")} · ${st("pend.region")}` : null;
     }
   }
+  if (wanted && isGameProfileOwner(owner) && !skipped) {
+    // Successful sends, independent replies, and stored writes have different
+    // meanings. A HITS writer records each live side and its storage leg itself.
+    const uncertain = new Set(workspaceFeedback?.uncertain);
+    for (const change of [...sent, ...attempted]) {
+      const { key } = change;
+      if (change.group === ANALOG_BUTTON_GROUP || results.some(result => result.key === key)) continue;
+      const target = destination(change, sector);
+      const verifiedClick = change === slxClick && !!slxClick.readback && !status;
+      const incomplete = attempted.includes(change) || (change === slxClick && isPendingChange(key));
+      let outcome: WriteResult["outcome"];
+      if (incomplete && !(change === slxClick && unconfirmed && !isPendingChange(key))) {
+        outcome = change === slxClick && unconfirmed ? "sent" : "failed";
+      } else if (change.group === PROFILE_SECTOR_GROUP) {
+        // writeActiveProfile reads and compares the bytes for the target sector.
+        outcome = "saved";
+      } else if (verifiedClick || (change === slxClick && slxClick.verify && !isPendingChange(key))) {
+        outcome = "confirmed";
+      } else {
+        outcome = checkWrite(change, wanted, status);
+      }
+      if (outcome === "different" && !failure) {
+        failure = st("ws.different");
+        written = Math.max(0, written - 1);
+      }
+      if (!isAnyPreview && wanted.brand === "Finalmouse" && !readback(wanted)
+        && !(change === slxClick && slxClick.verify && status?.finalmouseClickIntentL != null && status.finalmouseClickIntentR != null)
+        && outcome !== "confirmed") uncertain.add(key);
+      else uncertain.delete(key);
+      results.push({ ...target, outcome });
+    }
+    if (!results.length && failure) results.push({ key: "write", destination: "live", outcome: "failed" });
+    if (!status) lastRenderedStatusKey = null;
+    workspaceFeedback = {
+      results: isAnyPreview ? results.map(r => r.outcome === "failed" ? r : { ...r, outcome: "preview" }) : results,
+      stale: !status && !isAnyPreview,
+      uncertain: [...uncertain],
+      proposed,
+      previous,
+      previousUnavailable,
+    };
+  }
   endDeviceWrite();
   pendingBusy = false;
   if (!isGameProfileOwner(owner)) {
@@ -3789,9 +3874,11 @@ async function flashStagedChanges(canWrite?: () => boolean): Promise<FlashResult
     flashQueued = false;
     pendingStatusText = failure;
     setReadStatus(failure);
-    if (unconfirmed) pushToast("warning", failure);
+    const partial = written > 0 || results.some(r => r.outcome === "confirmed" || r.outcome === "saved");
+    if (results.some(r => r.key === "hits" && r.outcome === "failed")) pushToast("warning", st("ws.partial"), failure);
+    else if (unconfirmed) pushToast("warning", failure);
     else pushToast("error", st("ctl.flashFailed"), failure);
-    return written > 0 ? "partial" : "failed";
+    return partial ? "partial" : "failed";
   }
   if (skipped) {
     flashQueued = false;
@@ -3812,8 +3899,13 @@ async function flashStagedChanges(canWrite?: () => boolean): Promise<FlashResult
     : written === 1
     ? st(receiverOnly ? "ctl.flashedOneReceiver" : "ctl.flashedOne")
     : st(receiverOnly ? "ctl.flashedManyReceiver" : "ctl.flashedMany", { n: written });
-  setReadStatus(flashed);
-  pushToast("success", flashed);
+  if (wanted) {
+    const sentOnly = results.some(r => r.outcome === "sent");
+    setReadStatus(st(isAnyPreview ? "ws.preview" : sentOnly ? "ws.sent" : "ws.applied"));
+  } else {
+    setReadStatus(flashed);
+    pushToast("success", flashed);
+  }
   track("pending_changes_applied", { change_count: written });
   return "written";
 }
@@ -4305,6 +4397,10 @@ function applyStatus(deviceStatus: MouseStatus, statusKey?: string): void {
 }
 
 function applyStatusInner(deviceStatus: MouseStatus, statusKey?: string): void {
+  if (workspaceFeedback?.stale) workspaceFeedback = { ...workspaceFeedback, stale: false };
+  if (workspaceFeedback && !settingInProgress && liveTarget(deviceStatus) !== liveTarget(latestDeviceStatus)) {
+    workspaceFeedback = { results: [], uncertain: workspaceFeedback.uncertain };
+  }
   if (isNativeAttackSharkX11(deviceStatus)) {
     // The firmware has no read-back command for polling rate, so show the
     // last value this app told Bridge to apply instead of the driver's 0.
@@ -4320,7 +4416,8 @@ function applyStatusInner(deviceStatus: MouseStatus, statusKey?: string): void {
     };
   }
   if (hostBunnyHopSupported(deviceStatus)) {
-    deviceStatus = { ...deviceStatus, hostBunnyHopMs: savedHostBunnyHopMs(), hostButtons: {} };
+    deviceStatus = { ...deviceStatus, hostBunnyHopMs: sessionHostBunnyHopMs ?? savedHostBunnyHopMs()
+      ?? (workspaceDevice(deviceStatus) ? undefined : 0), hostButtons: {} };
   }
   if (deviceStatus.connectionType) {
     // The rate of the connection the mouse is on, so a game profile can set the other one apart.
@@ -4403,6 +4500,9 @@ function applyStatusInner(deviceStatus: MouseStatus, statusKey?: string): void {
     if (onboardProfiles === null && !onboardProfilesLoading && settingInProgress) onboardReloadDeferred = true;
     if (onboardProfiles === null && !onboardProfilesLoading && !settingInProgress) void reloadOnboardProfiles();
     else syncProfileDerivedState();
+  } else if (workspaceDevice(deviceStatus) === "superstrike") {
+    lastDeviceMode = "Unknown";
+    lastProfileFormat = null;
   }
   syncEditedNapeLayer(deviceStatus);
 
@@ -5064,6 +5164,9 @@ function statusNameForClient(client: SupportedClient): string {
 }
 
 function clearActiveClients(): void {
+  workspaceFeedback = undefined;
+  sessionHostBunnyHopMs = undefined;
+  pendingStatusText = null;
   if (gameProfileDraft) {
     gameProfileDraft = null;
     clearPendingChanges();
@@ -6401,6 +6504,44 @@ export function stopAnalogPressStream(): void {
   void logitechClient()?.stopAnalogPressStream();
 }
 
+/** A travel sample is valid only for the client that supplied it. */
+export function watchButtonDepth(listener: (left: number | null, right: number | null) => void): () => void {
+  const noop = () => {};
+  if (isAnyPreview) return noop;
+  const client = logitechClient();
+  if (client && latestDeviceStatus?.analogButtonTuning && typeof client.onAnalogPress === "function"
+    && typeof client.startAnalogPressStream === "function" && typeof client.stopAnalogPressStream === "function") {
+    let stopped = false;
+    const off = client.onAnalogPress((left, right) => {
+      if (!stopped && client === logitechClient()) listener(left, right);
+    });
+    const arm = () => {
+      if (!stopped && client === logitechClient() && !settingInProgress) {
+        void client.startAnalogPressStream().catch(() => { if (!stopped) listener(null, null); });
+      }
+    };
+    arm();
+    const timer = window.setInterval(arm, 20_000);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+      off();
+      if (client === logitechClient()) void client.stopAnalogPressStream().catch(noop);
+    };
+  }
+  type Travel = { lValid: boolean; rValid: boolean; lUm: number; rUm: number };
+  const slx: { onTmrTravel?: (fn: (sample: Travel) => void) => () => void } | null =
+    finalmouseClient() as { onTmrTravel?: (fn: (sample: Travel) => void) => () => void } | null;
+  if (!latestDeviceStatus?.finalmouseIsSlx || !slx?.onTmrTravel) return noop;
+  try {
+    return slx.onTmrTravel(sample => {
+      if (slx === finalmouseClient()) listener(sample.lValid ? sample.lUm : null, sample.rValid ? sample.rUm : null);
+    });
+  } catch {
+    return noop;
+  }
+}
+
 export function setAnalogTuningMode(mode: "independent" | "both"): void {
   analogTuning = { ...analogTuning, mode };
   emit();
@@ -6451,7 +6592,7 @@ const ANALOG_BUTTON_GROUP = "logitech-analog-buttons";
 /** The values waiting to be written, by button. */
 const stagedAnalogButtons = new Map<0 | 1, AnalogTuning>();
 
-async function writeStagedAnalogButtons(): Promise<void> {
+async function writeStagedAnalogButtons(report?: (result: WriteResult) => void): Promise<void> {
   const client = logitechClient();
   if (!client) throw new Error(st("ctl.gone"));
   const staged = ([0, 1] as const).flatMap((button) => {
@@ -6459,13 +6600,33 @@ async function writeStagedAnalogButtons(): Promise<void> {
     return tuning && isPendingChange(`analog-button-${button}`) ? [{ button, ...tuning }] : [];
   });
   // Live first, so it takes effect at once.
-  for (const entry of staged) await client.setAnalogButtonTuning(entry.button, entry);
+  const onboard = !gameProfileWriting && latestDeviceStatus?.deviceMode === "Onboard"
+    && latestDeviceStatus.onboardProfileFormat?.writable === true;
+  for (const entry of staged) {
+    if (client !== logitechClient()) throw new Error(st("ctl.gone"));
+    try {
+      await client.setAnalogButtonTuning(entry.button, entry);
+      // HID++ checks the returned actuation, rapid trigger, enable bit and haptics.
+      report?.({ key: `analog-button-${entry.button}`, destination: "live", outcome: "confirmed" });
+    } catch (error) {
+      report?.({ key: `analog-button-${entry.button}`, destination: "live", outcome: "failed" });
+      throw error;
+    }
+  }
   // Then the profile, which is what the mouse loads at power-on. Live values
   // alone are gone after a power cycle. Host mode and profiles that cannot be
   // written keep the live-only behavior, and so does a game profile: it must
   // never rewrite the mouse's stored profile each time a game starts or stops.
-  if (!gameProfileWriting && lastDeviceMode === "Onboard" && lastProfileFormat?.writable === true) {
-    await client.persistAnalogButtonTuning(staged);
+  if (onboard) {
+    if (client !== logitechClient()) throw new Error(st("ctl.gone"));
+    try {
+      await client.persistAnalogButtonTuning(staged);
+      // The driver selects the running sector itself and returns no slot number.
+      report?.({ key: "hits", destination: "onboard", outcome: "saved" });
+    } catch (error) {
+      report?.({ key: "hits", destination: "onboard", outcome: "failed" });
+      throw error;
+    }
   }
   stagedAnalogButtons.clear();
 }
@@ -6484,6 +6645,27 @@ function stageAnalogButton(button: 0 | 1, tuning: AnalogTuning): void {
       if (buttons?.[button]) buttons[button] = { ...tuning };
     },
     apply: writeStagedAnalogButtons,
+  });
+}
+
+/** Stage a field edit without copying the other side's unrelated settings. */
+export function editHits(scope: "left" | "right" | "both", values: Partial<AnalogTuning>): void {
+  if (!latestDeviceStatus || !logitechClient() || settingInProgress) return;
+  const tuning = withPendingChanges(latestDeviceStatus).analogButtonTuning;
+  if (!tuning || tuning.buttons.length !== 2) return;
+  const { maxActuation, maxRapidTrigger, maxHaptics } = tuning;
+  const valid = (n: number | undefined, min: number, max: number) => n === undefined || (Number.isInteger(n) && n >= min && n <= max);
+  if (!valid(values.actuation, 1, maxActuation) || !valid(values.rapidTrigger, 1, maxRapidTrigger)
+    || !valid(values.haptics, 0, maxHaptics)) return;
+  batch(() => {
+    for (const i of [0, 1] as const) {
+      const side = i === 0 ? "left" : "right";
+      if (scope !== "both" && scope !== side) continue;
+      const next = { ...tuning.buttons[i], ...values };
+      analogTuning = { ...analogTuning, [side]: next };
+      stageAnalogButton(i, next);
+    }
+    emit();
   });
 }
 
@@ -6662,7 +6844,7 @@ let dpiAxisLocks: boolean[] = [];
 let editedProfile: number | "host" | null = null;
 let editedNapeLayer: number | null = null;
 
-async function writeStagedProfileSector(): Promise<void> {
+async function writeStagedProfileSector(report?: (result: WriteResult) => void): Promise<void> {
   const client = logitechClient();
   if (!client) throw new Error(st("ctl.gone"));
   const entry = editedProfileEntry();
@@ -6689,9 +6871,16 @@ async function writeStagedProfileSector(): Promise<void> {
       .filter((edit): edit is Extract<StagedProfileButtonEdit, { kind: "macro" }> => edit.kind === "macro")
       .map(({ layer, button, steps, shape }) => ({ layer, button, steps, ...shape })),
   });
-  if (name && buttonEdits.length && (toggles || isBridgeHidActive())) {
+  if (client !== logitechClient()) return;
+  if (report) {
+    for (const change of pendingChanges()) {
+      if (change.group === PROFILE_SECTOR_GROUP) report({ ...destination(change, entry.sector), outcome: "saved" });
+    }
+  }
+  if (!isAnyPreview && name && buttonEdits.length && (toggles || isBridgeHidActive())) {
     await updateBridgeDefaultSnapshot(name, (snapshot) => storeButtons(snapshot, name, entry.sector, buttonEdits))
       .catch(() => { unsaved = toggles; });
+    if (toggles) report?.({ key: HOST_BUTTONS_KEY, destination: "bridge", outcome: unsaved ? "failed" : "saved" });
   }
   if (!await reloadOnboardProfiles()) onboardProfiles = null;
   if (unsaved) throw new Error(st("lgm.saveFailed"));
@@ -6814,31 +7003,44 @@ function snapSlotDpi(value: number, limits: Parameters<DriverModules["clampDpi"]
   return best;
 }
 
-export function setDpiSlotAxis(index: number, axis: "x" | "y", value: number): void {
+export function setDpiSlotAxis(index: number, axis: "x" | "y", value: number, linked?: boolean): void {
   if (blockedByGameProfileDraft()) return;
   const limits = dpiSlotLimits();
   const stage = dpiSlotPlan?.stages[index];
   if (!stage || !limits || dpiSlotsLocked()) return;
   const dpi = snapSlotDpi(value, limits);
   stage[axis] = dpi;
-  if (dpiAxisLockedAt(index)) stage[axis === "x" ? "y" : "x"] = dpi;
+  if (linked ?? dpiAxisLockedAt(index)) stage[axis === "x" ? "y" : "x"] = dpi;
   stageDpiSlots();
 }
 
 const DPI_UNLINKED_STORAGE_KEY = "openmouse.dpi-unlinked";
 
-/** The per-device record kept in localStorage under `storageKey`, empty when missing or unreadable. */
-function storedRecord(storageKey: string): Record<string, unknown> {
+/** A missing record can be created. An unreadable one must never be overwritten. */
+function storedRecord(storageKey: string): Record<string, unknown> | null {
   try {
     const parsed: unknown = JSON.parse(localStorage.getItem(storageKey) ?? "{}");
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed as Record<string, unknown> : {};
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed as Record<string, unknown> : null;
   } catch {
-    return {};
+    return null;
+  }
+}
+
+function saveDeviceValue(storageKey: string, key: string | null, value: unknown): boolean {
+  if (!key) return false;
+  const existing = storedRecord(storageKey);
+  if (!existing) return false;
+  try {
+    localStorage.setItem(storageKey, JSON.stringify({ ...existing, [key]: value }));
+    return true;
+  } catch {
+    return false;
   }
 }
 
 /** Identifies the device and profile the unlink choices belong to; two identical Bridge devices differ by session key. */
 export function dpiUnlinkKey(): string | null {
+  if (isAnyPreview) return previewMode && editedProfile != null ? `preview:${previewMode}#${editedProfile}` : null;
   if (!activeDevice || editedProfile === null) return null;
   const bridge = activeDevice as HIDDevice & { openMouseTransport?: string; key?: string };
   const device = bridge.openMouseTransport === "bridge" && !(activeDevice instanceof SharedLightspeedDevice)
@@ -6849,7 +7051,7 @@ export function dpiUnlinkKey(): string | null {
 /** Slot rows whose X and Y were unlinked on purpose; the mouse cannot store that when the two are equal. */
 export function unlinkedDpiSlots(): number[] {
   const key = dpiUnlinkKey();
-  const saved = key ? storedRecord(DPI_UNLINKED_STORAGE_KEY)[key] : undefined;
+  const saved = key ? storedRecord(DPI_UNLINKED_STORAGE_KEY)?.[key] : undefined;
   return Array.isArray(saved) ? saved.filter((index): index is number => Number.isInteger(index)) : [];
 }
 
@@ -6865,41 +7067,30 @@ function isHostDpiSlot(value: unknown): value is HostDpiSlot {
 // Bridge hands out per-session device keys (hid-1, hid-2, ...) that can change
 // on every page load, so the slots are keyed by the mouse's identity instead.
 function hostDpiSlotsKey(): string | null {
+  if (isAnyPreview) return `preview:${previewMode}`;
   return activeDevice ? deviceStorageKey(activeDevice) : null;
 }
 
 export function loadHostDpiSlots(): HostDpiSlot[] | null {
   const key = hostDpiSlotsKey();
-  const saved = key ? storedRecord(HOST_DPI_SLOTS_STORAGE_KEY)[key] : undefined;
+  const saved = key ? storedRecord(HOST_DPI_SLOTS_STORAGE_KEY)?.[key] : undefined;
   return Array.isArray(saved) && saved.length > 0 && saved.every(isHostDpiSlot) ? saved : null;
 }
 
-export function saveHostDpiSlots(slots: HostDpiSlot[]): void {
-  const key = hostDpiSlotsKey();
-  if (!key) return;
-  try {
-    localStorage.setItem(HOST_DPI_SLOTS_STORAGE_KEY, JSON.stringify({ ...storedRecord(HOST_DPI_SLOTS_STORAGE_KEY), [key]: slots }));
-  } catch {
-    // Storage can be blocked; the slots then simply reorder on refresh.
-  }
+export function saveHostDpiSlots(slots: HostDpiSlot[]): boolean {
+  return saveDeviceValue(HOST_DPI_SLOTS_STORAGE_KEY, hostDpiSlotsKey(), slots);
 }
 
 /** Replaces the whole unlinked list for the active device and profile. */
-export function replaceDpiUnlinkedSlots(indices: number[]): void {
-  const key = dpiUnlinkKey();
-  if (!key) return;
-  try {
-    localStorage.setItem(DPI_UNLINKED_STORAGE_KEY, JSON.stringify({ ...storedRecord(DPI_UNLINKED_STORAGE_KEY), [key]: [...new Set(indices)].sort((a, b) => a - b) }));
-  } catch {
-    // Storage can be blocked; the rows then read linked again after a refresh.
-  }
+export function replaceDpiUnlinkedSlots(indices: number[]): boolean {
+  return saveDeviceValue(DPI_UNLINKED_STORAGE_KEY, dpiUnlinkKey(), [...new Set(indices)].sort((a, b) => a - b));
 }
 
-export function setDpiSlotUnlinked(index: number, unlinked: boolean): void {
+export function setDpiSlotUnlinked(index: number, unlinked: boolean): boolean {
   const rows = new Set(unlinkedDpiSlots());
   if (unlinked) rows.add(index);
   else rows.delete(index);
-  replaceDpiUnlinkedSlots([...rows]);
+  return replaceDpiUnlinkedSlots([...rows]);
 }
 
 export function dpiAxisLockedAt(index: number): boolean {
@@ -7031,12 +7222,17 @@ export async function reloadOnboardProfiles(): Promise<boolean> {
   onboardProfilesLoading = true;
   setOnboardStatus(st("ctl.readingProfiles"));
   try {
-    onboardProfiles = await client.readOnboardProfiles();
-    onboardMacros = clientHasMethod("readOnboardMacroSupport")
+    const profiles = await client.readOnboardProfiles();
+    if (client !== logitechClient()) return false;
+    const macros = clientHasMethod("readOnboardMacroSupport")
       && await client.readOnboardMacroSupport().catch(() => null) !== null;
+    if (client !== logitechClient()) return false;
+    onboardProfiles = profiles;
+    onboardMacros = macros;
     syncProfileDerivedState();
     return true;
   } catch (error) {
+    if (client !== logitechClient()) return false;
     recordDiagnosticError(error, st("ctl.unableProfiles"));
     setOnboardStatus(error instanceof Error ? error.message : "Unable to read onboard profiles.");
     return false;
@@ -7061,6 +7257,68 @@ function reportProfileStatus(): void {
     : active
       ? `Running from ${active.name ?? `slot ${active.sector}`}. Profile contents are read-only for now.`
       : "Profile contents are read-only for now.");
+}
+
+/** A switch is a separate operation. Opening a slot is always read-only. */
+export async function switchWorkspaceProfile(target: number | "host"): Promise<void> {
+  const owner = getGameProfileOwner();
+  if (!owner || !latestDeviceStatus || gameProfileDraft || settingInProgress || hasPendingChanges()
+    || workspaceFeedback?.stale) return;
+  if (latestDeviceStatus.finalmouseIsSlx) {
+    const { finalmouseProfileCount: count, finalmouseProfileEnabledMask: mask } = latestDeviceStatus;
+    if (target === "host" || !count || !Number.isInteger(target) || target < 0 || target >= count
+      || (mask != null && !(mask & (1 << target)))) return;
+    applyFinalmouseProfileActive(target);
+    if (isPendingChange("finalmouse-profile")) await flashPendingChanges();
+    return;
+  }
+  const client = logitechClient();
+  if (!client || !workspaceDevice(latestDeviceStatus)) return;
+  if (target !== "host" && !onboardProfiles?.some(p => p.sector === target && p.enabled)) return;
+  settingInProgress = true;
+  workspaceFeedback = { results: [], switching: target };
+  emit();
+  let sent = false;
+  try {
+    // HID++ sector reads and mode changes share a reply channel.
+    const deadline = Date.now() + REFRESH_WAIT_TIMEOUT_MS;
+    while (refreshInProgress || onboardProfilesLoading) {
+      if (Date.now() >= deadline) throw new Error(st("ctl.waitRefresh"));
+      await wait(25);
+      if (!isGameProfileOwner(owner)) return;
+    }
+    if (target === "host") await client.setOnboardMode("Host");
+    else {
+      if (lastDeviceMode !== "Onboard") await client.setOnboardMode("Onboard");
+      if (!isGameProfileOwner(owner)) return;
+      await client.setCurrentProfile(target);
+    }
+    sent = true;
+  } catch (error) {
+    if (isGameProfileOwner(owner)) recordDiagnosticError(error, st("ctl.unableProfile"));
+  } finally {
+    if (isGameProfileOwner(owner)) {
+      // Read even on failure. The mode may have switched before slot selection failed.
+      const actual = await statusAfterWrite(client).catch(() => null);
+      if (isGameProfileOwner(owner)) {
+        if (actual) applyStatus(actual);
+        else lastRenderedStatusKey = null;
+        const running = !verifiedDeviceSettings(actual) || !actual ? null : actual.deviceMode === "Host" ? "host"
+          : actual?.deviceMode === "Onboard" ? actual.activeProfile : null;
+        const outcome = !sent ? "failed" : running == null ? "sent" : running === target ? "confirmed" : "different";
+        if (running === target) showOnboardProfile(target);
+        workspaceFeedback = {
+          results: [{ key: "switch", destination: "live", sector: target === "host" ? undefined : target,
+            outcome: isAnyPreview && sent ? "preview" : outcome }],
+          stale: !actual,
+        };
+        readStatus = st(!sent ? "ctl.unableProfile" : isAnyPreview ? "ws.preview"
+          : outcome === "sent" ? "ws.sent" : outcome === "different" ? "ws.different" : "ws.applied");
+        await reloadOnboardProfiles();
+      }
+    }
+    endDeviceWrite();
+  }
 }
 
 export async function applyOnboardMode(mode: "Onboard" | "Host"): Promise<void> {
@@ -7405,12 +7663,21 @@ export async function toggleOnboardProfileEnabled(sector: number, enabled: boole
   if (!confirmed) return;
 
   settingInProgress = true;
+  if (workspaceDevice(latestDeviceStatus)) workspaceFeedback = { results: [] };
   setOnboardStatus(`${enabled ? "Enabling" : "Disabling"} profile ${sector}…`);
   recordDiagnosticCommand(`${enabled ? "Enable" : "Disable"} onboard profile ${sector}`);
   try {
     await client.setProfileEnabled(sector, enabled);
-    await reloadOnboardProfiles();
+    if (client !== logitechClient()) return;
+    if (workspaceDevice(latestDeviceStatus)) {
+      workspaceFeedback = { results: [{ key: "enabled", sector, destination: "onboard", outcome: isAnyPreview ? "preview" : "saved" }] };
+    }
+    if (!await reloadOnboardProfiles() && client === logitechClient()) onboardProfiles = null;
   } catch (error) {
+    if (client !== logitechClient()) return;
+    if (workspaceDevice(latestDeviceStatus)) {
+      workspaceFeedback = { results: [{ key: "enabled", sector, destination: "onboard", outcome: "failed" }] };
+    }
     recordDiagnosticError(error, st("ctl.unableProfileState"));
     setOnboardStatus(error instanceof Error ? error.message : "Unable to change the profile state.");
   } finally {
@@ -7511,7 +7778,7 @@ export async function applyLogitechToggle(layer: "primary" | "g-shift", button: 
   await applyLogitechKeyboardSequence(layer, button, [{ key, modifiers: 0, delayMs: 0 }], { kind: "once" }, macro);
 }
 
-export function renameOnboardProfile(sector: number): void {
+export function renameOnboardProfile(sector: number, proposed?: string): void {
   if (blockedByGameProfileDraft()) return;
   const entry = onboardProfiles?.find((profile) => profile.sector === sector);
   if (!entry || !logitechClient()) return;
@@ -7524,7 +7791,7 @@ export function renameOnboardProfile(sector: number): void {
   if (editedProfile !== sector) return;
 
   const current = stagedProfileName ?? entry.name ?? "";
-  const input = window.prompt(displayText(interfacePreferences.locale, `Profile name (up to ${maxLength} characters)`), current);
+  const input = proposed ?? window.prompt(displayText(interfacePreferences.locale, `Profile name (up to ${maxLength} characters)`), current);
   if (input === null) return;
 
   const invalid = C().validateProfileName(input, maxLength);
@@ -7694,23 +7961,16 @@ export function hostBunnyHopSupported(status: MouseStatus | null): boolean {
 
 /**
  * The Host bunny hop time last written to this mouse. The mouse cannot report it
- * back, and G HUB itself starts a Host session at off, so unknown reads as off.
+ * back. Absence of a local record is different from an explicit zero.
  */
-function savedHostBunnyHopMs(): number {
-  const value = activeDevice ? storedRecord(HOST_BUNNY_HOP_STORAGE_KEY)[deviceStorageKey(activeDevice)] : undefined;
-  return typeof value === "number" && C().validateBunnyHoppingMs(value) === null ? value : 0;
+function savedHostBunnyHopMs(): number | undefined {
+  const key = hostDpiSlotsKey();
+  const value = key ? storedRecord(HOST_BUNNY_HOP_STORAGE_KEY)?.[key] : undefined;
+  return typeof value === "number" && C().validateBunnyHoppingMs(value) === null ? value : undefined;
 }
 
-function saveHostBunnyHopMs(milliseconds: number): void {
-  if (!activeDevice) return;
-  try {
-    localStorage.setItem(
-      HOST_BUNNY_HOP_STORAGE_KEY,
-      JSON.stringify({ ...storedRecord(HOST_BUNNY_HOP_STORAGE_KEY), [deviceStorageKey(activeDevice)]: milliseconds }),
-    );
-  } catch {
-    // Storage can be blocked; the value then reads as off after a refresh.
-  }
+function saveHostBunnyHopMs(milliseconds: number): boolean {
+  return saveDeviceValue(HOST_BUNNY_HOP_STORAGE_KEY, hostDpiSlotsKey(), milliseconds);
 }
 
 const HOST_BUTTONS_KEY = "logitech-host-buttons";
@@ -7757,10 +8017,11 @@ export function applyHostBunnyHopMs(milliseconds: number): void {
     command: `Set Host mode bunny hop to ${milliseconds} ms`,
     progress: milliseconds === 0 ? "Turning bunny hop off…" : `Setting bunny hop to ${milliseconds} ms…`,
     preview: (status) => { status.hostBunnyHopMs = milliseconds; },
-    apply: async () => {
+    apply: async (report) => {
       const client = logitechClient();
       if (!client) throw new Error(st("ctl.gone"));
       if (lastDeviceMode !== "Host") {
+        if (report) throw new Error(st("ws.switchHost"));
         recordDiagnosticCommand("Bunny hop skipped: the mouse is not on the Host profile");
         return;
       }
@@ -7770,9 +8031,13 @@ export function applyHostBunnyHopMs(milliseconds: number): void {
         throw new Error("This protocol version cannot set the Host bunny hop yet.");
       }
       await writer.setHostBunnyHopMs(milliseconds);
-      saveHostBunnyHopMs(milliseconds);
+      if (client !== logitechClient()) return;
+      if (report) sessionHostBunnyHopMs = milliseconds;
+      const stored = saveHostBunnyHopMs(milliseconds);
+      report?.({ key: HOST_BUNNY_HOP_KEY, destination: "host", outcome: "sent" });
+      report?.({ key: HOST_BUNNY_HOP_KEY, destination: "browser", outcome: stored ? "saved" : "failed" });
     },
-  });
+  }, { force: !!workspaceDevice(latestDeviceStatus) && !holdInDraft });
   // Kept in the draft as well: on Onboard the mouse cannot take it, and after "Apply now" the staged change is gone.
   // Held only once staging has marked the field as touched, which compares against what was held before.
   if (holdInDraft && gameProfileDraft) {
@@ -7905,7 +8170,13 @@ export function applyLiftOffDistance(lod: LiftOffLevel, options?: { force?: bool
       if (status.asymmetricLiftOff) status.asymmetricLiftOff = { ...status.asymmetricLiftOff, enabled: false };
     },
     apply: async () => {
-      await requireClientMethod("setLiftOffDistance", "the lift-off distance").setLiftOffDistance(lod);
+      const client = finalmouseClient();
+      if (client && latestDeviceStatus?.finalmouseIsSlx && latestDeviceStatus.finalmousePawLodMm != null
+        && typeof client.setPawLodMm === "function" && (lod === "Medium" || lod === "High")) {
+        await client.setPawLodMm(lod === "Medium" ? 1 : 2);
+      } else {
+        await requireClientMethod("setLiftOffDistance", "the lift-off distance").setLiftOffDistance(lod);
+      }
     },
   }, options);
 }
@@ -9785,32 +10056,38 @@ export function applyFinalmouseProfileActive(index: number): void {
 
 /** Starlight X profile enable flag. */
 export function applyFinalmouseProfileEnabled(index: number, enabled: boolean): void {
-  if (!finalmouseClient()) return;
+  const live = latestDeviceStatus;
+  if (!finalmouseClient() || !live?.finalmouseIsSlx || live.finalmouseProfileEnabledMask == null
+    || !Number.isInteger(index) || index < 0 || index >= (live.finalmouseProfileCount ?? 0)
+    || (!enabled && index === live.finalmouseProfileActive)) return;
   stageChange({
-    key: "finalmouse-profile",
+    key: `finalmouse-enabled-${index}`,
     label: `Finalmouse profile ${index + 1} ${enabled ? "enabled" : "disabled"}`,
     command: `Change Finalmouse profile ${index + 1} state`,
     progress: `Changing Finalmouse profile ${index + 1}…`,
     preview: (next) => {
       const slx = next as unknown as SlxStatus;
-      const count = slx.finalmouseProfileCount ?? 5;
-      const base = slx.finalmouseProfileEnabledMask ?? (1 << count) - 1;
+      const base = slx.finalmouseProfileEnabledMask;
+      if (base == null) return;
       const mask = enabled ? base | (1 << index) : base & ~(1 << index);
       (next as unknown as Record<string, unknown>).finalmouseProfileEnabledMask = mask;
     },
     apply: async () => {
+      if (latestDeviceStatus?.finalmouseProfileEnabledMask == null
+        || (!enabled && index === latestDeviceStatus.finalmouseProfileActive)) throw new Error(st("tmr.changed"));
       await requireSlxWrite("setProfileEnabled", "profile state").setProfileEnabled(index, enabled);
     },
   });
 }
 
-/** Starlight X profile rename (31 chars max). */
+/** Starlight X reserves one of 31 bytes for the terminating zero. */
 export function applyFinalmouseProfileName(index: number, name: string): void {
   if (!finalmouseClient() || !latestDeviceStatus?.finalmouseIsSlx) return;
-  const trimmed = name.trim().slice(0, 31);
-  if (!trimmed) return;
+  const trimmed = name.trim();
+  if (!trimmed || trimmed.includes("\0") || new TextEncoder().encode(trimmed).length > 30
+    || !Number.isInteger(index) || index < 0 || index >= (latestDeviceStatus.finalmouseProfileCount ?? 0)) return;
   stageChange({
-    key: "finalmouse-profile",
+    key: `finalmouse-name-${index}`,
     label: `Finalmouse profile ${index + 1} renamed`,
     command: `Rename Finalmouse profile ${index + 1}`,
     progress: `Renaming Finalmouse profile ${index + 1}…`,
@@ -10299,6 +10576,8 @@ async function refreshStatus(): Promise<MouseStatus | null> {
     }
     result = status;
   } catch (error) {
+    if (client !== activeSettingsClient()) return null;
+    if (workspaceDevice(latestDeviceStatus)) workspaceFeedback = { results: [], ...workspaceFeedback, stale: true };
     lastRenderedStatusKey = null;
     deviceStatusText = st("ctl.waitingRefresh");
     readStatus = error instanceof Error ? error.message : st("ctl.unableRefresh");
@@ -10321,6 +10600,7 @@ async function loadPreviewEntries(): Promise<void> {
   previewEntries = [
     ["slots", "Logitech G502 X PLUS"],
     ["superstrike", "Logitech PRO X 2 Superstrike"],
+    ["superstrike-x3", "Logitech PRO X 3 Superstrike"],
     ...Object.entries(PREVIEW_FIXTURES).map(([key, fixture]) => [key, fixture.label] as [string, string]),
   ];
   emit();
@@ -10382,6 +10662,8 @@ function magneticPreviewClient(initial: MouseStatus): SupportedClient {
  */
 function finalmousePreviewClient(initial: MouseStatus): FinalmouseHidClient {
   const status = structuredClone(initial) as SlxStatus & MouseStatus;
+  // The demo keeps each slot's settings independent just like its name.
+  const banks = new Map<number, Partial<MouseStatus>>();
   const slx = (status as SlxStatus).finalmouseIsSlx === true;
   const count = (): number => (status as SlxStatus).finalmouseProfileCount ?? 5;
   const client = Object.assign(Object.create(C().FinalmouseHidClient.prototype) as FinalmouseHidClient, {
@@ -10403,6 +10685,9 @@ function finalmousePreviewClient(initial: MouseStatus): FinalmouseHidClient {
       (status as SlxStatus).finalmousePawLodCustom = true;
       if (status.liftOffScale) status.liftOffScale = { ...status.liftOffScale, value: code, millimetres: mm };
       return code;
+    },
+    setIndicatorColor: async (r: number, g: number, b: number) => {
+      status.finalmouseIndicatorColor = { r, g, b };
     },
     setDongleLedMode: async (mode: number) => {
       (status as unknown as Record<string, unknown>).finalmouseDongleLedMode = mode;
@@ -10446,7 +10731,21 @@ function finalmousePreviewClient(initial: MouseStatus): FinalmouseHidClient {
       return mm;
     },
     setActiveProfile: async (index: number) => {
-      (status as unknown as Record<string, unknown>).finalmouseProfileActive = index;
+      const current = status.finalmouseProfileActive;
+      if (current != null) {
+        const { dpi, finalmouseClickModeL, finalmouseClickModeR, finalmouseClickReleaseL, finalmouseClickReleaseR,
+          finalmouseClickIntentL, finalmouseClickIntentR, finalmouseTmrThrL, finalmouseTmrThrR,
+          finalmouseTmrHystL, finalmouseTmrHystR, finalmouseTournamentScrollMode, finalmouseTournamentScrollTimeoutMs,
+          finalmousePawLodCustom, finalmousePawLodMm, liftOffScale } = status;
+        const values = { dpi, finalmouseClickModeL, finalmouseClickModeR, finalmouseClickReleaseL, finalmouseClickReleaseR,
+          finalmouseClickIntentL, finalmouseClickIntentR, finalmouseTmrThrL, finalmouseTmrThrR,
+          finalmouseTmrHystL, finalmouseTmrHystR, finalmouseTournamentScrollMode, finalmouseTournamentScrollTimeoutMs,
+          finalmousePawLodCustom, finalmousePawLodMm, liftOffScale };
+        banks.set(current, structuredClone(values));
+        const defaults = Object.fromEntries(Object.keys(values).map(k => [k, initial[k as keyof MouseStatus]]));
+        Object.assign(status, structuredClone(banks.get(index) ?? { ...defaults, dpi: (index + 1) * 400 }));
+      }
+      status.finalmouseProfileActive = index;
       return index;
     },
     setProfileName: async (index: number, name: string) => {
@@ -10699,40 +10998,23 @@ function showSlotsPreview(): void {
   setReadStatus(st("ctl.previewG502"));
 }
 
-function showSuperstrikePreview(): void {
-  dpiOptions = [100, 200, 400, 800, 1600, 3200, 6400, 8000, 16000, 32000];
-  applyStatus({
-    brand: "Logitech",
-    name: "PRO X 2 Superstrike",
-    batteryPercent: 87,
-    batteryVoltageMv: 3989,
-    batteryState: "Discharging",
-    dpi: 800,
-    dpiY: 800,
-    supportsSeparateDpiAxes: true,
-    analogButtonTuning: {
-      maxActuation: 10,
-      maxRapidTrigger: 5,
-      maxHaptics: 5,
-      buttons: [
-        { actuation: 3, rapidTrigger: 2, haptics: 3, rapidTriggerEnabled: true },
-        { actuation: 3, rapidTrigger: 2, haptics: 3, rapidTriggerEnabled: true },
-      ],
-    },
-    pollingRateHz: 4000,
-    supportedPollingRates: [125, 250, 500, 1000, 2000, 4000, 8000],
-    liftOffDistance: "High",
-    supportedLiftOffDistances: ["Low", "High"],
-    activeProfile: 1,
-    deviceMode: "Onboard",
-    modelId: "40BDC0A80000",
-    transportIds: { USB: "C0A8", Wireless: "40BD" },
-    connectionType: "Wireless",
-    connectionDetail: "Lightspeed receiver",
-    firmware: ["MPM 42.00.B0011", "BL2 73.00.B0011"],
-  });
+async function showSuperstrikePreview(x3: boolean): Promise<void> {
+  await ensureDriverModules();
+  const { superstrikePreview } = await import("./preview/superstrike");
+  const demo = superstrikePreview(x3);
+  const client = Object.assign(Object.create(C().LogitechHidppClient.prototype) as LogitechHidppClient, demo.methods);
+  Object.defineProperty(client, "pollIntervalMs", { value: 0 });
+  active = client;
+  dpiOptions = demo.dpiOptions;
+  onboardProfiles = demo.profiles;
+  sidebarDevices = [previewShelfEntry(0, demo.status.name, true)];
+  capabilities = readCapabilities(demo.status);
+  applyStatus(demo.status);
   setConnectionButtons(true, "Preview mode");
-  setReadStatus(st("ctl.currentLine", { dpi: "800", hz: "4,000" }));
+  setReadStatus(st("ws.preview"));
+  deviceListView = "device";
+  emit();
+  await loadPreviewEntries();
 }
 
 function showG703PreviewProfiles(): void {
@@ -10808,7 +11090,7 @@ async function showFixturePreview(name: Exclude<PreviewMode, KeyboardPreviewMode
   await ensureDriverModules();
   const { PREVIEW_FIXTURES } = await import("./preview/preview-fixtures");
   await loadPreviewEntries();
-  const fixture = name === "list" || name === "slots" || name === "superstrike"
+  const fixture = name === "list" || name === "slots" || name === "superstrike" || name === "superstrike-x3"
     ? undefined
     : PREVIEW_FIXTURES[name];
   if (!fixture) {
@@ -10836,7 +11118,10 @@ async function showFixturePreview(name: Exclude<PreviewMode, KeyboardPreviewMode
   }
   // Populate brand capabilities so preview cards that gate on capabilities still render.
   capabilities = readCapabilities();
-  if (name === "finalmouse" || name === "finalmouse-slx") active = finalmousePreviewClient(fixture.status);
+  if (name === "finalmouse" || name === "finalmouse-slx") {
+    active = finalmousePreviewClient(fixture.status);
+    dpiOptions = active.getDpiOptions();
+  }
   else if (name === "asus-mini") active = asusButtonPreviewClient(fixture.status);
   else if (fixture.status.magneticButtons) active = magneticPreviewClient(fixture.status);
   applyStatus(fixture.status);
@@ -10892,10 +11177,8 @@ export function start(): void {
     emit();
   });
 
-  if (previewMode === "superstrike") {
-    showSuperstrikePreview();
-    deviceListView = "device";
-    emit();
+  if (previewMode === "superstrike" || previewMode === "superstrike-x3") {
+    void showSuperstrikePreview(previewMode === "superstrike-x3");
   } else if (previewMode === "slots") {
     showSlotsPreview();
     deviceListView = "device";
