@@ -5367,6 +5367,15 @@ async function activateClientNow(
         await client.startNotifications(() => {
           void refreshStatus();
         }).catch(() => false);
+      } else if (isA(client, CM()?.A4techHidClient)) {
+        const startNotifications = (client as unknown as {
+          startNotifications?: (onChange: () => void) => Promise<boolean>;
+        }).startNotifications;
+        if (typeof startNotifications === "function") {
+          await startNotifications.call(client, () => {
+            void refreshStatus();
+          }).catch(() => false);
+        }
       }
       // Its DPI button sends the current DPI and polling rate, which no request can read.
       if (status.ui?.family === "ninjutso-sora-v1" && "startNotifications" in client) {
