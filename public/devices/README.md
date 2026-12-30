@@ -70,7 +70,8 @@ before including it in a public release package.
 `logitech-pro-x2-superstrike.png` was supplied from Logitech G's official
 PRO X2 SUPERSTRIKE product gallery
 (`resource.logitechg.com/.../pro-x2-superstrike-pdp/2026/pro-x2-superstrike-top-angle-lifestyle-gallery-2.png`,
-direct DAM file, transparent). The hosted canvas is 4886×2748. Replaces an earlier R2 entry
+direct DAM file, transparent). Normalized to a 700×700 transparent canvas
+(~600 px mouse, centered) to match the G502 set. Replaces an earlier R2 entry
 that was a 16:9 lifestyle shot with an opaque green background. Confirm
 redistribution terms before including it in a public release package.
 
@@ -78,15 +79,12 @@ redistribution terms before including it in a public release package.
 PRO X3 SUPERSTRIKE product gallery
 (`resource.logitechg.com/.../pro-x3-superstrike-pdp/gallery/pro-x3-superstrike-mouse-midnight-black-top-angle-gallery-1.png`,
 direct DAM file, transparent, Midnight Black hero SKU to distinguish it from
-the white X2 render). The hosted canvas is 2500×2160. The mapping in
-`src/shared/device-images.ts` keys on `superstrike` + `x 3` in the reported
-name (receiver `0x046d:0xc54f`, mouse-protocol #117). Confirm redistribution
-terms before including it in a public release package.
-
-Both Superstrike renders have wide transparent margins. If either image is
-replaced, recheck the `object-view-box` inset and the matching fallback dimensions in
-`src/styles/device.css` so the entire mouse stays visible at the same scale
-as the Superlight.
+the white X2 render). Normalized to a 700×700 transparent canvas (~600 px
+mouse, centered) to match the G502 set. **Needs a maintainer upload** — the
+mapping in `src/ui/device-images.ts` keys on `superstrike` + `x 3` in the
+reported name (receiver `0x046d:0xc54f`, mouse-protocol #117) and falls back
+to a broken image until then. Confirm redistribution terms before including
+it in a public release package.
 
 The three `logitech-g502*.png` files were supplied from Lenovo, Logitech G,
 and MyXprs product-image URLs. They were normalized to matching 700×700
