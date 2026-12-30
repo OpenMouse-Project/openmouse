@@ -108,3 +108,13 @@ test("a mixed or unknown value accepts an explicit minimum without an input even
     assert.deepEqual(writes, [0, 0]);
   }
 });
+
+test("the X3 number spinner advances by one supported DPI step", () => {
+  const h = slider({ value: 800, numbers: [750, 800, 850], max: 2 });
+  const field = h.inputs.number;
+  assert.equal(field.step, 50);
+  field.onInput(input(field.value + field.step));
+  h.render();
+  h.inputs.number.onBlur();
+  assert.deepEqual(h.writes, [850]);
+});

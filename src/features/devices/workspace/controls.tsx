@@ -172,7 +172,8 @@ function SliderField({ target, label, min, max, step = 1, value, onChange, disab
         <strong>{label}</strong>
         <div className="mw-number">
           {numbers && !disabled
-            ? <input type="number" min={at(min)} max={at(max)} inputMode="numeric" value={text ?? (valid ? current : "")}
+            ? <input type="number" min={at(min)} max={at(max)} step={numbers.length > 1 ? numbers[1] - numbers[0] : 1}
+              inputMode="numeric" value={text ?? (valid ? current : "")}
               aria-invalid={invalid} aria-label={label} placeholder={t(locale, "diag.unknown")}
               onInput={e => { setText(e.currentTarget.value); setInvalid(false); }}
               onBlur={commit} onKeyDown={e => {

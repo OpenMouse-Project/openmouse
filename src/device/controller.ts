@@ -2136,6 +2136,7 @@ function stageChange(change: PendingChange, { force = false } = {}): void {
     // Neither does a match count while a backup that may change the value is staged.
     if (!force && change.key !== "ksnake-button-reset" && change.key !== "button-defaults"
       && !isPendingChange(SAVED_SETTINGS_KEY)
+      && !(change.liveTarget && change.key.startsWith("button-") && isPendingChange("button-defaults"))
       && !(latestDeviceStatus && change.liveTarget && readUnavailable(latestDeviceStatus, workspaceFeedback, change.key))
       && matchesDeviceStatus(change)) {
       dropPendingChange(change.key);
@@ -3711,7 +3712,6 @@ export async function flashHardwareTestSetting(owner: GameProfileOwner | null, l
   isCancelled?: () => boolean;
 }): Promise<"cancelled" | "changed" | "writeNotSent" | "writeUnconfirmed" | "restoreUnconfirmed" | "readbackMismatch" | "restored" | { writeFailed: string }> {
   if (leg.isCancelled?.()) return "cancelled";
-  const readVerified = (): unknown => leg.read(verifiedDeviceSettings(latestDeviceStatus));
   const baselineMatches = (): boolean => {
     const status = verifiedDeviceSettings(latestDeviceStatus);
     return status !== null && status.ui?.settingsReady !== false && leg.read(status) === leg.currentRaw;
@@ -3721,11 +3721,15 @@ export async function flashHardwareTestSetting(owner: GameProfileOwner | null, l
   leg.stageTarget();
   const [temporary] = pendingChanges();
   if (!temporary) return "writeNotSent";
+  const unconfirmed = () => workspaceFeedback?.stale || workspaceFeedback?.uncertain?.includes(temporary.key);
+  const readVerified = () => unconfirmed() ? undefined : leg.read(verifiedDeviceSettings(latestDeviceStatus));
 
   let targetDispatched = false;
-  const written = await flashStagedChanges(() => {
-    targetDispatched = !leg.isCancelled?.() && baselineMatches();
-    return targetDispatched;
+  const written = await flashStagedChanges({
+    canWrite: () => {
+      targetDispatched = !leg.isCancelled?.() && baselineMatches() && !unconfirmed();
+      return targetDispatched;
+    },
   }).catch(() => "failed" as const);
   const failure = written === "failed" ? pendingStatusText : null;
   if (!targetDispatched) {
@@ -3738,11 +3742,12 @@ export async function flashHardwareTestSetting(owner: GameProfileOwner | null, l
     if (isGameProfileOwner(owner)) setReadStatus(st("hw.testSettingsChanged"));
     return "changed";
   }
+  const targetUnconfirmed = unconfirmed();
   const targetRead = readVerified() === leg.targetRaw;
   if (!isGameProfileOwner(owner) || settingInProgress) return "restoreUnconfirmed";
   // The failed target may still be staged. Replace only this test's own edit.
   const staged = pendingChanges();
-  if (gameProfileDraft || staged.some((change) => change !== temporary)) {
+  if (gameProfileDraft || targetChanged([temporary], latestDeviceStatus) || staged.some((change) => change !== temporary)) {
     if (staged.includes(temporary)) dropPendingChange(temporary.key);
     return "restoreUnconfirmed";
   }
@@ -3753,7 +3758,7 @@ export async function flashHardwareTestSetting(owner: GameProfileOwner | null, l
     return "restoreUnconfirmed";
   }
   const statusBeforeRestore = latestDeviceStatus;
-  const restored = await flashPendingChanges().catch(() => "failed" as const);
+  const restored = await flashStagedChanges({ hardwareRestore: restore }).catch(() => "failed" as const);
   if (failure && !targetRead && restored === "failed" && isGameProfileOwner(owner)
     && latestDeviceStatus !== statusBeforeRestore && readVerified() === leg.currentRaw) {
     if (pendingChanges().includes(restore)) dropPendingChange(restore.key);
@@ -3762,12 +3767,15 @@ export async function flashHardwareTestSetting(owner: GameProfileOwner | null, l
   if (restored !== "written" || !isGameProfileOwner(owner) || readVerified() !== leg.currentRaw) {
     return "restoreUnconfirmed";
   }
-  if (written !== "written") return failure ? { writeFailed: failure } : "writeUnconfirmed";
+  if (written !== "written" || targetUnconfirmed) return failure ? { writeFailed: failure } : "writeUnconfirmed";
   return targetRead ? "restored" : "readbackMismatch";
 }
 
 /** Writes every staged change. "Apply now" calls it directly to write a game profile draft. */
-async function flashStagedChanges(canWrite?: () => boolean): Promise<FlashResult> {
+async function flashStagedChanges({ canWrite, hardwareRestore }: {
+  canWrite?: () => boolean;
+  hardwareRestore?: PendingChange;
+} = {}): Promise<FlashResult> {
   const owner = getGameProfileOwner();
   if (!owner) return "stale";
   const batches = pendingChangeBatches();
@@ -3835,12 +3843,16 @@ async function flashStagedChanges(canWrite?: () => boolean): Promise<FlashResult
         break;
       }
       if (targetChanged(targets, latestDeviceStatus)) throw new Error(st("ws.profileChanged"));
-      if (wanted && (workspaceFeedback?.stale || !verifiedDeviceSettings(latestDeviceStatus))) {
+      // A missing test readback must not prevent restoring the captured baseline.
+      // Only the exact, single restore may proceed through stale feedback.
+      const restoring = targets.length === 1 && writer === hardwareRestore;
+      if (wanted && ((!restoring && workspaceFeedback?.stale) || !verifiedDeviceSettings(latestDeviceStatus))) {
         throw new Error(st("ws.stale"));
       }
       await writer.apply();
       if (!isGameProfileOwner(owner)) break;
-      batch(() => {
+      // Keep workspace edits in staging order until readback decides which to remove.
+      if (!wanted) batch(() => {
         for (const change of group) dropPendingChange(change.key);
       });
       written += group.length;
@@ -3860,14 +3872,18 @@ async function flashStagedChanges(canWrite?: () => boolean): Promise<FlashResult
     const previousUnavailable = targets.filter(c => readUnavailable(previous, workspaceFeedback, c.key)).map(c => c.key);
     const uncertain = new Set(workspaceFeedback?.uncertain);
     const results: WriteResult[] = [];
+    let retryDefaults = false;
     for (const change of targets.slice(0, written)) {
       const key = change.key;
       const outcome = isAnyPreview ? "preview" : checkWrite(change, wanted, status, freshX3);
       if (outcome === "different") {
-        stagePendingChange(change);
+        if (key === "button-defaults") retryDefaults = true;
         manualFlashBatch = true;
         failure ??= st("ws.different");
         written--;
+      } else if (!retryDefaults || !key.startsWith("button-")) {
+        // Replaying defaults would erase even a confirmed remap staged after it.
+        dropPendingChange(key);
       }
       if (outcome === "sent") uncertain.add(key);
       else uncertain.delete(key);

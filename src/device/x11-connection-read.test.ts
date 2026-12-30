@@ -35,6 +35,7 @@ startAutomaticRefresh = () => {};
     navigator: { locks: { request: async (_name: string, _options: object, read: (lock: object) => unknown) => read({}) } },
     window: { localStorage, setTimeout: () => 1, clearTimeout() {} },
     require(name: string) {
+      if (name === "@openmouse/protocol/xiaomi") return { XIAOMI_BUTTON_NAMES: [] };
       if (name.endsWith("pending-changes")) return pending;
       if (name.endsWith("workspace-feedback.ts")) return feedback;
       if (name.endsWith("/traits")) return traits;
@@ -176,4 +177,67 @@ test("an X3 polling echo stays unconfirmed and can be sent again", async () => {
   assert.equal(pending.hasPendingChanges(), true);
   assert.equal(await control.flashPendingChanges(), "written");
   assert.ok(control.testFeedback().previousUnavailable.includes("polling-rate"));
+});
+
+test("X3 hardware tests restore after a rejected read and require fresh proof of restoration", async () => {
+  for (const confirmRestore of [true, false]) {
+    const control = controllerHarness();
+    const rates: number[] = [];
+    const readStatus = async () => ({ ...x3Fixture.status, pollingRateHz: rates.at(-1) ?? 1000 });
+    await control.activateClient({
+      device: {}, getDpiOptions: () => x3Fixture.dpiOptions, readStatus,
+      setPollingRate: async (rate: number) => { rates.push(rate); },
+      readX3Configuration: async () => {
+        if (rates.length === 1 || !confirmRestore) throw new Error("Read timed out");
+        return readStatus();
+      },
+    });
+    const result = await control.flashHardwareTestSetting(control.getGameProfileOwner(), {
+      currentRaw: 1000, targetRaw: 500,
+      stageTarget: () => control.applyPollingRate(500),
+      stageRestore: () => control.applyPollingRate(1000, { force: true }),
+      read: (status: { pollingRateHz: number } | null) => status?.pollingRateHz,
+    });
+    assert.deepEqual(rates, [500, 1000]);
+    assert.equal(result, confirmRestore ? "writeUnconfirmed" : "restoreUnconfirmed");
+    assert.equal(pending.hasPendingChanges(), false);
+    if (!confirmRestore) {
+      control.applyPollingRate(250);
+      assert.equal(await control.flashPendingChanges(), "failed");
+      assert.deepEqual(rates, [500, 1000]);
+      control.revertPendingChanges();
+    }
+  }
+});
+
+test("retrying X3 button defaults preserves later remaps even when only one write failed", async () => {
+  for (const rejectRemap of [true, false]) {
+    const control = controllerHarness();
+    const writes: string[] = [];
+    const defaults = x3Fixture.status.defaultButtonMappings;
+    // A remap can also match the live value that defaults are about to erase.
+    let buttons = { ...defaults, Forward: "Off", Back: rejectRemap ? defaults.Back : "Mute" };
+    const readStatus = async () => ({ ...x3Fixture.status, buttonMappings: { ...buttons } });
+    await control.activateClient({
+      device: {}, getDpiOptions: () => x3Fixture.dpiOptions, readStatus, readX3Configuration: readStatus,
+      resetButtonMappings: async () => {
+        writes.push("defaults");
+        if (writes.length > 1) buttons = { ...defaults };
+      },
+      setButtonMapping: async (button: "Back", action: string) => {
+        writes.push(button);
+        if (rejectRemap && writes.length === 2) throw new Error("Remap failed");
+        buttons[button] = action;
+      },
+    });
+    control.restoreDefaultButtonMappings();
+    control.applyDeviceButtonMapping("Back", "Mute");
+    assert.equal(await control.flashPendingChanges(), rejectRemap ? "failed" : "partial");
+    assert.deepEqual(pending.pendingChanges().map(c => c.key), ["button-defaults", "button-Back"]);
+    assert.equal(pending.withPendingChanges(control.testStatus()).buttonMappings?.Back, "Mute");
+    assert.equal(await control.flashPendingChanges(), "written");
+    assert.deepEqual(writes, ["defaults", "Back", "defaults", "Back"]);
+    assert.deepEqual(buttons, { ...defaults, Back: "Mute" });
+    assert.equal(pending.hasPendingChanges(), false);
+  }
 });
