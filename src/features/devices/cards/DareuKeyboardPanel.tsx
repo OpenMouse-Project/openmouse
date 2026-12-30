@@ -1154,8 +1154,11 @@ function PerKeyPainterCard({
     }
   };
 
+  const prevSoftModeRef = useRef<SoftEffectMode>(softMode);
   useEffect(() => {
-    if (softMode !== "manual") return;
+    const prev = prevSoftModeRef.current;
+    prevSoftModeRef.current = softMode;
+    if (prev === "manual" || softMode !== "manual") return;
     void applyToBridge("manual");
   }, [softMode]);
 
