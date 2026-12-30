@@ -223,6 +223,16 @@ test("a settings key made in Single DPI also fills the hidden sixth stage", () =
   assert.deepEqual(stagedKeys(), ["dpi-stage-1", "dpi-stage-2", "dpi-stage-3", "dpi-stage-4", "dpi-stage-5"]);
 });
 
+test("one DPI above the limit for every stage is lowered on the hidden sixth stage too", () => {
+  const control = harness();
+  const same = Array(6).fill(8000);
+  const lowered = Array(6).fill(6400);
+  shadowReceiver(control);
+  assert.deepEqual(plain(control.fitGameProfileToModel({ dpi: 8000, dpiStages: same })), { dpi: 6400, dpiStages: lowered });
+  control.importProfileKey(profileKey.encodeProfileKey({ brand: "K-snake", name: "USB Receiver", dpi: 8000, dpiStages: same, pollingRateHz: 500 } as never));
+  assert.deepEqual(pending.withPendingChanges({ dpiStages: [...SHADOW_STAGES] } as any).dpiStages, lowered);
+});
+
 test("the stages from before Single DPI are still there after a reload", () => {
   const storage = new Map<string, string>();
   const first = harness(storage);

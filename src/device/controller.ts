@@ -2310,7 +2310,8 @@ export function fitGameProfileToModel(profile: GameProfileSnapshot): GameProfile
   const fit = (dpi: number): number => closestDpiOption(options, dpi) ?? dpi;
   const fitted = { ...profile };
   if (profile.dpiStages) {
-    fitted.dpiStages = profile.dpiStages.map((dpi, stage) => (stage < limits.maxStages ? fit(dpi) : dpi));
+    const sameEverywhere = new Set(profile.dpiStages).size === 1;
+    fitted.dpiStages = profile.dpiStages.map((dpi, stage) => (sameEverywhere || stage < limits.maxStages ? fit(dpi) : dpi));
   }
   if (profile.dpi != null) fitted.dpi = fit(profile.dpi);
   if (profile.activeDpiStage != null && profile.activeDpiStage >= limits.maxStages) {
@@ -2756,7 +2757,8 @@ export function importProfileKey(rawKey: string): void {
 
   if (payload.dpiStages && payload.dpiStages.length > 0) {
     applyDpiStageCount(payload.dpiStages.length);
-    payload.dpiStages.forEach((value, index) => applyDpiStageValue(index, value));
+    const stages = fitGameProfileToModel({ dpiStages: payload.dpiStages }).dpiStages ?? payload.dpiStages;
+    stages.forEach((value, index) => applyDpiStageValue(index, value));
     if (typeof payload.activeDpiStage === "number") applyActiveDpiStage(payload.activeDpiStage);
   } else if (typeof payload.dpi === "number") {
     applyDpiValue(payload.dpi);
