@@ -90,16 +90,16 @@ function loadWorker(precache: string[] | string, network: (url: string) => Respo
   };
 }
 
-test("first offline use keeps the keyboard shell, lighting and selected keyboard panels", async () => {
+test("first offline use keeps the mouse workspace, macros and selected keyboard panels", async () => {
   const panels = ["Arbiter", "Logitech", "Kochi", "Wooting"].map(brand => brand + "KeyboardPanel");
   const chunk = (name: string, imports: string[] = [], dynamicImports: string[] = []) => ({
     type: "chunk", name, fileName: `assets/${name}-hash.js`, imports, dynamicImports,
   });
   const main = chunk("main", [], ["assets/other-hash.js"]);
   const shared = chunk("shared", [main.fileName]);
-  const shell = chunk("KeyboardPanel", [main.fileName], ["assets/unrelated-brand-hash.js"]);
-  const lighting = chunk("LightingCard", [main.fileName]);
-  const roots = panels.map(name => chunk(name, [shared.fileName, shell.fileName], ["assets/child-hash.js"]));
+  const mouse = chunk("MouseWorkspace", [main.fileName], ["assets/X11MacroCard-hash.js"]);
+  const macro = chunk("X11MacroCard", [main.fileName]);
+  const roots = panels.map(name => chunk(name, [shared.fileName], ["assets/child-hash.js"]));
   const child = { ...chunk("child", [roots[0].fileName]), viteMetadata: {
     importedCss: new Set(["assets/child.css"]), importedAssets: new Set(["assets/icon.svg"]),
   } };
@@ -107,7 +107,7 @@ test("first offline use keeps the keyboard shell, lighting and selected keyboard
     "index.html": { type: "asset", source: `<script src="/${main.fileName}"></script>` },
     "assets/child.css": { type: "asset" },
     "assets/icon.svg": { type: "asset" },
-    ...Object.fromEntries([main, shared, ...roots, shell, lighting, child, chunk("other"), chunk("unrelated-brand")].map(item => [item.fileName, item])),
+    ...Object.fromEntries([main, shared, ...roots, mouse, macro, child, chunk("other")].map(item => [item.fileName, item])),
   };
   let source = "";
   const hook = pwa("test").generateBundle;
@@ -116,9 +116,8 @@ test("first offline use keeps the keyboard shell, lighting and selected keyboard
   const worker = loadWorker(source, script);
   await worker.install();
   assert.ok(!worker.stored.has(`${ORIGIN}/assets/other-hash.js`));
-  assert.ok(!worker.stored.has(`${ORIGIN}/assets/unrelated-brand-hash.js`));
   worker.fetched.length = 0;
-  for (const file of [...roots, shell, lighting, shared, child].map(item => item.fileName).concat("assets/child.css", "assets/icon.svg")) {
+  for (const file of [...roots, mouse, macro, shared, child].map(item => item.fileName).concat("assets/child.css", "assets/icon.svg")) {
     await worker.request(`/${file}`);
   }
   assert.deepEqual(worker.fetched, []);

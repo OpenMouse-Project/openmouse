@@ -138,7 +138,6 @@ function HitsPresets({ state, limits, locale, canAdjust }: { state: AnalogTuning
       return;
     }
     setPresets(next);
-    setNote(`Saved "${preset.name}".`);
   };
 
   return (
@@ -191,6 +190,7 @@ function HitsPresets({ state, limits, locale, canAdjust }: { state: AnalogTuning
         onClose={() => setSaving(false)}
         onSave={(name) => {
           save({ name, ...current() });
+          setNote(`Saved "${name}".`);
           setSaving(false);
         }}
       />
@@ -206,9 +206,8 @@ function HitsPresets({ state, limits, locale, canAdjust }: { state: AnalogTuning
         onClose={() => setDeleting(null)}
         onConfirm={() => {
           if (deleting === null) return;
-          const next = deleteHitsPreset(localStorage, deleting);
-          if (next) setPresets(next);
-          setNote(next ? `Deleted "${deleting}".` : t(locale, "ws.browserFailed"));
+          setPresets(deleteHitsPreset(localStorage, deleting));
+          setNote(`Deleted "${deleting}".`);
           setDeleting(null);
         }}
       />

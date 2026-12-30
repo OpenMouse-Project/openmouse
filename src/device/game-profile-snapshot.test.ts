@@ -126,13 +126,6 @@ test("LunaFury drafts retain explicitly touched baseline values without capturin
   assert.equal(editableProfileFields(before, { ...preview, friendlyName: "not restorable" }), null);
 });
 
-test("a bunny hop time that was never set is given back as off after the game", () => {
-  const status = { name: "PRO X2 SUPERSTRIKE", hostBunnyHopMs: undefined } as unknown as Parameters<typeof pickSnapshot>[0];
-  assert.deepEqual(pickSnapshot(status, { hostBunnyHopMs: 200 }), { hostBunnyHopMs: 0 });
-  assert.deepEqual(pickSnapshot({ ...status, hostBunnyHopMs: 150 }, { hostBunnyHopMs: 200 }), { hostBunnyHopMs: 150 });
-  assert.deepEqual(pickSnapshot(status, { angleSnapping: true }), {});
-});
-
 test("unsupported LunaFury fields are not captured for restoration", () => {
   const live = status({ lunafury: { middleDebounceMs: 5 } });
   assert.deepEqual(pickSnapshot(live, { lunafury: { lightningMode: 1, middleDebounceMs: 20 } }), {

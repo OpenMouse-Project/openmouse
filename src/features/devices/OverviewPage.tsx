@@ -29,9 +29,11 @@ const MagneticButtons = lazy(() => import("./MagneticButtons").then((m) => ({ de
 const Superstrike = lazy(() => import("../superstrike/Superstrike").then((m) => ({ default: m.Superstrike })));
 import { ButtonMap, buttonMapAvailable } from "../buttons/ButtonMap";
 import { DpiCard } from "./cards/DpiCard";
+import { KeyboardPanel } from "./cards/KeyboardPanel";
 import { m484IdentityFileStem, m484IdentityModelName } from "./cards/m484-key-display";
 import { FirmwareCard } from "./cards/FirmwareCard";
 import { AngleTuningCard, DynamicSensitivityCard, LiftOffCard, LightforceCard, PollingCard, SensorCard, SensorScanningCard, hasLiftOff } from "./cards/PerformanceCards";
+import { LightingCard } from "./cards/LightingCard";
 import { LunaFuryBottomButtonCard, LunaFuryButtonsCard, LunaFuryReceiverLightCard, LunaFuryWheelCard } from "./cards/LunaFuryCards";
 import { AqirysResetCard } from "./cards/AqirysCards";
 import { WLMouseDongleScreenCard, WLMouseDynamicDpiCard, WLMouseMacroCard, WLMouseResetCard, WLMouseSensorCard } from "./cards/WLMouseCards";
@@ -102,8 +104,6 @@ import { BRIDGE_RELEASES_URL } from "../bridge/BridgeStatus";
 import { workspaceDevice } from "../../device/workspace-feedback";
 import type { MouseSnapshot } from "./workspace/controls";
 
-const KeyboardPanel = lazy(() => import("./cards/KeyboardPanel").then((m) => ({ default: m.KeyboardPanel })));
-const LightingCard = lazy(() => import("./cards/LightingCard").then((m) => ({ default: m.LightingCard })));
 const MouseWorkspace = lazy(() => import("./workspace/MouseWorkspace"));
 
 const IncottMacroCard = lazy(() => import("./cards/IncottMacroCard").then(({ IncottMacroCard }) => ({ default: IncottMacroCard })));
@@ -554,7 +554,7 @@ export function Workspace({
     device && show(has.signal, ["advanced"]) ? <SignalCard key="signal" snapshot={snapshot} /> : null,
     !powerOverview && show(has.sleep, ["advanced"]) ? <SleepCard key="sleep" snapshot={snapshot} /> : null,
     show(has.lightingAdvanced, ["advanced"])
-      ? <Suspense key="lighting" fallback={null}><LightingCard snapshot={snapshot} variant="advanced" {...asusLightingExtras(snapshot)} /></Suspense> : null,
+      ? <LightingCard key="lighting" snapshot={snapshot} variant="advanced" {...asusLightingExtras(snapshot)} /> : null,
     device && show(status.keychronMouse?.factoryReset === true, ["advanced"]) ? <KeychronResetCard key="keychron-reset" snapshot={snapshot} /> : null,
     device && show(has.wlmouseReset, ["advanced"]) ? <WLMouseResetCard key="wlmouse-reset" snapshot={snapshot} /> : null,
     device && show(has.aqirysReset, ["advanced"]) ? <AqirysResetCard key="aqirys-reset" snapshot={snapshot} /> : null,
@@ -593,9 +593,9 @@ export function Workspace({
   const lightingCards = !show(has.lighting, ["lighting"]) ? []
     : status.ui?.separateLightingZones
       ? lightingZones.map((zone, index) => (
-        <Suspense key={`lighting-tab-${index}`} fallback={null}><LightingCard snapshot={snapshot} variant="tab" lighting={zone} zoneIndex={index} {...lightingExtras} /></Suspense>
+        <LightingCard key={`lighting-tab-${index}`} snapshot={snapshot} variant="tab" lighting={zone} zoneIndex={index} {...lightingExtras} />
       ))
-      : [<Suspense key="lighting-tab" fallback={null}><LightingCard snapshot={snapshot} variant="tab" zones={lightingZones} {...lightingExtras} /></Suspense>];
+      : [<LightingCard key="lighting-tab" snapshot={snapshot} variant="tab" zones={lightingZones} {...lightingExtras} />];
   const lighting = [
     ...lightingCards,
     !powerOverview && show(has.teevolutionDpiLighting, ["lighting"])
@@ -820,7 +820,7 @@ export function OverviewPage({
       <M484RecoveryCard />
       <Suspense fallback={<p>{status.name}</p>}>
         <MouseWorkspace key={snapshot.activeDeviceRecordKey ?? snapshot.activeDeviceKey ?? status.name}
-          kind={kind} snapshot={snapshot as MouseSnapshot} onOpenCapture={onOpenCapture} onShareProfile={onShareProfile} />
+          snapshot={snapshot as MouseSnapshot} onOpenCapture={onOpenCapture} onShareProfile={onShareProfile} />
       </Suspense>
     </section>;
   }
@@ -843,7 +843,7 @@ export function OverviewPage({
             <div className="om-device-body" role="tabpanel" aria-labelledby={`workspace-tab-${workspaceTab}`}>
               {status === null && snapshot.keyboard !== null ? (
                 <>
-                  <Suspense fallback={null}><KeyboardPanel snapshot={workspaceSnapshot} /></Suspense>
+                  <KeyboardPanel snapshot={workspaceSnapshot} />
                   {workspaceTab === "advanced" ? <Diagnostics snapshot={workspaceSnapshot} /> : null}
                 </>
               ) : (

@@ -3,7 +3,7 @@ import * as control from "../../../device/controller";
 import { readUnavailable } from "../../../device/workspace-feedback";
 import { t, tp } from "../../../i18n/index";
 import { StageColorPicker } from "../cards/DpiCard";
-import { Choices, locked, Panel, Reading, Slider, Toggle, type MouseSnapshot } from "./controls";
+import { Choices, locked, Panel, Reading, Slider, Toggle, unreported, type MouseSnapshot } from "./controls";
 
 export function X3Panel({ snapshot: s }: { snapshot: MouseSnapshot }) {
   const l = s.preferences.locale;
@@ -13,12 +13,13 @@ export function X3Panel({ snapshot: s }: { snapshot: MouseSnapshot }) {
   const stages = status.dpiStages ?? [];
   const index = Math.min(selected ?? status.activeDpiStage ?? 0, stages.length - 1);
   // Enabling a slot can restore a color the mouse never reported.
-  const color = live.dpiStageColors?.[index] || s.pending.keys.includes(`dpi-stage-color-${index}`)
-    ? status.dpiStageColors?.[index] : undefined;
+  const colorKey = `dpi-stage-color-${index}`;
+  const hasColor = live.dpiStageColors?.[index] || s.pending.keys.includes(colorKey);
+  const color = hasColor && !unreported(s, colorKey) ? status.dpiStageColors?.[index] : undefined;
   const editor = status.ui?.dpiStageEditor;
   const disabled = locked(s);
   const previous = readUnavailable(live, s.workspaceFeedback, `dpi-stage-${index}`) ? null : live.dpiStages?.[index];
-  const active = status.activeDpiStage;
+  const active = unreported(s, "dpi-active-stage") ? null : status.activeDpiStage;
   const label = t(l, "ov.pollingRate");
   return <Panel title={t(l, "tab.performance")}>
     <Choices tabs label={t(l, "tab.performance")} value={view} onChange={setView}
@@ -26,7 +27,7 @@ export function X3Panel({ snapshot: s }: { snapshot: MouseSnapshot }) {
     {view === "dpi" ? <>
       {editor?.countEditable && <div className="mw-field">
         <strong>{t(l, "dpi.stagesInUse")}</strong>
-        <Choices label={t(l, "dpi.stagesCount")} value={stages.length} disabled={disabled}
+        <Choices label={t(l, "dpi.stagesCount")} value={unreported(s, "dpi-stage-count") ? null : stages.length} disabled={disabled}
           options={Array.from({ length: editor.maxStages }, (_, i) => [i + 1, String(i + 1)] as const)}
           onChange={count => { control.applyDpiStageCount(count); setSelected(Math.min(index, count - 1)); }} />
       </div>}
@@ -36,9 +37,9 @@ export function X3Panel({ snapshot: s }: { snapshot: MouseSnapshot }) {
           {active != null && <small>{t(l, "dpi.activeStage")} · {active + 1}</small>}
         </div>
         <Choices className="mw-stages" label={t(l, "ws.editStage")} value={index}
-          options={stages.map((dpi, i) => [i, `${i + 1} · ${dpi}`])} onChange={setSelected} />
+          options={stages.map((dpi, i) => [i, `${i + 1} · ${unreported(s, `dpi-stage-${i}`) ? "–" : dpi}`])} onChange={setSelected} />
         {dpiOptions.length > 0 && <Slider key={index} label={tp(l, "dpi.stageDpi", { n: index + 1 })}
-          numbers={dpiOptions} value={stages[index]} min={0} max={dpiOptions.length - 1} disabled={disabled}
+          unknown={unreported(s, `dpi-stage-${index}`)} numbers={dpiOptions} value={stages[index]} min={0} max={dpiOptions.length - 1} disabled={disabled}
           format={v => `${v} DPI`} onChange={v => control.applyDpiStageValue(index, v)}
           detail={<Reading value={previous == null ? null : `${previous} DPI`} pending={s.pending.keys.includes(`dpi-stage-${index}`)} />} />}
         {color && <div className="mw-row">
@@ -51,18 +52,18 @@ export function X3Panel({ snapshot: s }: { snapshot: MouseSnapshot }) {
       </div>}
       <div className="mw-field">
         <strong>{label}</strong>
-        <Choices label={label} value={status.pollingRateHz} disabled={disabled || status.ui?.pollingReadOnly}
+        <Choices label={label} value={unreported(s, "polling-rate") ? null : status.pollingRateHz} disabled={disabled || status.ui?.pollingReadOnly}
           options={(status.supportedPollingRates ?? []).map(rate => [rate, `${rate} Hz`])} onChange={rate => control.applyPollingRate(rate)} />
       </div>
     </> : <>
       <div className="mw-field">
         <strong>{t(l, "perf.liftOff")}</strong>
-        <Choices label={t(l, "perf.liftOff")} value={status.liftOffDistance} disabled={disabled}
+        <Choices label={t(l, "perf.liftOff")} value={unreported(s, "lift-off-distance") ? null : status.liftOffDistance} disabled={disabled}
           options={(status.supportedLiftOffDistances ?? []).map(lod => [lod, t(l, lod === "Low" ? "perf.lodLow" : "perf.lodHigh")])}
           onChange={lod => control.applyLiftOffDistance(lod)} />
       </div>
       {([["motionSync", "luna.motionSync"], ["angleSnapping", "adv.angleSnapping"], ["rippleControl", "luna.rippleControl"]] as const)
-        .map(([key, title]) => <Toggle key={key} label={t(l, title)} value={status[key]} disabled={disabled}
+        .map(([key, title]) => <Toggle key={key} label={t(l, title)} value={unreported(s, key) ? "unknown" : status[key]} disabled={disabled}
           onChange={enabled => control.applyPulsarToggle(key, enabled)} />)}
     </>}
   </Panel>;

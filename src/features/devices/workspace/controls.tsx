@@ -1,18 +1,18 @@
-import { Check, ChevronRight, Minus, Plus, SlidersHorizontal } from "lucide-react";
+import { Check, Minus, Plus, SlidersHorizontal } from "lucide-react";
 import { createContext, useContext, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { t, tp } from "../../../i18n/index";
 import { useUiLocale } from "../../../shared/ui-locale";
 import type { ControlSnapshot } from "../../../device/types";
 import { getSnapshot } from "../../../device/controller";
-import { liveTarget, readUnavailable, type WorkspaceDevice } from "../../../device/workspace-feedback";
+import { liveTarget, readUnavailable } from "../../../device/workspace-feedback";
 import { verifiedDeviceSettings } from "../../../device/traits";
 
 export type MouseSnapshot = ControlSnapshot & {
   status: NonNullable<ControlSnapshot["status"]>;
   deviceStatus: NonNullable<ControlSnapshot["deviceStatus"]>;
 };
-export type PanelProps = { snapshot: MouseSnapshot; kind: WorkspaceDevice };
-export type Page = "performance" | "clicks" | "buttons" | "profiles" | "bhop" | "device" | "macro";
+export type PanelProps = { snapshot: MouseSnapshot };
+export type Page = "performance" | "buttons" | "device" | "macro";
 export const locked = (s: ControlSnapshot) => s.settingInProgress || s.settingsPending || s.pending.busy
   || !!s.workspaceFeedback?.conflict || !!s.workspaceFeedback?.stale;
 /** A proposal may stay visible while its original reading is unavailable. */
@@ -24,12 +24,6 @@ export function Panel({ title, children }: { title: string; children: ReactNode 
     <h2><SlidersHorizontal size={16} aria-hidden="true" />{title}</h2>
     {children}
   </section>;
-}
-
-export function Jump({ children, onClick, disabled }: { children: ReactNode; onClick: () => void; disabled?: boolean }) {
-  return <button className="mw-jump" type="button" disabled={disabled} onClick={onClick}>
-    {children}<ChevronRight size={16} aria-hidden="true" />
-  </button>;
 }
 
 export type Choice<T extends string | number> = readonly [T, string, boolean?];
@@ -75,7 +69,7 @@ export const WorkspaceContext = createContext({ preview: false, target: "" });
 // An onboard slot can be open for editing while a different profile is running.
 export function editTarget(s: ControlSnapshot) {
   return JSON.stringify([s.activeDeviceRecordKey ?? s.activeDeviceKey, liveTarget(s.deviceStatus),
-    s.editedProfile, s.profile.entry?.sector, s.gameProfileDraft]);
+    s.deviceStatus?.activeDpiStage, s.gameProfileDraft]);
 }
 
 export function canCommit(target: string) {
@@ -84,12 +78,12 @@ export function canCommit(target: string) {
   return !!verifiedDeviceSettings(now.deviceStatus) && !locked(now) && target === editTarget(now);
 }
 
-export function Reading({ value, pending, stale }: { value?: string | null; pending?: boolean; stale?: boolean }) {
+export function Reading({ value, pending }: { value?: string | null; pending?: boolean }) {
   const locale = useUiLocale();
   const { preview } = useContext(WorkspaceContext);
   return <div className="mw-row mw-reading">
     <small>{value == null ? t(locale, "diag.notReported")
-      : preview ? `${t(locale, "ws.preview")} · ${value}` : tp(locale, stale ? "ws.lastReading" : "tmr.reported", { mode: value })}</small>
+      : preview ? `${t(locale, "ws.preview")} · ${value}` : tp(locale, "ws.lastReading", { mode: value })}</small>
     {pending && <strong>{t(locale, "tmr.pending")}</strong>}
   </div>;
 }

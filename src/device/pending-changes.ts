@@ -21,8 +21,7 @@ export interface PendingChange {
   // profile value, say); such a change renders itself and cannot be compared
   // against the device status.
   preview?(status: MouseStatus): void;
-  /** A multi-step write can succeed live and then fail in storage. */
-  apply(report?: (result: import("./workspace-feedback.ts").WriteResult) => void): Promise<void>;
+  apply(): Promise<void>;
 }
 
 const changes = new Map<string, PendingChange>();

@@ -138,7 +138,6 @@ export function pickSnapshot(status: MouseStatus, snapshot: GameProfileSnapshot)
     }
     const value = status[field];
     if (value !== undefined) picked[field] = structuredClone(value);
-    else if (field === "hostBunnyHopMs") picked[field] = 0;
   }
   return picked as GameProfileSnapshot;
 }

@@ -157,3 +157,23 @@ test("X3 Apply checks the actual mouse, keeps a rejected change, and confirms th
   assert.equal(pending.hasPendingChanges(), false);
   assert.equal(readbacks, 2);
 });
+
+test("an X3 polling echo stays unconfirmed and can be sent again", async () => {
+  const control = controllerHarness();
+  let rate = 1000;
+  const client = {
+    device: {},
+    getDpiOptions: () => x3Fixture.dpiOptions,
+    readStatus: async () => ({ ...x3Fixture.status, pollingRateHz: rate }),
+    setPollingRate: async (value: number) => { rate = value; },
+  };
+  await control.activateClient(client);
+  control.applyPollingRate(500);
+  assert.equal(await control.flashPendingChanges(), "written");
+  assert.equal(control.testFeedback().results[0].outcome, "sent");
+  assert.ok(feedback.readUnavailable(control.testStatus(), control.testFeedback(), "polling-rate"));
+  control.applyPollingRate(500);
+  assert.equal(pending.hasPendingChanges(), true);
+  assert.equal(await control.flashPendingChanges(), "written");
+  assert.ok(control.testFeedback().previousUnavailable.includes("polling-rate"));
+});

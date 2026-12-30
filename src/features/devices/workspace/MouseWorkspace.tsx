@@ -1,72 +1,40 @@
-import { AlertTriangle, ArrowUpDown, CheckCircle2, ChevronDown, Crosshair, Keyboard, Layers, Mouse, MousePointerClick, Settings2 } from "lucide-react";
-import { lazy, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { AlertTriangle, CheckCircle2, Crosshair, Keyboard, Mouse, Settings2 } from "lucide-react";
+import { lazy, useRef, useState, type KeyboardEvent } from "react";
 import * as control from "../../../device/controller";
 import { verifiedDeviceSettings } from "../../../device/traits";
 import { connectionLink, connectionText, displayText, t, type I18nKey } from "../../../i18n/index";
 import { BatteryIcon } from "../../../shared/ui";
-import { ButtonMap, buttonMapAvailable } from "../../buttons/ButtonMap";
 import { ConnectionIcon } from "../DeviceStats";
-import { ProfileAssignments } from "../../profiles/Profiles";
 import { ChangeBar } from "./ChangeBar";
-import type { ClickSetting, Scope } from "./click-values";
-import { ClickEditor } from "./ClickEditor";
 import { editTarget, WorkspaceContext, type Page, type PanelProps } from "./controls";
 import { DevicePanel } from "./DevicePanel";
 import { Diagram } from "./Diagram";
-import { Performance } from "./Performance";
-import { ProfilesPanel } from "./ProfilesPanel";
-import { runningSlot, slotName } from "./profile-state";
 import { SharedModelCard } from "../OverviewPage";
 import { ButtonMappingCard, DebounceCard, SleepCard } from "../cards/AdvancedCards";
 import { X11ShortcutCard } from "../cards/X11ShortcutCard";
 import { X3Panel } from "./X3Panel";
-import { Wheel } from "./Wheel";
 import "../../../styles/areas/mouse-workspace.css";
 
 const MacroCard = lazy(() => import("../cards/X11MacroCard").then(m => ({ default: m.X11MacroCard })));
 
 type Props = PanelProps & { onShareProfile: () => void; onOpenCapture: () => void };
-const icons = { performance: Crosshair, clicks: MousePointerClick, buttons: Mouse, macro: Keyboard, profiles: Layers, bhop: ArrowUpDown, device: Settings2 };
+const icons = { performance: Crosshair, buttons: Mouse, macro: Keyboard, device: Settings2 };
 
-export default function MouseWorkspace({ snapshot: s, kind, onShareProfile, onOpenCapture }: Props) {
+export default function MouseWorkspace({ snapshot: s, onShareProfile, onOpenCapture }: Props) {
   const l = s.preferences.locale;
   const live = s.deviceStatus;
-  const shark = kind === "attack-shark-x3";
-  const hits = kind === "superstrike";
-  const hasSlots = kind === "slx" ? !!live.finalmouseProfileCount
-    : hits && (s.profileFormat != null || live.deviceMode === "Onboard" || live.deviceMode === "Host");
-  const [page, setPage] = useState<Page>(shark || kind === "ulx" ? "performance" : "clicks");
-  const [scope, setScope] = useState<Scope>("left");
-  const [setting, setSetting] = useState<ClickSetting>("press");
-  const [slot, setSlot] = useState<number | null>(null);
-  const running = runningSlot(s);
-  const selected = hits ? s.editedProfile : slot != null && slot < (live.finalmouseProfileCount ?? 0) ? slot : running;
-  const [lo, hi] = [live.finalmouseProfileActive, live.activeProfile];
-  useEffect(() => { setSlot(null); }, [lo, hi]);
-  const select = (side: Scope, next: ClickSetting) => {
-    setScope(side);
-    setSetting(next);
-  };
+  const [page, setPage] = useState<Page>("performance");
   const ref = useRef<HTMLDivElement>(null);
   const go = (next: Page) => {
-    if (!hits && next !== "profiles") setSlot(null);
     setPage(next);
     ref.current?.closest(".om-content")?.scrollTo({ top: 0, behavior: s.preferences.reducedMotion ? "instant" : "smooth" });
   };
   const names: Record<Page, I18nKey> = {
-    performance: "tab.performance", clicks: hits ? "ws.hitsTab" : "ws.clicks",
-    buttons: "tab.buttons", macro: "tab.macro", profiles: "tab.profiles", bhop: hits ? "perf.bunnyHop" : "ws.bhop", device: "ws.device",
+    performance: "tab.performance", buttons: "tab.buttons", macro: "tab.macro", device: "ws.device",
   };
-  const pages = (Object.keys(icons) as Page[]).filter(p => {
-    if (shark) return p === "performance" || p === "device"
-      || (p === "buttons" && !!live.buttonMappings) || (p === "macro" && !!live.ui?.x11MacroBindings);
-    if (p === "macro") return false;
-    if (p === "clicks") return kind !== "ulx";
-    if (p === "buttons") return hits;
-    if (p === "profiles") return kind !== "ulx";
-    if (p === "bhop") return !hits || s.profile.bunnyHopSupported || control.hostBunnyHopSupported(live);
-    return true;
-  });
+  const pages = (Object.keys(icons) as Page[]).filter(p =>
+    p === "performance" || p === "device" || (p === "buttons" && !!live.buttonMappings)
+    || (p === "macro" && !!live.ui?.x11MacroBindings));
   const active = pages.includes(page) ? page : pages[0];
   const move = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const forward = l === "ar" ? "ArrowLeft" : "ArrowRight";
@@ -80,11 +48,9 @@ export default function MouseWorkspace({ snapshot: s, kind, onShareProfile, onOp
     ref.current?.querySelector<HTMLButtonElement>(`#mw-tab-${pages[next]}`)?.focus();
   };
   const verified = !!verifiedDeviceSettings(live);
-  const props = { kind, snapshot: s };
+  const props = { snapshot: s };
   const blocked = !verified || !!s.workspaceFeedback?.stale || !!s.workspaceFeedback?.conflict;
   const showDiagram = active !== "buttons" && active !== "macro";
-  const editing = selected != null && selected !== running;
-  const old = s.workspaceFeedback?.stale || s.workspaceFeedback?.switching != null || (s.pending.busy && s.pending.keys.includes("finalmouse-profile"));
   return <WorkspaceContext.Provider value={{ preview: !!s.previewMode, target: editTarget(s) }}><div className="mw" ref={ref}>
     <header className="mw-header">
       <div className="mw-name">
@@ -103,14 +69,6 @@ export default function MouseWorkspace({ snapshot: s, kind, onShareProfile, onOp
           </span>}
         </div>
       </div>
-      {(hasSlots || editing) && <button type="button" className="om-btn mw-profile-pick" onClick={() => go("profiles")}>
-        <Layers size={16} aria-hidden="true" />
-        <span>
-          <span>{t(l, old ? "ws.last" : s.previewMode || running === "host" ? "ws.running" : "ws.onMouse")} <bdi>{slotName(s, running)}</bdi></span>
-          {editing && <span>{t(l, hits ? "ws.editing" : "ws.selected")} <bdi>{slotName(s, selected)}</bdi></span>}
-        </span>
-        <ChevronDown aria-hidden="true" />
-      </button>}
     </header>
     {live.ui?.statusNote && <small>{displayText(l, live.ui.statusNote)}</small>}
     <div className="mw-desk">
@@ -123,11 +81,10 @@ export default function MouseWorkspace({ snapshot: s, kind, onShareProfile, onOp
           </button>;
         })}
       </nav>
-      <div className={`mw-body${showDiagram ? "" : " is-wide"}`} role="region" aria-labelledby={`mw-tab-${active}`}
-        onContextMenu={e => { if (active === "clicks" && !(e.target instanceof HTMLInputElement)) e.preventDefault(); }}>
+      <div className={`mw-body${showDiagram ? "" : " is-wide"}`} role="region" aria-labelledby={`mw-tab-${active}`}>
         <div className="mw-control" key={active}>
-          {active !== "device" && (!verified || (shark && blocked)) ? <>
-            {shark && <SharedModelCard snapshot={s} />}
+          {active !== "device" && blocked ? <>
+            <SharedModelCard snapshot={s} />
             <div className="om-panel mw-editor">
               <p>{t(l, "diag.notReported")}</p>
               <button type="button" className="om-btn" disabled={s.settingInProgress}
@@ -136,33 +93,22 @@ export default function MouseWorkspace({ snapshot: s, kind, onShareProfile, onOp
               </button>
             </div>
           </> : <>
-            {active === "clicks" && <ClickEditor {...props} {...{ scope, setting, select }} />}
-            {active === "performance" && (shark ? <X3Panel snapshot={s} /> : <Performance {...props} go={go} />)}
-            {active === "profiles" && <ProfilesPanel {...props} selected={selected} select={setSlot} go={go} onShareProfile={onShareProfile} />}
-            {active === "bhop" && <Wheel {...props} go={go} />}
-            {shark && active === "buttons" && !blocked && <div className="mw-x3-buttons">
+            {active === "performance" && <X3Panel snapshot={s} />}
+            {active === "buttons" && <div className="mw-x3-buttons">
               <ButtonMappingCard snapshot={s} />
               <div className="mw-control"><DebounceCard snapshot={s} /><X11ShortcutCard snapshot={s} /></div>
             </div>}
-            {active === "macro" && !blocked && <MacroCard snapshot={s} />}
-            {active === "buttons" && !shark && (!blocked && buttonMapAvailable(s) ? <ButtonMap snapshot={s} /> :
-              <div className="om-panel mw-editor"><p>{t(l, "ws.unavailable")}</p>
-                <button className="om-btn" type="button" onClick={() => go("profiles")}>{t(l, "tab.profiles")}</button>
-              </div>)}
-            {active === "device" && shark && <>
+            {active === "macro" && <MacroCard snapshot={s} />}
+            {active === "device" && <>
               <SharedModelCard snapshot={s} />
               {!blocked && <SleepCard snapshot={s} />}
             </>}
-            {active === "device" && <DevicePanel {...props} openWheel={() => go("bhop")} onShareProfile={onShareProfile} />}
+            {active === "device" && <DevicePanel {...props} onShareProfile={onShareProfile} />}
           </>}
         </div>
-        {showDiagram && <Diagram {...props} page={active} {...{ scope, setting, select }} />}
+        {showDiagram && <Diagram {...props} page={active} />}
       </div>
     </div>
-    {active === "buttons" && !blocked && s.profile.entry && s.profileFormat?.writable && <details className="mw-disclosure">
-      <summary>{t(l, "prof.assign")}</summary>
-      <ProfileAssignments key={s.editedProfile} snapshot={s} embedded />
-    </details>}
     {active === "device" && <DevicePanel {...props} tools onOpenCapture={onOpenCapture} onShareProfile={onShareProfile} />}
     <ChangeBar snapshot={s} />
   </div></WorkspaceContext.Provider>;

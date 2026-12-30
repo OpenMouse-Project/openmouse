@@ -13,7 +13,7 @@ const code = ts.transpileModule(readFileSync(new URL("./controls.tsx", import.me
 // Keep the old field's event handlers alive while the controller changes targets.
 function slider(props: object = {}) {
   const snapshot = {
-    deviceStatus: { name: "PRO X 3 SUPERSTRIKE", brand: "Logitech", deviceMode: "Onboard", activeProfile: 1 },
+    deviceStatus: { name: "Attack Shark X3", brand: "Attack Shark", ui: { family: "attackshark", valuesVerified: true }, activeDpiStage: 0 },
     editedProfile: 2, profile: { entry: { sector: 2 } }, pending: { busy: false },
   };
   const writes: number[] = [];
@@ -55,8 +55,8 @@ function slider(props: object = {}) {
 const pointer = { pointerId: 1, button: 0, currentTarget: {} };
 const input = (valueAsNumber: number) => ({ currentTarget: { valueAsNumber, value: String(valueAsNumber) } });
 
-test("a drag cannot follow a hardware profile switch or a switch to Host", () => {
-  for (const patch of [{ activeProfile: 2 }, { deviceMode: "Host" }]) {
+test("a drag cannot follow a physical DPI switch or a change of mouse", () => {
+  for (const patch of [{ activeDpiStage: 2 }, { name: "Attack Shark X6" }]) {
     const { snapshot, inputs, writes } = slider();
     inputs.range.onPointerDown(pointer);
     inputs.range.onInput(input(5));
@@ -66,12 +66,12 @@ test("a drag cannot follow a hardware profile switch or a switch to Host", () =>
   }
 });
 
-test("DPI blur checks the edited slot even if the running profile stays the same", () => {
+test("DPI blur cancels after the active stage changes", () => {
   for (const switchSlot of [true, false]) {
     const h = slider({ value: 800, numbers: [400, 800, 1600], max: 2 });
     h.inputs.number.onInput(input(1600));
     h.render();
-    if (switchSlot) h.snapshot.editedProfile = 3;
+    if (switchSlot) h.snapshot.deviceStatus.activeDpiStage = 3;
     h.inputs.number.onBlur();
     assert.deepEqual(h.writes, switchSlot ? [] : [1600]);
   }

@@ -7,6 +7,7 @@ import type { Plugin } from "vite";
  */
 const STATIC_PRECACHE = [
   "/manifest.webmanifest",
+  "/devices/attackshark-x3.svg",
   "/theme-init.js",
   "/favicon.ico",
   "/favicon-32.png",
@@ -18,7 +19,7 @@ const STATIC_PRECACHE = [
 // These panels used to ship with the device view. Keep first use offline
 // possible without eagerly executing their code.
 const OFFLINE_PANELS = new Set([
-  "KeyboardPanel", "LightingCard",
+  "MouseWorkspace",
   "ArbiterKeyboardPanel", "LogitechKeyboardPanel", "KochiKeyboardPanel", "WootingKeyboardPanel",
 ]);
 
@@ -227,9 +228,7 @@ export function pwa(appVersion: string): Plugin {
           urls.add(`/${file}`);
           if (output.type !== "chunk") return;
           output.imports.forEach(precachePanel);
-          // The shared keyboard shell dispatches to every brand. Only cache
-          // the brand panels listed above and their own lazy dependencies.
-          if (output.name !== "KeyboardPanel") output.dynamicImports.forEach(precachePanel);
+          output.dynamicImports.forEach(precachePanel);
           output.viteMetadata?.importedCss.forEach(precachePanel);
           output.viteMetadata?.importedAssets.forEach(precachePanel);
         }
