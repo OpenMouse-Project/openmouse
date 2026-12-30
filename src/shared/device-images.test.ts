@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { BLADE_MODEL, BLADE_SHELLS, bladeShell, saveSelectedDeviceModel } from "../device/shared-models.ts";
 import { deviceImage, deviceImageCandidates, isUnknownDevice, placeholderImage } from "./device-images.ts";
 
 const CDN = "https://img.openmouse.app/";
@@ -640,4 +641,20 @@ test("ARDOR GAMING Ulta resolves by reported name without claiming shared Areson
   assert.equal(deviceImage(dev(0x25a7, 0xfa7c), "ARDOR GAMING Ulta"), CDN + "ardor-gaming-ulta.png");
   assert.equal(deviceImage(dev(0x25a7, 0xfa7b), "ARDOR GAMING Ulta"), CDN + "ardor-gaming-ulta.png");
   assert.notEqual(deviceImage(dev(0x25a7, 0xfa7c), "Pulsar 2.4G Receiver"), CDN + "ardor-gaming-ulta.png");
+});
+
+test("Blade II artwork follows the selected model on the shared ULX receiver", () => {
+  const dongle = dev(0x361d, 0x0100);
+  assert.deepEqual(BLADE_SHELLS.map((s) => [s.color, s.mode]), [
+    ["Carbon", "Extreme"], ["Carbon", "Joined"], ["Mercury", "Extreme"], ["Mercury", "Joined"],
+  ]);
+  for (const shell of BLADE_SHELLS) {
+    saveSelectedDeviceModel(BLADE_MODEL, shell.image);
+    assert.equal(bladeShell(), shell);
+    const url = CDN + `zeromouse-blade-ii-${shell.color.toLowerCase()}-${shell.mode.toLowerCase()}.png`;
+    assert.equal(deviceImageCandidates(dongle, BLADE_MODEL)[0], url);
+    assert.equal(deviceImage(dev(0x361d, 0x0104), BLADE_MODEL), url);
+  }
+  saveSelectedDeviceModel(BLADE_MODEL, null);
+  assert.equal(deviceImage(dongle, "Finalmouse UltralightX"), CDN + "finalmouse-ulx.png");
 });

@@ -101,6 +101,7 @@ import {
 } from "./atk";
 import {
   applySharedModelOverride,
+  BLADE_MODEL,
   loadSelectedDeviceModel,
   saveSelectedDeviceModel,
   sharedModelFamilyOf,
@@ -3909,6 +3910,12 @@ function rememberSelectedDeviceModel(family: string, modelName: string | null, r
     prefsSaveWarned = true;
     pushToast("warning", "Settings will not be saved", "This browser blocked storage, so the change applies until reload.");
   }
+}
+
+export function setBladeShell(image: string): void {
+  rememberSelectedDeviceModel(BLADE_MODEL, image, null);
+  artworkKey = null;
+  emit();
 }
 
 function stagedEditsBlockModelChange(): boolean {
