@@ -253,7 +253,6 @@ export interface KeyboardView {
 
 export interface ControlSnapshot {
   deviceStatus: MouseStatus | null;
-  workspaceFeedback?: import("./workspace-feedback.ts").WorkspaceFeedback;
   status: MouseStatus | null;
   selectedDeviceModel?: string | null;
   /** Un-overridden hardware device name for stable game-profile matching. */

@@ -94,16 +94,12 @@ import { X11ShortcutCard } from "./cards/X11ShortcutCard";
 import { cardAvailability } from "./cards/availability";
 import { TeevolutionProfileCard } from "./cards/teevolution/ProfileCard";
 import { deviceImage } from "../../shared/device-images";
-import { BatteryIcon } from "../../shared/ui";
-import { SharedModelCard } from "./cards/SharedModelCard";
+import { BLADE_MODEL, BLADE_SHELLS, bladeShell, SHARED_FAMILY_MODELS, sharedModelFamilyOf } from "../../device/shared-models";
+import { BatteryIcon, OptionMenu, Segmented } from "../../shared/ui";
 import { BatteryHistoryPanel, CurrentSetupPanel, DeviceHero } from "./DeviceHero";
 import { DevicesHome } from "./DevicesHome";
 import { m484Can } from "./cards/m484-access";
 import { availableKeyboardWorkspaceTabs, availableWorkspaceTab, availableWorkspaceTabs, receiverPanel } from "./workspace-tabs";
-import { workspaceDevice } from "../../device/workspace-feedback";
-import type { MouseSnapshot } from "./workspace/controls";
-
-const MouseWorkspace = lazy(() => import("./workspace/MouseWorkspace"));
 
 const IncottMacroCard = lazy(() => import("./cards/IncottMacroCard").then(({ IncottMacroCard }) => ({ default: IncottMacroCard })));
 const RedragonMacroCard = lazy(() => import("./cards/RedragonMacroCard").then(({ RedragonMacroCard }) => ({ default: RedragonMacroCard })));
@@ -347,6 +343,69 @@ export function DeviceShowcaseSidebar({ snapshot }: { snapshot: ControlSnapshot 
         ) : null}
       </div>
     </div>
+  );
+}
+
+function SharedModelCard({ snapshot }: {
+  snapshot: ControlSnapshot;
+}): ReactNode {
+  const family = sharedModelFamilyOf(snapshot.status);
+  const models = family ? SHARED_FAMILY_MODELS[family] : undefined;
+  const locale = snapshot.preferences.locale;
+  const selected = snapshot.selectedDeviceModel ?? "";
+  const shell = snapshot.status?.name === BLADE_MODEL ? bladeShell() : null;
+  if (!shell && !models?.length) return null;
+  const disabled = snapshot.settingInProgress
+    || snapshot.pending.busy
+    || snapshot.pending.count > 0
+    || snapshot.gameProfileDraft
+    || snapshot.activationInProgress === true;
+  return (
+    <section id="shared-device-model-settings" className="om-panel">
+      <div className="om-panel-head">
+        <h2>{t(locale, "dev.modelCard")}</h2>
+      </div>
+      {family && models && (
+        <div className="setting-row">
+          <div className="setting-label">
+            <span className="setting-title">{t(locale, "dev.modelLabel")}</span>
+            <span className="setting-description">{t(locale, family === "attackshark-1d57" ? "dev.modelNoteAttackShark" : "dev.modelNote")}</span>
+          </div>
+          <div className="setting-control">
+            <OptionMenu
+              id="shared-device-model-select"
+              ariaLabel={t(locale, "dev.modelLabel")}
+              disabled={disabled}
+              options={[
+                { value: "", label: t(locale, "dev.modelAuto") },
+                ...models.map((entry) => ({ value: entry.name, label: entry.name })),
+              ]}
+              value={selected}
+              onChange={(next) => control.setDeviceModel(family, next || null)}
+            />
+          </div>
+        </div>
+      )}
+      {shell && (["color", "mode"] as const).map((field) => {
+        const label = t(locale, field === "color" ? "dpi.color" : "pow.mode");
+        const other = field === "color" ? "mode" : "color";
+        return (
+          <div className="setting-row" key={field}>
+            <span className="setting-title">{label}</span>
+            <div className="setting-control">
+              <Segmented
+                id={`blade-${field}`}
+                ariaLabel={label}
+                options={BLADE_SHELLS.filter((s) => s[other] === shell[other])
+                  .map((s) => ({ value: s.image, label: s[field] }))}
+                value={shell.image}
+                onChange={control.setBladeShell}
+              />
+            </div>
+          </div>
+        );
+      })}
+    </section>
   );
 }
 
@@ -765,16 +824,6 @@ export function OverviewPage({
 
   const showingDeviceDashboard = (status !== null || snapshot.keyboard !== null)
     && snapshot.deviceView === "device";
-  const kind = workspaceDevice(snapshot.deviceStatus);
-  if (showingDeviceDashboard && status && snapshot.deviceStatus && kind && !keyboard && !snapshot.gameProfileDraft) {
-    return <section className="page page-overview om-page om-device-page mw-page" ref={panel}>
-      <M484RecoveryCard />
-      <Suspense fallback={<p>{status.name}</p>}>
-        <MouseWorkspace key={snapshot.activeDeviceRecordKey ?? snapshot.activeDeviceKey ?? status.name}
-          kind={kind} snapshot={snapshot as MouseSnapshot} onOpenCapture={onOpenCapture} onShareProfile={onShareProfile} />
-      </Suspense>
-    </section>;
-  }
 
   const visibleTabs: readonly WorkspaceTab[] = tabs.includes("profiles")
     ? [...tabs.filter((tab) => tab !== "profiles"), "profiles"]

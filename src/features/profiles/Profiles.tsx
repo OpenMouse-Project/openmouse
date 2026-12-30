@@ -16,6 +16,15 @@ export function Profiles({
   snapshot: ControlSnapshot;
   onShareProfile: () => void;
 }): ReactNode {
+  const [assignmentLayer, setAssignmentLayer] = useState<"primary" | "g-shift">("primary");
+  const [shortcutTarget, setShortcutTarget] = useState<{ layer: "primary" | "g-shift"; button: number } | null>(null);
+  const [shortcutSteps, setShortcutSteps] = useState<Array<{ key: number; modifiers: number; label: string; delayMs: number }>>([]);
+  const [shortcutRecording, setShortcutRecording] = useState(false);
+  const [shortcutError, setShortcutError] = useState("");
+  const lastShortcutAt = useRef(0);
+  const heldModifiers = useRef(new Set<string>());
+  const modifierChord = useRef(0);
+  const modifierUsedWithKey = useRef(false);
   const inner = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const profiles = snapshot.onboardProfiles;
@@ -43,6 +52,16 @@ export function Profiles({
   const contentsWritable = format?.writable === true;
   const nameLimit = format ? capabilitiesForFormat(format.id).maxNameLength : null;
   const hostTags = [hostRunning ? t(locale, "prof.active") : null, hostOpened ? t(locale, "prof.editingTag") : null].filter(Boolean).join(" · ");
+  const openedProfile = typeof snapshot.editedProfile === "number"
+    ? profiles?.find((profile) => profile.sector === snapshot.editedProfile) ?? null
+    : null;
+  const activeMouse = snapshot.devices.find((device) => device.selected && device.kind === "mouse");
+  const engravedButtonNumber = (slot: number): number => engravedButtonNumberForProfileSlot(
+    slot,
+    activeMouse?.vendorId,
+    activeMouse?.productId,
+    snapshot.profileDeviceName ?? snapshot.status?.name,
+  );
 
   return (
     <section
@@ -246,234 +265,207 @@ export function Profiles({
               </>
             )}
           </div>
-          <ProfileAssignments snapshot={snapshot} />
+          {openedProfile && contentsWritable ? (
+            <div className="profile-button-editor">
+              <div className="profile-button-heading">
+                <div><h2>{t(locale, "prof.assign")}</h2><small>{t(locale, "prof.assignBody")}</small></div>
+                <div className="assignment-layer-tabs" role="tablist" aria-label={t(locale, "prof.assignLayer")}>
+                  <button type="button" role="tab" aria-selected={assignmentLayer === "primary"} onClick={() => setAssignmentLayer("primary")}>{t(locale, "prof.normalTab")}</button>
+                  <button type="button" role="tab" aria-selected={assignmentLayer === "g-shift"} onClick={() => setAssignmentLayer("g-shift")}>G-Shift</button>
+                </div>
+              </div>
+              <div className="assignment-grid">
+                {[...(assignmentLayer === "primary" ? openedProfile.buttonAssignments : openedProfile.gShiftAssignments)]
+                  .sort((a, b) => engravedButtonNumber(a.button) - engravedButtonNumber(b.button))
+                  .map((assignment) => {
+                  const engravedNumber = engravedButtonNumber(assignment.button);
+                  const buttonName = engravedButtonNameForProfileSlot(
+                    assignment.button,
+                    activeMouse?.vendorId,
+                    activeMouse?.productId,
+                    snapshot.profileDeviceName ?? snapshot.status?.name,
+                  ) ?? tp(locale, "lgm.button", { n: engravedNumber });
+                  const stagedAssignment = snapshot.stagedProfileButtonAssignments.find(
+                    (staged) => staged.layer === assignmentLayer && staged.button === assignment.button,
+                  );
+                  const primaryLocked = assignmentLayer === "primary" && assignment.button <= 1;
+                  return (
+                    <label key={`${assignmentLayer}-${assignment.button}`} className="assignment-card">
+                      <span className="assignment-button-number">G{engravedNumber}</span>
+                      <span className="assignment-button-name">{displayText(locale, buttonName)}</span>
+                      <span className="assignment-select-wrap">
+                        <select
+                          value={stagedAssignment?.value ?? assignment.action}
+                          disabled={snapshot.settingInProgress || primaryLocked}
+                          title={primaryLocked
+                            ? "Primary click buttons cannot be remapped to prevent losing control of the mouse."
+                            : assignment.action === "Custom" ? `Unknown mapping: ${assignment.raw.map((byte) => byte.toString(16).padStart(2, "0")).join(" ")}` : undefined}
+                          onChange={(event) => {
+                            const value = event.currentTarget.value;
+                            if (value === "keyboard") {
+                              setShortcutSteps([]);
+                              setShortcutRecording(false);
+                              setShortcutError("");
+                              heldModifiers.current.clear();
+                              modifierChord.current = 0;
+                              modifierUsedWithKey.current = false;
+                              setShortcutTarget({ layer: assignmentLayer, button: assignment.button });
+                              return;
+                            }
+                            if (value.startsWith("consumer:")) control.applyLogitechConsumerAssignment(assignmentLayer, assignment.button, Number(value.slice(9)));
+                            else void control.applyLogitechButtonAssignment(assignmentLayer, assignment.button, value as LogitechButtonAction);
+                          }}
+                        >
+                          {assignment.action === "Custom"
+                            ? <option value="Custom">{assignment.raw[0] === 0x80 && assignment.raw[1] === 0x02 ? t(locale, "prof.keyboardShortcut") : t(locale, "prof.customPreserved")}</option>
+                            : null}
+                          {LOGITECH_BUTTON_ACTIONS.map((action) => <option key={action} value={action}>{displayText(locale, action)}</option>)}
+                          <option value="keyboard">{t(locale, "prof.keyboardOpt")}</option>
+                          <option value="consumer:233">{t(locale, "prof.volUp")}</option>
+                          <option value="consumer:234">{t(locale, "prof.volDown")}</option>
+                          <option value="consumer:226">{t(locale, "prof.mute")}</option>
+                          <option value="consumer:205">{t(locale, "prof.playPause")}</option>
+                          <option value="consumer:181">{t(locale, "prof.nextTrack")}</option>
+                          <option value="consumer:182">{t(locale, "prof.prevTrack")}</option>
+                        </select>
+                        <i aria-hidden="true" />
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+              <small className="setting-note">{displayText(locale, "Changes are stored in this onboard profile. Existing custom macros are preserved byte-for-byte.")}</small>
+              {shortcutTarget ? (
+                <div className="shortcut-dialog-backdrop" role="presentation" onMouseDown={(event) => {
+                  if (event.currentTarget === event.target) setShortcutTarget(null);
+                }}>
+                  <div
+                    className="shortcut-dialog"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="shortcut-dialog-title"
+                    tabIndex={0}
+                    autoFocus
+                    onKeyDown={(event) => {
+                      if (!shortcutRecording) {
+                        if (event.key === "Escape") setShortcutTarget(null);
+                        return;
+                      }
+                      event.preventDefault(); event.stopPropagation();
+                      if (event.key === "Escape" && !event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey) {
+                        setShortcutRecording(false);
+                        setShortcutError("");
+                        return;
+                      }
+                      if (event.repeat) return;
+                      if (["Control", "Shift", "Alt", "Meta"].includes(event.key)) {
+                        heldModifiers.current.add(event.code);
+                        modifierChord.current |= (event.ctrlKey ? 0x01 : 0) | (event.shiftKey ? 0x02 : 0)
+                          | (event.altKey ? 0x04 : 0) | (event.metaKey ? 0x08 : 0);
+                        return;
+                      }
+                      if (heldModifiers.current.size) modifierUsedWithKey.current = true;
+                      const key = hidKeyForCode(event.code);
+                      if (key === null) {
+                        setShortcutError(`${event.key} cannot be stored by this mouse.`);
+                        return;
+                      }
+                      if (shortcutSteps.some((step) => step.key === 0)) {
+                        setShortcutError("A modifier-only shortcut cannot be part of a sequence. Record again to replace it.");
+                        return;
+                      }
+                      const modifiers = (event.ctrlKey ? 0x01 : 0) | (event.shiftKey ? 0x02 : 0)
+                        | (event.altKey ? 0x04 : 0) | (event.metaKey ? 0x08 : 0);
+                      const now = performance.now();
+                      setShortcutSteps((steps) => [...steps, {
+                        key, modifiers, label: shortcutLabel(event),
+                        delayMs: steps.length === 0 ? 0 : Math.min(9999, Math.round(now - lastShortcutAt.current)),
+                      }]);
+                      lastShortcutAt.current = now;
+                      setShortcutError("");
+                    }}
+                    onKeyUp={(event) => {
+                      if (!shortcutRecording || !["Control", "Shift", "Alt", "Meta"].includes(event.key)) return;
+                      event.preventDefault(); event.stopPropagation();
+                      heldModifiers.current.delete(event.code);
+                      if (heldModifiers.current.size) return;
+                      const modifiers = modifierChord.current;
+                      modifierChord.current = 0;
+                      if (modifierUsedWithKey.current || !modifiers) {
+                        modifierUsedWithKey.current = false;
+                        return;
+                      }
+                      if (shortcutSteps.length) {
+                        setShortcutError("A modifier-only shortcut cannot be part of a sequence. Record again to replace it.");
+                        return;
+                      }
+                      const label = [modifiers & 0x01 ? "Ctrl" : null, modifiers & 0x02 ? "Shift" : null,
+                        modifiers & 0x04 ? "Alt" : null, modifiers & 0x08 ? "Meta" : null].filter(Boolean).join(" + ");
+                      const now = performance.now();
+                      setShortcutSteps((steps) => [...steps, {
+                        key: 0, modifiers, label,
+                        delayMs: steps.length === 0 ? 0 : Math.min(9999, Math.round(now - lastShortcutAt.current)),
+                      }]);
+                      lastShortcutAt.current = now;
+                      setShortcutError("");
+                    }}
+                  >
+                    <h3 id="shortcut-dialog-title">{t(locale, "prof.recordTitle")}</h3>
+                    <p>{t(locale, "prof.recordBody")}</p>
+                    <button
+                      type="button"
+                      className={`shortcut-record-button${shortcutRecording ? " is-recording" : ""}`}
+                      onClick={() => {
+                        if (shortcutRecording) {
+                          setShortcutRecording(false);
+                        } else {
+                          setShortcutSteps([]);
+                          setShortcutError("");
+                          heldModifiers.current.clear();
+                          modifierChord.current = 0;
+                          modifierUsedWithKey.current = false;
+                          lastShortcutAt.current = performance.now();
+                          setShortcutRecording(true);
+                        }
+                      }}
+                    ><i aria-hidden="true" />{displayText(locale, shortcutRecording ? t(locale, "prof.stopRec") : t(locale, "prof.record"))}</button>
+                    <div className={`shortcut-capture${shortcutSteps.length ? " has-value" : ""}`} aria-live="polite">
+                      {shortcutSteps.length ? (
+                        <ol>{shortcutSteps.map((step, index) => <li key={`${step.label}-${index}`}>
+                          {index > 0 && step.delayMs > 0 ? <small>{step.delayMs} ms</small> : null}
+                          <kbd>{displayText(locale, step.label)}</kbd>
+                        </li>)}</ol>
+                      ) : shortcutRecording ? t(locale, "prof.listening") : t(locale, "prof.nothingRec")}
+                    </div>
+                    {shortcutError ? <small className="shortcut-error" role="alert">{displayText(locale, shortcutError)}</small> : null}
+                    {shortcutSteps.length > 1 ? <small className="shortcut-macro-note">{t(locale, "prof.macroNote")}</small> : null}
+                    <div className="shortcut-dialog-actions">
+                      <button type="button" onClick={() => setShortcutTarget(null)}>{t(locale, "common.cancel")}</button>
+                      <button
+                        type="button"
+                        className="is-primary"
+                        disabled={shortcutRecording || shortcutSteps.length === 0}
+                        onClick={() => {
+                          const shortcut = shortcutSteps[0];
+                          if (!shortcut) return;
+                          if (shortcutSteps.length === 1) {
+                            control.applyLogitechKeyboardShortcut(shortcutTarget.layer, shortcutTarget.button, shortcut.key, shortcut.modifiers);
+                          } else {
+                            void control.applyLogitechKeyboardSequence(shortcutTarget.layer, shortcutTarget.button,
+                              shortcutSteps.map(({ key, modifiers, delayMs }) => ({ key, modifiers, delayMs })));
+                          }
+                          setShortcutTarget(null);
+                        }}
+                      >{displayText(locale, shortcutSteps.length > 1 ? t(locale, "prof.assignSeq") : t(locale, "prof.assignShortcut"))}</button>
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
           <small id="onboard-status">{displayText(locale, snapshot.onboardStatus)}</small>
         </div>
       </div>
     </section>
   );
-}
-
-export function ProfileAssignments({ snapshot, embedded = false }: { snapshot: ControlSnapshot; embedded?: boolean }): ReactNode {
-  const [assignmentLayer, setAssignmentLayer] = useState<"primary" | "g-shift">("primary");
-  const [shortcutTarget, setShortcutTarget] = useState<{ layer: "primary" | "g-shift"; button: number } | null>(null);
-  const [shortcutSteps, setShortcutSteps] = useState<Array<{ key: number; modifiers: number; label: string; delayMs: number }>>([]);
-  const [shortcutRecording, setShortcutRecording] = useState(false);
-  const [shortcutError, setShortcutError] = useState("");
-  const lastShortcutAt = useRef(0);
-  const heldModifiers = useRef(new Set<string>());
-  const modifierChord = useRef(0);
-  const modifierUsedWithKey = useRef(false);
-  const locale = snapshot.preferences.locale;
-  const profiles = snapshot.onboardProfiles;
-  const contentsWritable = snapshot.profileFormat?.writable === true;
-  const openedProfile = typeof snapshot.editedProfile === "number"
-    ? profiles?.find((profile) => profile.sector === snapshot.editedProfile) ?? null
-    : null;
-  const activeMouse = snapshot.devices.find((device) => device.selected && device.kind === "mouse");
-  const engravedButtonNumber = (slot: number): number => engravedButtonNumberForProfileSlot(
-    slot,
-    activeMouse?.vendorId,
-    activeMouse?.productId,
-    snapshot.profileDeviceName ?? snapshot.status?.name,
-  );
-
-  return openedProfile && contentsWritable ? (
-    <div className="profile-button-editor">
-      <div className="profile-button-heading">
-        <div>{!embedded && <h2>{t(locale, "prof.assign")}</h2>}<small>{t(locale, "prof.assignBody")}</small></div>
-        {(!embedded || openedProfile.gShiftAssignments.length > 0) && <div className="assignment-layer-tabs" role="tablist" aria-label={t(locale, "prof.assignLayer")}>
-          <button type="button" role="tab" aria-selected={assignmentLayer === "primary"} onClick={() => setAssignmentLayer("primary")}>{t(locale, "prof.normalTab")}</button>
-          <button type="button" role="tab" aria-selected={assignmentLayer === "g-shift"} onClick={() => setAssignmentLayer("g-shift")}>G-Shift</button>
-        </div>}
-      </div>
-      <div className="assignment-grid">
-        {[...(assignmentLayer === "primary" ? openedProfile.buttonAssignments : openedProfile.gShiftAssignments)]
-          .sort((a, b) => engravedButtonNumber(a.button) - engravedButtonNumber(b.button))
-          .map((assignment) => {
-          const engravedNumber = engravedButtonNumber(assignment.button);
-          const buttonName = engravedButtonNameForProfileSlot(
-            assignment.button,
-            activeMouse?.vendorId,
-            activeMouse?.productId,
-            snapshot.profileDeviceName ?? snapshot.status?.name,
-          ) ?? tp(locale, "lgm.button", { n: engravedNumber });
-          const stagedAssignment = snapshot.stagedProfileButtonAssignments.find(
-            (staged) => staged.layer === assignmentLayer && staged.button === assignment.button,
-          );
-          const primaryLocked = assignmentLayer === "primary" && assignment.button <= 1;
-          return (
-            <label key={`${assignmentLayer}-${assignment.button}`} className="assignment-card">
-              <span className="assignment-button-number">G{engravedNumber}</span>
-              <span className="assignment-button-name">{displayText(locale, buttonName)}</span>
-              <span className="assignment-select-wrap">
-                <select
-                  value={stagedAssignment?.value ?? assignment.action}
-                  disabled={snapshot.settingInProgress || primaryLocked}
-                  title={primaryLocked
-                    ? "Primary click buttons cannot be remapped to prevent losing control of the mouse."
-                    : assignment.action === "Custom" ? `Unknown mapping: ${assignment.raw.map((byte) => byte.toString(16).padStart(2, "0")).join(" ")}` : undefined}
-                  onChange={(event) => {
-                    const value = event.currentTarget.value;
-                    if (value === "keyboard") {
-                      setShortcutSteps([]);
-                      setShortcutRecording(false);
-                      setShortcutError("");
-                      heldModifiers.current.clear();
-                      modifierChord.current = 0;
-                      modifierUsedWithKey.current = false;
-                      setShortcutTarget({ layer: assignmentLayer, button: assignment.button });
-                      return;
-                    }
-                    if (value.startsWith("consumer:")) control.applyLogitechConsumerAssignment(assignmentLayer, assignment.button, Number(value.slice(9)));
-                    else void control.applyLogitechButtonAssignment(assignmentLayer, assignment.button, value as LogitechButtonAction);
-                  }}
-                >
-                  {assignment.action === "Custom"
-                    ? <option value="Custom">{assignment.raw[0] === 0x80 && assignment.raw[1] === 0x02 ? t(locale, "prof.keyboardShortcut") : t(locale, "prof.customPreserved")}</option>
-                    : null}
-                  {LOGITECH_BUTTON_ACTIONS.map((action) => <option key={action} value={action}>{displayText(locale, action)}</option>)}
-                  <option value="keyboard">{t(locale, "prof.keyboardOpt")}</option>
-                  <option value="consumer:233">{t(locale, "prof.volUp")}</option>
-                  <option value="consumer:234">{t(locale, "prof.volDown")}</option>
-                  <option value="consumer:226">{t(locale, "prof.mute")}</option>
-                  <option value="consumer:205">{t(locale, "prof.playPause")}</option>
-                  <option value="consumer:181">{t(locale, "prof.nextTrack")}</option>
-                  <option value="consumer:182">{t(locale, "prof.prevTrack")}</option>
-                </select>
-                <i aria-hidden="true" />
-              </span>
-            </label>
-          );
-        })}
-      </div>
-      {!embedded && <small className="setting-note">{displayText(locale, "Changes are stored in this onboard profile. Existing custom macros are preserved byte-for-byte.")}</small>}
-      {shortcutTarget ? (
-        <div className="shortcut-dialog-backdrop" role="presentation" onMouseDown={(event) => {
-          if (event.currentTarget === event.target) setShortcutTarget(null);
-        }}>
-          <div
-            className="shortcut-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="shortcut-dialog-title"
-            tabIndex={0}
-            autoFocus
-            onKeyDown={(event) => {
-              if (!shortcutRecording) {
-                if (event.key === "Escape") setShortcutTarget(null);
-                return;
-              }
-              event.preventDefault(); event.stopPropagation();
-              if (event.key === "Escape" && !event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey) {
-                setShortcutRecording(false);
-                setShortcutError("");
-                return;
-              }
-              if (event.repeat) return;
-              if (["Control", "Shift", "Alt", "Meta"].includes(event.key)) {
-                heldModifiers.current.add(event.code);
-                modifierChord.current |= (event.ctrlKey ? 0x01 : 0) | (event.shiftKey ? 0x02 : 0)
-                  | (event.altKey ? 0x04 : 0) | (event.metaKey ? 0x08 : 0);
-                return;
-              }
-              if (heldModifiers.current.size) modifierUsedWithKey.current = true;
-              const key = hidKeyForCode(event.code);
-              if (key === null) {
-                setShortcutError(`${event.key} cannot be stored by this mouse.`);
-                return;
-              }
-              if (shortcutSteps.some((step) => step.key === 0)) {
-                setShortcutError("A modifier-only shortcut cannot be part of a sequence. Record again to replace it.");
-                return;
-              }
-              const modifiers = (event.ctrlKey ? 0x01 : 0) | (event.shiftKey ? 0x02 : 0)
-                | (event.altKey ? 0x04 : 0) | (event.metaKey ? 0x08 : 0);
-              const now = performance.now();
-              setShortcutSteps((steps) => [...steps, {
-                key, modifiers, label: shortcutLabel(event),
-                delayMs: steps.length === 0 ? 0 : Math.min(9999, Math.round(now - lastShortcutAt.current)),
-              }]);
-              lastShortcutAt.current = now;
-              setShortcutError("");
-            }}
-            onKeyUp={(event) => {
-              if (!shortcutRecording || !["Control", "Shift", "Alt", "Meta"].includes(event.key)) return;
-              event.preventDefault(); event.stopPropagation();
-              heldModifiers.current.delete(event.code);
-              if (heldModifiers.current.size) return;
-              const modifiers = modifierChord.current;
-              modifierChord.current = 0;
-              if (modifierUsedWithKey.current || !modifiers) {
-                modifierUsedWithKey.current = false;
-                return;
-              }
-              if (shortcutSteps.length) {
-                setShortcutError("A modifier-only shortcut cannot be part of a sequence. Record again to replace it.");
-                return;
-              }
-              const label = [modifiers & 0x01 ? "Ctrl" : null, modifiers & 0x02 ? "Shift" : null,
-                modifiers & 0x04 ? "Alt" : null, modifiers & 0x08 ? "Meta" : null].filter(Boolean).join(" + ");
-              const now = performance.now();
-              setShortcutSteps((steps) => [...steps, {
-                key: 0, modifiers, label,
-                delayMs: steps.length === 0 ? 0 : Math.min(9999, Math.round(now - lastShortcutAt.current)),
-              }]);
-              lastShortcutAt.current = now;
-              setShortcutError("");
-            }}
-          >
-            <h3 id="shortcut-dialog-title">{t(locale, "prof.recordTitle")}</h3>
-            <p>{t(locale, "prof.recordBody")}</p>
-            <button
-              type="button"
-              className={`shortcut-record-button${shortcutRecording ? " is-recording" : ""}`}
-              onClick={() => {
-                if (shortcutRecording) {
-                  setShortcutRecording(false);
-                } else {
-                  setShortcutSteps([]);
-                  setShortcutError("");
-                  heldModifiers.current.clear();
-                  modifierChord.current = 0;
-                  modifierUsedWithKey.current = false;
-                  lastShortcutAt.current = performance.now();
-                  setShortcutRecording(true);
-                }
-              }}
-            ><i aria-hidden="true" />{displayText(locale, shortcutRecording ? t(locale, "prof.stopRec") : t(locale, "prof.record"))}</button>
-            <div className={`shortcut-capture${shortcutSteps.length ? " has-value" : ""}`} aria-live="polite">
-              {shortcutSteps.length ? (
-                <ol>{shortcutSteps.map((step, index) => <li key={`${step.label}-${index}`}>
-                  {index > 0 && step.delayMs > 0 ? <small>{step.delayMs} ms</small> : null}
-                  <kbd>{displayText(locale, step.label)}</kbd>
-                </li>)}</ol>
-              ) : shortcutRecording ? t(locale, "prof.listening") : t(locale, "prof.nothingRec")}
-            </div>
-            {shortcutError ? <small className="shortcut-error" role="alert">{displayText(locale, shortcutError)}</small> : null}
-            {shortcutSteps.length > 1 ? <small className="shortcut-macro-note">{t(locale, "prof.macroNote")}</small> : null}
-            <div className="shortcut-dialog-actions">
-              <button type="button" onClick={() => setShortcutTarget(null)}>{t(locale, "common.cancel")}</button>
-              <button
-                type="button"
-                className="is-primary"
-                disabled={shortcutRecording || shortcutSteps.length === 0}
-                onClick={() => {
-                  const shortcut = shortcutSteps[0];
-                  if (!shortcut) return;
-                  if (shortcutSteps.length === 1) {
-                    control.applyLogitechKeyboardShortcut(shortcutTarget.layer, shortcutTarget.button, shortcut.key, shortcut.modifiers);
-                  } else {
-                    void control.applyLogitechKeyboardSequence(shortcutTarget.layer, shortcutTarget.button,
-                      shortcutSteps.map(({ key, modifiers, delayMs }) => ({ key, modifiers, delayMs })));
-                  }
-                  setShortcutTarget(null);
-                }}
-              >{displayText(locale, shortcutSteps.length > 1 ? t(locale, "prof.assignSeq") : t(locale, "prof.assignShortcut"))}</button>
-            </div>
-          </div>
-        </div>
-      ) : null}
-    </div>
-  ) : null;
 }
