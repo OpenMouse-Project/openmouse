@@ -105,3 +105,15 @@ test("Review includes the selected macro name and the generic DPI receipt", () =
     assert.ok(text.includes(value), value);
   }
 });
+
+test("DPI receipts use the edited stage even after a later selection", () => {
+  const { exports, snapshot } = render("./ChangeBar.tsx", true);
+  const previous = snapshot.status;
+  const proposed = { ...previous, dpi: 1600, activeDpiStage: 1, dpiStages: [1200, 1600] };
+  snapshot.workspaceFeedback = { results: [{ key: "dpi", reading: "dpi-stage-0", outcome: "sent" }], previous, proposed };
+  const text = exports.ChangeBar({ snapshot }).flat(Infinity);
+  assert.ok(text.includes("Stage 1 DPI"));
+  assert.ok(text.includes("Sent · 1200 DPI"));
+  assert.ok(text.includes("Previously reported · 800 DPI"));
+  assert.ok(!text.includes("Sent · 1600 DPI"));
+});

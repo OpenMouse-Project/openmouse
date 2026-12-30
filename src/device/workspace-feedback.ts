@@ -25,11 +25,13 @@ export function targetChanged(changes: readonly PendingChange[], status: MouseSt
     if (change === dpi) break;
     if (change.key === "dpi-active-stage" || change.key === "dpi-stage-count") change.preview?.(preview);
   }
-  return preview.activeDpiStage !== dpi.liveDpiStage;
+  return preview.activeDpiStage !== (dpi.retryFromStage ?? dpi.liveDpiStage);
 }
 
 export interface WriteResult {
   key: string;
+  /** The reading addressed by this write, even after a stage switch. */
+  reading?: string;
   outcome: "confirmed" | "sent" | "failed" | "different" | "preview";
 }
 
@@ -67,6 +69,16 @@ export function checkWrite(change: PendingChange, wanted: MouseStatus, actual: M
   if (actual.brand === "Attack Shark") {
     if (!freshX3 || !actual.ui?.valuesVerified) return "sent";
     const compare = (a: unknown, b: unknown) => a == null || b == null ? "sent" : a === b ? "confirmed" : "different";
+    if (key === "dpi" && change.liveDpiStage != null) {
+      // A later selection changes both snapshots' active DPI. Compare the
+      // captured slot, which already accounts for a preceding count change.
+      const slot = change.liveDpiStage;
+      if (wanted.dpiStages?.[slot] != null && actual.dpiStages?.[slot] != null) {
+        return compare(wanted.dpiStages[slot], actual.dpiStages[slot]);
+      }
+      // Only use generic fields if both readings describe this same slot.
+      if (wanted.activeDpiStage !== slot || actual.activeDpiStage !== slot) return "sent";
+    }
     if (key === "dpi-stage-count") return compare(wanted.dpiStages?.length, actual.dpiStages?.length);
     const stage = /^dpi-stage-(color-)?(\d+)$/.exec(key);
     if (stage) {

@@ -375,3 +375,54 @@ test("a saved X3 draft remembers equal settings without adding device writes", a
   control.endGameProfileDraft();
   assert.deepEqual([...control.testDraftKeys()], []);
 });
+
+for (const reject of ["dpi", "selection"] as const) {
+  test(`X3 verifies the original DPI slot when a later selection is staged and ${reject} is rejected`, async () => {
+    const control = controllerHarness();
+    const client = x3PreviewClient();
+    const calls: string[] = [];
+    let retry = false;
+    await control.activateClient({
+      ...client, getDpiOptions: () => x3Fixture.dpiOptions,
+      setDpiStageValue: async (stage: number, value: number) => {
+        calls.push(`dpi-${stage}`);
+        if (retry || reject !== "dpi") await client.setDpiStageValue(stage, value);
+      },
+      setActiveDpiStage: async (stage: number) => {
+        calls.push(`select-${stage}`);
+        if (retry || reject !== "selection") await client.setActiveDpiStage(stage);
+      },
+    });
+    control.applyDpiValue(1200);
+    control.applyActiveDpiStage(1);
+    assert.equal(await control.flashPendingChanges(), "partial");
+    const [dpi, selection] = control.testFeedback().results;
+    assert.equal(dpi.reading, "dpi-stage-0");
+    assert.equal(dpi.outcome, reject === "dpi" ? "different" : "confirmed");
+    assert.equal(selection.outcome, reject === "selection" ? "different" : "confirmed");
+    assert.deepEqual(pending.pendingChanges().map(c => c.key), [reject === "dpi" ? "dpi" : "dpi-active-stage"]);
+    const preview = pending.withPendingChanges(control.testStatus());
+    assert.deepEqual(preview.dpiStages?.slice(0, 2), [1200, 1600]);
+    assert.equal(preview.dpi, 1600);
+    retry = true;
+    assert.equal(await control.flashPendingChanges(), "written");
+    assert.deepEqual(calls, ["dpi-0", "select-1", reject === "dpi" ? "dpi-0" : "select-1"]);
+    assert.deepEqual(control.testStatus().dpiStages.slice(0, 2), [1200, 1600]);
+    assert.equal(control.testStatus().activeDpiStage, 1);
+    assert.equal(pending.hasPendingChanges(), false);
+  });
+}
+
+test("X3 stage edits supersede a generic DPI proposal only on the same slot", async () => {
+  const control = controllerHarness();
+  await control.activateClient({ ...x3PreviewClient(), getDpiOptions: () => x3Fixture.dpiOptions });
+  control.applyDpiValue(1200);
+  control.applyDpiStageValue(1, 1800);
+  control.applyDpiStageValue(0, 800);
+  assert.deepEqual(pending.pendingChanges().map(c => c.key), ["dpi-stage-1"]);
+  control.applyDpiStageValue(0, 950);
+  control.applyDpiValue(1250);
+  assert.deepEqual(pending.pendingChanges().map(c => c.key), ["dpi-stage-1", "dpi"]);
+  assert.equal(await control.flashPendingChanges(), "written");
+  assert.deepEqual(control.testStatus().dpiStages.slice(0, 2), [1250, 1800]);
+});

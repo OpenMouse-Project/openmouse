@@ -53,16 +53,17 @@ export function ChangeBar({ snapshot: s }: { snapshot: MouseSnapshot }) {
     return { key, description, value: valueSummary(l, key, s), current };
   });
   const detail = applying ? null : count && outcome ? unsaved
-    : outcome ? label(l, outcome.key)
+    : outcome ? label(l, outcome.reading ?? outcome.key)
       : count ? t(l, "ws.live") : s.preferences.instantFlash ? t(l, "ws.instant") : t(l, "pend.idleHint");
   return <footer className={`mw-bar${!count && !results.length && !warning && !applying ? " is-idle" : ""}`} aria-label={t(l, "pend.region")}>
     {review && (!!count || !!results.length) && <div className="mw-review" id="mw-review">
       {results.map((r, i) => {
-        const value = feedback?.proposed && valueSummary(l, r.key, { status: feedback.proposed });
-        const before = r.outcome === "sent" && feedback?.previous && !feedback.previousUnavailable?.includes(r.key)
-          && valueSummary(l, r.key, { status: feedback.previous });
+        const reading = r.reading ?? r.key;
+        const value = feedback?.proposed && valueSummary(l, reading, { status: feedback.proposed });
+        const before = r.outcome === "sent" && feedback?.previous && !feedback.previousUnavailable?.includes(reading)
+          && valueSummary(l, reading, { status: feedback.previous });
         return <div key={`${r.key}${i}`} className="mw-row">
-          <span>{label(l, r.key)}</span><strong>{t(l, statusKey(r))}</strong>
+          <span>{label(l, reading)}</span><strong>{t(l, statusKey(r))}</strong>
           {value && <small><bdi>{r.outcome === "sent" ? tp(l, "ws.written", { value }) : value}</bdi></small>}
           {before && <small>{tp(l, "ws.previous", { value: before })}</small>}
         </div>;

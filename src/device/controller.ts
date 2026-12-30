@@ -912,7 +912,7 @@ function buildSnapshot(): ControlSnapshot {
       busy: pendingBusy,
       statusText: pendingStatusText,
       suppressed: suppressedPending || gameProfileDraft !== null,
-      keys: changes.map((change) => change.key),
+      keys: changes.map(change => change.liveDpiStage == null ? change.key : readingKey(change.key, change.liveDpiStage)),
     },
     gameProfileDraft: gameProfileDraft !== null,
     gameProfileKeys: gameProfileDraft ? [...gameProfileDraft.keys] : undefined,
@@ -2130,6 +2130,13 @@ function stageChange(change: PendingChange, { force = false } = {}): void {
     }
     if (!gameProfileDraft && !gameProfileWriting && workspaceDevice(latestDeviceStatus)) {
       change.liveTarget = liveTarget(latestDeviceStatus);
+      // A profile import and the stage editor can address the same slot.
+      // Keep only the latest proposal, including a return to the live value.
+      if (change.liveDpiStage != null) dropPendingChange(readingKey(change.key, change.liveDpiStage));
+      else if (change.key.startsWith("dpi-stage-")) {
+        const dpi = pendingChanges().find(c => c.liveDpiStage != null);
+        if (dpi && change.key === readingKey(dpi.key, dpi.liveDpiStage)) dropPendingChange(dpi.key);
+      }
       if (workspaceFeedback) workspaceFeedback = { ...workspaceFeedback, results: [] };
     }
     // Reset repairs the profile cache too, so it must run even when the current
@@ -2138,7 +2145,8 @@ function stageChange(change: PendingChange, { force = false } = {}): void {
     if (!force && change.key !== "ksnake-button-reset" && change.key !== "button-defaults"
       && !isPendingChange(SAVED_SETTINGS_KEY)
       && !(change.liveTarget && change.key.startsWith("button-") && isPendingChange("button-defaults"))
-      && !(latestDeviceStatus && change.liveTarget && readUnavailable(latestDeviceStatus, workspaceFeedback, change.key))
+      && !(latestDeviceStatus && change.liveTarget
+        && readUnavailable(latestDeviceStatus, workspaceFeedback, readingKey(change.key, change.liveDpiStage)))
       && matchesDeviceStatus(change)) {
       dropPendingChange(change.key);
       setReadStatus(st("ctl.alreadyMatches", { label: change.label }));
@@ -3854,7 +3862,8 @@ async function flashStagedChanges({ canWrite, hardwareRestore }: {
         // can still undo a hardware test when the readback failed.
         const current = await requireSettingsClient().readStatus();
         if (!isGameProfileOwner(owner)) break;
-        if (targetChanged([writer], current) || !verifiedDeviceSettings(current)) throw new Error(st("ws.stale"));
+        if (targetChanged([writer], current) || !verifiedDeviceSettings(current)
+          || (writer.retryFromStage != null && !clientHasMethod("setDpiStageValue"))) throw new Error(st("ws.stale"));
       }
       if (canWrite?.() === false) {
         skipped = true;
@@ -3880,19 +3889,24 @@ async function flashStagedChanges({ canWrite, hardwareRestore }: {
     : statusAfterWrite(client)).catch(() => null) : null;
   if (status && isGameProfileOwner(owner)) applyStatus(status);
   if (wanted && previous && isGameProfileOwner(owner) && !skipped) {
-    const previousUnavailable = targets.filter(c => readUnavailable(previous, workspaceFeedback, c.key)).map(c => c.key);
+    const previousUnavailable = targets.map(c => readingKey(c.key, c.liveDpiStage))
+      .filter(key => readUnavailable(previous, workspaceFeedback, key));
     const uncertain = new Set(workspaceFeedback?.uncertain);
     const proposedColors = { ...workspaceFeedback?.proposedColors };
     const results: WriteResult[] = [];
     let retryDefaults = false;
     for (const change of targets.slice(0, written)) {
       const key = change.key;
-      // Compare generic DPI through the requested DPI fields. Only the
-      // uncertainty marker belongs to the slot addressed by this write.
       const reading = readingKey(key, change.liveDpiStage);
       const outcome = isAnyPreview ? "preview" : checkWrite(change, wanted, status, freshX3);
       if (outcome === "different") {
         if (key === "button-defaults") retryDefaults = true;
+        // Retrying a rejected slot must not undo a later, confirmed selection.
+        if (change.liveDpiStage != null && status?.activeDpiStage != null
+          && status.activeDpiStage !== change.liveDpiStage && status.activeDpiStage === wanted.activeDpiStage
+          && clientHasMethod("setDpiStageValue")) {
+          change.retryFromStage = status.activeDpiStage;
+        }
         manualFlashBatch = true;
         failure ??= st("ws.different");
         written--;
@@ -3912,10 +3926,10 @@ async function flashStagedChanges({ canWrite, hardwareRestore }: {
         if (outcome === "sent" && color) proposedColors[key] = color;
         else delete proposedColors[key];
       }
-      results.push({ key, outcome });
+      results.push({ key, reading, outcome });
     }
     const failed = targets[results.length];
-    if (failure && failed) results.push({ key: failed.key, outcome: "failed" });
+    if (failure && failed) results.push({ key: failed.key, reading: readingKey(failed.key, failed.liveDpiStage), outcome: "failed" });
     workspaceFeedback = { results, previous, proposed: wanted, previousUnavailable, stale: !status, uncertain: [...uncertain], proposedColors };
   }
   endDeviceWrite();
@@ -6454,13 +6468,13 @@ export function applyDpiValue(dpi: number, options?: { force?: boolean }): boole
     command: `Set DPI to ${dpi.toLocaleString()}`,
     progress: `Setting ${dpi.toLocaleString()} DPI…`,
     preview: (status) => {
-      status.dpi = dpi;
-      if (status.dpiY !== undefined) status.dpiY = dpi;
-      // Stage-aware mice: presets write the active stage; keep the table in sync.
-      if (status.dpiStages && status.activeDpiStage != null && status.activeDpiStage < status.dpiStages.length) {
-        status.dpiStages = status.dpiStages.map((value, index) => (
-          index === status.activeDpiStage ? dpi : value
-        ));
+      const stage = liveDpiStage ?? status.activeDpiStage;
+      if (stage === status.activeDpiStage) {
+        status.dpi = dpi;
+        if (status.dpiY !== undefined) status.dpiY = dpi;
+      }
+      if (status.dpiStages && stage != null && stage < status.dpiStages.length) {
+        status.dpiStages = status.dpiStages.map((value, index) => index === stage ? dpi : value);
       }
     },
     apply: async () => {

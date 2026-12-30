@@ -13,6 +13,8 @@ export interface PendingChange {
   liveTarget?: string;
   /** Active slot addressed by an X3 DPI edit, including any earlier staged selection. */
   liveDpiStage?: number;
+  /** A later selection in this batch succeeded. Retry the original slot from this selection. */
+  retryFromStage?: number;
   label: string;
   command: string;
   progress: string;
