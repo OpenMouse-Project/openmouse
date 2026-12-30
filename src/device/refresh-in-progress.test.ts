@@ -123,7 +123,7 @@ export function testStagePending() {
         return {
           applySharedModelOverride: (value: unknown) => value,
           loadSelectedDeviceModel: () => null,
-          resolveSharedFamilyModel: () => null,
+          sharedModelDpiLimits: () => undefined,
           sharedModelDpiOptions: (options: number[]) => options,
           saveSelectedDeviceModel: () => true,
           sharedModelFamilyOf: (value: { ui?: { sharedModelFamily?: string; family?: string } } | null) => value?.ui?.sharedModelFamily ?? value?.ui?.family,

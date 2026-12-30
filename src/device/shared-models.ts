@@ -1,11 +1,6 @@
 import type { MouseStatus } from "@openmouse/protocol/drivers/mouse-types";
 import { isNoirKsnakeStatus } from "./noir.ts";
 
-// Two WebHID receivers can have identical descriptors. Only a stable Bridge
-// key can persist a K-snake selection safely across sessions.
-const receiverModels = new WeakMap<object, string>();
-export type ModelKey = string | object | null;
-
 export const BLADE_MODEL = "Zeromouse Blade II";
 
 export interface SharedFamilyModel {
@@ -85,10 +80,9 @@ export function sharedModelStorageKey(family: string, deviceRecordKey?: string |
 
 export function loadSelectedDeviceModel(
   family: string | undefined,
-  deviceRecordKey?: ModelKey,
+  deviceRecordKey?: string | null,
 ): string | null {
   if (!family) return null;
-  if (deviceRecordKey && typeof deviceRecordKey === "object") return receiverModels.get(deviceRecordKey) ?? null;
   const key = sharedModelStorageKey(family, deviceRecordKey);
   if (sessionModels.has(key)) return sessionModels.get(key) ?? null;
   const map = readMap();
@@ -98,13 +92,8 @@ export function loadSelectedDeviceModel(
 export function saveSelectedDeviceModel(
   family: string,
   modelName: string | null,
-  deviceRecordKey?: ModelKey,
+  deviceRecordKey?: string | null,
 ): boolean {
-  if (deviceRecordKey && typeof deviceRecordKey === "object") {
-    if (modelName) receiverModels.set(deviceRecordKey, modelName);
-    else receiverModels.delete(deviceRecordKey);
-    return false;
-  }
   const key = sharedModelStorageKey(family, deviceRecordKey);
   try {
     if (typeof localStorage === "undefined") {
@@ -136,8 +125,12 @@ export function resolveSharedFamilyModel(
   return models.find((entry) => entry.name === modelName) ?? null;
 }
 
+export function sharedModelDpiLimits(status: MouseStatus | null | undefined): SharedFamilyModel["dpi"] {
+  return resolveSharedFamilyModel(sharedModelFamilyOf(status), status?.name)?.dpi;
+}
+
 export function sharedModelDpiOptions(options: number[], status: MouseStatus | null): number[] {
-  const limits = resolveSharedFamilyModel(status?.ui?.family, status?.name)?.dpi;
+  const limits = sharedModelDpiLimits(status);
   if (!limits) return options;
   return options.filter((value) => value >= limits.minDpi && value <= limits.maxDpi);
 }

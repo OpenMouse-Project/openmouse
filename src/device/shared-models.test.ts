@@ -104,6 +104,10 @@ test("loadSelectedDeviceModel and saveSelectedDeviceModel persist per device key
     assert.equal(saveSelectedDeviceModel("sades-a825", null, "path-a"), true);
     assert.equal(loadSelectedDeviceModel("sades-a825", "path-a"), null);
     assert.equal(loadSelectedDeviceModel("sades-a825", "path-b"), "Sades Kaze");
+    assert.equal(saveSelectedDeviceModel("ksnake", "EvoFox Shadow X Pro", "43173:8789:USB Receiver"), true);
+    assert.equal(JSON.parse(store.get("openmouse-device-models-v1") ?? "{}")["ksnake:43173:8789:USB Receiver"], "EvoFox Shadow X Pro");
+    assert.equal(loadSelectedDeviceModel("ksnake", "43173:8789:USB Receiver"), "EvoFox Shadow X Pro");
+    assert.equal(loadSelectedDeviceModel("ksnake", "43172:8789:X11"), null);
   } finally {
     if (prevDesc) {
       Object.defineProperty(globalThis, "localStorage", prevDesc);
@@ -176,14 +180,4 @@ test("Shadow X Pro limits the editor without changing the receiver configuration
   assert.equal(sixth?.dpiStages?.[sixth.activeDpiStage!], 12000);
   const noir = { ...raw, brand: "Noir Gear" as const, name: "M2-NEX" };
   assert.equal(applySharedModelOverride(noir, "EvoFox Shadow X Pro"), noir);
-});
-
-test("identical WebHID receivers have independent model selections", () => {
-  const a = { vendorId: 0xa8a5, productId: 0x2255, productName: "USB Receiver" };
-  const b = { ...a };
-  assert.equal(saveSelectedDeviceModel("ksnake", "EvoFox Shadow X Pro", a), false);
-  assert.equal(loadSelectedDeviceModel("ksnake", b), null);
-  saveSelectedDeviceModel("ksnake", "K-snake X11", b);
-  saveSelectedDeviceModel("ksnake", null, b);
-  assert.equal(loadSelectedDeviceModel("ksnake", a), "EvoFox Shadow X Pro");
 });

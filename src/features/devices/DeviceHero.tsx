@@ -3,6 +3,7 @@ import { ChevronRight, ImageUp, Info, Lock, Unplug } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import * as control from "../../device/controller";
 import { cachedBatterySamples, type BatterySample } from "./battery-history";
+import { sharedModelDpiLimits } from "../../device/shared-models";
 import type { ControlSnapshot, WorkspaceTab } from "../../device/types";
 import { deviceImageCandidates } from "../../shared/device-images";
 import { ConnectionIcon } from "./DeviceStats";
@@ -157,7 +158,7 @@ export function CurrentSetupPanel({ snapshot }: { snapshot: ControlSnapshot }): 
   const status = snapshot.status;
   if (!status) return null;
   const locale = snapshot.preferences.locale;
-  const stages = Array.isArray(status.dpiStages) ? status.dpiStages.slice(0, status.ui?.dpiStageEditor?.maxStages).filter((value) => value > 0) : [];
+  const stages = Array.isArray(status.dpiStages) ? status.dpiStages.slice(0, sharedModelDpiLimits(status)?.maxStages).filter((value) => value > 0) : [];
   const activeStage = typeof status.activeDpiStage === "number" ? status.activeDpiStage : -1;
   const maxRate = status.supportedPollingRates?.length ? Math.max(...status.supportedPollingRates) : null;
   const spare = status.spareBattery ?? null;

@@ -176,7 +176,7 @@ export function useBridgeProfileApplier(snapshot: ControlSnapshot): void {
         const prior = priorSettings.current;
         if (!prior) return;
         writing.current = operation;
-        void control.flashGameProfileSnapshot(readValues(prior), owner, null).then((result) => {
+        void control.flashGameProfileSnapshot(readValues(prior), owner).then((result) => {
           if (!current() || (result !== "written" && result !== "unchanged")) return;
           appliedSignature.current = null;
           priorSettings.current = null;
@@ -192,7 +192,7 @@ export function useBridgeProfileApplier(snapshot: ControlSnapshot): void {
       const sig = signature(profile, status.name);
       if (sig === appliedSignature.current) return;
 
-      const target = profileTarget(profile);
+      const target = control.fitGameProfileToModel(profileTarget(profile));
       // Capture only fields not already held: when one game's profile gives way
       // to another's, the originals from before the first one still win.
       const prior = mergeSnapshots(pickSnapshot(status, target), priorSettings.current ?? {});
@@ -201,8 +201,8 @@ export function useBridgeProfileApplier(snapshot: ControlSnapshot): void {
       const toWrite = mergeSnapshots(readValues(priorSettings.current ?? {}), target);
 
       writing.current = operation;
-      void control.flashGameProfileSnapshot(toWrite, owner, target).then((result) => {
-        if (!current() || result === "busy" || result === "stale" || result === "rejected") return;
+      void control.flashGameProfileSnapshot(toWrite, owner).then((result) => {
+        if (!current() || result === "busy" || result === "stale") return;
         priorSettings.current = result === "written" || result === "partial" ? prior : readValues(prior);
         if (result !== "written" && result !== "unchanged") {
           appliedSignature.current = null;
