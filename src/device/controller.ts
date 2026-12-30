@@ -480,6 +480,7 @@ let gameProfileDraft: {
   owner: GameProfileOwner;
   stash: PendingStash;
   touched: Set<string>;
+  keys: Set<string>;
   rates: { wireless?: number; wired?: number };
   held: Pick<MouseStatus, "hostButtons" | "hostBunnyHopMs">;
 } | null = null;
@@ -914,6 +915,7 @@ function buildSnapshot(): ControlSnapshot {
       keys: changes.map((change) => change.key),
     },
     gameProfileDraft: gameProfileDraft !== null,
+    gameProfileKeys: gameProfileDraft ? [...gameProfileDraft.keys] : undefined,
     gameProfileRates: { ...gameProfileDraft?.rates },
     diagnostics: { ...diagnosticsView, downloadStatus: diagnosticDownloadStatus },
     diagnosticsOpen,
@@ -2124,6 +2126,7 @@ function stageChange(change: PendingChange, { force = false } = {}): void {
         return;
       }
       for (const field of fields) gameProfileDraft.touched.add(field);
+      gameProfileDraft.keys.add(change.key);
     }
     if (!gameProfileDraft && !gameProfileWriting && workspaceDevice(latestDeviceStatus)) {
       change.liveTarget = liveTarget(latestDeviceStatus);
@@ -2286,7 +2289,7 @@ export function beginGameProfileDraft(initial: GameProfileSnapshot): boolean {
   if (gameProfileDraft) endGameProfileDraft();
   const owner = getGameProfileOwner();
   if (gameProfileDraft || settingInProgress || !latestDeviceStatus || !owner) return false;
-  gameProfileDraft = { owner, stash: stashEverything(), touched: new Set(), rates: {}, held: {} };
+  gameProfileDraft = { owner, stash: stashEverything(), touched: new Set(), keys: new Set(), rates: {}, held: {} };
   setStatusOverlay(overlayHeldValues);
   openGameProfileDraft(initial);
   emit();
@@ -2322,7 +2325,8 @@ export function gameProfileDraftSnapshot(): GameProfileSnapshot {
 export function resetGameProfileDraft(snapshot: GameProfileSnapshot): void {
   if (!gameProfileDraft) return;
   clearPendingChanges();
-  gameProfileDraft.touched = new Set();
+  gameProfileDraft.touched.clear();
+  gameProfileDraft.keys.clear();
   gameProfileDraft.rates = {};
   gameProfileDraft.held = {};
   openGameProfileDraft(snapshot);
@@ -3837,16 +3841,24 @@ async function flashStagedChanges({ canWrite, hardwareRestore }: {
         for (const change of group) recordDiagnosticCommand(change.command);
       });
       if (!isGameProfileOwner(owner)) break;
-      if (canWrite?.() === false) {
-        skipped = true;
-        break;
-      }
       if (targetChanged(targets, latestDeviceStatus)) throw new Error(st("ws.profileChanged"));
       // A missing test readback must not prevent restoring the captured baseline.
       // Only the exact, single restore may proceed through stale feedback.
       const restoring = targets.length === 1 && writer === hardwareRestore;
       if (wanted && ((!restoring && workspaceFeedback?.stale) || !verifiedDeviceSettings(latestDeviceStatus))) {
         throw new Error(st("ws.stale"));
+      }
+      if (writer.liveDpiStage != null && !(restoring && clientHasMethod("setDpiStageValue"))) {
+        // Polling pauses during Apply. Check the driver's latest stage after
+        // any earlier selection or count reduction. An explicit slot restore
+        // can still undo a hardware test when the readback failed.
+        const current = await requireSettingsClient().readStatus();
+        if (!isGameProfileOwner(owner)) break;
+        if (targetChanged([writer], current) || !verifiedDeviceSettings(current)) throw new Error(st("ws.stale"));
+      }
+      if (canWrite?.() === false) {
+        skipped = true;
+        break;
       }
       await writer.apply();
       if (!isGameProfileOwner(owner)) break;
@@ -3871,15 +3883,14 @@ async function flashStagedChanges({ canWrite, hardwareRestore }: {
     const previousUnavailable = targets.filter(c => readUnavailable(previous, workspaceFeedback, c.key)).map(c => c.key);
     const uncertain = new Set(workspaceFeedback?.uncertain);
     const proposedColors = { ...workspaceFeedback?.proposedColors };
-    let activeStage = previous.activeDpiStage;
     const results: WriteResult[] = [];
     let retryDefaults = false;
     for (const change of targets.slice(0, written)) {
       const key = change.key;
-      const reading = readingKey(key, activeStage);
-      const addressed = reading === key ? change : { ...change, key: reading };
-      const outcome = isAnyPreview ? "preview" : checkWrite(addressed, wanted, status, freshX3);
-      if (key === "dpi-active-stage") activeStage = wanted.activeDpiStage;
+      // Compare generic DPI through the requested DPI fields. Only the
+      // uncertainty marker belongs to the slot addressed by this write.
+      const reading = readingKey(key, change.liveDpiStage);
+      const outcome = isAnyPreview ? "preview" : checkWrite(change, wanted, status, freshX3);
       if (outcome === "different") {
         if (key === "button-defaults") retryDefaults = true;
         manualFlashBatch = true;
@@ -6434,8 +6445,11 @@ export function cancelCustomDpi(dpi?: number): void {
 
 export function applyDpiValue(dpi: number, options?: { force?: boolean }): boolean {
   if (!hasActiveClient() || !activeDpiOptions().includes(dpi)) return false;
+  const liveDpiStage = latestDeviceStatus && workspaceDevice(latestDeviceStatus)
+    ? withPendingChanges(latestDeviceStatus).activeDpiStage : undefined;
   stageChange({
     key: "dpi",
+    liveDpiStage,
     label: `DPI ${dpi.toLocaleString()}`,
     command: `Set DPI to ${dpi.toLocaleString()}`,
     progress: `Setting ${dpi.toLocaleString()} DPI…`,
@@ -6450,7 +6464,13 @@ export function applyDpiValue(dpi: number, options?: { force?: boolean }): boole
       }
     },
     apply: async () => {
-      await requireClientMethod("setDpi", "DPI").setDpi(dpi);
+      // Pin the slot even if another notification arrives during the driver's async write.
+      if (liveDpiStage != null && clientHasMethod("setDpiStageValue")) {
+        const client = requireClientMethod("setDpiStageValue", "DPI stage value") as NumericDpiStageClient;
+        await client.setDpiStageValue(liveDpiStage, dpi);
+      } else {
+        await requireClientMethod("setDpi", "DPI").setDpi(dpi);
+      }
     },
   }, options);
   return true;
@@ -6476,11 +6496,15 @@ export function applyDpiStageCount(count: number): void {
   // Also when only a staged increase is taken back: the stage will not exist.
   for (const change of pendingChanges()) {
     const match = /^dpi-stage(?:-color)?-(\d+)$/.exec(change.key);
-    if (match && Number(match[1]) >= count) dropPendingChange(change.key);
+    if ((match && Number(match[1]) >= count) || (change.liveDpiStage != null && change.liveDpiStage >= count)) {
+      dropPendingChange(change.key);
+    }
   }
   stageChange({
     key: "dpi-stage-count",
-    priority: count > currentCount ? -1 : count < currentCount ? 1 : 0,
+    // An X3 reduction can change the active slot. Keep it ahead of a
+    // subsequent generic DPI import, matching the order in the preview.
+    priority: count > currentCount ? -1 : count < currentCount && !workspaceDevice(latestDeviceStatus) ? 1 : 0,
     label: `${count} DPI stage${count === 1 ? "" : "s"}`,
     command: `Set DPI stage count to ${count}`,
     progress: `Setting ${count} DPI stages…`,

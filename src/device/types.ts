@@ -398,6 +398,8 @@ export interface ControlSnapshot {
   pending: PendingView;
   /** True while the Games page is editing a game profile: edits are staged into a draft that is never flashed. */
   gameProfileDraft: boolean;
+  /** Settings supplied by the draft, including values that already match the mouse. */
+  gameProfileKeys?: readonly string[];
   /** The report rate a game profile being edited keeps for each connection. */
   gameProfileRates: { wireless?: number; wired?: number };
   diagnostics: DiagnosticsView;

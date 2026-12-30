@@ -11,6 +11,8 @@ export interface PendingChange {
   group?: string;
   /** Where a live edit was made, independent of the profile open for editing. */
   liveTarget?: string;
+  /** Active slot addressed by an X3 DPI edit, including any earlier staged selection. */
+  liveDpiStage?: number;
   label: string;
   command: string;
   progress: string;

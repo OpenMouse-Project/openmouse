@@ -7,16 +7,19 @@ import ts from "typescript";
 import * as pending from "./pending-changes.ts";
 import * as feedback from "./workspace-feedback.ts";
 import * as traits from "./traits.ts";
+import * as profiles from "./game-profile-snapshot.ts";
 import * as dpiPresets from "./dpi-presets.ts";
 import { x3Fixture, x3PreviewClient } from "./preview/attack-shark-x3.ts";
 
 function controllerHarness() {
+  pending.clearPendingChanges();
   const exports: any = {};
   const mocks = new Map();
   const source = readFileSync(new URL("./controller.ts", import.meta.url), "utf8")
     .replaceAll("import.meta.env", "({ DEV: false })") + `
 export { activateClient, refreshStatus, showDisconnectedState };
 export function testFeedback() { return workspaceFeedback; }
+export function testDraftKeys() { return gameProfileDraft ? [...gameProfileDraft.keys] : []; }
 export function testStatus() { return latestDeviceStatus; }
 export function testDpiOptions() { return dpiOptions; }
 applyStatus = (status) => { latestDeviceStatus = status; };
@@ -37,6 +40,7 @@ startAutomaticRefresh = () => {};
     window: { localStorage, setTimeout: () => 1, clearTimeout() {} },
     require(name: string) {
       if (name === "@openmouse/protocol/xiaomi") return { XIAOMI_BUTTON_NAMES: [] };
+      if (name.endsWith("game-profile-snapshot")) return profiles;
       if (name.endsWith("dpi-presets")) return dpiPresets;
       if (name.endsWith("pending-changes")) return pending;
       if (name.endsWith("workspace-feedback.ts")) return feedback;
@@ -295,4 +299,79 @@ test("X3 echo-only settings can be staged again and retain the proposed color ac
   control.applyDeviceButtonMapping("Back", x3Fixture.status.defaultButtonMappings.Back);
   assert.ok(pending.isPendingChange("button-Back"));
   control.revertPendingChanges();
+});
+
+test("X3 generic DPI refuses a physical stage switch while Apply is waiting", async () => {
+  const control = controllerHarness();
+  const client = x3PreviewClient();
+  const writes: number[] = [];
+  await control.activateClient({
+    ...client, getDpiOptions: () => x3Fixture.dpiOptions,
+    setDpi: async () => { writes.push((await client.readStatus()).activeDpiStage!); },
+    setDpiStageValue: async (stage: number) => { writes.push(stage); },
+  });
+  control.applyDpiValue(1200);
+  const running = control.flashPendingChanges();
+  await client.setActiveDpiStage(1);
+  assert.equal(await running, "failed");
+  assert.deepEqual(writes, []);
+  assert.ok(pending.isPendingChange("dpi"));
+  assert.equal(control.testFeedback().results[0].outcome, "failed");
+  assert.equal(await control.flashPendingChanges(), "failed");
+  assert.deepEqual(writes, []);
+});
+
+test("X3 generic DPI follows an earlier staged selection and marks only that slot uncertain", async () => {
+  const control = controllerHarness();
+  const client = x3PreviewClient();
+  await control.activateClient({
+    ...client, getDpiOptions: () => x3Fixture.dpiOptions, readX3Configuration: undefined,
+    setDpi: async (dpi: number) => client.setDpiStageValue((await client.readStatus()).activeDpiStage!, dpi),
+  });
+  control.applyActiveDpiStage(1);
+  control.applyDpiValue(1200);
+  assert.equal(await control.flashPendingChanges(), "written");
+  assert.deepEqual((await client.readStatus()).dpiStages?.slice(0, 2), [800, 1200]);
+  assert.ok(control.testFeedback().uncertain.includes("dpi-stage-1"));
+  assert.ok(!control.testFeedback().uncertain.includes("dpi-stage-0"));
+});
+
+test("a rejected X3 DPI import stays pending after the active slot is removed", async () => {
+  const control = controllerHarness();
+  const client = x3PreviewClient();
+  await client.setActiveDpiStage(5);
+  let reject = true;
+  const write = async (stage: number, dpi: number) => {
+    if (!reject) await client.setDpiStageValue(stage, dpi);
+  };
+  await control.activateClient({
+    ...client, getDpiOptions: () => x3Fixture.dpiOptions,
+    setDpi: async (dpi: number) => write((await client.readStatus()).activeDpiStage!, dpi),
+    setDpiStageValue: write,
+  });
+  control.applyDpiStageCount(2);
+  control.applyDpiValue(1200);
+  assert.equal(await control.flashPendingChanges(), "partial");
+  assert.equal(control.testStatus().dpi, 1600);
+  assert.equal(control.testFeedback().results.find((r: { key: string }) => r.key === "dpi").outcome, "different");
+  assert.deepEqual(pending.pendingChanges().map(c => c.key), ["dpi"]);
+  assert.equal(pending.withPendingChanges(control.testStatus()).dpi, 1200);
+  reject = false;
+  assert.equal(await control.flashPendingChanges(), "written");
+  assert.deepEqual(control.testStatus().dpiStages, [800, 1200]);
+});
+
+test("a saved X3 draft remembers equal settings without adding device writes", async () => {
+  const control = controllerHarness();
+  const client = x3PreviewClient();
+  await control.activateClient({ ...client, getDpiOptions: () => x3Fixture.dpiOptions });
+  assert.ok(control.beginGameProfileDraft({
+    sleepTimeout: 300, deepSleepMinutes: 30, debounceMs: 4, buttonMappings: { Back: "Backward" },
+  }));
+  assert.equal(pending.hasPendingChanges(), false);
+  assert.deepEqual([...control.testDraftKeys()].sort(), ["button-Back", "debounce", "deep-sleep", "sleep"]);
+  control.resetGameProfileDraft({ sleepTimeout: 300 });
+  assert.deepEqual([...control.testDraftKeys()], ["sleep"]);
+  control.endGameProfileDraft();
+  assert.deepEqual([...control.testDraftKeys()], []);
 });

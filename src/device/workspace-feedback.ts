@@ -15,7 +15,17 @@ export function liveTarget(s: MouseStatus | null): string | undefined {
 }
 
 export function targetChanged(changes: readonly PendingChange[], status: MouseStatus | null): boolean {
-  return changes.some(c => c.liveTarget !== undefined && c.liveTarget !== liveTarget(status));
+  if (changes.some(c => c.liveTarget !== undefined && c.liveTarget !== liveTarget(status))) return true;
+  const dpi = changes.find(c => c.liveDpiStage != null);
+  if (!dpi) return false;
+  if (!status) return true;
+  // Only earlier edits can change which stage the DPI request addresses.
+  const preview = { ...status };
+  for (const change of changes) {
+    if (change === dpi) break;
+    if (change.key === "dpi-active-stage" || change.key === "dpi-stage-count") change.preview?.(preview);
+  }
+  return preview.activeDpiStage !== dpi.liveDpiStage;
 }
 
 export interface WriteResult {
@@ -93,8 +103,8 @@ export function readUnavailable(status: MouseStatus, feedback: WorkspaceFeedback
 }
 
 /** A pending proposal remains visible even if its baseline is unavailable. */
-export function unreported(s: Pick<ControlSnapshot, "deviceStatus" | "workspaceFeedback" | "pending">, key: string): boolean {
-  if (!s.deviceStatus || !s.workspaceFeedback || s.pending.keys.includes(key)) return false;
+export function unreported(s: Pick<ControlSnapshot, "deviceStatus" | "workspaceFeedback" | "pending" | "gameProfileKeys">, key: string): boolean {
+  if (!s.deviceStatus || !s.workspaceFeedback || s.pending.keys.includes(key) || s.gameProfileKeys?.includes(key)) return false;
   if (key === readingKey("dpi", s.deviceStatus.activeDpiStage) && s.pending.keys.includes("dpi")) return false;
   return readUnavailable(s.deviceStatus, s.workspaceFeedback, key);
 }
