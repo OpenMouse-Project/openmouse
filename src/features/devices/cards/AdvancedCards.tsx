@@ -58,17 +58,10 @@ import {
   SLX_RELEASE_LATE,
   SLX_RELEASE_NORMAL,
   SLX_TMR,
-  SLX_ULTRACLICK_STEPS,
   isSlxStatus,
-  slxButtonWritesBlocked,
-  slxClickChoice,
   slxProfiles,
-  slxResetKnown,
   slxTmr,
-  slxTravelKnown,
-  slxUltraclickBlock,
   tmrStepsToMm,
-  type SlxClickChoice,
 } from "../../../device/finalmouse-slx.ts";
 import { lunafurySettingLabel, lunafuryTrackingVisible } from "../../../device/lunafury-labels.ts";
 import * as control from "../../../device/controller";
@@ -1317,32 +1310,12 @@ export function FinalmouseCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
   );
 }
 
-type TmrReadings = NonNullable<ReturnType<typeof slxTmr>>;
-
-function tmrSidesDiffer(tmr: TmrReadings): boolean {
-  if (tmr.relL !== tmr.relR || tmr.hystL !== tmr.hystR) return true;
-  // Hidden manual preferences do not split a shared, locked preset.
-  if (tmrChoice(tmrModes(tmr), "both") === "ultraclick") return false;
-  return tmr.modeL !== tmr.modeR || tmr.intL !== tmr.intR || tmr.thrL !== tmr.thrR;
-}
-
-function tmrModes(tmr: TmrReadings | null, draftFrom?: TmrReadings | null) {
-  // Analog and Ultraclick share a mode byte. Only Intent distinguishes them,
-  // unless the user explicitly staged a switch from mechanical to analog.
-  const choice = (mode: number, intent: number | null, previous?: number) =>
-    mode === SLX_CLICK_ANALOG && intent == null && previous !== SLX_CLICK_MECHANICAL
-      ? null : slxClickChoice(mode, intent);
-  return {
-    left: tmr && choice(tmr.modeL, tmr.intL, draftFrom?.modeL),
-    right: tmr && choice(tmr.modeR, tmr.intR, draftFrom?.modeR),
-  };
-}
-
-function tmrChoice({ left, right }: ReturnType<typeof tmrModes>, scope: "left" | "right" | "both") {
-  if (scope === "left") return left;
-  if (scope === "right") return right;
-  if (left == null || right == null) return null;
-  return left === right ? left : "mixed";
+function tmrSidesDiffer(tmr: NonNullable<ReturnType<typeof slxTmr>>): boolean {
+  return tmr.modeL !== tmr.modeR
+    || tmr.relL !== tmr.relR
+    || tmr.intL !== tmr.intR
+    || tmr.thrL !== tmr.thrR
+    || tmr.hystL !== tmr.hystR;
 }
 
 function TmrSideControl({ snapshot, side, both }: {
@@ -1355,126 +1328,67 @@ function TmrSideControl({ snapshot, side, both }: {
   if (!status || !tmr) return null;
   const locale = snapshot.preferences.locale;
   const src = both ? "left" : side;
-  const suffix = both ? "both" : side;
-  const live = slxTmr(snapshot.deviceStatus);
-  const staged = snapshot.pending.keys.includes("finalmouse-click-mode");
-  const modes = tmrModes(tmr, staged ? live : null);
-  const reportedModes = tmrModes(live);
-  const mode = tmrChoice(modes, suffix);
-  const reported = tmrChoice(reportedModes, suffix);
-  const ultra = mode === "ultraclick";
-  const mixed = mode === "mixed";
-  const pending = staged && ((suffix !== "right" && modes.left !== reportedModes.left)
-    || (suffix !== "left" && modes.right !== reportedModes.right));
-  const blocked = slxUltraclickBlock(snapshot.deviceStatus);
-  const busy = snapshot.settingInProgress || slxButtonWritesBlocked(snapshot.deviceStatus)
-    || status.finalmouseProfileActive !== snapshot.deviceStatus?.finalmouseProfileActive;
-  const travel = slxTravelKnown(snapshot.deviceStatus);
-  const modeLabel = (value: typeof reported) => value === null ? t(locale, "diag.unknown")
-    : value === "mixed" ? t(locale, "tmr.mixed")
-    : value === "ultraclick" ? t(locale, "tmr.ultraclick")
-    : t(locale, value === SLX_CLICK_ANALOG ? "tmr.analog" : "tmr.mechanical");
-  const reportedLabel = reported === "mixed"
-    ? `${t(locale, "tmr.leftClick")} · ${modeLabel(reportedModes.left)} / ${t(locale, "tmr.rightClick")} · ${modeLabel(reportedModes.right)}`
-    : modeLabel(reported);
+  const mode = src === "left" ? tmr.modeL : tmr.modeR;
   const rel = src === "left" ? tmr.relL : tmr.relR;
   const intent = src === "left" ? tmr.intL : tmr.intR;
-  const thr = ultra ? SLX_ULTRACLICK_STEPS : src === "left" ? tmr.thrL : tmr.thrR;
+  const thr = src === "left" ? tmr.thrL : tmr.thrR;
   const hyst = src === "left" ? tmr.hystL : tmr.hystR;
-  const uncalibrated = (suffix !== "right" && tmr.thrL === 0) || (suffix !== "left" && tmr.thrR === 0);
-  const analog = ultra || mode === SLX_CLICK_ANALOG;
+  const uncalibrated = both ? tmr.thrL === 0 || tmr.thrR === 0 : thr === 0;
+  const analog = mode === SLX_CLICK_ANALOG;
   const sideLabel = both
     ? t(locale, "super.both")
     : side === "left" ? t(locale, "tmr.leftClick") : t(locale, "tmr.rightClick");
-  const applyMode = both ? control.applyFinalmouseClickModeBoth : (value: SlxClickChoice) => control.applyFinalmouseClickMode(side, value);
+  const suffix = both ? "both" : side;
+  const applyMode = both ? control.applyFinalmouseClickModeBoth : (value: number) => control.applyFinalmouseClickMode(side, value);
   const applyRelease = both ? control.applyFinalmouseReleaseBoth : (value: number) => control.applyFinalmouseRelease(side, value);
   const applyIntent = both ? control.applyFinalmouseIntentBoth : (enabled: boolean) => control.applyFinalmouseIntent(side, enabled);
   const applyActuation = both ? control.applyFinalmouseTmrActuationBoth : (value: number) => control.applyFinalmouseTmrActuation(side, value);
   const applyRt = both ? control.applyFinalmouseRtSensitivityBoth : (value: number) => control.applyFinalmouseRtSensitivity(side, value);
-  const mixedOption = { value: -1, label: t(locale, "tmr.mixed"), disabled: true };
-  // A slider thumb would imply the left value applied to both sides. Choose
-  // a shared value explicitly, then keep the regular slider for fine tuning.
-  const chooseShared = (actuation: boolean) => {
-    const label = t(locale, actuation ? "tmr.actuation" : "tmr.rtSensitivity");
-    const { actuationMinSteps, actuationMaxSteps, rtMinUm, rtMaxUm, rtStepUm } = SLX_TMR;
-    const [min, max, step] = actuation ? [actuationMinSteps, actuationMaxSteps, 1] : [rtMinUm, rtMaxUm, rtStepUm];
-    const options = Array.from({ length: (max - min) / step + 1 }, (_, i) => {
-      const value = min + i * step;
-      return { value, label: actuation ? `${tmrStepsToMm(value).toFixed(2)} mm` : `${value} µm` };
-    });
-    return (
-      <div className="field-label">
-        <span>{label}</span>
-        <OptionMenu
-          id={`finalmouse-${actuation ? "actuation" : "rt"}-both`}
-          ariaLabel={`${sideLabel} · ${label} · ${mixedOption.label}`}
-          options={[mixedOption, ...options]}
-          value={-1}
-          disabled={busy || !travel || (!actuation && !slxResetKnown(snapshot.deviceStatus))}
-          onChange={value => actuation ? applyActuation(tmrStepsToMm(value)) : applyRt(value)}
-        />
-      </div>
-    );
-  };
   return (
     <div className="tmr-side" data-side={both ? "both" : side} role="group" aria-label={displayText(locale, sideLabel)}>
       <div className="field-label">
         <span>{displayText(locale, sideLabel)}</span>
-        <OptionMenu<SlxClickChoice | "mixed">
+        <OptionMenu
           id={`finalmouse-click-mode-${suffix}`}
-          ariaLabel={`${sideLabel} · ${modeLabel(mode)}`}
+          ariaLabel={displayText(locale, sideLabel)}
           options={[
-            { value: "mixed", label: t(locale, "tmr.mixed"), hidden: !mixed, disabled: true },
             { value: SLX_CLICK_MECHANICAL, label: t(locale, "tmr.mechanical") },
-            { value: SLX_CLICK_ANALOG, label: t(locale, "tmr.analog"), disabled: uncalibrated },
-            { value: "ultraclick", label: t(locale, "tmr.ultraclick"), disabled: !!blocked },
+            { value: SLX_CLICK_ANALOG, label: t(locale, "tmr.analog") },
           ]}
           value={mode}
-          disabled={busy || (ultra && !!blocked)}
-          onChange={(next) => { if (next !== "mixed") applyMode(next); }}
+          onChange={(next) => applyMode(next)}
         />
       </div>
-      {pending ? (
-        <small className="setting-note" role="status">
-          {snapshot.pending.busy ? t(locale, "pend.applying") : t(locale, "tmr.pending")}
-          {" · "}{tp(locale, "tmr.reported", { mode: reportedLabel })}
-        </small>
-      ) : null}
-      {ultra ? <small className="setting-note">{t(locale, "tmr.ultraNote")}</small> : null}
-      {mixed ? <small className="setting-note">{t(locale, "tmr.chooseMode")}</small> : null}
       <div className="field-label spaced">
         <span>{t(locale, "tmr.release")}</span>
         <OptionMenu
           id={`finalmouse-release-${suffix}`}
           ariaLabel={displayText(locale, `${sideLabel} ${t(locale, "tmr.release")}`)}
           options={[
-            { ...mixedOption, hidden: !both || tmr.relL === tmr.relR },
             { value: SLX_RELEASE_NORMAL, label: t(locale, "tmr.releaseNormal") },
             { value: SLX_RELEASE_EARLY, label: t(locale, "tmr.releaseEarly") },
             { value: SLX_RELEASE_LATE, label: t(locale, "tmr.releaseLate") },
           ]}
-          value={both && tmr.relL !== tmr.relR ? -1 : rel}
-          disabled={busy || tmr.relL == null || tmr.relR == null}
+          value={rel ?? SLX_RELEASE_NORMAL}
           onChange={(next) => applyRelease(next)}
         />
       </div>
-      {both && !mixed && !ultra && tmr.thrL !== tmr.thrR ? chooseShared(true) : !mixed && thr !== null && thr > 0 && thr <= SLX_TMR.actuationMaxSteps ? (
+      {thr !== null ? (
         <StepperSlider
           id={`finalmouse-actuation-${suffix}`}
           label={t(locale, "tmr.actuation")}
-          badge={ultra ? t(locale, "adv.locked") : undefined}
           value={thr}
           min={SLX_TMR.actuationMinSteps}
           max={SLX_TMR.actuationMaxSteps}
           step={1}
           scale={["0.01 mm", "0.20 mm", "0.40 mm"]}
           formatValue={(shown) => `${tmrStepsToMm(shown).toFixed(2)} mm`}
-          disabled={busy || ultra || !travel}
+          disabled={snapshot.settingInProgress}
           pendingKey="finalmouse-tmr"
           onCommit={(next) => applyActuation(tmrStepsToMm(next))}
         />
       ) : null}
-      {both && tmr.hystL !== tmr.hystR ? chooseShared(false) : hyst !== null ? (
+      {hyst !== null ? (
         <StepperSlider
           id={`finalmouse-rt-${suffix}`}
           label={t(locale, "tmr.rtSensitivity")}
@@ -1484,34 +1398,21 @@ function TmrSideControl({ snapshot, side, both }: {
           step={SLX_TMR.rtStepUm}
           scale={[`${SLX_TMR.rtMinUm} µm`, `${SLX_TMR.rtRecommendedUm} µm`, `${SLX_TMR.rtMaxUm} µm`]}
           formatValue={(shown) => `${shown} µm`}
-          disabled={busy || !travel || !slxResetKnown(snapshot.deviceStatus)}
+          disabled={snapshot.settingInProgress}
           pendingKey="finalmouse-tmr"
           onCommit={(next) => applyRt(next)}
         />
       ) : null}
       <div className="stat-row">
         <span>{t(locale, "tmr.smartRt")}</span>
-        <output id={`finalmouse-srt-${suffix}`}>{t(locale, both && tmr.modeL !== tmr.modeR ? "tmr.mixed"
-          : (src === "left" ? tmr.modeL : tmr.modeR) === SLX_CLICK_ANALOG ? "tmr.enabled" : "tmr.disabled")}</output>
+        <output id={`finalmouse-srt-${suffix}`}>{displayText(locale, analog ? t(locale, "tmr.enabled") : t(locale, "tmr.disabled"))}</output>
       </div>
-      {both && analog && !ultra && tmr.intL != null && tmr.intR != null && tmr.intL !== tmr.intR ? (
-        <div className="field-label">
-          <span>{t(locale, "tmr.intentTrigger")}</span>
-          <OptionMenu
-            id="finalmouse-intent-both"
-            ariaLabel={`${sideLabel} · ${t(locale, "tmr.intentTrigger")} · ${mixedOption.label}`}
-            options={[mixedOption, { value: 1, label: t(locale, "common.on") }, { value: 0, label: t(locale, "common.off") }]}
-            value={-1}
-            disabled={busy || !analog}
-            onChange={value => applyIntent(value === 1)}
-          />
-        </div>
-      ) : !mixed && mode !== null && intent !== null ? (
+      {intent !== null ? (
         <SwitchRow
           id={`finalmouse-intent-${suffix}`}
           label={t(locale, "tmr.intentTrigger")}
-          value={!analog ? null : ultra ? true : intent === 0 || intent === 1 ? intent === SLX_CLICK_INTENT_ON : null}
-          disabled={!analog || ultra || busy || tmr.intL == null || tmr.intR == null}
+          value={intent === SLX_CLICK_INTENT_ON}
+          disabled={!analog || snapshot.settingInProgress}
           onChange={(enabled) => applyIntent(enabled)}
         />
       ) : null}
@@ -1533,7 +1434,6 @@ export function TmrDsCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNod
   if (!status || !isSlxStatus(status) || tmr === null) return null;
   const locale = snapshot.preferences.locale;
   const independent = mode === "independent" || (mode === "auto" && tmrSidesDiffer(tmr));
-  const blocked = slxUltraclickBlock(snapshot.deviceStatus);
   const staged = snapshot.pending.keys.some((key) => key === "finalmouse-click-mode" || key === "finalmouse-tmr");
   return (
     <article
@@ -1553,10 +1453,6 @@ export function TmrDsCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNod
         disabled={snapshot.settingInProgress}
         onChange={(next) => setMode(next)}
       />
-      {blocked ? <small className="setting-note">{t(locale, blocked === "driver" ? "tmr.driver"
-        : blocked === "firmware" ? "tmr.firmware" : "tmr.missing")}</small> : null}
-      {status.finalmouseProfileActive !== snapshot.deviceStatus?.finalmouseProfileActive
-        ? <small className="setting-note">{t(locale, "tmr.profileFirst")}</small> : null}
       {independent ? (
         <>
           <TmrSideControl snapshot={snapshot} side="left" />
@@ -1565,7 +1461,8 @@ export function TmrDsCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNod
       ) : (
         <TmrSideControl snapshot={snapshot} side="left" both />
       )}
-      <small className="setting-note">{t(locale, "tmr.srtNote")}{" "}{t(locale, "tmr.rec")}</small>
+      <small className="setting-note">{t(locale, "tmr.srtNote")}</small>
+      <small className="setting-note">{t(locale, "tmr.rec")}</small>
     </article>
   );
 }

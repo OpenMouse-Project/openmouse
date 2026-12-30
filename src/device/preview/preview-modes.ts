@@ -8,7 +8,6 @@ export const PREVIEW_KEYS = [
   "list",
   "slots",
   "superstrike",
-  "superstrike-x3",
   "pulsar",
   "pulsar-pro",
   "pulsar-xs1-8k",
@@ -65,7 +64,7 @@ export const PREVIEW_KEYS = [
 export type PreviewMode = typeof PREVIEW_KEYS[number];
 /** Keyboard previews have no mouse status; they run a stand-in keyboard client instead. */
 export type KeyboardPreviewMode = "arbiter-polar-65-pro" | "arbiter-polar-65" | "glorious-gmmk2-65-iso" | "glorious-gmmk3-he-75" | "mchose-ace68-air" | "redragon-k721wrb";
-export type FixturePreviewMode = Exclude<PreviewMode, "list" | "slots" | "superstrike" | "superstrike-x3" | KeyboardPreviewMode>;
+export type FixturePreviewMode = Exclude<PreviewMode, "list" | "slots" | "superstrike" | KeyboardPreviewMode>;
 
 export function previewsEnabled(buildChannel: string, viteDev: boolean): boolean {
   return viteDev || buildChannel === "insiders";
@@ -77,7 +76,6 @@ export function parsePreviewMode(value: string | null): PreviewMode | null {
     case "list": return "list";
     case "slots": return "slots";
     case "superstrike": return "superstrike";
-    case "superstrike-x3": return "superstrike-x3";
     case "pulsar": return "pulsar";
     case "pulsar-pro": return "pulsar-pro";
     case "pulsar-xs1-8k": return "pulsar-xs1-8k";
