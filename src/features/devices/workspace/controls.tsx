@@ -51,7 +51,7 @@ export function Toggle({ label, value, onChange, disabled, note }: {
         </button>
       ) : value === "mixed" || value === "unknown" ? (
         <div className="mw-inline">
-          <small>{t(locale, value === "mixed" ? "tmr.mixed" : "diag.notReported")}</small>
+          <small>{t(locale, value === "mixed" ? "ws.mixed" : "diag.notReported")}</small>
           <Choices label={label} value={null} disabled={disabled}
             options={[[1, t(locale, "common.on")], [0, t(locale, "common.off")]]} onChange={v => onChange(!!v)} />
         </div>
@@ -81,7 +81,7 @@ export function Reading({ value, pending }: { value?: string | null; pending?: b
   return <div className="mw-row mw-reading">
     <small>{value == null ? t(locale, "diag.notReported")
       : preview ? `${t(locale, "ws.preview")} · ${value}` : tp(locale, "ws.lastReading", { mode: value })}</small>
-    {pending && <strong>{t(locale, "tmr.pending")}</strong>}
+    {pending && <strong>{t(locale, "ws.pending")}</strong>}
   </div>;
 }
 
@@ -130,7 +130,7 @@ function SliderField({ target, label, min, max, step = 1, value, onChange, disab
     setText(null);
     if (good) push(v);
   };
-  const display = valid ? format(current) : t(locale, mixed && !unknown ? "tmr.mixed" : "diag.notReported");
+  const display = valid ? format(current) : t(locale, mixed && !unknown ? "ws.mixed" : "diag.notReported");
   const ratio = valid && max > min ? (index - min) / (max - min) : 0;
   const range = <div className={`mw-slider-rail${valid ? "" : " is-empty"}`}
     style={{ "--mw-fill": `${ratio * 100}%` } as CSSProperties}>

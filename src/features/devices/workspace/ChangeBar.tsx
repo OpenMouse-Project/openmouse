@@ -69,7 +69,7 @@ export function ChangeBar({ snapshot: s }: { snapshot: MouseSnapshot }) {
         </div>;
       })}
       {rows.map(row => <div key={row.key} className="mw-row">
-        <span>{row.description}</span><strong>{t(l, "tmr.pending")}</strong>
+        <span>{row.description}</span><strong>{t(l, "ws.pending")}</strong>
         {row.value && <small><bdi>{row.value}</bdi></small>}
         {row.current && row.current !== row.value && <small>{tp(l, "ws.previous", { value: row.current })}</small>}
       </div>)}
