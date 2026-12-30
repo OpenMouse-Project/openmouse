@@ -110,7 +110,9 @@ export const BUDGET_BYTES: Record<string, number> = {
   // 2026-12-08: Redragon M913 button editor and macro library (#1709) bring
   // CSS to 223,066 bytes.
   // 2026-12-28: the Dareu EK75 PRO panel (#2253) brings CSS to 240,656 bytes.
-  ".css": 245_000,
+  // 2026-12-29: the lazy Finalmouse and SUPERSTRIKE editor, travel meters,
+  // button targets and responsive change review bring CSS to 257,708 bytes.
+  ".css": 260_000,
   // 2026-12-03: shared LIGHTSPEED (#1651) plus the G915 X TKL editor (#1724)
   // measured 4,805,489 bytes of JS together; main 1,726,831 bytes.
   // 2026-12-06: the ROG Harpe Ace Mini brings the .js total to 5,159,614, still
@@ -136,7 +138,7 @@ export const BUDGET_BYTES: Record<string, number> = {
   // MAX workspace, lazy panel (18.20 kB), and i18n keys add 49,216 bytes of JS
   // (6,053,642 -> 6,102,858 bytes; main stays at 2,135,955 inside 2,150,000).
   // 2026-12-28: the Dareu EK75 PRO panel (#2253) brings JS to about 6,566,000 bytes.
-  ".js": 6_850_000,
+  ".js": 6_900_000,
 };
 
 // main-*.js measured 1,511,619 bytes right after the split (posthog ~377 kB
