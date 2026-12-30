@@ -1,5 +1,7 @@
 import type { MouseStatus } from "@openmouse/protocol/drivers/mouse-types";
 
+export const BLADE_MODEL = "Zeromouse Blade II";
+
 export interface SharedFamilyModel {
   readonly name: string;
   readonly brand: MouseStatus["brand"];
@@ -10,12 +12,38 @@ export interface SharedFamilyModel {
  * distinguish individual retail models. Keyed by `status.ui.family`.
  */
 export const SHARED_FAMILY_MODELS: Readonly<Record<string, readonly SharedFamilyModel[]>> = {
+  "finalmouse-ulx": [
+    { name: "Finalmouse UltralightX", brand: "Finalmouse" },
+    { name: BLADE_MODEL, brand: "Finalmouse" },
+  ],
   "sades-a825": [
     { name: "Sades Kaze", brand: "Sades" },
     { name: "EvoFox Phantom Air", brand: "Amkette" },
     { name: "AJAZZ NJ08", brand: "AJAZZ" },
   ],
+  "attackshark-1d57": [
+    { name: "Attack Shark X3", brand: "Attack Shark" },
+    { name: "Attack Shark R1", brand: "Attack Shark" },
+    { name: "Attack Shark X6", brand: "Attack Shark" },
+  ],
 };
+
+// Cable and receiver use different USB IDs for the same physical shell.
+export const BLADE_SHELLS = [
+  { color: "Carbon", mode: "Extreme", image: "zeromouse-blade-ii-carbon-extreme.png" },
+  { color: "Carbon", mode: "Joined", image: "zeromouse-blade-ii-carbon-joined.png" },
+  { color: "Mercury", mode: "Extreme", image: "zeromouse-blade-ii-mercury-extreme.png" },
+  { color: "Mercury", mode: "Joined", image: "zeromouse-blade-ii-mercury-joined.png" },
+] as const;
+
+export function bladeShell() {
+  const saved = loadSelectedDeviceModel(BLADE_MODEL);
+  return BLADE_SHELLS.find((shell) => shell.image === saved) ?? BLADE_SHELLS[0];
+}
+
+export function sharedModelFamilyOf(status: MouseStatus | null | undefined): string | undefined {
+  return status?.ui?.sharedModelFamily ?? status?.ui?.family;
+}
 
 const STORAGE_KEY = "openmouse-device-models-v1";
 const sessionModels = new Map<string, string | null>();
@@ -93,7 +121,7 @@ export function applySharedModelOverride(
   selectedName: string | null | undefined,
 ): MouseStatus | null {
   if (!status) return null;
-  const match = resolveSharedFamilyModel(status.ui?.family, selectedName);
+  const match = resolveSharedFamilyModel(sharedModelFamilyOf(status), selectedName);
   if (!match) return status;
   return {
     ...status,

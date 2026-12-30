@@ -25,13 +25,34 @@ export function testReport(patch) { latestDeviceStatus = { ...latestDeviceStatus
 `;
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const localStorage = { getItem: () => null };
-  const context = { exports, structuredClone, Date: TestDate, Error, __BUILD_CHANNEL__: "stable", __BUILD_ID__: "test", __APP_VERSION__: "test", localStorage, window: { localStorage, setTimeout: (callback: () => void) => { timers.push(callback); return 1; }, clearTimeout() {} }, setTimeout, clearTimeout, console, require: (name: string) => {
+  const context = { exports, structuredClone, Date: TestDate, Error, document: {}, __BUILD_CHANNEL__: "stable", __BUILD_ID__: "test", __APP_VERSION__: "test", localStorage, window: { localStorage, setTimeout: (callback: () => void) => { timers.push(callback); return 1; }, clearTimeout() {} }, setTimeout, clearTimeout, console, require: (name: string) => {
     if (name.endsWith("pending-changes")) return pending;
     if (name.endsWith("game-profile-snapshot")) return snapshots;
     if (name.endsWith("dpi-presets")) return dpiPresets;
     if (name.endsWith("/traits")) return traits;
+    if (name.endsWith("shared-models") || name.endsWith("shared-models.ts")) {
+      return {
+        applySharedModelOverride: (value: unknown) => value,
+        loadSelectedDeviceModel: () => null,
+        saveSelectedDeviceModel: () => true,
+        sharedModelFamilyOf: (value: { ui?: { sharedModelFamily?: string; family?: string } } | null) => value?.ui?.sharedModelFamily ?? value?.ui?.family,
+      };
+    }
+    if (name.endsWith("driver-classes")) {
+      const driver = new Proxy({}, { get: (target: Record<string, unknown>, key: string) => target[key] ??= function () {} });
+      return { ensureDriverModules: async () => driver, driverModules: () => driver };
+    }
     if (name.endsWith("interface-preferences")) return { loadInterfacePreferences: () => ({ locale: "en", reducedMotion: false }) };
-    if (name.endsWith("i18n/index")) return { t: (_locale: string, key: string) => key, tp: (_locale: string, key: string) => key };
+    if (name.endsWith("i18n/index")) {
+      return {
+        t: (_locale: string, key: string) => key,
+        tp: (_locale: string, key: string) => key,
+        connectionLink: () => "wireless",
+        connectionText: () => "Wireless",
+        displayText: (_locale: string, value: string) => value,
+        batteryStateText: (_locale: string, value: string) => value,
+      };
+    }
     if (!mocks.has(name)) mocks.set(name, new Proxy({}, { get: (target: any, key) => target[key] ??= function () {} }));
     return mocks.get(name);
   } };
@@ -372,6 +393,35 @@ test("partial manual flash preserves failed and unsent edits and reports partial
   assert.equal(await running, "partial");
   assert.deepEqual(writes, ["dpi", "rate"]);
   assert.deepEqual(pending.pendingChanges(), before.slice(1));
+});
+
+test("a draft opened during a shared-model recheck keeps the automatic profile out", async () => {
+  const h = controllerHarness();
+  const writes: number[] = [];
+  let finishRead: (value: unknown) => void = () => {};
+  let readStarted: () => void = () => {};
+  const started = new Promise<void>((resolve) => { readStarted = resolve; });
+  const reading = new Promise((resolve) => { finishRead = resolve; });
+  Object.assign(h.a, {
+    getSharedModelFamily: () => "attackshark-1d57",
+    setSharedModel() {},
+    getDpiOptions: async () => [800, 1600],
+    readStatus: async () => {
+      readStarted();
+      return reading;
+    },
+    setPollingRate: async (rate: number) => { writes.push(rate); },
+  });
+  const running = h.control.flashGameProfileSnapshot({ pollingRateHz: 500 }, h.control.getGameProfileOwner());
+  await started;
+  assert.equal(h.control.beginGameProfileDraft({}), true);
+  finishRead({ name: "Same model", dpi: 800, pollingRateHz: 1000, supportedPollingRates: [500, 1000] });
+  await h.drain();
+  assert.equal(await running, "busy");
+  assert.equal(h.control.isGameProfileDraftActive(), true);
+  assert.equal(h.control.gameProfileDraftSnapshot().pollingRateHz, undefined);
+  assert.deepEqual(writes, []);
+  assert.deepEqual(pending.pendingChanges(), []);
 });
 
 test("a partial profile flash reports partial without leaking automatic edits into the manual stash", async () => {

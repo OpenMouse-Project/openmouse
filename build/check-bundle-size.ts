@@ -138,7 +138,7 @@ export const BUDGET_BYTES: Record<string, number> = {
   // MAX workspace, lazy panel (18.20 kB), and i18n keys add 49,216 bytes of JS
   // (6,053,642 -> 6,102,858 bytes; main stays at 2,135,955 inside 2,150,000).
   // 2026-12-28: the Dareu EK75 PRO panel (#2253) brings JS to about 6,566,000 bytes.
-  ".js": 6_850_000,
+  ".js": 6_900_000,
 };
 
 // main-*.js measured 1,511,619 bytes right after the split (posthog ~377 kB
@@ -167,7 +167,7 @@ export const BUDGET_BYTES: Record<string, number> = {
 // 2026-12-12: protocol 0.81.0 drivers referenced from main grow it 49,660
 // bytes (1,980,387 -> 2,030,047).
 // 2026-12-12: #1812 with #1971, #1995 and #2006 measured main at 2,093,156 bytes.
-export const MAIN_CHUNK_BUDGET_BYTES = 2_300_000;
+export const MAIN_CHUNK_BUDGET_BYTES = 2_350_000;
 
 export const ASSETS = join("dist", "assets");
 

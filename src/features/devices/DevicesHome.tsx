@@ -47,9 +47,9 @@ function DeviceArt({ device }: { device: SidebarDevice }): ReactNode {
     device.kind,
   );
   const [candidateIndex, setCandidateIndex] = useState(0);
-  useEffect(() => {
+  useLayoutEffect(() => {
     setCandidateIndex(0);
-  }, [device.name, device.kind]);
+  }, [device.name, device.kind, candidates[0]]);
   const src = candidates[Math.min(candidateIndex, candidates.length - 1)]!;
   const file = deviceImageFilename(device.name);
   const portrait = file === "noir-m2-nex.png" || file === "noir-s1.png" || file === "noir-e1.png";

@@ -7,7 +7,21 @@ import {
   resolveSharedFamilyModel,
   saveSelectedDeviceModel,
   SHARED_FAMILY_MODELS,
+  sharedModelFamilyOf,
 } from "./shared-models.ts";
+
+test("Blade II shares ULX receiver settings without renaming other mice", () => {
+  const base: MouseStatus = {
+    brand: "Finalmouse", name: "Finalmouse UltralightX", ui: { family: "finalmouse-ulx" },
+    batteryPercent: null, batteryState: "Unknown", activeProfile: null, liftOffDistance: null, dpi: 1600,
+    connectionType: "Wireless", pollingRateHz: 8000,
+  };
+  assert.equal(applySharedModelOverride(base, null), base);
+  assert.deepEqual(applySharedModelOverride(base, "Zeromouse Blade II"), {
+    ...base, name: "Zeromouse Blade II",
+  });
+  assert.equal(resolveSharedFamilyModel("finalmouse-slx", "Zeromouse Blade II"), null);
+});
 
 function a825Status(): MouseStatus {
   return {
@@ -22,6 +36,24 @@ function a825Status(): MouseStatus {
     connectionType: "Wired",
   };
 }
+
+test("SHARED_FAMILY_MODELS includes Attack Shark X3/R1/X6 for attackshark-1d57 and honors sharedModelFamily", () => {
+  const models = SHARED_FAMILY_MODELS["attackshark-1d57"] ?? [];
+  assert.deepEqual(models.map((m) => m.name), ["Attack Shark X3", "Attack Shark R1", "Attack Shark X6"]);
+  const raw: MouseStatus = {
+    brand: "Attack Shark",
+    name: "Attack Shark mouse (wired)",
+    ui: { family: "attackshark", sharedModelFamily: "attackshark-1d57" },
+    batteryPercent: null,
+    batteryState: "Unknown",
+    dpi: 1600,
+    pollingRateHz: 1000,
+    activeProfile: null,
+    connectionType: "Wired",
+  };
+  assert.equal(sharedModelFamilyOf(raw), "attackshark-1d57");
+  assert.equal(applySharedModelOverride(raw, "Attack Shark X3")?.name, "Attack Shark X3");
+});
 
 test("SHARED_FAMILY_MODELS includes EvoFox Phantom Air for sades-a825", () => {
   const models = SHARED_FAMILY_MODELS["sades-a825"] ?? [];

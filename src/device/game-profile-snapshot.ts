@@ -41,6 +41,7 @@ export const GAME_PROFILE_FIELDS = [
   "longRangeMode",
   "debounceMs",
   "sleepTimeout",
+  "deepSleepMinutes",
   "lowBatteryWarning",
   "angleTuning",
   "lunafury",

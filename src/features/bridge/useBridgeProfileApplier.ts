@@ -61,16 +61,24 @@ async function ownProfile(active: BridgeProfile, names: readonly string[]): Prom
   return own.enabled === false || waitsForFocus ? null : own;
 }
 
+function attackSharkValuesPending(status: ControlSnapshot["deviceStatus"]): boolean {
+  if (status?.ui?.family !== "attackshark") return false;
+  const { valuesVerified, x11ConfigurationAvailable } = status.ui;
+  return valuesVerified === false || (status.connectionType === "Wireless" && x11ConfigurationAvailable === true && !status.dpi);
+}
+
 export function useBridgeProfileApplier(snapshot: ControlSnapshot): void {
   const deviceStatusRef = useRef({
     owner: control.getGameProfileOwner(),
     status: snapshot.deviceStatus,
     rawName: snapshot.profileDeviceName ?? snapshot.deviceStatus?.name ?? null,
+    draftOpen: snapshot.gameProfileDraft === true,
   });
   deviceStatusRef.current = {
     owner: control.getGameProfileOwner(),
     status: snapshot.deviceStatus,
     rawName: snapshot.profileDeviceName ?? snapshot.deviceStatus?.name ?? null,
+    draftOpen: snapshot.gameProfileDraft === true,
   };
   const localeRef = useRef(snapshot.preferences.locale);
   localeRef.current = snapshot.preferences.locale;
@@ -87,12 +95,21 @@ export function useBridgeProfileApplier(snapshot: ControlSnapshot): void {
     appliedSignature.current = null;
     writing.current = null;
   }
+  const lastBridge = useRef<BridgeStatus | null | undefined>(undefined);
+  const handleRef = useRef<(bridge: BridgeStatus | null) => void>(() => {});
+  const disposedRef = useRef(false);
+  const restoreWasPending = useRef(false);
+  const restoring = useRef(false);
+  const valuesWerePending = useRef(false);
+  if (control.hasGameProfileApplyToRestore()) restoreWasPending.current = true;
+  if (attackSharkValuesPending(snapshot.deviceStatus)) valuesWerePending.current = true;
 
   useEffect(() => {
-    let disposed = false;
+    disposedRef.current = false;
     let latest: BridgeStatus | null = null;
     const unsubscribe = subscribeBridgeStatus((bridge) => {
       latest = bridge;
+      lastBridge.current = bridge;
       follow(bridge);
     });
 
@@ -105,7 +122,26 @@ export function useBridgeProfileApplier(snapshot: ControlSnapshot): void {
         writing.current = null;
       }
       if (!owner || writing.current) return;
+      // Apply now restore still owns the mouse. Taking over now would capture
+      // the temporary profile values as the settings to give back after the game.
+      if (control.hasGameProfileApplyToRestore()) {
+        restoreWasPending.current = true;
+        // A closed Games page no longer restores on unmount. Finish that restore
+        // here, and never start a second one while the first is still running.
+        if (!deviceStatusRef.current.draftOpen && !restoring.current) {
+          restoring.current = true;
+          void control.restoreGameProfileApply().catch(() => {}).finally(() => {
+            restoring.current = false;
+            if (!disposedRef.current && lastBridge.current !== undefined && !control.hasGameProfileApplyToRestore()) {
+              handleRef.current(lastBridge.current);
+            }
+          });
+        }
+        return;
+      }
       if (deviceStatusRef.current.owner !== owner) return;
+      // Sleeping Attack Shark mice publish placeholder DPI and polling values.
+      if (attackSharkValuesPending(deviceStatusRef.current.status)) return;
       const active = bridge?.activeProfile ?? null;
       const names = shownNames();
       if (!active || names.includes(active.device.name) || !names.some((name) => sharesReceiverName(active.device.name, name))) {
@@ -118,7 +154,8 @@ export function useBridgeProfileApplier(snapshot: ControlSnapshot): void {
       void ownProfile(active, names).catch(() => undefined).then((profile) => {
         if (writing.current !== lookup) return;
         writing.current = null;
-        if (disposed || !control.isGameProfileOwner(owner) || deviceStatusRef.current.owner !== owner) return;
+        if (disposedRef.current || !control.isGameProfileOwner(owner) || deviceStatusRef.current.owner !== owner) return;
+        if (control.hasGameProfileApplyToRestore() || attackSharkValuesPending(deviceStatusRef.current.status)) return;
         if (JSON.stringify([latest?.activeProfile ?? null, shownNames()]) !== asked) follow(latest);
         else if (profile !== undefined) apply(profile, owner);
       });
@@ -131,7 +168,7 @@ export function useBridgeProfileApplier(snapshot: ControlSnapshot): void {
 
     function apply(profile: BridgeProfile | null, owner: NonNullable<ReturnType<typeof control.getGameProfileOwner>>): void {
       const operation = {};
-      const current = () => !disposed && ownerRef.current === owner && control.isGameProfileOwner(owner);
+      const current = () => !disposedRef.current && ownerRef.current === owner && control.isGameProfileOwner(owner);
       const status = deviceStatusRef.current.status;
       if (!profile || !status) {
         // Nothing (recognized) is active for this mouse right now. If we were
@@ -179,6 +216,22 @@ export function useBridgeProfileApplier(snapshot: ControlSnapshot): void {
         if (writing.current === operation) writing.current = null;
       });
     }
-    return () => { disposed = true; unsubscribe(); };
+
+    handleRef.current = follow;
+    return () => { disposedRef.current = true; unsubscribe(); };
   }, []);
+
+  useEffect(() => {
+    const pending = control.hasGameProfileApplyToRestore();
+    const restoreFinished = restoreWasPending.current && !pending;
+    restoreWasPending.current = pending;
+    const valuesPendingNow = attackSharkValuesPending(snapshot.deviceStatus);
+    const valuesReady = valuesWerePending.current && !valuesPendingNow;
+    valuesWerePending.current = valuesPendingNow;
+    // Retry after Apply now restore finishes, or after a sleeping Attack Shark
+    // reports verified values. Snapshot updates from a failed flash wait for
+    // the next Bridge poll.
+    if ((!restoreFinished && !valuesReady) || lastBridge.current === undefined) return;
+    handleRef.current(lastBridge.current);
+  }, [snapshot]);
 }

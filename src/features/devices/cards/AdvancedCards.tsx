@@ -410,6 +410,38 @@ export function DebounceCard({ snapshot }: { snapshot: ControlSnapshot }): React
     ? valuesWithCurrent([...offered], status.debounceMs)
     : Array.from({ length: max + 1 }, (_, ms) => ms);
   const staged = snapshot.pending.keys.includes("debounce");
+  const uniformStep = offered && offered.length >= 6
+    ? offered[1] - offered[0]
+    : 0;
+  const isUniformRange = uniformStep > 0
+    && offered != null
+    && offered.every((ms, i) => i === 0 || ms - offered[i - 1] === uniformStep)
+    && status.debounceMs != null
+    && status.debounceMs >= offered[0]
+    && status.debounceMs <= offered[offered.length - 1];
+  if (isUniformRange && offered && status.debounceMs != null) {
+    const minMs = offered[0];
+    const maxMs = offered[offered.length - 1];
+    const midMs = minMs + Math.round((maxMs - minMs) / (2 * uniformStep)) * uniformStep;
+    return (
+      <article id="debounce-settings" className={`setting-card${staged ? " is-staged" : ""}`}>
+        <div className="setting-heading compact"><div><h2>{t(locale, "adv.debounce")}</h2></div></div>
+        <StepperSlider
+          id="debounce-slider"
+          label={t(locale, "adv.debounceDelay")}
+          value={status.debounceMs}
+          min={minMs}
+          max={maxMs}
+          step={uniformStep}
+          scale={[`${minMs} ms`, `${midMs} ms`, `${maxMs} ms`]}
+          formatValue={(shown) => `${shown} ms`}
+          disabled={snapshot.settingInProgress || snapshot.settingsPending}
+          pendingKey="debounce"
+          onCommit={(next) => control.applyPulsarValue("debounce", next)}
+        />
+      </article>
+    );
+  }
   return (
     <article id="debounce-settings" className={`setting-card${staged ? " is-staged" : ""}`}>
       <div className="setting-heading compact"><div><h2>{t(locale, "adv.debounce")}</h2></div></div>
@@ -464,6 +496,44 @@ export function SleepCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNod
   const asleep = status.sleepTimeout !== null && status.sleepTimeout !== undefined;
   const deepSleep = status.deepSleepMinutes;
 
+  if (deepSleep != null) {
+    return (
+      <article id="sleep-settings" className={`setting-card${staged ? " is-staged" : ""}`}>
+        <div className="setting-heading compact" style={{ gridColumn: "1 / -1" }}>
+          <div><h2>{t(locale, "adv.sleep")}</h2></div>
+        </div>
+        <div className="setting-row" style={{ gridColumn: "1 / -1", paddingInline: 0, borderTop: 0 }}>
+          <div className="setting-label">
+            <span className="setting-title">{t(locale, "adv.autoSleep")}</span>
+            <span className="setting-description">{t(locale, "adv.sleepIdleHint")}</span>
+          </div>
+          <OptionMenu
+            id="sleep-select"
+            ariaLabel={t(locale, "adv.sleepTimeout")}
+            options={options.map(([value, label]) => ({ value, label }))}
+            value={status.sleepTimeout}
+            disabled={!asleep || snapshot.settingsPending}
+            onChange={(next) => control.applyPulsarValue("sleep", next)}
+          />
+        </div>
+        <div className="setting-row" data-pending-key="deep-sleep" style={{ gridColumn: "1 / -1", paddingInline: 0 }}>
+          <div className="setting-label">
+            <span className="setting-title">{t(locale, "x11.deepSleep")}</span>
+            <span className="setting-description">{t(locale, "adv.deepSleepHint")}</span>
+          </div>
+          <OptionMenu
+            id="deep-sleep-select"
+            ariaLabel={t(locale, "x11.deepSleep")}
+            options={Array.from({ length: 60 }, (_, i) => ({ value: i + 1, label: sleepLabel((i + 1) * 60, locale) }))}
+            value={deepSleep}
+            disabled={snapshot.settingsPending}
+            onChange={control.applyDeepSleep}
+          />
+        </div>
+      </article>
+    );
+  }
+
   return (
     <article id="sleep-settings" className={`setting-card${staged ? " is-staged" : ""}`}>
       <div className="setting-heading compact">
@@ -494,19 +564,6 @@ export function SleepCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNod
           onChange={(next) => control.applyPulsarValue("sleep", next)}
         />
       )}
-      {deepSleep != null ? (
-        <div className="lighting-speed-row" data-pending-key="deep-sleep">
-          <div className="setting-heading tight"><div><h2>{t(locale, "x11.deepSleep")}</h2></div></div>
-          <OptionMenu
-            id="deep-sleep-select"
-            ariaLabel={t(locale, "x11.deepSleep")}
-            options={Array.from({ length: 60 }, (_, i) => ({ value: i + 1, label: sleepLabel((i + 1) * 60, locale) }))}
-            value={deepSleep}
-            disabled={snapshot.settingsPending}
-            onChange={control.applyDeepSleep}
-          />
-        </div>
-      ) : null}
     </article>
   );
 }
@@ -703,6 +760,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
       <SwitchRow
         id="motion-sync-toggle"
         label={displayText(locale, lunafurySettingLabel(status, locale, "motionSync") ?? "Motion Sync")}
+        title={t(locale, "adv.motionSyncHint")}
         value={status.motionSync}
         hidden={ui?.hideMotionSync === true}
         disabled={motionSyncBlocked || locked}
@@ -714,6 +772,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
       <SwitchRow
         id="angle-snapping-toggle"
         label={displayText(locale, angleSnappingLabel)}
+        title={t(locale, "adv.angleSnappingHint")}
         value={status.angleSnapping}
         hidden={ui?.hideAngleSnapping === true || traits.finalmouse}
         disabled={locked}
@@ -722,6 +781,7 @@ export function ProcessingCard({ snapshot }: { snapshot: ControlSnapshot }): Rea
       <SwitchRow
         id="ripple-control-toggle"
         label={displayText(locale, lunafurySettingLabel(status, locale, "rippleControl") ?? "Ripple control")}
+        title={t(locale, "adv.rippleControlHint")}
         value={status.rippleControl}
         hidden={ui?.hideRippleControl === true || traits.finalmouse || status.eggSmoothingTuning != null}
         disabled={locked}
@@ -4603,7 +4663,7 @@ export function ButtonMappingCard({ snapshot }: { snapshot: ControlSnapshot }): 
           {canResetDefaults ? (
             <button
               type="button"
-              className="button-map-reset"
+              className="om-btn"
               disabled={snapshot.settingInProgress || snapshot.pending.busy}
               onClick={control.restoreDefaultButtonMappings}
             > {displayText(locale, "Reset to default")} </button>
@@ -4611,7 +4671,7 @@ export function ButtonMappingCard({ snapshot }: { snapshot: ControlSnapshot }): 
           {canResetKsnake || isRival650 ? (
             <button
               type="button"
-              className="button-map-reset"
+              className="om-btn"
               disabled={snapshot.settingInProgress || snapshot.pending.busy}
               onClick={isRival650 ? control.resetRival650ButtonMappings : control.resetKsnakeButtonMappings}
             > {isRival650 ? t(locale, "map.rival650Defaults") : displayText(locale, "Reset to default")} </button>

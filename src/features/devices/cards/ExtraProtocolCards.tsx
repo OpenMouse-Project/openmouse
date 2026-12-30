@@ -140,14 +140,19 @@ export function ExtraProtocolAdvancedCard({ snapshot }: { snapshot: ControlSnaps
     ) : null}
     {actions.length > 0 ? (
       <article key="maintenance" className="setting-card">
-        <div className="setting-heading"><div><h2>{t(locale, "extra.maintenance")}</h2></div></div>
-        {actions.map((action) => (
-          <div key={action} className="button-remap-row">
-            <button type="button" className="om-btn is-danger" disabled={busy} onClick={() => control.stageMaintenanceAction(action)}>
+        <div className="setting-heading compact"><div><h2>{t(locale, "extra.maintenance")}</h2></div></div>
+        {actions.includes("resetProfile") ? (
+          <p className="setting-note">{t(locale, status.ui?.family === "attackshark"
+            ? "extra.resetProfileAttackShark"
+            : "extra.resetProfileHint")}</p>
+        ) : null}
+        <div className="field-label spaced maintenance-actions">
+          {actions.map((action) => (
+            <button key={action} type="button" className={`om-btn${action === "resetProfile" ? "" : " is-danger"}`} disabled={busy} onClick={() => control.stageMaintenanceAction(action)}>
               {t(locale, `extra.${action}`)}
             </button>
-          </div>
-        ))}
+          ))}
+        </div>
       </article>
     ) : null}
   </>;

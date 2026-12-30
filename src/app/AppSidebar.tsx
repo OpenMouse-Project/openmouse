@@ -12,7 +12,7 @@ import {
   Snowflake,
   type LucideIcon,
 } from "lucide-react";
-import { memo, useCallback, useEffect, useState, type ReactNode } from "react";
+import { memo, useCallback, useLayoutEffect, useState, type ReactNode } from "react";
 import type { ControlSnapshot, SidebarDevice } from "../device/types";
 import type { MouseStatus } from "@openmouse/protocol/drivers/mouse-types";
 import { deviceImageCandidates } from "../shared/device-images";
@@ -73,6 +73,7 @@ const SidebarDeviceRow = memo(function SidebarDeviceRow({
   spareState,
   collapsed,
   open,
+  artwork,
 }: {
   device: SidebarDevice;
   live: boolean;
@@ -85,6 +86,7 @@ const SidebarDeviceRow = memo(function SidebarDeviceRow({
   // Bumps when a lazy locale table resolves; row text otherwise keeps the
   // English fallback because no other prop changes on table load.
   localeTableRevision: number;
+  artwork: string | null;
 }): ReactNode {
   const locale = useUiLocale();
   const candidates = deviceImageCandidates(
@@ -93,9 +95,9 @@ const SidebarDeviceRow = memo(function SidebarDeviceRow({
     device.kind,
   );
   const [candidateIndex, setCandidateIndex] = useState(0);
-  useEffect(() => {
+  useLayoutEffect(() => {
     setCandidateIndex(0);
-  }, [device.name, device.kind]);
+  }, [device.name, device.kind, candidates[0], artwork]);
   const image = candidates[Math.min(candidateIndex, candidates.length - 1)]!;
   const openDevice = useCallback(() => open(device.index), [open, device.index]);
   return (
@@ -175,6 +177,7 @@ function SidebarDeviceRowOutlet({
       collapsed={collapsed}
       open={open}
       localeTableRevision={snapshot.localeTableRevision}
+      artwork={snapshot.deviceArtwork}
     />
   );
 }
