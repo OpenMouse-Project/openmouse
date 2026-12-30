@@ -9,6 +9,7 @@ import { SignalCard } from "../cards/AdvancedCards";
 import { StageColorPicker } from "../cards/DpiCard";
 import { ExtraProtocolAdvancedCard, extraAdvancedAvailable } from "../cards/ExtraProtocolCards";
 import { FirmwareCard } from "../cards/FirmwareCard";
+import { SharedModelCard } from "../cards/SharedModelCard";
 import { Choices, Jump, locked, Panel, Reading, unreported, type PanelProps } from "./controls";
 import { runningSlot, slotName } from "./profile-state";
 
@@ -54,6 +55,7 @@ export function DevicePanel({ snapshot: s, kind, tools, openWheel, onOpenCapture
   const [view, setView] = useState<"details" | "receiver">("details");
   const status = { ...s, status: live };
   if (tools) return <div className="mw-details">
+    <SharedModelCard snapshot={s} />
     <div className="om-overview-grid">
       <BatteryHistoryPanel snapshot={status} />
       <FirmwareCard snapshot={status} />

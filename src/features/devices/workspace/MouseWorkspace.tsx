@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import * as control from "../../../device/controller";
 import { verifiedDeviceSettings } from "../../../device/traits";
 import { connectionLink, connectionText, displayText, t, type I18nKey } from "../../../i18n/index";
+import { deviceImageCandidates } from "../../../shared/device-images";
 import { BatteryIcon } from "../../../shared/ui";
 import { ButtonMap, buttonMapAvailable } from "../../buttons/ButtonMap";
 import { ConnectionIcon } from "../DeviceStats";
@@ -132,7 +133,7 @@ export default function MouseWorkspace({ snapshot: s, kind, onShareProfile, onOp
             {active === "device" && <DevicePanel {...props} openWheel={() => go("bhop")} onShareProfile={onShareProfile} />}
           </>}
         </div>
-        {showDiagram && <Diagram {...props} page={active} {...{ scope, setting, select }} />}
+        {showDiagram && <Diagram key={deviceImageCandidates(null, live.name)[0]} {...props} page={active} {...{ scope, setting, select }} />}
       </div>
     </div>
     {active === "buttons" && !blocked && s.profile.entry && s.profileFormat?.writable && <details className="mw-disclosure">
