@@ -37,6 +37,10 @@ import {
   DAREU_KEY_MOUSE_BUTTONS,
   DAREU_LED_EFFECT_ACTION,
   dareuBindingLabel,
+  dareuMacroBinding,
+  dareuMacroCount,
+  dareuMacroMode,
+  type DareuMacroMode,
 } from "./dareu-key-actions";
 import "./dareu-keyboard.css";
 
@@ -580,7 +584,7 @@ function KeymapEditor({
   const [selectedKeyId, setSelectedKeyId] = useState<number>(DAREU_EK75_KEYS[0]?.id ?? 1);
   const [pickerTab, setPickerTab] = useState<"common" | "keyboard" | "media" | "mouse" | "macro" | "extension">("common");
   const [modMask, setModMask] = useState<number>(0);
-  const [macroRepeatMode, setMacroRepeatMode] = useState<0 | 1 | 2>(0);
+  const [macroRepeatMode, setMacroRepeatMode] = useState<DareuMacroMode>(0);
   const [macroRepeatCount, setMacroRepeatCount] = useState<number>(1);
   const [keySearch, setKeySearch] = useState<string>("");
   const [previewOs, setPreviewOs] = useState<"auto" | "win" | "mac">("auto");
@@ -606,8 +610,8 @@ function KeymapEditor({
 
   const currentBinding = selectedKey ? activeMap[selectedKey.id] : undefined;
   const effectiveBinding = selectedKey ? (currentBinding ?? getDefaultForKey(selectedKey)) : null;
-  const savedMacroMode = currentBinding?.functionId === 7 ? ((currentBinding.data[1] ?? 0) as 0 | 1 | 2) : null;
-  const savedMacroCount = currentBinding?.functionId === 7 ? (currentBinding.data[2] ?? 1) : null;
+  const savedMacroMode = currentBinding ? dareuMacroMode(currentBinding.functionId) : null;
+  const savedMacroCount = currentBinding && savedMacroMode !== null ? (savedMacroMode === 0 ? dareuMacroCount(currentBinding.data) : 1) : null;
   useEffect(() => {
     if (savedMacroMode === null || savedMacroCount === null) return;
     setMacroRepeatMode(savedMacroMode);
@@ -1129,7 +1133,7 @@ function KeymapEditor({
                     <select
                       value={macroRepeatMode}
                       disabled={busy}
-                      onChange={(e) => setMacroRepeatMode(Number(e.currentTarget.value) as 0 | 1 | 2)}
+                      onChange={(e) => setMacroRepeatMode(Number(e.currentTarget.value) as DareuMacroMode)}
                     >
                       <option value={0}>{t(locale, "kb.dareu.repeatCount")}</option>
                       <option value={1}>{t(locale, "kb.dareu.holdToRepeat")}</option>
@@ -1164,25 +1168,16 @@ function KeymapEditor({
                   <div className="dareu-keycap-list">
                     {macros.map((m) => {
                       const isActive =
-                        effectiveBinding.functionId === 7 &&
+                        dareuMacroMode(effectiveBinding.functionId) === macroRepeatMode &&
                         (effectiveBinding.data[0] ?? 0) === m.id &&
-                        (effectiveBinding.data[1] ?? 0) === macroRepeatMode &&
-                        (effectiveBinding.data[2] ?? 0) === (macroRepeatMode === 0 ? macroRepeatCount : 1);
+                        (macroRepeatMode !== 0 || dareuMacroCount(effectiveBinding.data) === macroRepeatCount);
                       return (
                         <button
                           key={m.id}
                           type="button"
                           className={`dareu-keycap-chip${isActive ? " is-active" : ""}`}
                           disabled={busy}
-                          onClick={() =>
-                            assignKey(7, [
-                              m.id,
-                              macroRepeatMode,
-                              macroRepeatMode === 0 ? macroRepeatCount : 1,
-                              0,
-                              0,
-                            ])
-                          }
+                          onClick={() => assignKey(...dareuMacroBinding(m.id, macroRepeatMode, macroRepeatCount))}
                         >
                           #{m.id} {m.name}
                         </button>
