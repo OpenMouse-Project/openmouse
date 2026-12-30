@@ -232,7 +232,7 @@ function RegionCard({
                   effect === 0
                     ? "transparent"
                     : region.regionId === 4 || rainbow || effect === 20 || effect === 3
-                      ? "linear-gradient(90deg, #ff3b30, #ff9500, #ffcc00, #34c759, #00c7be, #007aff, #af52de, #ff2d55)"
+                      ? "var(--dareu-rainbow)"
                       : colorHex,
                 animationDuration:
                   effect === 2 || effect === 5 || effect === 20 || effect === 21 || effect === 22
