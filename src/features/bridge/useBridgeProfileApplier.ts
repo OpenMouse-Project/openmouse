@@ -192,7 +192,7 @@ export function useBridgeProfileApplier(snapshot: ControlSnapshot): void {
       const sig = signature(profile, status.name);
       if (sig === appliedSignature.current) return;
 
-      const target = profileTarget(profile);
+      const target = control.fitGameProfileToModel(profileTarget(profile));
       // Capture only fields not already held: when one game's profile gives way
       // to another's, the originals from before the first one still win.
       const prior = mergeSnapshots(pickSnapshot(status, target), priorSettings.current ?? {});

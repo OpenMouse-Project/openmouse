@@ -351,6 +351,8 @@ function SharedModelCard({ snapshot }: {
 }): ReactNode {
   const family = sharedModelFamilyOf(snapshot.status);
   const models = family ? SHARED_FAMILY_MODELS[family] : undefined;
+  if (family === "ksnake" && (isNoirKsnakeStatus(snapshot.status)
+    || (snapshot.status?.brand !== "K-snake" && snapshot.status?.brand !== "Amkette"))) return null;
   const locale = snapshot.preferences.locale;
   const selected = snapshot.selectedDeviceModel ?? "";
   const shell = snapshot.status?.name === BLADE_MODEL ? bladeShell() : null;

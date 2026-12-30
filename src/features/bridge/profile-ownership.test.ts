@@ -21,8 +21,9 @@ function harness(saved = "Same model", profiles: unknown[] = []) {
   let restorePending = false;
   let restoreCalls = 0;
   let draftOpen = false;
+  let maxDpi = Infinity;
   let deviceStatus: { name: string; dpi: number; connectionType?: string; ui?: { family?: string; valuesVerified?: boolean; x11ConfigurationAvailable?: boolean } } = { name: "Same model", dpi: 800 };
-  const control = { getGameProfileOwner: () => owner, isGameProfileOwner: (value: unknown) => value === owner, hasGameProfileApplyToRestore: () => restorePending, restoreGameProfileApply: async () => { restoreCalls += 1; restorePending = false; }, flashGameProfileSnapshot: (snapshot: unknown, target: unknown) => new Promise<string>((resolve) => calls.push({ snapshot, owner: target, resolve })), pushToast: (...args: unknown[]) => toasts.push(args) };
+  const control = { getGameProfileOwner: () => owner, isGameProfileOwner: (value: unknown) => value === owner, hasGameProfileApplyToRestore: () => restorePending, restoreGameProfileApply: async () => { restoreCalls += 1; restorePending = false; }, fitGameProfileToModel: (profile: { dpi?: number }) => (profile.dpi != null && profile.dpi > maxDpi ? { ...profile, dpi: maxDpi } : profile), flashGameProfileSnapshot: (snapshot: unknown, target: unknown) => new Promise<string>((resolve) => calls.push({ snapshot, owner: target, resolve })), pushToast: (...args: unknown[]) => toasts.push(args) };
   const exports = {};
   const source = readFileSync(new URL("./useBridgeProfileApplier.ts", import.meta.url), "utf8");
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
@@ -70,6 +71,7 @@ function harness(saved = "Same model", profiles: unknown[] = []) {
     owner: () => owner,
     setRestorePending(value: boolean) { restorePending = value; },
     setDraftOpen(value: boolean) { draftOpen = value; },
+    limitDpi(value: number) { maxDpi = value; },
     setStatus(next: typeof deviceStatus) {
       deviceStatus = next;
       mouse = next.name;
@@ -344,4 +346,14 @@ test("a mouse identified while its profile is looked up gets the one under its n
   const h = harness("Attack Shark R1", [entry(neutral, 900), entry("Attack Shark X3", 3200)]);
   h.rename(neutral); h.notify(); h.rename("Attack Shark X3"); await settle();
   assert.deepEqual(h.calls.map((call) => (call.snapshot as any).dpi), [3200]);
+});
+
+test("a profile above the chosen model's DPI limit is lowered and the originals come back", async () => {
+  const h = harness();
+  h.limitDpi(6400);
+  h.notify(true, "Game", 8000);
+  assert.equal((h.calls[0].snapshot as any).dpi, 6400);
+  h.calls[0].resolve("written"); await settle();
+  h.render(6400); h.notify(false);
+  assert.equal((h.calls[1].snapshot as any).dpi, 800);
 });

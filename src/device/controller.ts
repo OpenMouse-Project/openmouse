@@ -105,6 +105,8 @@ import {
   loadSelectedDeviceModel,
   saveSelectedDeviceModel,
   sharedModelFamilyOf,
+  sharedModelDpiLimits,
+  sharedModelDpiOptions,
 } from "./shared-models";
 import {
   DEFAULT_INTERFACE_PREFERENCES,
@@ -493,10 +495,10 @@ let latestReceiverFirmware: { interfaceId: string; mcus: Array<{ mcu: number; ve
 const deviceStatuses = new Map<HIDDevice, MouseStatus>();
 
 /** Store a device's status, and remember its mouse's name for the next visit. */
-function recordDeviceStatus(device: HIDDevice, status: MouseStatus): void {
+function recordDeviceStatus(device: HIDDevice, status: MouseStatus, displayName = status.name): void {
   deviceStatuses.set(device, status);
-  rememberDeviceName(device, status.name);
-  noteIdentifiedMouse(status.name);
+  rememberDeviceName(device, displayName);
+  noteIdentifiedMouse(displayName);
 }
 
 let latestDiagnosticsSnapshot: Record<string, unknown> | null = null;
@@ -838,7 +840,7 @@ function buildSnapshot(): ControlSnapshot {
     interfaceSettingsOpen,
     workspaceTab: activeWorkspaceTab,
     deviceView: deviceListView,
-    dpiOptions,
+    dpiOptions: sharedModelDpiOptions(dpiOptions, status),
     customDpiEditing,
     customDpiText,
     onboardProfiles,
@@ -2294,9 +2296,29 @@ export function beginGameProfileDraft(initial: GameProfileSnapshot): boolean {
 // rather than silently replaced by whatever the mouse has.
 function openGameProfileDraft(initial: GameProfileSnapshot): void {
   if (!gameProfileDraft || !latestDeviceStatus) return;
-  applyGameProfileSnapshot(initial);
+  const profile = fitGameProfileToModel(initial);
+  applyGameProfileSnapshot(profile);
   const preview = withPendingChanges(latestDeviceStatus);
-  for (const field of matchingProfileFields(preview, initial)) gameProfileDraft.touched.add(field);
+  for (const field of matchingProfileFields(preview, profile)) gameProfileDraft.touched.add(field);
+}
+
+export function fitGameProfileToModel(profile: GameProfileSnapshot): GameProfileSnapshot {
+  const status = stagedDpiStatus();
+  const limits = sharedModelDpiLimits(status);
+  if (!limits) return profile;
+  const options = sharedModelDpiOptions(dpiOptions, status);
+  const fit = (dpi: number): number => closestDpiOption(options, dpi) ?? dpi;
+  const fitted = { ...profile };
+  if (profile.dpiStages) {
+    const sameEverywhere = new Set(profile.dpiStages).size === 1;
+    fitted.dpiStages = profile.dpiStages.map((dpi, stage) => (sameEverywhere || stage < limits.maxStages ? fit(dpi) : dpi));
+  }
+  if (profile.dpi != null) fitted.dpi = fit(profile.dpi);
+  if (profile.activeDpiStage != null && profile.activeDpiStage >= limits.maxStages) {
+    delete fitted.activeDpiStage;
+    if (!profile.dpiStages) delete fitted.dpi;
+  }
+  return fitted;
 }
 
 /** The draft as a profile: every field it differs from the mouse on, plus every field it has touched. */
@@ -2370,7 +2392,7 @@ export async function flashGameProfileSnapshot(
   }
   const stash = stashEverything();
   try {
-    applyGameProfileSnapshot(snapshot);
+    applyGameProfileSnapshot(snapshot, true);
     if (!isGameProfileOwner(owner)) return "stale";
     if (!hasPendingChanges()) return "unchanged";
     recordDiagnosticCommand(`Game profile: write ${Object.keys(snapshot).join(", ") || "nothing"}`);
@@ -2735,7 +2757,8 @@ export function importProfileKey(rawKey: string): void {
 
   if (payload.dpiStages && payload.dpiStages.length > 0) {
     applyDpiStageCount(payload.dpiStages.length);
-    payload.dpiStages.forEach((value, index) => applyDpiStageValue(index, value));
+    const stages = fitGameProfileToModel({ dpiStages: payload.dpiStages }).dpiStages ?? payload.dpiStages;
+    stages.forEach((value, index) => applyDpiStageValue(index, value));
     if (typeof payload.activeDpiStage === "number") applyActiveDpiStage(payload.activeDpiStage);
   } else if (typeof payload.dpi === "number") {
     applyDpiValue(payload.dpi);
@@ -2771,7 +2794,7 @@ function nearestHapticPreset(intensity: number): LogitechHapticPreset {
  * game's profile and restoring what the mouse had before it both go through
  * here; fields the connected mouse does not have are ignored by their setter.
  */
-export function applyGameProfileSnapshot(snapshot: GameProfileSnapshot): void {
+export function applyGameProfileSnapshot(snapshot: GameProfileSnapshot, fullRange = false): void {
   const status = latestDeviceStatus;
   if (!status) return;
   const s = snapshot;
@@ -2789,15 +2812,15 @@ export function applyGameProfileSnapshot(snapshot: GameProfileSnapshot): void {
       if (stageEditor.countEditable === true && s.dpiStages.length !== status.dpiStages.length) {
         applyDpiStageCount(s.dpiStages.length);
       }
-      s.dpiStages.forEach((value, stage) => applyDpiStageValue(stage, value));
+      s.dpiStages.forEach((value, stage) => applyDpiStageValue(stage, value, fullRange));
     } else if (s.dpi != null) {
-      applyDpiValue(s.dpi);
+      applyDpiValue(s.dpi, undefined, fullRange);
     }
     s.dpiStageColors?.forEach((color, stage) => applyDpiStageColor(stage, color));
-    if (s.activeDpiStage != null) applyActiveDpiStage(s.activeDpiStage);
+    if (s.activeDpiStage != null) applyActiveDpiStage(s.activeDpiStage, fullRange);
   } else if (s.dpi != null) {
     if (s.dpiY != null && s.dpiY !== s.dpi && status.supportsSeparateDpiAxes) applyLogitechAxisDpi(s.dpi, s.dpiY);
-    else applyDpiValue(s.dpi);
+    else applyDpiValue(s.dpi, undefined, fullRange);
   }
   if (s.pollingRateHz != null) applyPollingRate(s.pollingRateHz);
   if (gameProfileDraft) {
@@ -4008,7 +4031,7 @@ export function setDeviceModel(family: string, modelName: string | null): void {
     const charging = batteryMode(withPending.batteryState) === "charging" ? "⚡" : "";
     setPageTitle(battery === null ? withPending.name : `${charging}${battery}% - ${withPending.name}`);
     if (activeDevice) {
-      recordDeviceStatus(activeDevice, effective);
+      recordDeviceStatus(activeDevice, latestDeviceStatus, effective.name);
       const detail = `${effective.brand} · ${connectionText(interfacePreferences.locale, connectionLink(effective), "ctl.connected")}`;
       const profileDeviceId = `${latestDeviceStatus.brand}:${latestDeviceStatus.name}`;
       const profileDeviceName = latestDeviceStatus.name;
@@ -4506,7 +4529,7 @@ function applyStatusInner(deviceStatus: MouseStatus, statusKey?: string): void {
   // status poll, racing the content above which just rendered from this status.
   // Only the open entry's name follows the status, e.g. a receiver whose mouse comes back.
   if (activeDevice) {
-    recordDeviceStatus(activeDevice, effectiveStatus);
+    recordDeviceStatus(activeDevice, deviceStatus, effectiveStatus.name);
     const detail = `${effectiveStatus.brand} · ${connectionText(interfacePreferences.locale, connectionLink(effectiveStatus), "ctl.connected")}`;
     const profileDeviceId = `${deviceStatus.brand}:${deviceStatus.name}`;
     const profileDeviceName = deviceStatus.name;
@@ -6333,9 +6356,17 @@ export function startCustomDpi(): void {
   emit();
 }
 
-function activeDpiOptions(): number[] {
-  const stagedStatus = latestDeviceStatus ? withPendingChanges(latestDeviceStatus) : null;
-  return dpiOptionsForStage(dpiOptions, stagedStatus, stagedStatus?.activeDpiStage);
+function stagedDpiStatus(): MouseStatus | null {
+  if (!latestDeviceStatus) return null;
+  return applySharedModelOverride(
+    withPendingChanges(latestDeviceStatus),
+    currentSelectedDeviceModel(latestDeviceStatus),
+  );
+}
+
+function activeDpiOptions(fullRange = false): number[] {
+  const status = stagedDpiStatus();
+  return dpiOptionsForStage(fullRange ? dpiOptions : sharedModelDpiOptions(dpiOptions, status), status, status?.activeDpiStage);
 }
 
 export function setCustomDpiText(value: string): void {
@@ -6366,8 +6397,8 @@ export function cancelCustomDpi(dpi?: number): void {
   emit();
 }
 
-export function applyDpiValue(dpi: number, options?: { force?: boolean }): boolean {
-  if (!hasActiveClient() || !activeDpiOptions().includes(dpi)) return false;
+export function applyDpiValue(dpi: number, options?: { force?: boolean }, fullRange = false): boolean {
+  if (!hasActiveClient() || !activeDpiOptions(fullRange).includes(dpi)) return false;
   stageChange({
     key: "dpi",
     label: `DPI ${dpi.toLocaleString()}`,
@@ -6471,9 +6502,11 @@ export function applyDpiStageColor(stage: number, color: string): void {
   });
 }
 
-export function applyActiveDpiStage(stage: number): void {
+export function applyActiveDpiStage(stage: number, fullRange = false): void {
   if (!hasActiveClient()) return;
-  const stages = latestDeviceStatus ? withPendingChanges(latestDeviceStatus).dpiStages : undefined;
+  const status = stagedDpiStatus();
+  const stages = status?.dpiStages;
+  if (!fullRange && stage >= (sharedModelDpiLimits(status)?.maxStages ?? Infinity)) return;
   if (!stages || !Number.isInteger(stage) || stage < 0 || stage >= stages.length) return;
   stageChange({
     key: "dpi-active-stage",
@@ -6490,7 +6523,7 @@ export function applyActiveDpiStage(stage: number): void {
   });
 }
 
-export function applyDpiStageValue(stage: number, rawDpi: number): void {
+export function applyDpiStageValue(stage: number, rawDpi: number, fullRange = false): void {
   if (!hasActiveClient()) return;
   // A client that can address the axes separately must not take the numeric
   // route: that one mirrors X into Y and would discard the stage's Y.
@@ -6503,10 +6536,12 @@ export function applyDpiStageValue(stage: number, rawDpi: number): void {
   // on the Redgear X13 Pro) skips the value: a game profile or profile key
   // then still applies the rest instead of failing at flash time.
   if (!clientHasMethod("setDpiStageValue")) return;
-  const stagedStatus = latestDeviceStatus ? withPendingChanges(latestDeviceStatus) : null;
-  const stages = stagedStatus?.dpiStages ?? latestDeviceStatus?.dpiStages;
+  const stagedStatus = stagedDpiStatus();
+  const stages = stagedStatus?.dpiStages;
   if (!stages || !Number.isInteger(stage) || stage < 0 || stage >= stages.length) return;
-  const options = dpiOptionsForStage(dpiOptions, stagedStatus, stage);
+  const hiddenStage = stage >= (sharedModelDpiLimits(stagedStatus)?.maxStages ?? Infinity);
+  const grid = fullRange || hiddenStage ? dpiOptions : sharedModelDpiOptions(dpiOptions, stagedStatus);
+  const options = dpiOptionsForStage(grid, stagedStatus, stage);
   const dpi = closestDpiOption(options, rawDpi) ?? rawDpi;
   if (!options.includes(dpi)) {
     setReadStatus(st("ctl.dpiNotSupported", { dpi: rawDpi.toLocaleString() }));

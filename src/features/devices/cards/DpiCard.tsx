@@ -9,6 +9,7 @@ import * as control from "../../../device/controller";
 import type { ControlSnapshot, LiftOffLevel } from "../../../device/types";
 import { isNoirE1Status, isNoirKsnakeStatus, isNoirS1Status, NOIR_DPI_STAGE_COLORS } from "../../../device/noir.ts";
 import { closestDpiOption, dpiOptionsForStage, dpiPresetValues, dpiStageEditor, storedDpiStages } from "../../../device/dpi-presets";
+import { sharedModelDpiLimits } from "../../../device/shared-models";
 import { t, tp } from "../../../i18n/index";
 import { LiftOffDistance, hasLiftOff } from "./PerformanceCards";
 import { ResetButton, ResetConfirm } from "./PageReset";
@@ -192,7 +193,7 @@ function DpiStageEditor({
     const stages = status?.dpiStages;
     if (!backup || !stages || backup.length !== stages.length || !isUniform(stages)) return;
     backup.forEach((dpi, stage) => {
-      if (stages[stage] !== dpi) control.applyDpiStageValue(stage, dpi);
+      if (stages[stage] !== dpi) control.applyDpiStageValue(stage, dpi, true);
     });
   };
   // A table the driver cannot write is inert: no value edits, no active-stage
@@ -228,7 +229,7 @@ function DpiStageEditor({
     editedStages.current.clear();
     setRows(initRows());
     if (singleFillsStages && status?.dpi) {
-      const dpi = stageEditor?.stageLimits ? closestDpiOption(options, status.dpi) : status.dpi;
+      const dpi = stageEditor?.stageLimits || sharedModelDpiLimits(status) ? closestDpiOption(options, status.dpi) : status.dpi;
       if (dpi !== null && stagesDifferFrom(dpi)) {
         setRows((current) => current.map((row) => row.enabled ? { ...row, value: String(dpi) } : row));
         applySingleDpi(dpi);
@@ -497,6 +498,7 @@ function DpiStageEditor({
   };
 
   const rowTitle = mode === "logitech" ? t(locale, "dpi.makeStarting") : t(locale, "dpi.makeActive");
+  const stageTotal = Math.min(status?.dpiStages?.length ?? 0, sharedModelDpiLimits(status)?.maxStages ?? Infinity);
   const note =
     stageReadOnly
       ? t(locale, "dpi.stagesReadOnly")
@@ -505,11 +507,11 @@ function DpiStageEditor({
           ? t(locale, "dpi.slotReadonly")
           : t(locale, "dpi.editorCountNote")
         : fixedStageCount
-          ? tp(locale, "dpi.editorFixedNote", { total: status?.dpiStages?.length ?? 0 })
+          ? tp(locale, "dpi.editorFixedNote", { total: stageTotal })
           : mode === "stage"
             ? t(locale, "dpi.editorCountNote")
             : singleFillsStages
-              ? tp(locale, "dpi.singleOverwritesNote", { total: status?.dpiStages?.length ?? 0 })
+              ? tp(locale, "dpi.singleOverwritesNote", { total: stageTotal })
               : t(locale, "dpi.editorGenericNote");
 
   const enabledCount = rows.filter((row) => row.enabled).length;
