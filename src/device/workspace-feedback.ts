@@ -1,4 +1,5 @@
 import type { MouseStatus } from "@openmouse/protocol/drivers/mouse-types";
+import type { ControlSnapshot } from "./types.ts";
 import type { PendingChange } from "./pending-changes.ts";
 import { verifiedDeviceSettings } from "./traits.ts";
 
@@ -30,6 +31,7 @@ export interface WorkspaceFeedback {
   conflict?: boolean;
   stale?: boolean;
   uncertain?: readonly string[];
+  proposedColors?: Readonly<Record<string, string>>;
 }
 
 // Compare the fields actually requested. An unrelated battery update is not
@@ -80,6 +82,19 @@ export function checkWrite(change: PendingChange, wanted: MouseStatus, actual: M
   return expected.every(field => JSON.stringify(wanted[field]) === JSON.stringify(actual[field])) ? "confirmed" : "different";
 }
 
+// Generic DPI edits write the active slot. Keep uncertainty on that slot
+// so a physical stage switch does not transfer it to a different reading.
+export function readingKey(key: string, activeStage?: number | null): string {
+  return key === "dpi" && activeStage != null ? `dpi-stage-${activeStage}` : key;
+}
+
 export function readUnavailable(status: MouseStatus, feedback: WorkspaceFeedback | undefined, key: string): boolean {
-  return !verifiedDeviceSettings(status) || !!feedback?.stale || !!feedback?.uncertain?.includes(key);
+  return !verifiedDeviceSettings(status) || !!feedback?.stale || !!feedback?.uncertain?.includes(readingKey(key, status.activeDpiStage));
+}
+
+/** A pending proposal remains visible even if its baseline is unavailable. */
+export function unreported(s: Pick<ControlSnapshot, "deviceStatus" | "workspaceFeedback" | "pending">, key: string): boolean {
+  if (!s.deviceStatus || !s.workspaceFeedback || s.pending.keys.includes(key)) return false;
+  if (key === readingKey("dpi", s.deviceStatus.activeDpiStage) && s.pending.keys.includes("dpi")) return false;
+  return readUnavailable(s.deviceStatus, s.workspaceFeedback, key);
 }

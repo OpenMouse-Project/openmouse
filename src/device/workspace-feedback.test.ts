@@ -27,3 +27,11 @@ test("the exact X3 driver gets the workspace, and only a new settings read can c
   assert.equal(checkWrite(change("dpi-stage-1"), x3, { ...x3, dpiStages: [800, 1200] }, true), "different");
   assert.equal(checkWrite(change("dpi-stage-1"), x3, { ...x3, dpiStages: [800] }, true), "sent");
 });
+
+test("X3 receipts identify generic DPI values and each lift-off level", () => {
+  for (const liftOffDistance of ["Low", "Medium", "High"] as const) {
+    const status = { dpi: 1200, liftOffDistance } as MouseStatus;
+    assert.equal(valueSummary("en", "dpi", { status }), "1200 DPI");
+    assert.equal(valueSummary("en", "lift-off-distance", { status }), liftOffDistance);
+  }
+});

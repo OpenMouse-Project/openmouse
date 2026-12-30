@@ -2,6 +2,7 @@ import { useState } from "react";
 import { readUnavailable } from "../../../device/workspace-feedback";
 import { t } from "../../../i18n/index";
 import { deviceImageCandidates } from "../../../shared/device-images";
+import { liftOffLabel } from "./value-summary";
 import type { Page, PanelProps } from "./controls";
 
 type Props = PanelProps & { page: Page };
@@ -16,8 +17,7 @@ function Stats({ snapshot: s, page }: Props) {
     ? `X ${live.dpi} · Y –` : live.dpiY && live.dpiY !== live.dpi
     ? `X ${live.dpi} · Y ${live.dpiY}` : `${live.dpi} DPI` : null;
   const rate = available("polling-rate") && live.pollingRateHz > 0 ? `${live.pollingRateHz} Hz` : null;
-  const lod = !available("lift-off-distance") ? null
-    : live.liftOffDistance === "High" ? t(l, "perf.lodHigh") : live.liftOffDistance === "Low" ? t(l, "perf.lodLow") : null;
+  const lod = available("lift-off-distance") ? liftOffLabel(l, live.liftOffDistance) || null : null;
   const rows = [[t(l, "dpi.sensitivity"), dpi], [t(l, "ov.pollingRate"), rate],
     ...(page === "performance" ? [[t(l, "perf.liftOffLabel"), lod]] : [])];
   return <dl className="mw-stats">{rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value ?? "–"}</dd></div>)}</dl>;

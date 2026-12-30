@@ -1,9 +1,10 @@
 import { useState } from "react";
 import * as control from "../../../device/controller";
-import { readUnavailable } from "../../../device/workspace-feedback";
+import { readUnavailable, unreported } from "../../../device/workspace-feedback";
 import { t, tp } from "../../../i18n/index";
+import { liftOffLabel } from "./value-summary";
 import { StageColorPicker } from "../cards/DpiCard";
-import { Choices, locked, Panel, Reading, Slider, Toggle, unreported, type MouseSnapshot } from "./controls";
+import { Choices, locked, Panel, Reading, Slider, Toggle, type MouseSnapshot } from "./controls";
 
 export function X3Panel({ snapshot: s }: { snapshot: MouseSnapshot }) {
   const l = s.preferences.locale;
@@ -15,7 +16,9 @@ export function X3Panel({ snapshot: s }: { snapshot: MouseSnapshot }) {
   // Enabling a slot can restore a color the mouse never reported.
   const colorKey = `dpi-stage-color-${index}`;
   const hasColor = live.dpiStageColors?.[index] || s.pending.keys.includes(colorKey);
-  const color = hasColor && !unreported(s, colorKey) ? status.dpiStageColors?.[index] : undefined;
+  const colorUnknown = unreported(s, colorKey);
+  const color = colorUnknown ? s.workspaceFeedback?.proposedColors?.[colorKey] ?? live.dpiStageColors?.[index]
+    : hasColor ? status.dpiStageColors?.[index] : undefined;
   const editor = status.ui?.dpiStageEditor;
   const disabled = locked(s);
   const previous = readUnavailable(live, s.workspaceFeedback, `dpi-stage-${index}`) ? null : live.dpiStages?.[index];
@@ -44,6 +47,11 @@ export function X3Panel({ snapshot: s }: { snapshot: MouseSnapshot }) {
           detail={<Reading value={previous == null ? null : `${previous} DPI`} pending={s.pending.keys.includes(`dpi-stage-${index}`)} />} />}
         {color && <div className="mw-row">
           <strong>{t(l, "dpi.color")}</strong>
+          {colorUnknown && <>
+            <small>{t(l, "diag.notReported")}</small>
+            <button type="button" className="om-btn is-sm" disabled={disabled}
+              onClick={() => control.applyDpiStageColor(index, color)}>{t(l, "set.retry")}</button>
+          </>}
           <StageColorPicker key={index} label={tp(l, "dpi.stageColor", { n: index + 1 })} color={color}
             disabled={disabled} onCommit={value => control.applyDpiStageColor(index, value)} />
         </div>}
@@ -59,7 +67,7 @@ export function X3Panel({ snapshot: s }: { snapshot: MouseSnapshot }) {
       <div className="mw-field">
         <strong>{t(l, "perf.liftOff")}</strong>
         <Choices label={t(l, "perf.liftOff")} value={unreported(s, "lift-off-distance") ? null : status.liftOffDistance} disabled={disabled}
-          options={(status.supportedLiftOffDistances ?? []).map(lod => [lod, t(l, lod === "Low" ? "perf.lodLow" : "perf.lodHigh")])}
+          options={(status.supportedLiftOffDistances ?? []).map(lod => [lod, liftOffLabel(l, lod)])}
           onChange={lod => control.applyLiftOffDistance(lod)} />
       </div>
       {([["motionSync", "luna.motionSync"], ["angleSnapping", "adv.angleSnapping"], ["rippleControl", "luna.rippleControl"]] as const)

@@ -7,7 +7,8 @@ import ts from "typescript";
 import * as pending from "./pending-changes.ts";
 import * as feedback from "./workspace-feedback.ts";
 import * as traits from "./traits.ts";
-import { x3Fixture } from "./preview/attack-shark-x3.ts";
+import * as dpiPresets from "./dpi-presets.ts";
+import { x3Fixture, x3PreviewClient } from "./preview/attack-shark-x3.ts";
 
 function controllerHarness() {
   const exports: any = {};
@@ -36,6 +37,7 @@ startAutomaticRefresh = () => {};
     window: { localStorage, setTimeout: () => 1, clearTimeout() {} },
     require(name: string) {
       if (name === "@openmouse/protocol/xiaomi") return { XIAOMI_BUTTON_NAMES: [] };
+      if (name.endsWith("dpi-presets")) return dpiPresets;
       if (name.endsWith("pending-changes")) return pending;
       if (name.endsWith("workspace-feedback.ts")) return feedback;
       if (name.endsWith("/traits")) return traits;
@@ -240,4 +242,57 @@ test("retrying X3 button defaults preserves later remaps even when only one writ
     assert.deepEqual(buttons, { ...defaults, Back: "Mute" });
     assert.equal(pending.hasPendingChanges(), false);
   }
+});
+
+test("DPI-only X3 edits stay uncertain on the written stage after a physical switch", async () => {
+  const control = controllerHarness();
+  const { readX3Configuration, ...client } = x3PreviewClient();
+  const mouse = {
+    ...client, pollIntervalMs: 1000, getDpiOptions: () => x3Fixture.dpiOptions,
+    setDpi: async (dpi: number) => client.setDpiStageValue(0, dpi),
+  };
+  await control.activateClient(mouse);
+  assert.ok(control.applyDpiValue(1200));
+  assert.equal(await control.flashPendingChanges(), "written");
+  const unavailable = (key: string) => feedback.readUnavailable(control.testStatus(), control.testFeedback(), key);
+  assert.ok(unavailable("dpi"));
+  assert.ok(unavailable("dpi-stage-0"));
+  await client.setActiveDpiStage(1);
+  await control.refreshStatus(true);
+  assert.equal(control.testStatus().activeDpiStage, 1);
+  assert.ok(unavailable("dpi-stage-0"));
+  assert.ok(!unavailable("dpi") && !unavailable("dpi-stage-1"));
+  control.applyDpiStageValue(0, 1200);
+  assert.ok(pending.isPendingChange("dpi-stage-0"));
+  Object.assign(mouse, { readX3Configuration });
+  assert.equal(await control.flashPendingChanges(), "written");
+  assert.ok(!unavailable("dpi-stage-0"));
+});
+
+test("X3 echo-only settings can be staged again and retain the proposed color across writes", async () => {
+  const control = controllerHarness();
+  const client = x3PreviewClient();
+  await control.activateClient({ ...client, readX3Configuration: undefined, getDpiOptions: () => x3Fixture.dpiOptions });
+  const stage = () => {
+    control.applyPulsarValue("sleep", 60);
+    control.applyDeepSleep(20);
+    control.applyPulsarValue("debounce", 6);
+    control.applyDeviceButtonMapping("Back", "Mute");
+    control.applyDpiStageColor(0, "#abcdef");
+  };
+  stage();
+  assert.equal(await control.flashPendingChanges(), "written");
+  control.applyPollingRate(500);
+  assert.equal(await control.flashPendingChanges(), "written");
+  assert.equal(control.testFeedback().proposedColors["dpi-stage-color-0"], "#abcdef");
+  stage();
+  assert.deepEqual(pending.pendingChanges().map(c => c.key),
+    ["sleep", "deep-sleep", "debounce", "button-Back", "dpi-stage-color-0"]);
+  control.revertPendingChanges();
+  control.restoreDefaultButtonMappings();
+  assert.equal(await control.flashPendingChanges(), "written");
+  assert.ok(feedback.readUnavailable(control.testStatus(), control.testFeedback(), "button-Back"));
+  control.applyDeviceButtonMapping("Back", x3Fixture.status.defaultButtonMappings.Back);
+  assert.ok(pending.isPendingChange("button-Back"));
+  control.revertPendingChanges();
 });

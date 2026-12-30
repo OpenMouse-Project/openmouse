@@ -4,7 +4,7 @@ import { t, tp } from "../../../i18n/index";
 import { useUiLocale } from "../../../shared/ui-locale";
 import type { ControlSnapshot } from "../../../device/types";
 import { getSnapshot } from "../../../device/controller";
-import { liveTarget, readUnavailable } from "../../../device/workspace-feedback";
+import { liveTarget } from "../../../device/workspace-feedback";
 import { verifiedDeviceSettings } from "../../../device/traits";
 
 export type MouseSnapshot = ControlSnapshot & {
@@ -15,9 +15,6 @@ export type PanelProps = { snapshot: MouseSnapshot };
 export type Page = "performance" | "buttons" | "device" | "macro";
 export const locked = (s: ControlSnapshot) => s.settingInProgress || s.settingsPending || s.pending.busy
   || !!s.workspaceFeedback?.conflict || !!s.workspaceFeedback?.stale;
-/** A proposal may stay visible while its original reading is unavailable. */
-export const unreported = (s: MouseSnapshot, key: string) =>
-  !s.pending.keys.includes(key) && readUnavailable(s.deviceStatus, s.workspaceFeedback, key);
 
 export function Panel({ title, children }: { title: string; children: ReactNode }) {
   return <section className="om-panel mw-editor">

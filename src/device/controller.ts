@@ -1,4 +1,4 @@
-import { checkWrite, liveTarget, targetChanged, readUnavailable, workspaceDevice, type WorkspaceFeedback, type WriteResult } from "./workspace-feedback.ts";
+import { checkWrite, liveTarget, targetChanged, readUnavailable, readingKey, workspaceDevice, type WorkspaceFeedback, type WriteResult } from "./workspace-feedback.ts";
 import { emptyKeyboardWorkspace } from "./keyboard-workspace.ts";
 import { detachedM484Drafts, existingM484DraftSession } from "./m484-draft-session.ts";
 import {
@@ -906,10 +906,8 @@ function buildSnapshot(): ControlSnapshot {
     eggPollingDivider,
     pending: {
       count: changes.length,
-      // Labels render only in the bar, which returns early while suppressed;
-      // keys stay live — GameProfilePanel and staged-state cards read them
-      // during instant-flash and game-draft windows.
-      labels: suppressedPending ? EMPTY_PENDING_LABELS : changes.map((change) => change.label),
+      // The workspace can still show Review after a failed instant write.
+      labels: suppressedPending && !workspaceDevice(deviceStatus) ? EMPTY_PENDING_LABELS : changes.map((change) => change.label),
       busy: pendingBusy,
       statusText: pendingStatusText,
       suppressed: suppressedPending || gameProfileDraft !== null,
@@ -3721,7 +3719,8 @@ export async function flashHardwareTestSetting(owner: GameProfileOwner | null, l
   leg.stageTarget();
   const [temporary] = pendingChanges();
   if (!temporary) return "writeNotSent";
-  const unconfirmed = () => workspaceFeedback?.stale || workspaceFeedback?.uncertain?.includes(temporary.key);
+  const unconfirmed = () => !!workspaceFeedback && !!latestDeviceStatus
+    && readUnavailable(latestDeviceStatus, workspaceFeedback, temporary.key);
   const readVerified = () => unconfirmed() ? undefined : leg.read(verifiedDeviceSettings(latestDeviceStatus));
 
   let targetDispatched = false;
@@ -3871,11 +3870,16 @@ async function flashStagedChanges({ canWrite, hardwareRestore }: {
   if (wanted && previous && isGameProfileOwner(owner) && !skipped) {
     const previousUnavailable = targets.filter(c => readUnavailable(previous, workspaceFeedback, c.key)).map(c => c.key);
     const uncertain = new Set(workspaceFeedback?.uncertain);
+    const proposedColors = { ...workspaceFeedback?.proposedColors };
+    let activeStage = previous.activeDpiStage;
     const results: WriteResult[] = [];
     let retryDefaults = false;
     for (const change of targets.slice(0, written)) {
       const key = change.key;
-      const outcome = isAnyPreview ? "preview" : checkWrite(change, wanted, status, freshX3);
+      const reading = readingKey(key, activeStage);
+      const addressed = reading === key ? change : { ...change, key: reading };
+      const outcome = isAnyPreview ? "preview" : checkWrite(addressed, wanted, status, freshX3);
+      if (key === "dpi-active-stage") activeStage = wanted.activeDpiStage;
       if (outcome === "different") {
         if (key === "button-defaults") retryDefaults = true;
         manualFlashBatch = true;
@@ -3885,13 +3889,23 @@ async function flashStagedChanges({ canWrite, hardwareRestore }: {
         // Replaying defaults would erase even a confirmed remap staged after it.
         dropPendingChange(key);
       }
-      if (outcome === "sent") uncertain.add(key);
-      else uncertain.delete(key);
+      const affected = key === "button-defaults"
+        ? [key, ...Object.keys(wanted.defaultButtonMappings ?? {}).map(button => `button-${button}`)]
+        : [reading];
+      for (const field of affected) {
+        if (outcome === "sent") uncertain.add(field);
+        else uncertain.delete(field);
+      }
+      if (key.startsWith("dpi-stage-color-")) {
+        const color = wanted.dpiStageColors?.[Number(key.split("-").at(-1))];
+        if (outcome === "sent" && color) proposedColors[key] = color;
+        else delete proposedColors[key];
+      }
       results.push({ key, outcome });
     }
     const failed = targets[results.length];
     if (failure && failed) results.push({ key: failed.key, outcome: "failed" });
-    workspaceFeedback = { results, previous, proposed: wanted, previousUnavailable, stale: !status, uncertain: [...uncertain] };
+    workspaceFeedback = { results, previous, proposed: wanted, previousUnavailable, stale: !status, uncertain: [...uncertain], proposedColors };
   }
   endDeviceWrite();
   pendingBusy = false;

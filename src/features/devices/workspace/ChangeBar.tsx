@@ -11,7 +11,7 @@ import { type MouseSnapshot } from "./controls";
 const keys: Record<string, I18nKey> = {
   "polling-rate": "ov.pollingRate", motionSync: "luna.motionSync", "lift-off-distance": "perf.liftOff",
   angleSnapping: "adv.angleSnapping", rippleControl: "luna.rippleControl",
-  "dpi-active-stage": "dpi.activeStage", "dpi-stage-count": "dpi.stagesCount",
+  dpi: "test.dpi", "dpi-active-stage": "dpi.activeStage", "dpi-stage-count": "dpi.stagesCount",
   sleep: "adv.autoSleep", "deep-sleep": "x11.deepSleep", debounce: "adv.debounce", "button-defaults": "extra.resetButtonMap",
 };
 function label(l: InterfaceLocale, key: string, fallback?: string) {
@@ -48,7 +48,9 @@ export function ChangeBar({ snapshot: s }: { snapshot: MouseSnapshot }) {
         : count ? unsaved : t(l, feedback?.stale ? "ws.stale" : "pend.none");
   const rows = pending.map((key, index) => {
     const current = !readUnavailable(s.deviceStatus, feedback, key) && valueSummary(l, key, { status: s.deviceStatus });
-    return { key, description: label(l, key, labels[index]), value: valueSummary(l, key, s), current };
+    const macro = key.startsWith("button-") && s.status.buttonMappings?.[key.slice(7)] === "Macro";
+    const description = macro && labels[index] ? labels[index] : label(l, key, labels[index]);
+    return { key, description, value: valueSummary(l, key, s), current };
   });
   const detail = applying ? null : count && outcome ? unsaved
     : outcome ? label(l, outcome.key)
