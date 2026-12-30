@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DAREU_EK75_KEYS } from "@openmouse/keyboard-protocol/dareu";
-import { DAREU_KEY_EXTRA_ACTIONS, DAREU_KEY_MOUSE_BUTTONS, DAREU_LED_EFFECT_ACTION, dareuBindingLabel } from "./dareu-key-actions.ts";
+import { DAREU_KEY_EXTRA_ACTIONS, DAREU_KEY_MOUSE_BUTTONS, DAREU_LED_EFFECT_ACTION, dareuBindingLabel, dareuMacroBinding, dareuMacroCount, dareuMacroMode } from "./dareu-key-actions.ts";
 
 test("a key's mouse buttons are numbered one to five like the factory Fn layer", () => {
   assert.deepEqual(DAREU_KEY_MOUSE_BUTTONS.map((button) => button.data[0]), [1, 2, 3, 4, 5]);
@@ -11,6 +11,17 @@ test("a key's mouse buttons are numbered one to five like the factory Fn layer",
   };
   assert.deepEqual([80, 81, 82, 83].map(fnLabel), ["Left Click", "Right Click", "Mouse Forward", "Mouse Back"]);
   assert.equal(fnLabel(13), "Windows / Mac");
+});
+
+test("a macro is put on a key with the function numbers DareU's own page uses", () => {
+  assert.deepEqual(dareuMacroBinding(30, 0, 1), [12, [30, 0, 1, 0, 0]]);
+  assert.deepEqual(dareuMacroBinding(30, 0, 300), [12, [30, 1, 44, 0, 0]]);
+  assert.deepEqual(dareuMacroBinding(30, 1, 5), [13, [30, 0, 0, 0, 0]]);
+  assert.deepEqual(dareuMacroBinding(30, 2, 5), [14, [30, 0, 0, 0, 0]]);
+  assert.deepEqual([7, 12, 13, 14, 15].map(dareuMacroMode), [null, 0, 1, 2, null]);
+  assert.equal(dareuMacroCount(dareuMacroBinding(30, 0, 300)[1]), 300);
+  assert.equal(dareuBindingLabel(12, [3, 0, 1, 0, 0]), "Macro #3");
+  assert.doesNotMatch(dareuBindingLabel(7, [130, 0, 0, 0, 0]), /Macro/);
 });
 
 test("the extra actions carry the names of what the key really does and never the factory reset", () => {
