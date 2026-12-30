@@ -2390,11 +2390,10 @@ export async function flashGameProfileSnapshot(
     const options = sharedModelDpiOptions(dpiOptions, status);
     const stages = status.dpiStages ?? [];
     const max = limits.maxStages;
-    const single = target && isSingleDpiProfile(target, stages.length);
     if (target && (
       (target.activeDpiStage != null && target.activeDpiStage >= max)
       || (target.dpi != null && target.dpi !== status.dpi && !options.includes(target.dpi))
-      || target.dpiStages?.some((dpi, i) => dpi !== stages[i] && ((i >= max && !single) || !options.includes(dpi)))
+      || target.dpiStages?.some((dpi, i) => i < max && dpi !== stages[i] && !options.includes(dpi))
     )) return "rejected";
     if ((snapshot.activeDpiStage != null && (!Number.isInteger(snapshot.activeDpiStage) || snapshot.activeDpiStage < 0 || snapshot.activeDpiStage >= stages.length))
       || (snapshot.dpi != null && !dpiOptions.includes(snapshot.dpi))

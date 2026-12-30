@@ -159,7 +159,7 @@ test("Shadow X Pro rejects incompatible game targets but restores the full physi
   assert.deepEqual(pending.pendingChanges().map((change) => change.key), ["dpi-stage-5"]);
 });
 
-function shadowReceiver(control: any, writes: number[][] = [], dpiStages = [800, 1200, 1600, 3200, 5000, 12000]) {
+function shadowReceiver(control: any, writes: number[][] = [], dpiStages = [800, 1200, 1600, 3200, 5000, 12000], options = dpiStages) {
   const device = { vendorId: 0xa8a5, productId: 0x2255, productName: "USB Receiver" };
   control.testSelect({
     device,
@@ -168,7 +168,7 @@ function shadowReceiver(control: any, writes: number[][] = [], dpiStages = [800,
     brand: "K-snake", name: "USB Receiver", dpi: dpiStages[5], activeDpiStage: 5,
     dpiStages, pollingRateHz: 500,
     ui: { family: "ksnake", dpiStageEditor: { maxStages: 6, minDpi: 200, maxDpi: 12000, stepDpi: 100 } },
-  }, [...dpiStages, 6400]);
+  }, [...options, 6400]);
   sharedModels.saveSelectedDeviceModel("ksnake", "EvoFox Shadow X Pro", device);
   return dpiStages;
 }
@@ -188,10 +188,18 @@ test("Single DPI survives saving, reopening and replaying a game profile with sl
   control.resetGameProfileDraft(saved);
   assert.equal(control.gameProfileDraftSnapshot().singleDpi, true);
   control.endGameProfileDraft();
-  assert.equal(await control.flashGameProfileSnapshot({ ...saved, singleDpi: undefined }), "rejected");
-  assert.equal(await control.flashGameProfileSnapshot({ ...saved, dpiStages: [800, 800, 800, 800, 800, 1600] }), "rejected");
   assert.equal(await control.flashGameProfileSnapshot(saved), "written");
   assert.deepEqual(writes, [[1, 800], [2, 800], [3, 800], [4, 800], [5, 800]]);
+});
+
+test("a stage profile applies while the mouse is in Single DPI", async () => {
+  const control = harness();
+  const writes: number[][] = [];
+  const stages = [800, 1200, 1600, 3200, 5000, 12000];
+  shadowReceiver(control, writes, Array(6).fill(800), stages);
+  control.testFlashWrites();
+  assert.equal(await control.flashGameProfileSnapshot({ dpiStages: stages }), "written");
+  assert.deepEqual(writes, [[1, 1200], [2, 1600], [3, 3200], [4, 5000], [5, 12000]]);
 });
 
 test("choosing Single after equalizing the visible stages allows later replay to slot six", async () => {
