@@ -67,7 +67,7 @@ export function TravelGraph({ locale, subscribe, maximum, ticks, tickLabel, form
         const clipId = `${plotId}-${side}`;
         const line = height(threshold ?? maximum);
         return <figure key={side}>
-          <figcaption><span>{label}</span><output data-actuated={depth !== null && threshold !== null && depth >= threshold}>{depth === null ? "-" : format(depth)}</output></figcaption>
+          <figcaption><span>{label}</span><output aria-live="off" data-actuated={depth !== null && threshold !== null && depth >= threshold}>{depth === null ? "-" : format(depth)}</output></figcaption>
           <svg viewBox="0 0 600 250" role="img" aria-label={label}>
             <defs><clipPath id={clipId}><rect x="32" y={line} width="566" height={230 - line} /></clipPath></defs>
             {ticks.map(value => <g key={value}>

@@ -121,3 +121,28 @@ test("swapping mixed modes shows both reported buttons in shared scope", () => {
   assert.match(h.text, /Pending · Mouse reported Left click · Mechanical.*Right click · TMR Analog/);
   assert.doesNotMatch(card(live, { finalmouseClickReleaseR: 0 }, "both").text, /Pending/);
 });
+
+test("firmware without Ultraclick shows plain analog when it does not report Intent", () => {
+  const live = { finalmouseUltraclickSupported: false, finalmouseClickIntentL: null, finalmouseClickIntentR: null };
+  assert.equal(card(live, undefined, "both").field("click-mode-both").value, 1);
+  const h = card(live, { finalmouseClickModeL: 0 }, "independent");
+  assert.equal(h.field("click-mode-right").value, 1);
+  assert.match(h.text, /Pending · Mouse reported TMR Analog/);
+});
+
+test("an active Ultraclick can be left when the receiver cannot turn it on", () => {
+  const h = card({ finalmouseUltraclickSupported: false, finalmouseClickIntentL: 3, finalmouseClickIntentR: 2 }, undefined, "both");
+  const menu = h.field("click-mode-both");
+  assert.equal(menu.value, "ultraclick");
+  assert.equal(menu.disabled, false);
+  assert.equal(h.field("release-both").disabled, false);
+});
+
+test("uncalibrated and mechanical buttons keep their stored values and fitting notes", () => {
+  const flat = card({ finalmouseTmrThrL: 0, finalmouseTmrThrR: 0 }, undefined, "both");
+  assert.ok(flat.text.includes(i18n.t("en", "tmr.uncalibrated")));
+  assert.ok(!flat.text.includes(i18n.t("en", "tmr.missing")));
+  const mechanical = card({ finalmouseClickModeL: 0, finalmouseClickIntentL: 0 }, undefined, "independent");
+  assert.equal(mechanical.field("intent-left").value, true);
+  assert.equal(mechanical.field("intent-left").disabled, true);
+});

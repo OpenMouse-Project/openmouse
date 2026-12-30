@@ -9,6 +9,7 @@ import * as snapshots from "./game-profile-snapshot.ts";
 import * as dpiPresets from "./dpi-presets.ts";
 import * as traits from "./traits.ts";
 import * as slx from "./finalmouse-slx.ts";
+import { PREVIEW_FIXTURES } from "./preview/preview-fixtures.ts";
 
 type Call = [string, ...number[]];
 
@@ -19,6 +20,8 @@ export function testRefresh(status) { applyStatus(status); }
 export function testToasts() { return toasts; }
 export function testInstant() { interfacePreferences.instantFlash = true; }
 export function testManualBatch() { return manualFlashBatch; }
+export function testWriting(value) { settingInProgress = value; emit(); }
+export function testPreviewClient(status) { return finalmousePreviewClient(status); }
 `;
 const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
 
@@ -70,7 +73,12 @@ function finalmouseHarness(status: Record<string, unknown>) {
   const exports: any = {};
   const mocks = new Map();
   const localStorage = { getItem: () => null };
-  const context = { exports, TextEncoder, document: { title: "" }, structuredClone, Date, __BUILD_CHANNEL__: "stable", __BUILD_ID__: "test", __APP_VERSION__: "test", localStorage, window: { localStorage, setTimeout: () => 1, clearTimeout() {} }, setTimeout, clearTimeout, console, require: (name: string) => {
+  const page = { hidden: false, focused: true, listeners: new Set<() => void>() };
+  const events = {
+    addEventListener: (_name: string, listener: () => void) => { page.listeners.add(listener); },
+    removeEventListener: (_name: string, listener: () => void) => { page.listeners.delete(listener); },
+  };
+  const context = { exports, TextEncoder, document: { title: "", get hidden() { return page.hidden; }, hasFocus: () => page.focused, ...events }, structuredClone, Date, __BUILD_CHANNEL__: "stable", __BUILD_ID__: "test", __APP_VERSION__: "test", localStorage, window: { localStorage, setTimeout: () => 1, clearTimeout() {}, ...events }, setTimeout, clearTimeout, console, require: (name: string) => {
     if (name.endsWith("pending-changes")) return pending;
     if (name.endsWith("game-profile-snapshot")) return snapshots;
     if (name.endsWith("dpi-presets")) return dpiPresets;
@@ -85,7 +93,7 @@ function finalmouseHarness(status: Record<string, unknown>) {
   vm.runInNewContext(code, context);
   exports.testSelectFinalmouse(new FakeFinalmouseClient(), { name: "Finalmouse Starlight X", ...status });
   return {
-    control: exports, calls, replies,
+    control: exports, calls, replies, page,
     preview: () => pending.withPendingChanges(exports.testStatus()) as Record<string, unknown>,
     staged: () => pending.pendingChanges().map((change) => change.key).sort(),
     async flash(): Promise<Call[]> {
@@ -288,7 +296,7 @@ test("restaging travel retains the first paired report and profile as its write 
     h.control.applyFinalmouseTmrActuation("left", 0.27);
     h.control.testRefresh({ ...ready, ...patch });
     h.control.applyFinalmouseRtSensitivity("left", 190);
-    await assert.rejects(h.flash(), /tmr.profileFirst|tmr.changed/);
+    await assert.rejects(h.flash(), /tmr.profileChanged|tmr.changed/);
     assert.deepEqual(h.calls, []);
   }
 });
@@ -414,7 +422,7 @@ test("an ordinary click write cannot authorize unrelated changes on travel retry
     h.replies.travelError = true;
     assert.equal(await h.control.flashPendingChanges(), "partial");
     h.replies.travelError = false;
-    await assert.rejects(h.flash(), /tmr.profileFirst|tmr.changed/);
+    await assert.rejects(h.flash(), /tmr.profileChanged|tmr.changed/);
     assert.equal(h.calls.length, 2);
   }
 });
@@ -461,7 +469,7 @@ test("a late Ultraclick confirmation allows only the remaining travel write on r
   for (const patch of [{ finalmouseProfileActive: 2 }, { finalmouseClickReleaseR: 0 },
     { finalmouseClickIntentR: null }, { finalmouseTmrThrR: 22 }]) {
     h.control.testRefresh({ ...confirmed, ...patch });
-    await assert.rejects(h.flash(), /tmr.profileFirst|tmr.changed|tmr.missing/);
+    await assert.rejects(h.flash(), /tmr.profileChanged|tmr.changed|tmr.incomplete/);
     assert.equal(h.calls.length, 1);
   }
   h.control.testRefresh(confirmed);
@@ -486,7 +494,7 @@ test("restaging a click keeps the last sent pair separate from its replacement",
     { finalmouseClickReleaseR: 1 }, { finalmouseClickIntentL: null }]) {
     h.control.testRefresh({ ...late, ...patch });
     h.replies.click = { ...late, ...patch };
-    await assert.rejects(h.flash(), /tmr.profileFirst|tmr.changed|tmr.missing/);
+    await assert.rejects(h.flash(), /tmr.profileChanged|tmr.changed|tmr.incomplete/);
     assert.equal(h.calls.length, 1);
   }
   h.replies.click = undefined;
@@ -517,4 +525,104 @@ test("SLX travel uses only valid samples from the subscribed mouse", () => {
   const ulx = finalmouseHarness({ ...ready, finalmouseIsSlx: false });
   ulx.control.subscribeSlxTravel(() => { throw new Error("ULX must not stream SLX travel"); })();
   assert.equal(ulx.replies.stream, undefined);
+});
+
+test("live travel pauses while the page is not in use or a write runs, and keeps the curve during a write", () => {
+  const h = finalmouseHarness(ready);
+  const events: unknown[] = [];
+  const stop = h.control.subscribeSlxTravel((...v: unknown[]) => events.push(v));
+  const notify = () => { for (const listener of [...h.page.listeners]) listener(); };
+  assert.ok(h.replies.stream);
+  h.control.testWriting(true);
+  assert.equal(h.replies.stream, undefined);
+  h.control.testWriting(false);
+  assert.ok(h.replies.stream);
+  assert.deepEqual(events, [[null, null]]);
+  h.page.focused = false;
+  notify();
+  assert.equal(h.replies.stream, undefined);
+  h.page.focused = true;
+  notify();
+  assert.ok(h.replies.stream);
+  h.page.hidden = true;
+  notify();
+  assert.equal(h.replies.stream, undefined);
+  stop();
+  assert.equal(h.page.listeners.size, 0);
+});
+
+test("Ultraclick can be left and tuned on a receiver that cannot turn it on", async () => {
+  for (const supported of [false, null]) {
+    const live = { ...ready, finalmouseUltraclickSupported: supported, finalmouseClickIntentL: 3, finalmouseClickIntentR: 2 };
+    for (const [edit, call] of [
+      [(c: any) => c.applyFinalmouseClickModeBoth(0), ["setClickMode", 0, 0, 1, 2, 1, 0]],
+      [(c: any) => c.applyFinalmouseClickMode("left", 1), ["setClickMode", 1, 1, 1, 2, 1, 2]],
+      [(c: any) => c.applyFinalmouseRelease("left", 0), ["setClickMode", 1, 1, 0, 2, 3, 2]],
+    ] as const) {
+      const h = finalmouseHarness(live);
+      edit(h.control);
+      assert.deepEqual(await h.flash(), [call]);
+    }
+    const h = finalmouseHarness({ ...live, finalmouseClickIntentL: 1 });
+    h.control.applyFinalmouseClickMode("left", "ultraclick");
+    assert.deepEqual(h.staged(), []);
+  }
+});
+
+test("both buttons can repair a reset distance the mouse reports out of range", async () => {
+  const h = finalmouseHarness({ ...ready, finalmouseTmrHystL: 0, finalmouseTmrHystR: 0 });
+  h.control.applyFinalmouseRtSensitivity("left", 200);
+  assert.deepEqual(h.staged(), []);
+  h.control.applyFinalmouseRtSensitivityBoth(200);
+  assert.deepEqual(await h.flash(), [["setTmrActuation", 0.2, 0.15, 200, 200]]);
+  const odd = finalmouseHarness({ ...ready, finalmouseTmrHystR: 225 });
+  odd.control.applyFinalmouseRtSensitivity("left", 180);
+  assert.deepEqual(await odd.flash(), [["setTmrActuation", 0.2, 0.15, 180, 225]]);
+});
+
+test("a cleared click report after a profile switch blocks writes built from the old profile", async () => {
+  for (const edit of ["applyFinalmouseRelease", "applyFinalmouseTmrActuation"]) {
+    const h = finalmouseHarness(ready);
+    h.replies.before = null as never;
+    h.control[edit]("left", edit === "applyFinalmouseRelease" ? 0 : 0.12);
+    await assert.rejects(h.flash(), /tmr.incomplete/);
+    assert.deepEqual(h.calls, []);
+  }
+});
+
+test("a confirmed Ultraclick lets travel through after the mode was toggled away and back", async () => {
+  const h = finalmouseHarness(ready);
+  h.control.applyFinalmouseClickMode("left", "ultraclick");
+  h.control.applyFinalmouseRtSensitivityBoth(180);
+  h.replies.error = "FinalmouseClickUnconfirmed";
+  h.replies.status = { ...ready, finalmouseClickIntentL: 3 };
+  assert.equal(await h.control.flashPendingChanges(), "failed");
+  h.replies.error = "";
+  h.control.applyFinalmouseClickMode("left", 1);
+  h.control.applyFinalmouseClickMode("left", "ultraclick");
+  assert.deepEqual(h.staged(), ["finalmouse-tmr"]);
+  h.replies.status = { ...ready, finalmouseClickIntentL: 3, finalmouseTmrHystL: 180, finalmouseTmrHystR: 180 };
+  assert.equal(await h.control.flashPendingChanges(), "written");
+  assert.deepEqual(h.calls.at(-1), ["setTmrActuation", 0.2, 0.15, 180, 180]);
+});
+
+test("a draft staged during an incomplete poll takes the missing readings from the next one", async () => {
+  const h = finalmouseHarness({ ...ready, finalmouseProfileActive: null, finalmouseTmrThrL: null, finalmouseTmrThrR: null });
+  h.control.applyFinalmouseRelease("left", 0);
+  h.control.testRefresh(ready);
+  h.control.applyFinalmouseTmrActuation("left", 0.12);
+  assert.deepEqual(h.staged(), ["finalmouse-click-mode", "finalmouse-tmr"]);
+  assert.deepEqual(await h.flash(), [["setClickMode", 1, 1, 0, 2, 1, 0], ["setTmrActuation", 0.12, 0.15, 220, 200]]);
+});
+
+test("the Starlight X preview applies Ultraclick and Intent", async () => {
+  const h = finalmouseHarness(ready);
+  const status = PREVIEW_FIXTURES["finalmouse-slx"].status;
+  h.control.testSelectFinalmouse(h.control.testPreviewClient(status), status);
+  h.control.applyFinalmouseClickMode("right", "ultraclick");
+  assert.equal(await h.control.flashPendingChanges(), "written");
+  assert.equal(h.control.testStatus().finalmouseClickIntentR, 2);
+  h.control.applyFinalmouseIntent("left", true);
+  assert.equal(await h.control.flashPendingChanges(), "written");
+  assert.equal(h.control.testStatus().finalmouseClickIntentL, 0);
 });

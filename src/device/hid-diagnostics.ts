@@ -45,6 +45,9 @@ const entries: HidLogEntry[] = [];
 let capturing = false;
 let captured: { family: string; device: Pick<HIDDevice, "vendorId" | "productId"> } | null = null;
 let streamLength = 0;
+const FINALMOUSE_VENDOR_ID = 0x361d;
+const FINALMOUSE_TRAVEL_COMMANDS = [0x9d, 0x1e];
+let travelLength = 0;
 
 export function captureKeyboard(family: string, device: Pick<HIDDevice, "vendorId" | "productId">): void {
   captured = { family, device };
@@ -74,6 +77,11 @@ function record(
   started: number,
   error?: unknown,
 ): void {
+  const bytes = data ? toBytes(data) : new Uint8Array();
+  if (!error && device.vendorId === FINALMOUSE_VENDOR_ID && FINALMOUSE_TRAVEL_COMMANDS.includes(bytes[1])) {
+    travelLength += 1;
+    if (travelLength > MAX_STREAM_ENTRIES) return;
+  }
   const last = entries.at(-1);
   const streaming = keyboard !== null && dir === "IN" && !error && last !== undefined && !isMark(last)
     && last.dir === "IN" && last.error === null && last.device === device && last.reportId === reportId;
@@ -84,7 +92,7 @@ function record(
   entries.push({
     dir,
     reportId,
-    bytes: data ? toBytes(data) : new Uint8Array(),
+    bytes,
     ms: Math.round(performance.now() - started),
     at: started,
     error: error instanceof Error ? error.message : error ? String(error) : null,
@@ -235,6 +243,7 @@ function dropTrailingTransient(): void {
 export function markHidActivity(label: string, options: { failed?: boolean; transient?: boolean; detail?: string; keyboard?: boolean } = {}): void {
   const { failed = false, transient = false, detail = null, keyboard = false } = options;
   if (transient) dropTrailingTransient();
+  travelLength = 0;
   if (entries.length >= MAX_ENTRIES) entries.shift();
   entries.push({ label, detail, failed, transient, at: performance.now(), keyboard });
 }

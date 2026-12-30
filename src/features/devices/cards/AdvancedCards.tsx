@@ -51,6 +51,7 @@ import {
 import type { Rival650ButtonName } from "@openmouse/protocol/steelseries";
 import {
   SLX_CLICK_ANALOG,
+  SLX_CLICK_INTENT_OFF,
   SLX_CLICK_INTENT_ON,
   SLX_CLICK_MECHANICAL,
   SLX_INDICATOR_TMR_DS,
@@ -63,7 +64,7 @@ import {
   slxButtonWritesBlocked,
   slxClickChoice,
   slxProfiles,
-  slxResetKnown,
+  slxResetEditable,
   slxTmr,
   slxTravelKnown,
   slxUltraclickBlock,
@@ -1326,9 +1327,9 @@ function tmrSidesDiffer(tmr: TmrReadings): boolean {
   return tmr.modeL !== tmr.modeR || tmr.intL !== tmr.intR || tmr.thrL !== tmr.thrR;
 }
 
-function tmrModes(tmr: TmrReadings | null, draftFrom?: TmrReadings | null) {
+function tmrModes(tmr: TmrReadings | null, draftFrom?: TmrReadings | null, plainAnalog = false) {
   const choice = (mode: number, intent: number | null, previous?: number) =>
-    mode === SLX_CLICK_ANALOG && intent == null && previous !== SLX_CLICK_MECHANICAL
+    mode === SLX_CLICK_ANALOG && intent == null && previous !== SLX_CLICK_MECHANICAL && !plainAnalog
       ? null : slxClickChoice(mode, intent);
   return {
     left: tmr && choice(tmr.modeL, tmr.intL, draftFrom?.modeL),
@@ -1356,15 +1357,16 @@ function TmrSideControl({ snapshot, side, both }: {
   const suffix = both ? "both" : side;
   const live = slxTmr(snapshot.deviceStatus);
   const staged = snapshot.pending.keys.includes("finalmouse-click-mode");
-  const modes = tmrModes(tmr, staged ? live : null);
-  const reportedModes = tmrModes(live);
+  const blocked = slxUltraclickBlock(snapshot.deviceStatus);
+  const plainAnalog = blocked === "driver" || blocked === "firmware";
+  const modes = tmrModes(tmr, staged ? live : null, plainAnalog);
+  const reportedModes = tmrModes(live, null, plainAnalog);
   const mode = tmrChoice(modes, suffix);
   const reported = tmrChoice(reportedModes, suffix);
   const ultra = mode === "ultraclick";
   const mixed = mode === "mixed";
   const pending = staged && ((suffix !== "right" && modes.left !== reportedModes.left)
     || (suffix !== "left" && modes.right !== reportedModes.right));
-  const blocked = slxUltraclickBlock(snapshot.deviceStatus);
   const busy = snapshot.settingInProgress || slxButtonWritesBlocked(snapshot.deviceStatus)
     || status.finalmouseProfileActive !== snapshot.deviceStatus?.finalmouseProfileActive;
   const travel = slxTravelKnown(snapshot.deviceStatus);
@@ -1406,7 +1408,7 @@ function TmrSideControl({ snapshot, side, both }: {
           ariaLabel={`${sideLabel} · ${label} · ${mixedOption.label}`}
           options={[mixedOption, ...options]}
           value={-1}
-          disabled={busy || !travel || (!actuation && !slxResetKnown(snapshot.deviceStatus))}
+          disabled={busy || !travel || (!actuation && !slxResetEditable(status, suffix))}
           onChange={value => actuation ? applyActuation(tmrStepsToMm(value)) : applyRt(value)}
         />
       </div>
@@ -1426,7 +1428,7 @@ function TmrSideControl({ snapshot, side, both }: {
             { value: "ultraclick", label: t(locale, "tmr.ultraclick"), disabled: !!blocked || uncalibrated },
           ]}
           value={mode}
-          disabled={busy || (ultra && !!blocked)}
+          disabled={busy}
           onChange={(next) => { if (next !== "mixed") applyMode(next); }}
         />
       </div>
@@ -1480,7 +1482,7 @@ function TmrSideControl({ snapshot, side, both }: {
           step={SLX_TMR.rtStepUm}
           scale={[`${SLX_TMR.rtMinUm} µm`, `${SLX_TMR.rtRecommendedUm} µm`, `${SLX_TMR.rtMaxUm} µm`]}
           formatValue={(shown) => `${shown} µm`}
-          disabled={busy || !travel || !slxResetKnown(snapshot.deviceStatus)}
+          disabled={busy || !travel || !slxResetEditable(status, suffix)}
           pendingKey="finalmouse-tmr"
           onCommit={(next) => applyRt(next)}
         />
@@ -1506,7 +1508,7 @@ function TmrSideControl({ snapshot, side, both }: {
         <SwitchRow
           id={`finalmouse-intent-${suffix}`}
           label={t(locale, "tmr.intentTrigger")}
-          value={!analog ? null : ultra ? true : intent === 0 || intent === 1 ? intent === SLX_CLICK_INTENT_ON : null}
+          value={ultra || (intent & SLX_CLICK_INTENT_OFF) === SLX_CLICK_INTENT_ON}
           disabled={!analog || ultra || busy || tmr.intL == null || tmr.intR == null}
           onChange={(enabled) => applyIntent(enabled)}
         />
@@ -1569,7 +1571,7 @@ export function TmrDsCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNod
         disabled={snapshot.settingInProgress}
         onChange={(next) => setMode(next)}
       />
-      {blocked ? <small className="setting-note">{t(locale, blocked === "driver" ? "tmr.driver"
+      {blocked && blocked !== "calibration" ? <small className="setting-note">{t(locale, blocked === "driver" ? "tmr.driver"
         : blocked === "firmware" ? "tmr.firmware" : "tmr.missing")}</small> : null}
       {status.finalmouseProfileActive !== snapshot.deviceStatus?.finalmouseProfileActive
         ? <small className="setting-note">{t(locale, "tmr.profileFirst")}</small> : null}
