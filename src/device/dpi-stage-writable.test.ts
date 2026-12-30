@@ -174,6 +174,15 @@ test("a game profile is lowered to the chosen model's limits and only for that m
   assert.equal(control.fitGameProfileToModel(profile), profile);
 });
 
+test("opening a profile above the limit keeps its stages when the mouse already has the lowered ones", () => {
+  const control = harness();
+  const lowered = [800, 1200, 1600, 3200, 6400, 12000];
+  shadowReceiver(control, { stages: lowered });
+  assert.equal(control.beginGameProfileDraft({ dpiStages: [800, 1200, 1600, 3200, 8000, 12000] }), true);
+  assert.deepEqual(plain(control.gameProfileDraftSnapshot().dpiStages), lowered);
+  control.endGameProfileDraft();
+});
+
 test("putting the original settings back is not limited by the chosen model", async () => {
   const control = harness();
   const writes = shadowReceiver(control, { stages: [800, 800, 800, 800, 800, 800] });
