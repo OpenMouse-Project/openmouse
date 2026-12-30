@@ -8,6 +8,7 @@ import { OverviewPage } from "../features/devices/OverviewPage";
 import { NewsBanner } from "../features/news/NewsBanner";
 import { BridgeManualUpdate } from "../features/bridge/BridgeManualUpdate";
 import { PendingBar } from "./PendingBar";
+import { workspaceDevice } from "../device/workspace-feedback";
 import { HelpPanel } from "./HelpPanel";
 import { ToastHost } from "./Toasts";
 import { useBridgeBatteryReporter } from "../features/bridge/useBridgeBatteryReporter";
@@ -212,7 +213,8 @@ export function App(): ReactNode {
             {displayText(locale, snapshot.readStatus)}
           </p>
         </div>
-        <PendingBar />
+        {resolvedPage === "dashboard" && !snapshot.keyboard && !snapshot.gameProfileDraft
+          && workspaceDevice(snapshot.deviceStatus) ? null : <PendingBar />}
       </main>
 
       {captureOpen ? (

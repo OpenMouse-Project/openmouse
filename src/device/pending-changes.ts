@@ -9,6 +9,8 @@ export interface PendingChange {
   // Without this, two changes to one byte cost two writes and the second is
   // built from a device read the first has already invalidated.
   group?: string;
+  /** Where a live edit was made, independent of the profile open for editing. */
+  liveTarget?: string;
   label: string;
   command: string;
   progress: string;
@@ -19,7 +21,8 @@ export interface PendingChange {
   // profile value, say); such a change renders itself and cannot be compared
   // against the device status.
   preview?(status: MouseStatus): void;
-  apply(): Promise<void>;
+  /** A multi-step write can succeed live and then fail in storage. */
+  apply(report?: (result: import("./workspace-feedback.ts").WriteResult) => void): Promise<void>;
 }
 
 const changes = new Map<string, PendingChange>();
