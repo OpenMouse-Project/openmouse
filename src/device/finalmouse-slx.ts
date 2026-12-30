@@ -22,6 +22,10 @@ export const SLX_RELEASE_LATE = 2;
 
 export const SLX_CLICK_INTENT_ON = 0;
 export const SLX_CLICK_INTENT_OFF = 1;
+export const SLX_ULTRACLICK_FLAG = 2;
+export const SLX_ULTRACLICK_STEPS = 10;
+export type SlxClickChoice = number | "ultraclick";
+export type SlxClickScope = "left" | "right" | "both";
 
 export const SLX_INDICATOR_TMR_DS = 4;
 
@@ -37,6 +41,7 @@ export const SLX_TMR = {
 
 export interface SlxStatusFields {
   finalmouseIsSlx?: boolean | null;
+  finalmouseUltraclickSupported?: boolean | null;
   finalmouseClickModeL?: number | null;
   finalmouseClickModeR?: number | null;
   finalmouseClickReleaseL?: number | null;
@@ -66,6 +71,51 @@ function fields(status: MouseStatus | null | undefined): SlxStatusFields {
 
 export function isSlxStatus(status: MouseStatus | null | undefined): boolean {
   return fields(status).finalmouseIsSlx === true;
+}
+
+export function slxClickChoice(mode: number, intent: number | null | undefined): SlxClickChoice {
+  return mode === SLX_CLICK_ANALOG && (intent === SLX_ULTRACLICK_FLAG
+    || intent === (SLX_ULTRACLICK_FLAG | SLX_CLICK_INTENT_OFF)) ? "ultraclick" : mode;
+}
+
+export function slxTravelKnown(status: MouseStatus | null | undefined): boolean {
+  const f = fields(status);
+  const steps = [f.finalmouseTmrThrL, f.finalmouseTmrThrR];
+  return steps.every(step => step != null && Number.isInteger(step) && step >= 0 && step <= SLX_TMR.actuationMaxSteps)
+    && steps.some(step => step !== 0);
+}
+
+export function slxResetKnown(status: MouseStatus | null | undefined): boolean {
+  const f = fields(status);
+  return [[f.finalmouseTmrHystL, f.finalmouseTmrThrL], [f.finalmouseTmrHystR, f.finalmouseTmrThrR]].every(([um, step]) =>
+    um != null && ((um === 0 && step === 0)
+      || (um >= SLX_TMR.rtMinUm && um <= SLX_TMR.rtMaxUm && um % SLX_TMR.rtStepUm === 0)));
+}
+
+export function slxUltraclickBlock(status: MouseStatus | null | undefined): "driver" | "firmware" | "readings" | null {
+  const f = fields(status);
+  if (!f.finalmouseIsSlx || f.finalmouseUltraclickSupported === undefined) return "driver";
+  if (f.finalmouseUltraclickSupported === false) return "firmware";
+  const tmr = slxTmr(status);
+  if (!f.finalmouseUltraclickSupported || !tmr
+    || ![tmr.modeL, tmr.modeR].every(mode => mode === 0 || mode === 1)
+    || ![tmr.intL, tmr.intR].every(flag => flag != null && [0, 1, 2, 3].includes(flag))
+    || ![tmr.relL, tmr.relR].every(rel => rel != null && [0, 1, 2].includes(rel))
+    || !slxTravelKnown(status)) return "readings";
+  return null;
+}
+
+export function slxHasUltraclick(status: MouseStatus | null | undefined, scope: SlxClickScope): boolean {
+  const tmr = slxTmr(status);
+  return !!tmr && ((scope !== "right" && slxClickChoice(tmr.modeL, tmr.intL) === "ultraclick")
+    || (scope !== "left" && slxClickChoice(tmr.modeR, tmr.intR) === "ultraclick"));
+}
+
+export function slxButtonWritesBlocked(status: MouseStatus | null | undefined): boolean {
+  const tmr = slxTmr(status);
+  if (!tmr || ![tmr.modeL, tmr.modeR].every(mode => mode === 0 || mode === 1)) return true;
+  return [tmr.intL, tmr.intR].some(flag => flag != null && flag !== 0 && flag !== 1)
+    && slxUltraclickBlock(status) !== null;
 }
 
 export function slxTmr(status: MouseStatus | null | undefined): {
