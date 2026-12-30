@@ -15,7 +15,16 @@ export const SHARED_FAMILY_MODELS: Readonly<Record<string, readonly SharedFamily
     { name: "EvoFox Phantom Air", brand: "Amkette" },
     { name: "AJAZZ NJ08", brand: "AJAZZ" },
   ],
+  "attackshark-1d57": [
+    { name: "Attack Shark X3", brand: "Attack Shark" },
+    { name: "Attack Shark R1", brand: "Attack Shark" },
+    { name: "Attack Shark X6", brand: "Attack Shark" },
+  ],
 };
+
+export function sharedModelFamilyOf(status: MouseStatus | null | undefined): string | undefined {
+  return status?.ui?.sharedModelFamily ?? status?.ui?.family;
+}
 
 const STORAGE_KEY = "openmouse-device-models-v1";
 const sessionModels = new Map<string, string | null>();
@@ -93,7 +102,7 @@ export function applySharedModelOverride(
   selectedName: string | null | undefined,
 ): MouseStatus | null {
   if (!status) return null;
-  const match = resolveSharedFamilyModel(status.ui?.family, selectedName);
+  const match = resolveSharedFamilyModel(sharedModelFamilyOf(status), selectedName);
   if (!match) return status;
   return {
     ...status,

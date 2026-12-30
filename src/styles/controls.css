@@ -478,6 +478,7 @@ details[open].egg-collapsible > summary > i, details[open].egg-experimental > su
 
 .field-label { display: block; color: var(--text-3); font-size: var(--fs-meta); font-weight: 500; }
 .field-label.spaced { margin-top: 6px; }
+.maintenance-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .title-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .overline { color: var(--text-3); font-size: var(--fs-meta); font-weight: 500; }

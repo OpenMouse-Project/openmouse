@@ -13,16 +13,32 @@ function harness(saved = "Same model", profiles: unknown[] = []) {
   let owner: object | null = {};
   let listener: (value: unknown) => void = () => {};
   const refs: { current: unknown }[] = [];
+  const effects: { deps?: unknown[]; cleanup?: () => void }[] = [];
   let cursor = 0;
-  let mounted = false;
+  let effectCursor = 0;
   const calls: { snapshot: unknown; owner: unknown; resolve: (result: string) => void }[] = [];
   const toasts: unknown[][] = [];
-  const control = { getGameProfileOwner: () => owner, isGameProfileOwner: (value: unknown) => value === owner, flashGameProfileSnapshot: (snapshot: unknown, target: unknown) => new Promise<string>((resolve) => calls.push({ snapshot, owner: target, resolve })), pushToast: (...args: unknown[]) => toasts.push(args) };
+  let restorePending = false;
+  let restoreCalls = 0;
+  let draftOpen = false;
+  let deviceStatus: { name: string; dpi: number; connectionType?: string; ui?: { family?: string; valuesVerified?: boolean; x11ConfigurationAvailable?: boolean } } = { name: "Same model", dpi: 800 };
+  const control = { getGameProfileOwner: () => owner, isGameProfileOwner: (value: unknown) => value === owner, hasGameProfileApplyToRestore: () => restorePending, restoreGameProfileApply: async () => { restoreCalls += 1; restorePending = false; }, flashGameProfileSnapshot: (snapshot: unknown, target: unknown) => new Promise<string>((resolve) => calls.push({ snapshot, owner: target, resolve })), pushToast: (...args: unknown[]) => toasts.push(args) };
   const exports = {};
   const source = readFileSync(new URL("./useBridgeProfileApplier.ts", import.meta.url), "utf8");
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   vm.runInNewContext(code, { exports, require: (name: string) => {
-    if (name === "react") return { useRef: (initial: unknown) => refs[cursor++] ??= { current: initial }, useEffect: (effect: () => unknown) => { if (!mounted) { effect(); mounted = true; } } };
+    if (name === "react") return {
+      useRef: (initial: unknown) => refs[cursor++] ??= { current: initial },
+      useEffect: (effect: () => unknown, deps?: unknown[]) => {
+        const slot = effectCursor++;
+        const previous = effects[slot];
+        const changed = !previous || !deps || !previous.deps || deps.some((value, index) => value !== previous.deps?.[index]);
+        if (!changed) return;
+        previous?.cleanup?.();
+        const cleanup = effect();
+        effects[slot] = { deps, cleanup: typeof cleanup === "function" ? cleanup as () => void : undefined };
+      },
+    };
     if (name.endsWith("controller")) return control;
     if (name.endsWith("/bridge")) return { bridgeProfiles: async () => profiles };
     if (name.endsWith("bridge-status-store")) return { subscribeBridgeStatus: (callback: typeof listener) => { listener = callback; return () => {}; } };
@@ -31,9 +47,38 @@ function harness(saved = "Same model", profiles: unknown[] = []) {
     if (name.endsWith("i18n/index")) return { t: (_locale: string, key: string) => key };
     throw new Error(`Unexpected import ${name}`);
   } });
-  const render = (dpi = 800) => { cursor = 0; (exports as any).useBridgeProfileApplier({ deviceStatus: { name: mouse, dpi, pollingRateHz: rate, ui }, preferences: { locale: "en" } }); };
+  const render = (dpi = 800) => {
+    cursor = 0;
+    effectCursor = 0;
+    (exports as any).useBridgeProfileApplier({
+      deviceStatus: { name: mouse, dpi, pollingRateHz: rate, connectionType: deviceStatus.connectionType, ui: ui ?? deviceStatus.ui },
+      gameProfileDraft: draftOpen,
+      preferences: { locale: "en" },
+    });
+  };
   render();
-  return { calls, toasts, render, rename(name: string, status: { dpi?: number; pollingRateHz?: number; ui?: object } = {}) { mouse = name; ui = status.ui; rate = status.pollingRateHz ?? 1000; render(status.dpi); }, switchDevice(renderNow = true) { owner = {}; if (renderNow) render(1200); }, owner: () => owner, notify(active = true, game = "Game", dpi = 1600) { listener({ activeProfile: active ? { application: { name: game }, device: { name: saved }, settings: { dpi } } : null }); } };
+  return {
+    calls, toasts, render, restoreCalls: () => restoreCalls,
+    rename(name: string, status: { dpi?: number; pollingRateHz?: number; ui?: object } = {}) {
+      mouse = name;
+      ui = status.ui;
+      rate = status.pollingRateHz ?? 1000;
+      deviceStatus = { name, dpi: status.dpi ?? deviceStatus.dpi, ui: status.ui };
+      render(status.dpi);
+    },
+    switchDevice(renderNow = true) { owner = {}; if (renderNow) render(1200); },
+    owner: () => owner,
+    setRestorePending(value: boolean) { restorePending = value; },
+    setDraftOpen(value: boolean) { draftOpen = value; },
+    setStatus(next: typeof deviceStatus) {
+      deviceStatus = next;
+      mouse = next.name;
+      ui = next.ui;
+    },
+    notify(active = true, game = "Game", dpi = 1600) {
+      listener({ activeProfile: active ? { application: { name: game }, device: { name: saved }, settings: { dpi } } : null });
+    },
+  };
 }
 const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
 
@@ -125,6 +170,74 @@ for (const result of ["failed", "partial"]) {
     assert.equal((h.calls[2].snapshot as any).dpi, 800);
   });
 }
+
+test("automatic apply waits until Apply now restore has put the originals back", async () => {
+  const h = harness();
+  h.setRestorePending(true);
+  h.notify();
+  assert.equal(h.calls.length, 0);
+  await settle();
+  assert.equal(h.restoreCalls(), 1);
+  h.render(800);
+  assert.equal(h.calls.length, 1);
+  assert.equal((h.calls[0].snapshot as any).dpi, 1600);
+  h.calls[0].resolve("written"); await settle();
+  h.notify(false);
+  assert.equal((h.calls[1].snapshot as any).dpi, 800);
+});
+
+test("automatic apply does not restore while a game-profile draft is open", async () => {
+  const h = harness();
+  h.setDraftOpen(true);
+  h.setRestorePending(true);
+  h.render(800);
+  h.notify();
+  await settle();
+  assert.equal(h.restoreCalls(), 0);
+  assert.equal(h.calls.length, 0);
+});
+
+test("automatic apply waits until a sleeping Attack Shark reports verified values", async () => {
+  const h = harness();
+  h.setStatus({ name: "Same model", dpi: 800, ui: { family: "attackshark", valuesVerified: false } });
+  h.render(800);
+  h.notify();
+  assert.equal(h.calls.length, 0);
+  h.setStatus({ name: "Same model", dpi: 800, ui: { family: "attackshark", valuesVerified: true } });
+  h.render(800);
+  assert.equal(h.calls.length, 1);
+  assert.equal((h.calls[0].snapshot as any).dpi, 1600);
+});
+
+test("automatic apply waits for a wireless Attack Shark that has not answered its DPI yet", () => {
+  const asleep = harness();
+  const unread = { name: "Same model", dpi: 0, connectionType: "Wireless", ui: { family: "attackshark", x11ConfigurationAvailable: true } };
+  asleep.setStatus(unread);
+  asleep.render(0);
+  asleep.notify();
+  assert.equal(asleep.calls.length, 0);
+  asleep.setStatus({ ...unread, dpi: 800 });
+  asleep.render(800);
+  assert.equal(asleep.calls.length, 1);
+
+  for (const status of [{ ...unread, ui: { family: "attackshark", x11ConfigurationAvailable: false } }, { ...unread, connectionType: "Wired" }]) {
+    const never = harness();
+    never.setStatus(status);
+    never.render(0);
+    never.notify();
+    assert.equal(never.calls.length, 1);
+  }
+});
+
+test("a failed profile write waits for the next Bridge poll instead of retrying on every snapshot", async () => {
+  const h = harness();
+  h.notify();
+  h.calls[0].resolve("failed"); await settle();
+  h.render(1600);
+  assert.equal(h.calls.length, 1);
+  h.notify();
+  assert.equal(h.calls.length, 2);
+});
 
 test("a rejected setter keeps originals when the hardware may have changed before rejecting", async () => {
   const h = harness();

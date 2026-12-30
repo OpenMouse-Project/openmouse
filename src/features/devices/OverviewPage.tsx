@@ -94,7 +94,7 @@ import { X11ShortcutCard } from "./cards/X11ShortcutCard";
 import { cardAvailability } from "./cards/availability";
 import { TeevolutionProfileCard } from "./cards/teevolution/ProfileCard";
 import { deviceImage } from "../../shared/device-images";
-import { SHARED_FAMILY_MODELS } from "../../device/shared-models";
+import { SHARED_FAMILY_MODELS, sharedModelFamilyOf } from "../../device/shared-models";
 import { BatteryIcon, OptionMenu } from "../../shared/ui";
 import { BatteryHistoryPanel, CurrentSetupPanel, DeviceHero } from "./DeviceHero";
 import { DevicesHome } from "./DevicesHome";
@@ -349,11 +349,16 @@ export function DeviceShowcaseSidebar({ snapshot }: { snapshot: ControlSnapshot 
 function SharedModelCard({ snapshot }: {
   snapshot: ControlSnapshot;
 }): ReactNode {
-  const family = snapshot.status?.ui?.family;
+  const family = sharedModelFamilyOf(snapshot.status);
   const models = family ? SHARED_FAMILY_MODELS[family] : undefined;
   if (!family || !models?.length) return null;
   const locale = snapshot.preferences.locale;
   const selected = snapshot.selectedDeviceModel ?? "";
+  const disabled = snapshot.settingInProgress
+    || snapshot.pending.busy
+    || snapshot.pending.count > 0
+    || snapshot.gameProfileDraft
+    || snapshot.activationInProgress === true;
   return (
     <section id="shared-device-model-settings" className="om-panel">
       <div className="om-panel-head">
@@ -362,12 +367,13 @@ function SharedModelCard({ snapshot }: {
       <div className="setting-row">
         <div className="setting-label">
           <span className="setting-title">{t(locale, "dev.modelLabel")}</span>
-          <span className="setting-description">{t(locale, "dev.modelNote")}</span>
+          <span className="setting-description">{t(locale, family === "attackshark-1d57" ? "dev.modelNoteAttackShark" : "dev.modelNote")}</span>
         </div>
         <div className="setting-control">
           <OptionMenu
             id="shared-device-model-select"
             ariaLabel={t(locale, "dev.modelLabel")}
+            disabled={disabled}
             options={[
               { value: "", label: t(locale, "dev.modelAuto") },
               ...models.map((entry) => ({ value: entry.name, label: entry.name })),
