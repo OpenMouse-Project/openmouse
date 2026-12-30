@@ -1493,38 +1493,40 @@ function PerKeyPainterCard({
           <span>{t(locale, "kb.dareu.liveEffectsTitle")}</span>
           <span className="dareu-control-val">
             {softMode === "manual"
-              ? "Manual"
+              ? t(locale, "kb.dareu.statusManual")
               : softMode === "ripple"
-                ? "Browser Focus Only"
+                ? t(locale, "kb.dareu.statusBrowserFocus")
                 : bridgeOnline
-                  ? `OpenMouse-Bridge (${bridgeActiveMode === softMode ? "Active" : "Syncing"})`
-                  : "OpenMouse-Bridge Offline"}
+                  ? bridgeActiveMode === softMode
+                    ? t(locale, "kb.dareu.statusBridgeActive")
+                    : t(locale, "kb.dareu.statusBridgeSyncing")
+                  : t(locale, "kb.dareu.statusBridgeOffline")}
           </span>
         </div>
         <small className="setting-note" style={{ display: "block", marginBottom: "10px" }}>
           {bridgeOnline === false
-            ? "Note: Background Live Effects only run continuously when OpenMouse-Bridge is open."
+            ? t(locale, "kb.dareu.noteBridgeOffline")
             : softMode === "ripple"
-              ? "Note: Ripple (Keypress) only reacts while this browser tab is focused."
-              : "Note: Live Effects require OpenMouse-Bridge to keep running in the background after you Alt+Tab or close this tab."}
+              ? t(locale, "kb.dareu.noteRippleFocus")
+              : t(locale, "kb.dareu.noteBridgeRequired")}
         </small>
         <div className="dareu-effect-grid" role="group" aria-label="Live Per-Key Effects">
           {(
             [
-              ["manual", "Static / Paint"],
-              ["custom_timeline", "Custom Studio (ms)"],
-              ["custom_sparkle", "Custom Sparkle"],
-              ["aurora", "Aurora"],
-              ["fire", "Campfire"],
-              ["cyberpunk", "Cyberpunk"],
-              ["plasma", "Plasma"],
-              ["heartbeat", "Heartbeat"],
-              ["breathing", "Breathing"],
-              ["wave", "Rainbow Wave"],
-              ["scanner", "Scanner"],
-              ["rain", "Matrix Rain"],
-              ["mario", "Mario Run"],
-              ["ripple", "Ripple (Keypress)"],
+              ["manual", t(locale, "kb.dareu.fxManual")],
+              ["custom_timeline", t(locale, "kb.dareu.fxCustomStudio")],
+              ["custom_sparkle", t(locale, "kb.dareu.fxCustomSparkle")],
+              ["aurora", t(locale, "kb.dareu.fxAurora")],
+              ["fire", t(locale, "kb.dareu.fxCampfire")],
+              ["cyberpunk", t(locale, "kb.dareu.fxCyberpunk")],
+              ["plasma", t(locale, "kb.dareu.fxPlasma")],
+              ["heartbeat", t(locale, "kb.dareu.fxHeartbeat")],
+              ["breathing", t(locale, "kb.dareu.fxBreathing")],
+              ["wave", t(locale, "kb.dareu.fxRainbowWave")],
+              ["scanner", t(locale, "kb.dareu.fxScanner")],
+              ["rain", t(locale, "kb.dareu.fxMatrixRain")],
+              ["mario", t(locale, "kb.dareu.fxMarioRun")],
+              ["ripple", t(locale, "kb.dareu.fxRipple")],
             ] as const
           ).map(([mode, label]) => (
             <button
@@ -1605,9 +1607,9 @@ function PerKeyPainterCard({
             <span className="dareu-control-head">{t(locale, "kb.dareu.speed")}</span>
             <div className="dareu-segmented" role="group" aria-label="Live effect speed">
               {[
-                { val: 1, label: "Slow" },
-                { val: 2, label: "Normal" },
-                { val: 3, label: "Fast" },
+                { val: 1, label: t(locale, "kb.dareu.speedSlow") },
+                { val: 2, label: t(locale, "kb.dareu.speedNormal") },
+                { val: 3, label: t(locale, "kb.dareu.speedFast") },
               ].map((s) => (
                 <button
                   key={s.val}
