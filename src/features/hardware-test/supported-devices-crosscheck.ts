@@ -67,10 +67,12 @@ export function crosscheckSupportedDevices(
     matchedBy = "pid";
     // Prefer an exact model name before brand/status. Shared PIDs can map to
     // multiple Noir Gear models, so name avoids inheriting a sibling's status.
+    const name = normalize(device.name ?? "");
+    const modelMatches = (entry: { brand: string; model: string }): boolean =>
+      normalize(entry.model) === name || normalize(entry.brand + entry.model) === name;
     const ranked = byPid.sort(
       (left, right) =>
-        Number(normalize(right.model) === normalize(device.name ?? ""))
-        - Number(normalize(left.model) === normalize(device.name ?? ""))
+        Number(modelMatches(right)) - Number(modelMatches(left))
         || Number(brandMatches(right)) - Number(brandMatches(left))
         || STATUS_ORDER[left.status] - STATUS_ORDER[right.status],
     );

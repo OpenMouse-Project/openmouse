@@ -175,24 +175,27 @@ function DpiStageEditor({
 
   const stagesDifferFrom = (dpi: number): boolean => (status?.dpiStages ?? []).some((value) => value !== dpi);
 
-  const applySingleDpi = (dpi: number): void => {
-    if (!singleFillsStages) {
-      control.applyDpiValue(dpi);
-      return;
-    }
+  const applySingleDpi = (dpi: number): boolean => {
+    if (!singleFillsStages) return control.applyDpiValue(dpi);
     const deviceStages = snapshot.deviceStatus?.dpiStages;
-    if (deviceStages && !isUniform(deviceStages)) control.rememberDpiStagesBeforeSingle(deviceStages);
+    if (deviceStages && !isUniform(deviceStages) && !control.rememberDpiStagesBeforeSingle(deviceStages)) return false;
+    if (!stagesDifferFrom(dpi)) {
+      control.recordSingleDpiSelection(dpi);
+      return true;
+    }
     (status?.dpiStages ?? []).forEach((value, stage) => {
-      if (value !== dpi) control.applyDpiStageValue(stage, dpi);
+      if (value !== dpi) control.applyDpiStageValue(stage, dpi, "single");
     });
+    return true;
   };
 
   const restoreStagesBeforeSingle = (): void => {
-    const backup = control.dpiStagesBeforeSingle();
     const stages = status?.dpiStages;
-    if (!backup || !stages || backup.length !== stages.length || !isUniform(stages)) return;
+    if (!stages || !isUniform(stages)) return;
+    const backup = control.dpiStagesBeforeSingle();
+    if (!backup || backup.length !== stages.length) return;
     backup.forEach((dpi, stage) => {
-      if (stages[stage] !== dpi) control.applyDpiStageValue(stage, dpi);
+      if (stages[stage] !== dpi) control.applyDpiStageValue(stage, dpi, "restore");
     });
   };
   // A table the driver cannot write is inert: no value edits, no active-stage
@@ -228,10 +231,9 @@ function DpiStageEditor({
     editedStages.current.clear();
     setRows(initRows());
     if (singleFillsStages && status?.dpi) {
-      const dpi = stageEditor?.stageLimits ? closestDpiOption(options, status.dpi) : status.dpi;
-      if (dpi !== null && stagesDifferFrom(dpi)) {
+      const dpi = closestDpiOption(options, status.dpi);
+      if (dpi !== null && applySingleDpi(dpi)) {
         setRows((current) => current.map((row) => row.enabled ? { ...row, value: String(dpi) } : row));
-        applySingleDpi(dpi);
       }
     }
     if (mode === "stage" && fillsStageTable) restoreStagesBeforeSingle();
@@ -336,10 +338,12 @@ function DpiStageEditor({
       return;
     }
     if (snap !== null && (singleFillsStages ? stagesDifferFrom(snap) : snap !== status?.dpi)) {
-      applySingleDpi(snap);
-      const next2 = next.map((row) => (row.enabled ? { ...row, value: String(snap) } : row));
-      setRows(next2);
-      rowsRef.current = next2;
+      // Typing and sliding already changed the local row. On cancellation,
+      // restore the current device (or pending) value without losing other presets.
+      const value = applySingleDpi(snap) ? snap : status?.dpi;
+      const synced = value == null ? initRows() : next.map((row) => (row.enabled ? { ...row, value: String(value) } : row));
+      setRows(synced);
+      rowsRef.current = synced;
     }
   };
 
@@ -369,12 +373,16 @@ function DpiStageEditor({
       if (!enabled || next[index].enabled === rows[index].enabled) return;
       const snap = closestDpiOption(options, parseRow(next[index].value) ?? status?.dpi ?? 0);
       if (snap === null) return;
+      if (!hostAxesEditable && !applySingleDpi(snap)) {
+        // Re-render the controlled checkbox after its native toggle.
+        setRows([...rows]);
+        return;
+      }
       const selected = next.map((row, i) => (i === index ? { ...row, enabled: true } : { ...row, enabled: false }));
       setRows(selected);
       rowsRef.current = selected;
       if (hostAxesEditable) persistHostSlots(selected);
       if (hostAxesEditable) control.applyLogitechAxisDpi(snap, closestDpiOption(options, parseRow(next[index].valueY) ?? snap) ?? snap);
-      else applySingleDpi(snap);
       touchedRef.current = Date.now();
       return;
     }
@@ -505,7 +513,7 @@ function DpiStageEditor({
           ? t(locale, "dpi.slotReadonly")
           : t(locale, "dpi.editorCountNote")
         : fixedStageCount
-          ? tp(locale, "dpi.editorFixedNote", { total: status?.dpiStages?.length ?? 0 })
+          ? tp(locale, "dpi.editorFixedNote", { total: Math.min(rowCap, status?.dpiStages?.length ?? 0) })
           : mode === "stage"
             ? t(locale, "dpi.editorCountNote")
             : singleFillsStages

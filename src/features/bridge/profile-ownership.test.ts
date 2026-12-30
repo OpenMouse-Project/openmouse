@@ -345,3 +345,17 @@ test("a mouse identified while its profile is looked up gets the one under its n
   h.rename(neutral); h.notify(); h.rename("Attack Shark X3"); await settle();
   assert.deepEqual(h.calls.map((call) => (call.snapshot as any).dpi), [3200]);
 });
+
+test("a rejected DPI target is retried without announcing a successful apply", async () => {
+  const h = harness();
+  h.notify();
+  h.calls[0].resolve("rejected");
+  await settle();
+  assert.equal(h.toasts.length, 0);
+  h.render(1200);
+  h.notify(false);
+  assert.equal(h.calls.length, 1, "no restore after a rejected target");
+  h.notify();
+  assert.equal(h.calls.length, 2);
+  assert.equal((h.calls[1].snapshot as any).dpi, 1600);
+});

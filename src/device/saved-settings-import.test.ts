@@ -6,6 +6,7 @@ import ts from "typescript";
 import * as pending from "./pending-changes.ts";
 import * as profileKey from "./profile-key.ts";
 import * as dpiPresets from "./dpi-presets.ts";
+import * as sharedModels from "./shared-models.ts";
 
 const STATUS = {
   brand: "Ninjutso", name: "Ninjutso Sora", dpi: 800, dpiStages: [400, 800], activeDpiStage: 1,
@@ -39,6 +40,7 @@ export function testToasts() { return toasts; }
       if (name.endsWith("pending-changes")) return pending;
       if (name.endsWith("/profile-key")) return profileKey;
       if (name.endsWith("/dpi-presets")) return dpiPresets;
+      if (name.endsWith("shared-models")) return sharedModels;
       if (name.endsWith("interface-preferences")) return { loadInterfacePreferences: () => ({ locale: "en", reducedMotion: false, instantFlash }) };
       if (name.endsWith("i18n/index")) return { t: (_: string, key: string) => key, tp: (_: string, key: string) => key, displayText: (_: string, text: string) => text };
       if (!mocks.has(name)) mocks.set(name, new Proxy({}, { get: (target: any, key) => target[key] ??= function () {} }));
