@@ -21,9 +21,15 @@ const keys: Record<string, I18nKey> = {
   "logitech-host-bunny-hop": "perf.bunnyHop", "logitech-host-buttons": "tab.buttons",
   "gaming-surface": "perf.gamingSurface", "logitech-pointer-speed": "mx.pointerSpeed",
   "logitech-angle-snapping": "adv.angleSnapping",
+  angleSnapping: "adv.angleSnapping", rippleControl: "luna.rippleControl",
+  "dpi-active-stage": "dpi.activeStage", "dpi-stage-count": "dpi.stagesCount",
+  sleep: "adv.autoSleep", "deep-sleep": "x11.deepSleep", debounce: "adv.debounce", "button-defaults": "extra.resetButtonMap",
   switch: "prof.activeProfile", enabled: "prof.onboardTitle", write: "pend.apply",
 };
 function label(l: InterfaceLocale, key: string, fallback?: string) {
+  const stage = /^dpi-stage-(color-)?(\d+)$/.exec(key);
+  if (stage) return tp(l, stage[1] ? "dpi.stageColor" : "dpi.stageDpi", { n: Number(stage[2]) + 1 });
+  if (key.startsWith("button-") && key !== "button-defaults") return displayText(l, key.slice(7));
   const name = keys[key] ?? (key.startsWith("finalmouse-name-") ? "prof.renameProfile"
     : key.startsWith("finalmouse-enabled-") ? "prof.onboardTitle"
     : key.startsWith("logitech-profile-button") ? "tab.buttons" : null);

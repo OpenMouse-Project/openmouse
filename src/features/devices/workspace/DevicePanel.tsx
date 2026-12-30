@@ -68,7 +68,7 @@ export function DevicePanel({ snapshot: s, kind, tools, openWheel, onOpenCapture
   </div>;
   const percent = live.batteryPercent;
   return <Panel title={t(l, "diag.details")}>
-    {!hits && <Choices tabs label={t(l, "ws.device")} value={view} onChange={setView}
+    {!hits && kind !== "attack-shark-x3" && <Choices tabs label={t(l, "ws.device")} value={view} onChange={setView}
       options={[["details", t(l, "test.connection")], ["receiver", t(l, "light.receiverTitle")]]} />}
     {view === "receiver" ? <Receiver snapshot={s} kind={kind} /> :
       <div className="mw-field">
@@ -82,13 +82,13 @@ export function DevicePanel({ snapshot: s, kind, tools, openWheel, onOpenCapture
           <span>{percent == null ? "–" : `${percent}% · ${batteryStateText(l, live.batteryState)}`}</span>
         </div>
         {live.batteryVoltageMv != null && <small>{`${(live.batteryVoltageMv / 1000).toFixed(3)} V`}</small>}
-        {kind !== "ulx" && <div className="mw-row">
+        {hits || kind === "slx" ? <div className="mw-row">
           <strong>{t(l, "ws.running")}</strong><span>{slotName(s, runningSlot(s))}</span>
-        </div>}
+        </div> : null}
         {live.firmware?.length ? <><strong>{t(l, "test.firmware")}</strong>
           {live.firmware.map(item => <small key={item}>{item}</small>)}</> : null}
       </div>}
-    {!hits && openWheel && <Jump onClick={openWheel}>{t(l, "ws.bhop")}</Jump>}
+    {!hits && kind !== "attack-shark-x3" && openWheel && <Jump onClick={openWheel}>{t(l, "ws.bhop")}</Jump>}
     <div className="mw-actions">
       <button type="button" className="om-btn" onClick={onShareProfile}>{t(l, "panel.shareProfile")}</button>
       {!s.previewMode && <button type="button" className="om-btn" disabled={s.settingInProgress}

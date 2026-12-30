@@ -403,6 +403,9 @@ export function deviceImageCandidates(
   for (const slug of slugImageCandidates(displayName)) {
     push(imageUrl(slug));
   }
+  if (kind === "mouse" && /^attack\s*shark\s*x3$/i.test(displayName.trim())) {
+    push("/devices/attackshark-x3.svg");
+  }
   push(imageUrl(withPlaceholder(UNKNOWN_DEVICE_FILENAME, displayName, kind)));
   return urls;
 }

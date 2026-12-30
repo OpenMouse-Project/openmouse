@@ -138,7 +138,10 @@ export const BUDGET_BYTES: Record<string, number> = {
   // MAX workspace, lazy panel (18.20 kB), and i18n keys add 49,216 bytes of JS
   // (6,053,642 -> 6,102,858 bytes; main stays at 2,135,955 inside 2,150,000).
   // 2026-12-28: the Dareu EK75 PRO panel (#2253) brings JS to about 6,566,000 bytes.
-  ".js": 6_850_000,
+  // 2026-12-29: The shared settings workspace, X3 controls and simulator
+  // with protocol 0.95.0 and keyboard-protocol 1.30.0 measured 6,876,105
+  // bytes, or 6,877,360 with the companion driver. Initial cap unchanged.
+  ".js": 6_900_000,
 };
 
 // main-*.js measured 1,511,619 bytes right after the split (posthog ~377 kB

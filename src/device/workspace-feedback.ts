@@ -3,8 +3,10 @@ import type { PendingChange } from "./pending-changes.ts";
 import type { ControlSnapshot } from "./types.ts";
 import { verifiedDeviceSettings } from "./traits.ts";
 
-export type WorkspaceDevice = "slx" | "ulx" | "superstrike";
+export type WorkspaceDevice = "slx" | "ulx" | "superstrike" | "attack-shark-x3";
 export function workspaceDevice(s: MouseStatus | null): WorkspaceDevice | null {
+  if (s?.brand === "Attack Shark" && s.name === "Attack Shark X3" && s.ui?.family === "attackshark"
+    && (s.ui.valuesVerified != null || s.ui.settingsReady === false)) return "attack-shark-x3";
   if (s?.brand === "Finalmouse") {
     if (s.finalmouseIsSlx === true || s.ui?.family === "finalmouse-slx") return "slx";
     if (s.ui?.family === "finalmouse-ulx" || /ultralight\s*x|\bULX\b/i.test(s.name)) return "ulx";
@@ -15,6 +17,7 @@ export function workspaceDevice(s: MouseStatus | null): WorkspaceDevice | null {
 
 /** Live edits belong to the profile the user was looking at when they made them. */
 export function liveTarget(s: MouseStatus | null): string | undefined {
+  if (workspaceDevice(s) === "attack-shark-x3") return "attack-shark-x3";
   if (s?.finalmouseIsSlx) return `slx:${s.finalmouseProfileActive ?? "?"}`;
   if (s?.brand !== "Logitech" || workspaceDevice(s) !== "superstrike") return;
   return s.deviceMode === "Host" ? "host" : `${s.deviceMode}:${s.activeProfile ?? "?"}`;
@@ -71,6 +74,12 @@ const fields: Record<string, readonly (keyof MouseStatus)[]> = {
   dpi: ["dpi", "dpiY"],
   "polling-rate": ["pollingRateHz"],
   motionSync: ["motionSync"],
+  angleSnapping: ["angleSnapping"],
+  rippleControl: ["rippleControl"],
+  sleep: ["sleepTimeout"],
+  "deep-sleep": ["deepSleepMinutes"],
+  debounce: ["debounceMs"],
+  "dpi-active-stage": ["activeDpiStage"],
   "lift-off-distance": ["liftOffDistance"],
   "gaming-surface": ["gamingSurfaceMode"],
   "logitech-pointer-speed": ["logitechPointerSpeed"],
@@ -87,11 +96,34 @@ const fields: Record<string, readonly (keyof MouseStatus)[]> = {
   "finalmouse-tmr": ["finalmouseTmrThrL", "finalmouseTmrThrR", "finalmouseTmrHystL", "finalmouseTmrHystR"],
 };
 
-export function checkWrite(change: PendingChange, wanted: MouseStatus, actual: MouseStatus | null): WriteResult["outcome"] {
+export function checkWrite(change: PendingChange, wanted: MouseStatus, actual: MouseStatus | null, freshX3 = false): WriteResult["outcome"] {
   const { key } = change;
   if (!actual || !verifiedDeviceSettings(actual) || !change.preview || key === "logitech-host-bunny-hop") return "sent";
   if (!workspaceDevice(wanted) || workspaceDevice(wanted) !== workspaceDevice(actual)) return "sent";
   if (key !== "finalmouse-profile" && liveTarget(wanted) !== liveTarget(actual)) return "sent";
+  if (actual.brand === "Attack Shark") {
+    if (!freshX3 || !actual.ui?.valuesVerified) return "sent";
+    const compare = (a: unknown, b: unknown) => a == null || b == null ? "sent" : a === b ? "confirmed" : "different";
+    if (key === "dpi-stage-count") return compare(wanted.dpiStages?.length, actual.dpiStages?.length);
+    const stage = /^dpi-stage-(color-)?(\d+)$/.exec(key);
+    if (stage) {
+      const index = Number(stage[2]);
+      return stage[1] ? compare(wanted.dpiStageColors?.[index]?.toLowerCase(), actual.dpiStageColors?.[index]?.toLowerCase())
+        : compare(wanted.dpiStages?.[index], actual.dpiStages?.[index]);
+    }
+    if (key === "button-defaults") {
+      const buttons = Object.keys(wanted.defaultButtonMappings ?? {});
+      if (!buttons.length || buttons.some(button => !actual.buttonMappings?.[button])) return "sent";
+      return buttons.every(button => wanted.buttonMappings?.[button] === actual.buttonMappings?.[button]) ? "confirmed" : "different";
+    }
+    if (key.startsWith("button-")) {
+      const button = key.slice(7);
+      const binding = wanted.buttonMappings?.[button];
+      // A binding alone cannot verify an uploaded macro's contents.
+      return binding === "Macro" && actual.buttonMappings?.[button] === binding ? "sent"
+        : compare(binding, actual.buttonMappings?.[button]);
+    }
+  }
   if (actual.brand === "Finalmouse") {
     const fresh = readback(actual);
     if (!fresh || (key === "dpi" && !fresh.dpi) || (key === "polling-rate" && !fresh.pollingRateHz)) return "sent";

@@ -327,3 +327,8 @@
   .mw-rail button { padding-block: 6px; }
   .mw-bar { min-height: 56px; padding-block: 8px; }
 }
+
+.mw-x3-buttons { display: grid; gap: var(--panel-gap); align-items: start; grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 840px) {
+  .mw-x3-buttons { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}

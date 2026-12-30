@@ -6,7 +6,7 @@ import {
   X11_DELAY_MAX, X11_DELAY_MIN, X11_KEY_CHOICES, X11_MACRO_LIMIT, X11_MOUSE_CHOICES,
   finishX11MacroRecording, isX11MacroDelay, newX11Macro, readX11MacroLibrary,
   recordX11MacroEvent, startX11MacroRecording, writeX11MacroLibrary, x11MacroBalanced,
-  x11MacroKeyboardUsage, x11MacroMouseUsage, x11MacroUnits, x11MacroUsageName,
+  x11AssignableButtons, x11MacroKeyboardUsage, x11MacroMouseUsage, x11MacroUnits, x11MacroUsageName,
   type X11MacroStep,
 } from "../../../device/x11-macros";
 import { displayText, t, tp } from "../../../i18n/index";
@@ -23,8 +23,7 @@ export function X11MacroCard({ snapshot }: { snapshot: ControlSnapshot }): React
   const [shortenedRelease, setShortenedRelease] = useState(false);
   const [storageFailed, setStorageFailed] = useState(false);
   const recorder = useRef<ReturnType<typeof startX11MacroRecording> | null>(null);
-  const mapping = snapshot.status?.buttonMappings;
-  const buttons = Object.keys(mapping ?? {}).filter((name) => name !== "Left" && mapping?.[name] !== "Unknown");
+  const buttons = x11AssignableButtons(snapshot.status);
   const selectedButton = buttons.includes(button) ? button : buttons[0] ?? "";
   const saved = library.find((macro) => macro.id === draft.id);
   const name = draft.name.trim();
@@ -34,7 +33,7 @@ export function X11MacroCard({ snapshot }: { snapshot: ControlSnapshot }): React
   const valid = name.length > 0 && units > 0 && units <= X11_MACRO_LIMIT && balanced
     && Number.isInteger(repeats) && repeats >= 1 && repeats <= 255
     && draft.steps.every((step) => isX11MacroDelay(step.delayMs));
-  const assignmentDisabled = snapshot.settingInProgress || snapshot.pending.busy || snapshot.gameProfileDraft;
+  const assignmentDisabled = !selectedButton || snapshot.settingsPending || snapshot.settingInProgress || snapshot.pending.busy || snapshot.gameProfileDraft;
 
   const stopRecording = useCallback((): void => {
     const session = recorder.current;

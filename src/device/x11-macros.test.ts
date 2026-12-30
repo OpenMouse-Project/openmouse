@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   X11_MACRO_LIMIT, finishX11MacroRecording, recordX11MacroEvent, startX11MacroRecording,
-  x11MacroBalanced, x11MacroMouseUsage, x11MacroUnits,
+  x11AssignableButtons, x11MacroBalanced, x11MacroMouseUsage, x11MacroUnits,
 } from "./x11-macros.ts";
 
 test("X11 recording fits a long release at capacity and refuses additional presses", () => {
@@ -30,4 +30,10 @@ test("X11 recording releases held mouse and keyboard inputs when it stops", () =
   assert.deepEqual(steps.slice(2).map(({ usage, down }) => [usage, down]), [[0xf5, false], [4, false]]);
   assert.equal(x11MacroBalanced(steps), true);
   assert.equal(x11MacroBalanced(steps.slice(1)), false);
+});
+
+test("macro and shortcut targets skip protected, unknown and read-only buttons", () => {
+  const buttonMappings = { Left: "Left Click", Forward: "Custom (read-only)", Middle: "Unknown", DPI: "DPI Cycle" };
+  assert.deepEqual(x11AssignableButtons({ buttonMappings, fixedButtons: ["Forward"] }), ["DPI"]);
+  assert.deepEqual(x11AssignableButtons(null), []);
 });

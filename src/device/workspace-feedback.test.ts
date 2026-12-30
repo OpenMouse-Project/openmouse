@@ -127,3 +127,23 @@ test("a shared SLX selection distinguishes unknown readings from an explicit ana
   assert.equal(slxModes("both", "ultraclick", 1), "mixed");
   assert.equal(slxModes("right", null, 0), 0);
 });
+
+test("the exact X3 driver gets the workspace, and only a new settings read can confirm a write", () => {
+  const x3 = { name: "Attack Shark X3", brand: "Attack Shark", ui: { family: "attackshark", valuesVerified: true },
+    dpiStages: [800, 1600], activeDpiStage: 0, dpiStageColors: ["#00FF00"], pollingRateHz: 500,
+    debounceMs: 6, deepSleepMinutes: 10, buttonMappings: { Back: "Macro", Middle: "Mute" } } as MouseStatus;
+  assert.equal(workspaceDevice(x3), "attack-shark-x3");
+  assert.equal(workspaceDevice({ ...x3, name: "Attack Shark X3 Pro" }), null);
+  assert.equal(workspaceDevice({ ...x3, name: "Attack Shark X6" }), null);
+  assert.equal(workspaceDevice({ ...x3, ui: { family: "attackshark", settingsReady: false } }), "attack-shark-x3");
+  assert.equal(targetChanged([{ ...change("debounce"), liveTarget: liveTarget(x3) }], { ...x3, name: "Attack Shark R1" }), true);
+  for (const key of ["polling-rate", "dpi-stage-count", "dpi-stage-0", "dpi-stage-color-0", "dpi-active-stage", "debounce", "deep-sleep", "button-Middle"]) {
+    assert.equal(checkWrite(change(key), x3, x3), "sent", key);
+    assert.equal(checkWrite(change(key), x3, x3, true), "confirmed", key);
+    assert.equal(checkWrite(change(key), x3, { ...x3, ui: { ...x3.ui, valuesVerified: false } }, true), "sent", key);
+    assert.ok(valueSummary("en", key, { status: x3 }), key);
+  }
+  assert.equal(checkWrite(change("button-Back"), x3, x3, true), "sent");
+  assert.equal(checkWrite(change("dpi-stage-1"), x3, { ...x3, dpiStages: [800, 1200] }, true), "different");
+  assert.equal(checkWrite(change("dpi-stage-1"), x3, { ...x3, dpiStages: [800] }, true), "sent");
+});

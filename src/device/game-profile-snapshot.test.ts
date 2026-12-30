@@ -174,3 +174,14 @@ test("a profile keeps a report rate for each connection and restores only the on
   assert.deepEqual(profile, { pollingRateWirelessHz: 8000, pollingRateWiredHz: 2000 });
   assert.deepEqual(pickSnapshot(wired, profile), { pollingRateWiredHz: 1000 }, "only the connection in use has a value to put back");
 });
+
+test("X3 game profiles store and restore deep sleep in minutes independently of normal sleep", () => {
+  const before = status({ brand: "Attack Shark", name: "Attack Shark X3", deepSleepMinutes: 30, sleepTimeout: 300 });
+  const after = { ...before, deepSleepMinutes: 15 };
+  assert.deepEqual(editableProfileFields(before, after), ["deepSleepMinutes"]);
+  const draft = draftProfileSnapshot(before, after, ["deepSleepMinutes"]);
+  assert.deepEqual(draft, { deepSleepMinutes: 15 });
+  assert.deepEqual(pickSnapshot(before, draft), { deepSleepMinutes: 30 });
+  assert.deepEqual(sanitizeSnapshot(draft), draft);
+  for (const value of [0, 61, 1.5, "30"]) assert.deepEqual(sanitizeSnapshot({ deepSleepMinutes: value }), {});
+});

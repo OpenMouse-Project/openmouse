@@ -5,6 +5,9 @@ import { setImmediate } from "node:timers/promises";
 import vm from "node:vm";
 import ts from "typescript";
 import * as pending from "./pending-changes.ts";
+import * as feedback from "./workspace-feedback.ts";
+import * as traits from "./traits.ts";
+import { x3Fixture } from "./preview/attack-shark-x3.ts";
 
 function controllerHarness() {
   const exports: any = {};
@@ -12,6 +15,7 @@ function controllerHarness() {
   const source = readFileSync(new URL("./controller.ts", import.meta.url), "utf8")
     .replaceAll("import.meta.env", "({ DEV: false })") + `
 export { activateClient, refreshStatus, showDisconnectedState };
+export function testFeedback() { return workspaceFeedback; }
 export function testStatus() { return latestDeviceStatus; }
 export function testDpiOptions() { return dpiOptions; }
 applyStatus = (status) => { latestDeviceStatus = status; };
@@ -32,10 +36,12 @@ startAutomaticRefresh = () => {};
     window: { localStorage, setTimeout: () => 1, clearTimeout() {} },
     require(name: string) {
       if (name.endsWith("pending-changes")) return pending;
+      if (name.endsWith("workspace-feedback.ts")) return feedback;
+      if (name.endsWith("/traits")) return traits;
       if (name.endsWith("driver-classes")) {
         return { driverModules: () => modules, ensureDriverModules: async () => modules };
       }
-      if (name.endsWith("interface-preferences")) return { loadInterfacePreferences: () => ({ locale: "en" }) };
+      if (name.endsWith("interface-preferences")) return { loadInterfacePreferences: () => ({ locale: "en", reducedMotion: true }) };
       if (name.endsWith("i18n/index")) return { t: (_locale: string, key: string) => key, tp: (_locale: string, key: string) => key };
       if (!mocks.has(name)) mocks.set(name, new Proxy({}, { get: (target: any, key) => target[key] ??= function () {} }));
       return mocks.get(name);
@@ -126,4 +132,28 @@ test("the DPI choices follow the model the loaded settings identify", async () =
   assert.deepEqual([...control.testDpiOptions()], [50]);
   assert.equal(await control.loadX11Settings(), true);
   assert.deepEqual([...control.testDpiOptions()], [400, 18000]);
+});
+
+test("X3 Apply checks the actual mouse, keeps a rejected change, and confirms the retry", async () => {
+  const control = controllerHarness();
+  let rate = 1000;
+  let readbacks = 0;
+  const client = {
+    device: {},
+    getDpiOptions: () => x3Fixture.dpiOptions,
+    readStatus: async () => ({ ...x3Fixture.status, pollingRateHz: rate }),
+    setPollingRate: async (value: number) => { rate = value; },
+    readX3Configuration: async () => ({ ...x3Fixture.status, pollingRateHz: ++readbacks === 1 ? 1000 : rate }),
+  };
+  await control.activateClient(client);
+  control.applyPollingRate(500);
+  assert.equal(await control.flashPendingChanges(), "failed");
+  assert.equal(control.testFeedback().results[0].outcome, "different");
+  assert.equal(control.testStatus().pollingRateHz, 1000);
+  assert.equal(pending.withPendingChanges(control.testStatus()).pollingRateHz, 500);
+  assert.equal(await control.flashPendingChanges(), "written");
+  assert.equal(control.testFeedback().results[0].outcome, "confirmed");
+  assert.equal(control.testStatus().pollingRateHz, 500);
+  assert.equal(pending.hasPendingChanges(), false);
+  assert.equal(readbacks, 2);
 });

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 520">
+  <title>Attack Shark X3</title>
+  <defs>
+    <linearGradient id="edge">
+      <stop stop-color="#6b6e72"/><stop offset=".055" stop-color="#bbbfc2"/>
+      <stop offset=".12" stop-color="#f1f2f3"/><stop offset=".8" stop-color="#dddfe2"/>
+      <stop offset=".96" stop-color="#a4a7ac"/><stop offset="1" stop-color="#606368"/>
+    </linearGradient>
+    <radialGradient id="shell" cx=".41" cy=".46" r=".59">
+      <stop stop-color="#fff"/><stop offset=".64" stop-color="#eceef0"/>
+      <stop offset=".85" stop-color="#d5d8dc"/><stop offset="1" stop-color="#8f9399"/>
+    </radialGradient>
+    <linearGradient id="key" x2=".95" y2=".25">
+      <stop stop-color="#92959a"/><stop offset=".09" stop-color="#f8f9fa"/>
+      <stop offset=".48" stop-color="#ebecef"/><stop offset=".9" stop-color="#fdfdfe"/>
+      <stop offset="1" stop-color="#cccfd3"/>
+    </linearGradient>
+    <linearGradient id="rubber">
+      <stop stop-color="#111316"/><stop offset=".18" stop-color="#494d52"/>
+      <stop offset=".44" stop-color="#393d41"/><stop offset=".9" stop-color="#17191d"/>
+      <stop offset="1" stop-color="#090a0b"/>
+    </linearGradient>
+    <pattern id="tread" width="8" height="8" patternUnits="userSpaceOnUse">
+      <path d="M0 2l4 2 4-2" fill="none" stroke="#08090a" stroke-width="2"/>
+      <path d="M0 4l4 2 4-2" fill="none" stroke="#ffffff" stroke-opacity=".18"/>
+    </pattern>
+    <path id="button" d="M21 44Q67 14 128 29V64C111 68 107 80 107 101V151Q107 175 128 179V218L25 197Q12 102 21 44Z"/>
+  </defs>
+  <path fill="url(#edge)" stroke="#585b60" stroke-width="2" d="M18 45Q66 12 130 27Q194 12 242 45C259 143 218 192 248 315C275 426 221 495 130 495C39 495 -15 426 12 315C42 192 1 143 18 45Z"/>
+  <path fill="#383b40" d="M19 43Q69 12 130 27Q191 12 241 43Q252 103 236 200L130 222 24 200Q8 103 19 43Z"/>
+  <use href="#button" fill="url(#key)"/>
+  <use href="#button" fill="url(#key)" transform="translate(260) scale(-1 1)"/>
+  <rect x="110" y="67" width="40" height="108" rx="20" fill="#111316"/>
+  <rect x="113" y="74" width="34" height="93" rx="15" fill="url(#rubber)" stroke="#979ca0" stroke-width="2"/>
+  <rect x="115" y="76" width="30" height="89" rx="13" fill="url(#tread)"/>
+  <path fill="url(#shell)" d="M25 201L130 222 235 201C225 247 245 301 248 351C252 437 208 490 130 490C52 490 8 437 12 351C15 301 35 247 25 201Z"/>
+  <path fill="url(#rubber)" stroke="#50545a" d="M17 164Q9 165 14 196L17 216H25L22 166Z M17 221H25L20 269Q9 275 12 257Z"/>
+</svg>

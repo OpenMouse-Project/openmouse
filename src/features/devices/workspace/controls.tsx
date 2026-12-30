@@ -12,7 +12,7 @@ export type MouseSnapshot = ControlSnapshot & {
   deviceStatus: NonNullable<ControlSnapshot["deviceStatus"]>;
 };
 export type PanelProps = { snapshot: MouseSnapshot; kind: WorkspaceDevice };
-export type Page = "performance" | "clicks" | "buttons" | "profiles" | "bhop" | "device";
+export type Page = "performance" | "clicks" | "buttons" | "profiles" | "bhop" | "device" | "macro";
 export const locked = (s: ControlSnapshot) => s.settingInProgress || s.settingsPending || s.pending.busy
   || !!s.workspaceFeedback?.conflict || !!s.workspaceFeedback?.stale;
 /** A proposal may stay visible while its original reading is unavailable. */

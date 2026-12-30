@@ -56,13 +56,15 @@ function Stats({ snapshot: s, kind, page }: Props) {
   const profile = s.onboardProfiles?.find(p => p.sector === running);
   const hop = profile?.bunnyHoppingMs;
   const available = (key: string) => !readUnavailable(live, s.workspaceFeedback, key);
-  const dpi = available("dpi") && live.dpi > 0 ? live.supportsSeparateDpiAxes && !live.dpiY
+  const stagesKnown = kind !== "attack-shark-x3" || (available("dpi-active-stage") && available("dpi-stage-count")
+    && available(`dpi-stage-${live.activeDpiStage}`));
+  const dpi = stagesKnown && available("dpi") && live.dpi > 0 ? live.supportsSeparateDpiAxes && !live.dpiY
     ? `X ${live.dpi} · Y –` : live.dpiY && live.dpiY !== live.dpi
     ? `X ${live.dpi} · Y ${live.dpiY}` : `${live.dpi} DPI` : null;
   const rate = available("polling-rate") && live.pollingRateHz > 0 ? `${live.pollingRateHz} Hz` : null;
   const mm = live.finalmousePawLodMm ?? live.liftOffScale?.millimetres;
   const lod = !available("lift-off-scale") || !available("lift-off-distance") ? null
-    : mm ? `${mm} mm` : kind !== "superstrike"
+    : mm ? `${mm} mm` : kind === "slx" || kind === "ulx"
       ? live.liftOffDistance === "Medium" ? "1 mm" : live.liftOffDistance === "High" ? "2 mm" : null
       : live.liftOffDistance === "High" ? t(l, "perf.lodHigh") : live.liftOffDistance === "Medium"
         ? t(l, "perf.lodMedium") : live.liftOffDistance === "Low" ? t(l, "perf.lodLow") : null;
@@ -87,7 +89,7 @@ export function Diagram(props: Props) {
   const candidates = deviceImageCandidates(null, name);
   const [index, setIndex] = useState(0);
   const hit = page === "clicks";
-  const [box, width, height, path] = art[kind === "superstrike" ? /x\s*3/i.test(name) ? "x3" : "x2" : kind];
+  const image = kind === "attack-shark-x3" ? null : art[kind === "superstrike" ? /x\s*3/i.test(name) ? "x3" : "x2" : kind];
   const stale = s.settingInProgress || s.workspaceFeedback?.stale || s.workspaceFeedback?.switching != null;
   return <section className="mw-diagram">
     <div className="mw-caption">
@@ -97,14 +99,14 @@ export function Diagram(props: Props) {
     <div className={`mw-product${hit ? " is-mapping" : ""}`} dir="ltr">
       {hit && <Callout {...props} side="left" />}
       <div className="mw-shape">
-        {index === 0 ? <svg className="mw-art" role="img" aria-label={name} viewBox="0 0 260 520">
-          <svg viewBox={box} width="260" height="520">
-            <image href={candidates[0]} width={width} height={height} preserveAspectRatio="xMidYMid meet"
+        {index === 0 && image ? <svg className="mw-art" role="img" aria-label={name} viewBox="0 0 260 520">
+          <svg viewBox={image[0]} width="260" height="520">
+            <image href={candidates[0]} width={image[1]} height={image[2]} preserveAspectRatio="xMidYMid meet"
               style={{ objectFit: "contain" }} onError={() => setIndex(1)} />
           </svg>
           {hit && sides.map(side => <g key={side} className={`mw-plate is-${side}${scope === side || scope === "both" ? " is-chosen" : ""}`}
             transform={side === "right" ? "translate(260 0) scale(-1 1)" : undefined}>
-            <path d={path} strokeLinejoin="round" /><circle cx="65" cy="120" r="10.4" />
+            <path d={image[3]} strokeLinejoin="round" /><circle cx="65" cy="120" r="10.4" />
             <circle className="mw-point" cx="65" cy="120" r="4.2" />
           </g>)}
         </svg> : <img className="mw-art" src={candidates[index]} alt={name} draggable={false}
