@@ -70,8 +70,7 @@ before including it in a public release package.
 `logitech-pro-x2-superstrike.png` was supplied from Logitech G's official
 PRO X2 SUPERSTRIKE product gallery
 (`resource.logitechg.com/.../pro-x2-superstrike-pdp/2026/pro-x2-superstrike-top-angle-lifestyle-gallery-2.png`,
-direct DAM file, transparent). Normalized to a 700×700 transparent canvas
-(~600 px mouse, centered) to match the G502 set. Replaces an earlier R2 entry
+direct DAM file, transparent). The hosted canvas is 4886×2748. Replaces an earlier R2 entry
 that was a 16:9 lifestyle shot with an opaque green background. Confirm
 redistribution terms before including it in a public release package.
 
@@ -79,12 +78,15 @@ redistribution terms before including it in a public release package.
 PRO X3 SUPERSTRIKE product gallery
 (`resource.logitechg.com/.../pro-x3-superstrike-pdp/gallery/pro-x3-superstrike-mouse-midnight-black-top-angle-gallery-1.png`,
 direct DAM file, transparent, Midnight Black hero SKU to distinguish it from
-the white X2 render). Normalized to a 700×700 transparent canvas (~600 px
-mouse, centered) to match the G502 set. **Needs a maintainer upload** — the
-mapping in `src/ui/device-images.ts` keys on `superstrike` + `x 3` in the
-reported name (receiver `0x046d:0xc54f`, mouse-protocol #117) and falls back
-to a broken image until then. Confirm redistribution terms before including
-it in a public release package.
+the white X2 render). The hosted canvas is 2500×2160. The mapping in
+`src/shared/device-images.ts` keys on `superstrike` + `x 3` in the reported
+name (receiver `0x046d:0xc54f`, mouse-protocol #117). Confirm redistribution
+terms before including it in a public release package.
+
+Both Superstrike renders have wide transparent margins. If either image is
+replaced, recheck the `object-view-box` inset and the matching fallback dimensions in
+`src/styles/device.css` so the entire mouse stays visible at the same scale
+as the Superlight.
 
 The three `logitech-g502*.png` files were supplied from Lenovo, Logitech G,
 and MyXprs product-image URLs. They were normalized to matching 700×700
@@ -467,3 +469,24 @@ its outline is traced from Huawei's top-down product image
 shading, seams, wheel, DPI indicator and side light strips are drawn by hand, with no
 logo. Transparent 700×700 canvas. **Needs a maintainer upload** through an Artwork
 Request; until then the mapping falls back to a missing image.
+
+`redragon-m910-ks.png` is the top-down product photo of the black Redragon
+M910-KS Ranger Lite (`0x258a:0x002e` wired / `0x258a:0x002f` 2.4 GHz wireless)
+from Redragon's official store listing
+(`https://redragon.com/products/redragon-m910-ks-ranger-lite-wireless-gaming-mice`,
+`https://cdn.shopify.com/s/files/1/0655/1289/8735/files/2682663_4b708244-cca1-49c1-b840-227f82af3894_2_-Photoroom.png?v=1735965977`).
+The USB-C plug and wireless receiver were removed, keeping only the mouse,
+trimmed and centered at 644 px tall on a transparent 700×700 canvas. **Needs a
+maintainer upload** to the `openmouse-devices` R2 bucket. Vendor product art:
+confirm redistribution terms before publishing it in R2.
+
+`irok-mg68.png` is the top-down product photo of the black/red IROK MG68 Hall-effect
+keyboard (`0x3151:0x502d`, internal device id `2504`; matched by name rather than
+the shared USB ID) from MechKeys' IROK MG68 series listing
+(`https://mechkeys.com/products/irok-mg68`,
+`https://cdn.shopify.com/s/files/1/0631/9590/6271/files/irok-mg68-series-aluminium-alloy-hall-effect-keyboard-mechkeysshop-mg68-ace-black-271829.png?v=1774708923`).
+Title text and white background were removed with exterior flood-fill and edge
+de-haloing, trimmed and scaled to a transparent 1068×421 canvas matching the
+other keyboard artwork. **Needs a maintainer upload** to the `openmouse-devices`
+R2 bucket. Vendor product art: confirm redistribution terms before publishing
+it in R2.

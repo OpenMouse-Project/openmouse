@@ -117,6 +117,13 @@ test("Rapoo VT2 exposes press debounce after a successful read", () => {
   assert.equal(cardAvailability(snapshot({ status: { ...status, ui: { family: "rapoo" }, debounceMs: 4 } })).debounce, false);
 });
 
+test("A4Tech Bloody R90 Plus shows the debounce card when debounceMs is reported", () => {
+  const r90 = { brand: "A4Tech" as const, ui: { family: "a4tech", showAdvancedSection: true, hideProcessingCard: true, hideSignalCard: true, hideSleepCard: true }, debounceMs: 1 };
+  assert.equal(cardAvailability(snapshot({ status: r90 })).debounce, true);
+  const r36 = { brand: "A4Tech" as const, ui: { family: "a4tech" } };
+  assert.equal(cardAvailability(snapshot({ status: r36 })).debounce, false);
+});
+
 test("LunaFury exposes only successfully read controls and replaces global debounce", () => {
   const has = cardAvailability(snapshot({ status: {
     brand: "LunaFury", ui: { family: "lunafury" }, debounceMs: 4, angleTuning: -12,

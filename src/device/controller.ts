@@ -57,6 +57,7 @@ import {
 } from "./rival650-buttons.ts";
 import { forgetMouseReceiver, persistableDeviceKey, receiverKey, rememberMouseReceiver } from "./mouse-receivers";
 import { rememberDeviceName, rememberedDeviceName, sidebarKeyboardBrand } from "./device-names";
+import { noteIdentifiedMouse } from "./old-device-names";
 import { keepM484FaultedStatus } from "../features/devices/cards/m484-access";
 import { lunafurySettingLabel, lunafurySettingPriority } from "./lunafury-labels.ts";
 import {
@@ -103,6 +104,7 @@ import {
   BLADE_MODEL,
   loadSelectedDeviceModel,
   saveSelectedDeviceModel,
+  sharedModelFamilyOf,
 } from "./shared-models";
 import {
   DEFAULT_INTERFACE_PREFERENCES,
@@ -450,6 +452,16 @@ let lastProfileFormat: MouseStatus["onboardProfileFormat"] = null;
 
 let refreshTimer: number | null = null;
 let refreshInProgress = false;
+let pendingDeviceModel: {
+  family: string;
+  modelName: string | null;
+  device: HIDDevice | null;
+  recordKey: string | null;
+} | null = null;
+// True while user edits are set aside for a game-profile draft or write.
+// stashPendingChanges() empties the live map, so this keeps model switches
+// blocked even though hasPendingChanges() is temporarily false.
+let pendingChangesStashed = false;
 let dpiOptions: number[] = [];
 let settingInProgress = false;
 // Profile actions can rewrite the browser-local records for buttons, lighting
@@ -480,6 +492,7 @@ const deviceStatuses = new Map<HIDDevice, MouseStatus>();
 function recordDeviceStatus(device: HIDDevice, status: MouseStatus): void {
   deviceStatuses.set(device, status);
   rememberDeviceName(device, status.name);
+  noteIdentifiedMouse(status.name);
 }
 
 let latestDiagnosticsSnapshot: Record<string, unknown> | null = null;
@@ -762,7 +775,7 @@ function buildSnapshot(): ControlSnapshot {
   const rawStatus = previewStatus?.ui?.family === "steelseries-rival650" && clientHasMethod("updateVerifiedButtonsMapping")
     ? rival650ButtonStatus(previewStatus)
     : previewStatus;
-  const selectedDeviceModel = loadSelectedDeviceModel(rawStatus?.ui?.family, activeDeviceRecordKey());
+  const selectedDeviceModel = currentSelectedDeviceModel(rawStatus);
   const effectiveDeviceStatus = applySharedModelOverride(deviceStatus, selectedDeviceModel);
   const status = applySharedModelOverride(rawStatus, selectedDeviceModel);
   const devices = status
@@ -811,6 +824,8 @@ function buildSnapshot(): ControlSnapshot {
     deviceRecordsRevision,
     deviceArtwork: deviceArtwork(status),
     settingInProgress,
+    refreshInProgress,
+    activationInProgress,
     atkR1SePlusPairingAvailable: isVxeR1SePlusReceiver(activeDevice),
     receiverFirmware: latestReceiverFirmware,
     preferences: interfacePreferences,
@@ -1010,7 +1025,8 @@ function setOnboardStatus(text: string): void {
 
 async function statusAfterWrite(client: SupportedClient): Promise<MouseStatus> {
   const dm = dmClient();
-  return dm && client === dm ? await dm.readStatus(true) : await client.readStatus();
+  const status = dm && client === dm ? await dm.readStatus(true) : await client.readStatus();
+  return reconcileSharedModelAfterRead(client, status);
 }
 
 function activeSettingsClient(): SupportedClient | null {
@@ -1415,6 +1431,7 @@ export async function applyM2NexProfile(index = activeM2NexProfile): Promise<voi
     pendingStatusText = null;
     settingInProgress = false;
     emit();
+    flushPendingDeviceModel();
   }
 }
 
@@ -2172,6 +2189,7 @@ export function revertPendingChanges(): void {
     dropStaleNapeAssignments();
     setReadStatus(st("ctl.discarded"));
   });
+  flushPendingDeviceModel();
 }
 
 // A draft change is kept only if applyGameProfileSnapshot can reproduce it
@@ -2202,6 +2220,9 @@ type PendingStash = {
 // The HITS values waiting to be written sit in a map of their own, apart from
 // the pending changes that name them, so both are set aside together.
 function stashEverything(): PendingStash {
+  // Set this before stashPendingChanges(): that call notifies listeners
+  // synchronously, and a queued model flush must not run in that window.
+  pendingChangesStashed = true;
   const analog = new Map(stagedAnalogButtons);
   stagedAnalogButtons.clear();
   const logitechPersistent = new Map(stagedLogitechPersistentButtons);
@@ -2234,6 +2255,8 @@ function restoreEverything(stash: PendingStash): void {
   for (const [buttonId, encoded] of stash.razerLayoutHypershift) {
     stagedRazerLayoutHypershiftButtons.set(buttonId, encoded);
   }
+  pendingChangesStashed = false;
+  flushPendingDeviceModel();
 }
 
 function overlayHeldValues(status: MouseStatus): void {
@@ -2332,6 +2355,14 @@ export async function flashGameProfileSnapshot(
 ): Promise<"written" | "unchanged" | "busy" | "stale" | "failed" | "partial"> {
   if (!isGameProfileOwner(owner)) return "stale";
   if (gameProfileDraft || settingInProgress || !latestDeviceStatus) return "busy";
+  if (attackSharkValuesPending(latestDeviceStatus)) return "busy";
+  const writer = activeSettingsClient();
+  if (writer && sharedModelApi(writer)) {
+    await reconcileSharedModelBeforeWrite(writer);
+    if (!isGameProfileOwner(owner) || activeSettingsClient() !== writer) return "stale";
+    if (gameProfileDraft || settingInProgress || !latestDeviceStatus) return "busy";
+    if (attackSharkValuesPending(latestDeviceStatus)) return "busy";
+  }
   const stash = stashEverything();
   try {
     applyGameProfileSnapshot(snapshot);
@@ -2349,6 +2380,10 @@ export async function flashGameProfileSnapshot(
     return result;
   } finally {
     if (isGameProfileOwner(owner)) restoreEverything(stash);
+    else {
+      pendingChangesStashed = false;
+      flushPendingDeviceModel();
+    }
   }
 }
 
@@ -2356,20 +2391,58 @@ export async function flashGameProfileSnapshot(
 // the mouse's stored profile (HITS tuning) stay live-only.
 let gameProfileWriting = false;
 
-// What "Apply now" replaced, by mouse: it is written back to the mouse it came from.
-const gameProfileRestores = new Map<string, GameProfileSnapshot>();
+// What "Apply now" replaced. WebHID and session-only Bridge keys stay on the live
+// object so a replacement mouse with the same descriptors is not restored. A
+// stable Bridge key survives wrapper replacement when the same unit reconnects.
+const gameProfileRestores = new Map<HIDDevice | string, GameProfileSnapshot>();
+
+function gameProfileRestoreIdentity(device: HIDDevice): string | null {
+  // Lightspeed endpoints are reconstructed with a new object. The slot storage
+  // key keeps two paired mice apart and still finds the Apply now baseline.
+  if (device instanceof SharedLightspeedDevice) return device.storageKey;
+  const persistable = persistableDeviceKey(device);
+  return persistable?.startsWith("bridge:") ? persistable : null;
+}
+
+function gameProfileRestoreKey(device: HIDDevice): HIDDevice | string {
+  return gameProfileRestoreIdentity(device) ?? device;
+}
+
+function gameProfileRestoreForActive(): { key: HIDDevice | string; snapshot: GameProfileSnapshot } | null {
+  if (!activeDevice) return null;
+  const live = gameProfileRestores.get(activeDevice);
+  if (live) return { key: activeDevice, snapshot: live };
+  const identity = gameProfileRestoreIdentity(activeDevice);
+  if (!identity) return null;
+  const snapshot = gameProfileRestores.get(identity);
+  return snapshot ? { key: identity, snapshot } : null;
+}
+
+function gameProfileRestoreMatchesActive(key: HIDDevice | string): boolean {
+  if (!activeDevice) return false;
+  if (typeof key === "string") return gameProfileRestoreIdentity(activeDevice) === key;
+  return activeDevice === key;
+}
 
 function activeDeviceKey(): string | null {
   return activeDevice ? deviceStorageKey(activeDevice) : null;
 }
 
+function attackSharkValuesPending(status: MouseStatus | null | undefined): boolean {
+  if (status?.ui?.family !== "attackshark") return false;
+  const { valuesVerified, x11ConfigurationAvailable } = status.ui;
+  return valuesVerified === false || (status.connectionType === "Wireless" && x11ConfigurationAvailable === true && !status.dpi);
+}
+
 export async function applyGameProfileDraftNow(): Promise<"written" | "busy"> {
-  const key = activeDeviceKey();
-  if (!gameProfileDraft || !key || settingInProgress || !latestDeviceStatus || !hasPendingChanges()) return "busy";
+  const device = activeDevice;
+  if (!gameProfileDraft || !device || settingInProgress || !latestDeviceStatus || !hasPendingChanges()) return "busy";
+  if (attackSharkValuesPending(latestDeviceStatus)) return "busy";
   const before = pickSnapshot(latestDeviceStatus, gameProfileDraftSnapshot());
   recordDiagnosticCommand(`Game profile: apply now (replacing ${Object.keys(before).join(", ") || "nothing"})`);
   // Values from before the first apply win, so a second apply still restores the originals.
-  gameProfileRestores.set(key, mergeSnapshots(before, gameProfileRestores.get(key) ?? {}));
+  const restoreKey = gameProfileRestoreKey(device);
+  gameProfileRestores.set(restoreKey, mergeSnapshots(before, gameProfileRestores.get(restoreKey) ?? {}));
   const owner = gameProfileDraft.owner;
   gameProfileWriting = true;
   let written = false;
@@ -2385,8 +2458,7 @@ export async function applyGameProfileDraftNow(): Promise<"written" | "busy"> {
 
 /** True when "Apply now" changed the active mouse and that has not been put back yet. */
 export function hasGameProfileApplyToRestore(): boolean {
-  const key = activeDeviceKey();
-  return key !== null && gameProfileRestores.has(key);
+  return gameProfileRestoreForActive() !== null;
 }
 
 /**
@@ -2394,22 +2466,32 @@ export function hasGameProfileApplyToRestore(): boolean {
  * has ended. The saved values stay until a write lands, so a mouse that stayed
  * busy is tried again by the next call.
  */
-export async function restoreGameProfileApply(): Promise<void> {
-  const key = activeDeviceKey();
-  const restore = key ? gameProfileRestores.get(key) : undefined;
-  if (!key || !restore) return;
+let gameProfileRestoreRun: Promise<void> | null = null;
+
+export function restoreGameProfileApply(): Promise<void> {
+  gameProfileRestoreRun ??= restoreGameProfileApplyNow().finally(() => {
+    gameProfileRestoreRun = null;
+  });
+  return gameProfileRestoreRun;
+}
+
+async function restoreGameProfileApplyNow(): Promise<void> {
+  const found = gameProfileRestoreForActive();
+  if (!found) return;
+  const { key, snapshot: restore } = found;
   recordDiagnosticCommand(`Game profile: restore ${JSON.stringify(restore)}`);
   for (let attempt = 0; attempt < 10; attempt += 1) {
     const result = await flashGameProfileSnapshot(restore);
     if (result === "written" || result === "unchanged") {
       gameProfileRestores.delete(key);
+      if (activeDevice) gameProfileRestores.delete(activeDevice);
       return;
     }
     // Another session owns the mouse now; the values stay for the next call.
     if (result === "stale") return;
     await wait(500);
-    // The write goes to whichever mouse is active now, which must still be the one these values came from.
-    if (activeDeviceKey() !== key) return;
+    // The write goes to whichever mouse is active now, which must still be the unit these values came from.
+    if (!gameProfileRestoreMatchesActive(key)) return;
   }
 }
 
@@ -2760,6 +2842,7 @@ export function applyGameProfileSnapshot(snapshot: GameProfileSnapshot): void {
   }
   if (s.debounceMs != null) applyPulsarValue("debounce", s.debounceMs);
   if (s.sleepTimeout != null) applyPulsarValue("sleep", s.sleepTimeout);
+  if (s.deepSleepMinutes != null) applyDeepSleep(s.deepSleepMinutes);
   if (s.trackingTrajectory) applyTrackingTrajectory(s.trackingTrajectory);
   if (s.lowBatteryWarning != null) applyLowPowerThreshold(s.lowBatteryWarning);
   const pulsarPro = isA(pulsarClient(), CM()?.PulsarProHidClient);
@@ -3278,6 +3361,7 @@ export async function restoreDivertedButtons(): Promise<void> {
   } finally {
     settingInProgress = false;
     emit();
+    flushPendingDeviceModel();
   }
 }
 
@@ -3308,6 +3392,7 @@ export async function selectAtkR1Profile(profile: number): Promise<void> {
   } finally {
     settingInProgress = false;
     emit();
+    flushPendingDeviceModel();
   }
 }
 
@@ -3345,6 +3430,7 @@ export async function applyAtkR1ButtonAction(buttonId: string, actionId: string)
   } finally {
     settingInProgress = false;
     emit();
+    flushPendingDeviceModel();
   }
 }
 
@@ -3385,6 +3471,7 @@ export async function applyAtkR1ButtonMacroSlot(
   } finally {
     settingInProgress = false;
     emit();
+    flushPendingDeviceModel();
   }
 }
 
@@ -3421,6 +3508,7 @@ export async function applyAtkR1Macro(
   } finally {
     settingInProgress = false;
     emit();
+    flushPendingDeviceModel();
   }
 }
 
@@ -3469,6 +3557,7 @@ export async function clearAtkR1Macro(macroId: number): Promise<void> {
   } finally {
     settingInProgress = false;
     emit();
+    flushPendingDeviceModel();
   }
 }
 
@@ -3585,6 +3674,7 @@ export async function pairAtkR1SePlusReceiver(): Promise<void> {
   } finally {
     settingInProgress = false;
     emit();
+    flushPendingDeviceModel();
   }
 }
 
@@ -3698,6 +3788,20 @@ async function flashStagedChanges(canWrite?: () => boolean): Promise<FlashResult
       failure = timeout.message;
     }
   }
+  const settingsClient = activeSettingsClient();
+  if (settingsClient && sharedModelApi(settingsClient) && isGameProfileOwner(owner)) {
+    try {
+      await reconcileSharedModelBeforeWrite(settingsClient);
+      if (!isGameProfileOwner(owner) || activeSettingsClient() !== settingsClient) {
+        endDeviceWrite();
+        pendingBusy = false;
+        return "stale";
+      }
+    } catch (error) {
+      recordDiagnosticError(error, st("ctl.unableFlash"));
+      failure = error instanceof Error ? error.message : "Unable to flash the staged changes.";
+    }
+  }
   try {
     for (const group of batches) {
       if (failure) break;
@@ -3776,6 +3880,7 @@ function endDeviceWrite(): void {
     emit();
     if (retryProfiles) void reloadOnboardProfiles();
   });
+  flushPendingDeviceModel();
 }
 let localeTableRevision = 0;
 let prefsSaveWarned = false;
@@ -3790,26 +3895,107 @@ function saveInterfacePreferences(): void {
   emit();
 }
 
-function rememberModel(family: string, value: string | null, recordKey?: string | null): void {
-  if (!saveSelectedDeviceModel(family, value, recordKey) && !prefsSaveWarned) {
+function currentSelectedDeviceModel(status: MouseStatus | null | undefined): string | null {
+  const family = sharedModelFamilyOf(status);
+  if (!family) return null;
+  if (pendingDeviceModel && pendingDeviceModel.device === activeDevice && pendingDeviceModel.family === family) {
+    return pendingDeviceModel.modelName;
+  }
+  return loadSelectedDeviceModel(family, activeDeviceRecordKey());
+}
+
+function rememberSelectedDeviceModel(family: string, modelName: string | null, recordKey: string | null): void {
+  const saved = saveSelectedDeviceModel(family, modelName, recordKey);
+  if (!saved && !prefsSaveWarned) {
     prefsSaveWarned = true;
     pushToast("warning", "Settings will not be saved", "This browser blocked storage, so the change applies until reload.");
   }
 }
 
 export function setBladeShell(image: string): void {
-  rememberModel(BLADE_MODEL, image);
+  rememberSelectedDeviceModel(BLADE_MODEL, image, null);
   artworkKey = null;
   emit();
 }
 
+function stagedEditsBlockModelChange(): boolean {
+  return hasPendingChanges() || gameProfileDraft !== null || pendingChangesStashed;
+}
+
+function flushPendingDeviceModel(): void {
+  if (!pendingDeviceModel || settingInProgress || refreshInProgress || activationInProgress || stagedEditsBlockModelChange()) return;
+  const pending = pendingDeviceModel;
+  pendingDeviceModel = null;
+  // Keep the identity check: applying the choice to a replacement mouse would be incorrect.
+  // The preference is already stored under the original record key captured when queueing.
+  if (pending.device !== activeDevice) {
+    emit();
+    return;
+  }
+  setDeviceModel(pending.family, pending.modelName);
+}
+
 export function setDeviceModel(family: string, modelName: string | null): void {
+  if (settingInProgress) return;
+  // Staged writes capture the active model's protocol. Switching models first
+  // would leave Apply calling a callback the new model cannot run.
+  if (stagedEditsBlockModelChange()) {
+    setReadStatus(st("prof.ops.pendingBlock"));
+    emit();
+    return;
+  }
+  if (refreshInProgress || activationInProgress) {
+    const recordKey = activeDeviceRecordKey();
+    pendingDeviceModel = { family, modelName, device: activeDevice, recordKey };
+    rememberSelectedDeviceModel(family, modelName, recordKey);
+    emit();
+    return;
+  }
+  // A newer accepted choice supersedes any leftover queue for this controller.
+  pendingDeviceModel = null;
   const recordKey = activeDeviceRecordKey();
-  rememberModel(family, modelName, recordKey);
+  const previousModelName = loadSelectedDeviceModel(family, recordKey);
+  rememberSelectedDeviceModel(family, modelName, recordKey);
+  const client = active;
+  if (client && "setSharedModel" in client && typeof (client as { setSharedModel?: unknown }).setSharedModel === "function") {
+    const sharedModelClient = client as { setSharedModel: (model: string | null) => void };
+    // Call through the client so class methods keep `this`.
+    sharedModelClient.setSharedModel(modelName || null);
+    appliedSharedModel = { client, model: modelName || null };
+    if (!settingInProgress && !refreshInProgress && !activationInProgress) {
+      const device = activeDevice;
+      refreshInProgress = true;
+      emit();
+      void (async () => {
+        try {
+          const status = await reconcileSharedModelAfterRead(client, await client.readStatus());
+          if (active !== client || activeDevice !== device) return;
+          dpiOptions = await client.getDpiOptions();
+          recordDeviceStatus(client.device, status);
+          capabilities = readCapabilities(status);
+          applyStatus(status);
+        } catch (error) {
+          if (active === client && activeDevice === device) {
+            // The driver already switched. Put the last confirmed model back so
+            // later writes do not run against the previous model's status.
+            sharedModelClient.setSharedModel(previousModelName);
+            appliedSharedModel = { client, model: previousModelName };
+            rememberSelectedDeviceModel(family, previousModelName, recordKey);
+            toastForError(st("ctl.reading", { name: modelName || statusNameForClient(client) }), error);
+          }
+        } finally {
+          refreshInProgress = false;
+          emit();
+          flushPendingDeviceModel();
+        }
+      })();
+      return;
+    }
+  }
   if (latestDeviceStatus) {
     const effective = applySharedModelOverride(
       latestDeviceStatus,
-      loadSelectedDeviceModel(latestDeviceStatus.ui?.family, recordKey),
+      currentSelectedDeviceModel(latestDeviceStatus),
     ) ?? latestDeviceStatus;
     const withPending = withPendingChanges(effective);
     const battery = withPending.batteryPercent;
@@ -4291,7 +4477,7 @@ function applyStatusInner(deviceStatus: MouseStatus, statusKey?: string): void {
   latestDiagnosticStatus = deviceStatus;
   const effectiveStatus = applySharedModelOverride(
     deviceStatus,
-    loadSelectedDeviceModel(deviceStatus.ui?.family, activeDeviceRecordKey()),
+    currentSelectedDeviceModel(deviceStatus),
   ) ?? deviceStatus;
   // Battery samples are recorded at device-update cadence; renders read the
   // cache via batteryDetail instead of touching storage on every frame.
@@ -4412,7 +4598,9 @@ async function sidebarEntries(groups: HIDDevice[][]): Promise<SidebarDevice[]> {
     const entryKey = persistableDeviceKey(device) ?? deviceStorageKey(device);
     const status = applySharedModelOverride(
       rawEntryStatus ?? null,
-      loadSelectedDeviceModel(rawEntryStatus?.ui?.family, entryKey),
+      device === activeDevice
+        ? currentSelectedDeviceModel(rawEntryStatus)
+        : loadSelectedDeviceModel(sharedModelFamilyOf(rawEntryStatus), entryKey),
     );
     // A mouse not opened since the reload keeps the name it last reported,
     // rather than its receiver's ("SCYROX 8K Dongle", "USB Receiver").
@@ -5026,8 +5214,10 @@ function clearActiveClients(): void {
     gameProfileDraft = null;
     clearPendingChanges();
   }
+  pendingChangesStashed = false;
   gameProfileOwner = null;
   active = null;
+  appliedSharedModel = null;
   x11ConnectionReadStarted = false;
   x11SettingsRead = null;
 }
@@ -5248,6 +5438,84 @@ async function readReceiverRegisterF1(
   };
 }
 
+type SharedModelClient = SupportedClient & {
+  getSharedModelFamily?: () => string | null;
+  setSharedModel?: (model: string | null) => void;
+};
+
+let appliedSharedModel: { client: SupportedClient; model: string | null } | null = null;
+
+function sharedModelApi(client: SupportedClient): SharedModelClient | null {
+  const api = client as SharedModelClient;
+  if (typeof api.setSharedModel !== "function" || typeof api.getSharedModelFamily !== "function") return null;
+  return api;
+}
+
+function sharedModelRecordKey(client: SupportedClient): string | null {
+  if (activeDevice === client.device) return activeDeviceRecordKey();
+  return persistableDeviceKey(client.device) ?? deviceStorageKey(client.device);
+}
+
+/** Model the live family allows. `undefined` means this client has no shared-model API. */
+function desiredSharedModel(client: SupportedClient): string | null | undefined {
+  const api = sharedModelApi(client);
+  if (!api) return undefined;
+  const family = api.getSharedModelFamily!();
+  if (!family) return null;
+  return loadSelectedDeviceModel(family, sharedModelRecordKey(client));
+}
+
+function applySharedModelToClient(client: SupportedClient, model: string | null): void {
+  const api = sharedModelApi(client);
+  if (!api) return;
+  api.setSharedModel!(model);
+  appliedSharedModel = { client, model };
+}
+
+function applySavedSharedModelToClient(client: SupportedClient): void {
+  const wanted = desiredSharedModel(client);
+  if (wanted === undefined) return;
+  applySharedModelToClient(client, wanted);
+}
+
+/**
+ * After a status read, the receiver may have identified a different mouse than
+ * the saved choice. Clear a leftover X3 mode when the live family is gone, and
+ * apply the saved choice when the family becomes known.
+ */
+async function reconcileSharedModelAfterRead(client: SupportedClient, status: MouseStatus): Promise<MouseStatus> {
+  const wanted = desiredSharedModel(client);
+  if (wanted === undefined) return status;
+  const current = appliedSharedModel?.client === client ? appliedSharedModel.model : undefined;
+  // Always push the live choice. A saved X3 selection can otherwise stay on the
+  // driver after the receiver identifies a different mouse.
+  applySharedModelToClient(client, wanted);
+  if (current === wanted) return status;
+  const next = await client.readStatus();
+  if (active === client) {
+    dpiOptions = await client.getDpiOptions();
+    capabilities = readCapabilities(next);
+  }
+  return next;
+}
+
+/** Recheck the live family immediately before a write, then re-read if the protocol changed. */
+async function reconcileSharedModelBeforeWrite(client: SupportedClient): Promise<void> {
+  const wanted = desiredSharedModel(client);
+  if (wanted === undefined) return;
+  const current = appliedSharedModel?.client === client ? appliedSharedModel.model : undefined;
+  applySharedModelToClient(client, wanted);
+  if (current === wanted) return;
+  const next = await client.readStatus();
+  if (active !== client) return;
+  dpiOptions = await client.getDpiOptions();
+  capabilities = readCapabilities(next);
+  if (activeDevice === client.device) {
+    recordDeviceStatus(client.device, next);
+    applyStatus(next);
+  }
+}
+
 /** Activate a mouse client and remember it as the preferred device. */
 /**
  * `rememberReceiver: false` connects a receiver's mouse without recording it:
@@ -5314,7 +5582,8 @@ async function activateClientNow(
     if (pulsarClient() !== null) {
       await showPulsarExplorer(client as PulsarClient);
     } else {
-      const status = await client.readStatus();
+      applySavedSharedModelToClient(client);
+      const status = await reconcileSharedModelAfterRead(client, await client.readStatus());
       // A receiver that also carries a keyboard interface answered without a
       // mouse behind it: it is a keyboard dongle (a Keychron Link exposes
       // Launcher's mouse collection next to VIA), or its mouse is asleep. That
@@ -5375,6 +5644,15 @@ async function activateClientNow(
         await client.startNotifications(() => {
           void refreshStatus();
         }).catch(() => false);
+      } else if (isA(client, CM()?.A4techHidClient)) {
+        const startNotifications = (client as unknown as {
+          startNotifications?: (onChange: () => void) => Promise<boolean>;
+        }).startNotifications;
+        if (typeof startNotifications === "function") {
+          await startNotifications.call(client, () => {
+            void refreshStatus();
+          }).catch(() => false);
+        }
       }
       // Its DPI button sends the current DPI and polling rate, which no request can read.
       if (status.ui?.family === "ninjutso-sora-v1" && "startNotifications" in client) {
@@ -5559,6 +5837,7 @@ function activateClient(target: SupportedClient | KeyboardClient, autoConnect = 
       return;
     }
     activationInProgress = true;
+    emit();
     try {
       if (autoConnect && !isKeyboardClient(target)) {
         if (target.device === activeDevice) {
@@ -5588,6 +5867,8 @@ function activateClient(target: SupportedClient | KeyboardClient, autoConnect = 
       else await activateClientNow(target, { manualDeparture });
     } finally {
       activationInProgress = false;
+      emit();
+      flushPendingDeviceModel();
     }
     maybeLoadX11ConnectionSettings();
   });
@@ -6570,6 +6851,7 @@ export async function startMagneticCalibration(): Promise<void> {
     magneticCalibrationAbort = null;
     settingInProgress = false;
     emit();
+    flushPendingDeviceModel();
   }
   lastRenderedStatusKey = null;
   void refreshStatus();
@@ -7890,6 +8172,7 @@ export async function calibrateSurface(): Promise<Uint8Array> {
     settingInProgress = false;
     lastRenderedStatusKey = null;
     emit();
+    flushPendingDeviceModel();
     void refreshStatus();
   }
 }
@@ -8102,15 +8385,24 @@ export async function refreshKeychronReceiver(): Promise<void> {
   if (!client || refreshInProgress || settingInProgress || activationInProgress) return;
   const device = activeDevice;
   refreshInProgress = true;
+  snapshot = null;
   try {
-    const status = await client.readStatus();
+    const status = await reconcileSharedModelAfterRead(client, await client.readStatus());
     if (activeSettingsClient() !== client || activeDevice !== device) return;
     applyStatus(status);
   }
   catch (error) {
-    if (activeSettingsClient() === client && activeDevice === device) toastForError("Receiver", error);
+    if (activeSettingsClient() === client && activeDevice === device) {
+      toastForError("Receiver", error);
+      emit();
+    }
   }
-  finally { refreshInProgress = false; }
+  finally {
+    refreshInProgress = false;
+    // Drop the cached busy flag without a second page redraw.
+    snapshot = null;
+    flushPendingDeviceModel();
+  }
 }
 
 function maybeLoadX11ConnectionSettings(): void {
@@ -8128,6 +8420,14 @@ export function loadX11Settings(): Promise<boolean> {
   const device = activeDevice;
   const label = st("x11.loadSettings");
   const stillActive = (): boolean => x11SettingsRead === result && activeSettingsClient() === client && activeDevice === device;
+  const show = async (status: MouseStatus): Promise<boolean> => {
+    const options = await client.getDpiOptions();
+    if (!stillActive()) return false;
+    capabilities = readCapabilities(status);
+    dpiOptions = options;
+    applyStatus(status);
+    return true;
+  };
   const load = async (): Promise<boolean> => {
     const deadline = Date.now() + REFRESH_WAIT_TIMEOUT_MS;
     while (refreshInProgress && stillActive() && Date.now() <= deadline) await wait(25);
@@ -8140,23 +8440,19 @@ export function loadX11Settings(): Promise<boolean> {
     setReadStatus(label);
     try {
       const status = await client.readX11Configuration();
-      if (!stillActive()) return false;
-      applyStatus(status);
-      return true;
+      return stillActive() && await show(status);
     } catch (error) {
       if (stillActive()) {
         // Earlier reports in a stopped scan can still contain valid settings.
         const partial = await client.readStatus().catch(() => null);
-        if (stillActive()) {
-          if (partial) applyStatus(partial);
-          toastForError(label, error);
-        }
+        if (stillActive() && (!partial || await show(partial))) toastForError(label, error);
       }
       return false;
     } finally {
       refreshInProgress = false;
       settingInProgress = false;
       emit();
+      flushPendingDeviceModel();
     }
   };
   const request = async (): Promise<boolean> => {
@@ -8278,6 +8574,10 @@ const MAINTENANCE = {
 export type MaintenanceAction = keyof typeof MAINTENANCE;
 
 function maintenanceAvailable(action: MaintenanceAction): boolean {
+  if (action === "resetProfile" && latestDeviceStatus?.ui?.family === "attackshark"
+    && (latestDeviceStatus.deepSleepMinutes == null || latestDeviceStatus.liftOffDistance == null)) {
+    return false;
+  }
   return clientWithMethod(action) !== null && (action !== "clearPairing" || finalmouseClient()?.isSlx !== false);
 }
 
@@ -10004,6 +10304,7 @@ const wlmouseDirectLock = {
   release: () => {
     settingInProgress = false;
     emit();
+    flushPendingDeviceModel();
   },
 };
 
@@ -10117,13 +10418,17 @@ async function refreshStatus(): Promise<MouseStatus | null> {
   if (!client || refreshInProgress || settingInProgress || activationInProgress) return null;
   if ("pollIntervalMs" in client && Number((client as { pollIntervalMs: number }).pollIntervalMs) <= 0) return null;
   refreshInProgress = true;
+  snapshot = null;
   markHidActivity(BACKGROUND, { transient: true });
   let result: MouseStatus | null = null;
+  let publishError = false;
   try {
     const dm = dmClient();
-    const status = dm && client === dm ? await dm.readStatus(true) : await client.readStatus();
+    let status = dm && client === dm ? await dm.readStatus(true) : await client.readStatus();
     const currentClient = activeSettingsClient();
     if (client !== currentClient || client.device !== activeDevice) return null;
+    status = await reconcileSharedModelAfterRead(client, status);
+    if (client !== activeSettingsClient() || client.device !== activeDevice) return null;
     const key = JSON.stringify(status);
     if (key !== lastRenderedStatusKey) {
       if ((isA(client, CM()?.MchoseHidClient)
@@ -10141,9 +10446,13 @@ async function refreshStatus(): Promise<MouseStatus | null> {
     lastRenderedStatusKey = null;
     deviceStatusText = st("ctl.waitingRefresh");
     readStatus = error instanceof Error ? error.message : st("ctl.unableRefresh");
-    emit();
+    publishError = true;
   } finally {
     refreshInProgress = false;
+    // Drop the cached busy flag without redrawing the page a second time.
+    snapshot = null;
+    if (publishError) emit();
+    flushPendingDeviceModel();
   }
   maybeLoadX11ConnectionSettings();
   return result;
@@ -10724,6 +11033,7 @@ export function start(): void {
     if (!isPendingChange("hi-res-scroll")) stagedHiRes = null;
     if (!isPendingChange("invert-scroll")) stagedInvertScroll = null;
     emit();
+    if (!hasPendingChanges()) flushPendingDeviceModel();
   });
 
   if (previewMode === "superstrike") {

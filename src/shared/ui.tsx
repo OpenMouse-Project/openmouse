@@ -86,6 +86,7 @@ export function SwitchRow({
   hidden,
   labelId,
   icon,
+  title,
 }: {
   id?: string;
   label: string;
@@ -95,6 +96,7 @@ export function SwitchRow({
   hidden?: boolean;
   labelId?: string;
   icon?: LucideIcon;
+  title?: string;
 }): ReactNode {
   const __uiLocale = useUiLocale();
   if (hidden) return null;
@@ -105,6 +107,7 @@ export function SwitchRow({
   return (
     <div
       className={`switch-row${Icon ? " has-icon" : ""}`}
+      title={title}
       data-state={state}
       data-inert={inert ? "true" : undefined}
       onClick={(event) => {

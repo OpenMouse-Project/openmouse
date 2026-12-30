@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
 import * as snapshots from "../../device/game-profile-snapshot.ts";
+import * as oldNames from "../../device/old-device-names.ts";
 import * as noir from "../../device/noir.ts";
 import * as targets from "./local-applications.ts";
 
@@ -41,6 +42,7 @@ function panelHarness() {
     if (name === "react/jsx-runtime") return { jsx: () => null, jsxs: () => null };
     if (name.endsWith("controller")) return control;
     if (name.endsWith("game-profile-snapshot")) return snapshots;
+    if (name.endsWith("old-device-names")) return oldNames;
     if (name.endsWith("/bridge")) return { bridgeLocalApplications: async () => [], bridgeProfiles: async () => [], saveBridgeProfiles: async () => {} };
     if (name.endsWith("bridge-hid")) return { subscribeBridgeHidActive: () => () => {} };
     if (name.endsWith("local-applications")) return targets;

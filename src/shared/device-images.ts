@@ -38,6 +38,9 @@ function computeDeviceImageFilename(displayName: string): string {
   if (/\bredragon\b.*\bm913\b|\bm913\b.*\bredragon\b|\bimpact\s*elite\b/i.test(displayName)) {
     return "redragon-m913.png";
   }
+  if (/\bm910[\s-]*ks\b|\branger\s*lite\b/i.test(displayName)) return "redragon-m910-ks.png";
+  // Match MG68 by name rather than 3151:502d, which is shared with R82 HE / X68 HE.
+  if (/\birok\b.*\bmg68\b|\bmg68\b/i.test(displayName)) return "irok-mg68.png";
   if (/\bg915\s*x\b.*\btkl\b/i.test(displayName)) return "logitech-g915-x-tkl.png";
   if (/\bk400\s*plus\b/i.test(displayName)) return "logitech-k400-plus.png";
   // Lightspeed receivers are shared product IDs, so paired G502 X variants

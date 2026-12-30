@@ -1,5 +1,5 @@
 import {
-  Activity, Battery, BatteryLow, Cog, Command, Cpu, Crosshair, Disc3, FlaskConical, Gauge, Hand, Layers, Lightbulb, Magnet,
+  Activity, Battery, BatteryLow, Cog, Command, Cpu, Crosshair, Disc3, FlaskConical, Gauge, Hand, Keyboard, Layers, Lightbulb, Magnet,
   Moon, Mouse, MousePointerClick, Palette, Radar, Rocket, ScanEye, ShieldCheck, SlidersHorizontal, Sparkles,
   Spline, Timer, ToggleRight, Usb, Wifi, Zap, Link, RotateCcw, RotateCw, type LucideIcon,
 } from "lucide-react";
@@ -35,6 +35,8 @@ const GLYPHS: Readonly<Record<string, LucideIcon>> = {
   "ksnake-macros": Command,
   "wallhack-macros": Command,
   "incott-macros": Command,
+  "x11-macros": Command,
+  "x11-shortcut": Keyboard,
   signal: Wifi,
   sleep: Moon,
   lighting: Lightbulb,
@@ -65,6 +67,7 @@ const GLYPHS: Readonly<Record<string, LucideIcon>> = {
   "keychron-dynamic": Activity,
   "keychron-pairing": Link,
   "keychron-reset": RotateCcw,
+  "extra-protocol-adv": RotateCcw,
   "keychron-receiver-buttons": Usb,
   "keychron-receiver-lighting": Lightbulb,
 };
