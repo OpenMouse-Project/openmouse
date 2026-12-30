@@ -42,6 +42,7 @@ function card(live: slx.SlxStatusFields, draft?: slx.SlxStatusFields, scope = "a
   return {
     calls, text: nodes.filter(node => typeof node === "string").join(""),
     field: (id: string) => nodes.find(node => node?.id === `finalmouse-${id}`),
+    thresholds: nodes.find(node => node?.thresholds)?.thresholds,
   };
 }
 
@@ -146,4 +147,12 @@ test("uncalibrated and mechanical buttons keep their stored values and fitting n
   const mechanical = card({ finalmouseClickModeL: 0, finalmouseClickIntentL: 0 }, undefined, "independent");
   assert.equal(mechanical.field("intent-left").value, true);
   assert.equal(mechanical.field("intent-left").disabled, true);
+});
+
+test("the travel graph marks the actuation point only for a known mode", () => {
+  assert.deepEqual([...card({}).thresholds], [200, 150]);
+  assert.deepEqual([...card({}, { finalmouseClickIntentL: 3, finalmouseClickModeR: 0 }).thresholds], [100, null]);
+  const unknown = { finalmouseClickIntentL: null, finalmouseClickIntentR: null };
+  assert.deepEqual([...card(unknown).thresholds], [null, null]);
+  assert.deepEqual([...card({ ...unknown, finalmouseUltraclickSupported: false }).thresholds], [200, 150]);
 });

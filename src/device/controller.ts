@@ -9790,12 +9790,12 @@ function slxProfileProblem(before: SlxStatus | null, live: SlxStatus): string | 
 
 function acceptSlxClick(report: SlxClickReport): void {
   if (!latestDeviceStatus) return;
-  const click: SlxClickReport = {};
-  for (const key of slxClickFields) click[key] = report[key];
-  latestDeviceStatus = { ...latestDeviceStatus, ...click };
+  const next: SlxStatus = { ...latestDeviceStatus };
+  for (const key of slxClickFields) next[key] = report[key] ?? next[key];
+  latestDeviceStatus = next;
   latestDiagnosticStatus = latestDeviceStatus;
   lastRenderedStatusKey = null;
-  updateSlxTravelBaseline(click);
+  updateSlxTravelBaseline(next);
 }
 
 function slxClickState(status: SlxStatus): SlxClickState {

@@ -644,3 +644,13 @@ test("the Starlight X preview applies Ultraclick and Intent", async () => {
   assert.equal(await h.control.flashPendingChanges(), "written");
   assert.equal(h.control.testStatus().finalmouseClickIntentL, 0);
 });
+
+test("a click write keeps readings that were not part of it", async () => {
+  const h = finalmouseHarness({ ...ready, finalmouseClickIntentL: null, finalmouseClickIntentR: null });
+  h.control.applyFinalmouseRelease("left", 0);
+  h.control.testRefresh(ready);
+  assert.equal(await h.control.flashPendingChanges(), "written");
+  assert.deepEqual(h.calls, [["setClickMode", 1, 1, 0, 2, undefined, undefined]]);
+  const { finalmouseClickIntentL, finalmouseClickIntentR, finalmouseClickReleaseL } = h.control.testStatus();
+  assert.deepEqual([finalmouseClickIntentL, finalmouseClickIntentR, finalmouseClickReleaseL], [1, 0, 0]);
+});

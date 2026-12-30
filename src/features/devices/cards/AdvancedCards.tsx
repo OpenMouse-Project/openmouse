@@ -1337,6 +1337,13 @@ function tmrModes(tmr: TmrReadings | null, draftFrom?: TmrReadings | null, plain
   };
 }
 
+function tmrShownModes(snapshot: ControlSnapshot, tmr: TmrReadings) {
+  const live = slxTmr(snapshot.deviceStatus);
+  const staged = snapshot.pending.keys.includes("finalmouse-click-mode");
+  const plainAnalog = snapshot.deviceStatus?.finalmouseUltraclickSupported !== true && live?.intL == null && live?.intR == null;
+  return { staged, modes: tmrModes(tmr, staged ? live : null, plainAnalog), reportedModes: tmrModes(live, null, plainAnalog) };
+}
+
 function tmrChoice({ left, right }: ReturnType<typeof tmrModes>, scope: "left" | "right" | "both") {
   if (scope === "left") return left;
   if (scope === "right") return right;
@@ -1355,12 +1362,8 @@ function TmrSideControl({ snapshot, side, both }: {
   const locale = snapshot.preferences.locale;
   const src = both ? "left" : side;
   const suffix = both ? "both" : side;
-  const live = slxTmr(snapshot.deviceStatus);
-  const staged = snapshot.pending.keys.includes("finalmouse-click-mode");
   const blocked = slxUltraclickBlock(snapshot.deviceStatus);
-  const plainAnalog = snapshot.deviceStatus?.finalmouseUltraclickSupported !== true && live?.intL == null && live?.intR == null;
-  const modes = tmrModes(tmr, staged ? live : null, plainAnalog);
-  const reportedModes = tmrModes(live, null, plainAnalog);
+  const { staged, modes, reportedModes } = tmrShownModes(snapshot, tmr);
   const mode = tmrChoice(modes, suffix);
   const reported = tmrChoice(reportedModes, suffix);
   const ultra = mode === "ultraclick";
@@ -1522,10 +1525,11 @@ function TmrSideControl({ snapshot, side, both }: {
 
 const SLX_TRAVEL_TICKS = [0, 100, 200, 300, 400];
 
-function SlxTravel({ tmr, locale }: { tmr: TmrReadings; locale: InterfaceLocale }): ReactNode {
-  const point = (mode: number, intent: number | null, steps: number | null) => {
-    if (mode !== SLX_CLICK_ANALOG || !steps) return null;
-    return (slxClickChoice(mode, intent) === "ultraclick" ? SLX_ULTRACLICK_STEPS : steps) * 10;
+function SlxTravel({ snapshot, tmr, locale }: { snapshot: ControlSnapshot; tmr: TmrReadings; locale: InterfaceLocale }): ReactNode {
+  const { modes } = tmrShownModes(snapshot, tmr);
+  const point = (mode: SlxClickChoice | null, steps: number | null) => {
+    if (!steps || (mode !== SLX_CLICK_ANALOG && mode !== "ultraclick")) return null;
+    return (mode === "ultraclick" ? SLX_ULTRACLICK_STEPS : steps) * 10;
   };
   return (
     <TravelGraph
@@ -1535,7 +1539,7 @@ function SlxTravel({ tmr, locale }: { tmr: TmrReadings; locale: InterfaceLocale 
       ticks={SLX_TRAVEL_TICKS}
       tickLabel={(um) => (um / 1000).toFixed(1)}
       format={(um) => `${(um / 1000).toFixed(2)} mm`}
-      thresholds={[point(tmr.modeL, tmr.intL, tmr.thrL), point(tmr.modeR, tmr.intR, tmr.thrR)]}
+      thresholds={[point(modes.left, tmr.thrL), point(modes.right, tmr.thrR)]}
     />
   );
 }
@@ -1583,7 +1587,7 @@ export function TmrDsCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNod
       ) : (
         <TmrSideControl snapshot={snapshot} side="left" both />
       )}
-      <SlxTravel tmr={tmr} locale={locale} />
+      <SlxTravel snapshot={snapshot} tmr={tmr} locale={locale} />
       <small className="setting-note">{t(locale, "tmr.srtNote")}</small>
       <small className="setting-note">{t(locale, "tmr.rec")}</small>
     </article>

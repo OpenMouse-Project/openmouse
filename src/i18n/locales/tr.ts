@@ -845,7 +845,7 @@ export const tr: Record<I18nKey, string> = {
   "tmr.mixed": "Karışık",
   "tmr.chooseMode": "Ortak bir mod seçin veya tuşları ayrı ayrı ayarlayın.",
   "tmr.driver": "Ultraclick için daha yeni bir sürücü gerekir.",
-  "tmr.firmware": "Ultraclick için farede 1.2.8+, kablosuz alıcıda 1.2.0+ ürün yazılımı gerekir.",
+  "tmr.firmware": "Ultraclick için farede 1.2.8+, kablosuz bağlantıda ise alıcıda da 1.2.0+ ürün yazılımı gerekir.",
   "tmr.missing": "Ultraclick için ürün yazılımı bilgisi ve iki tuşun ölçümleri gerekir.",
   "tmr.profileFirst": "Tıklama ayarlarını ve profil değişimini ayrı ayrı uygulayın.",
   "tmr.unconfirmed": "Ayarlar gönderildi. Fareden onay gelmedi.",

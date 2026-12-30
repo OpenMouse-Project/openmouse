@@ -798,7 +798,7 @@ export const vi: Record<I18nKey, string> = {
   "tmr.mixed": "Khác nhau",
   "tmr.chooseMode": "Chọn một chế độ chung hoặc chỉnh riêng từng nút.",
   "tmr.driver": "Ultraclick cần trình điều khiển mới hơn.",
-  "tmr.firmware": "Ultraclick cần firmware chuột từ 1.2.8 và đầu thu không dây từ 1.2.0.",
+  "tmr.firmware": "Ultraclick cần firmware chuột từ 1.2.8 và, khi dùng không dây, firmware đầu thu từ 1.2.0.",
   "tmr.missing": "Ultraclick cần thông tin firmware và dữ liệu từ cả hai nút.",
   "tmr.profileFirst": "Áp dụng riêng thay đổi nút và chuyển hồ sơ.",
   "tmr.unconfirmed": "Đã gửi cài đặt. Chuột chưa xác nhận.",
