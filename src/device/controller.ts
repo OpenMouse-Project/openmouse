@@ -2428,7 +2428,9 @@ function activeDeviceKey(): string | null {
 }
 
 function attackSharkValuesPending(status: MouseStatus | null | undefined): boolean {
-  return status?.ui?.family === "attackshark" && status.ui.valuesVerified === false;
+  if (status?.ui?.family !== "attackshark") return false;
+  const { valuesVerified, x11ConfigurationAvailable } = status.ui;
+  return valuesVerified === false || (status.connectionType === "Wireless" && x11ConfigurationAvailable === true && !status.dpi);
 }
 
 export async function applyGameProfileDraftNow(): Promise<"written" | "busy"> {

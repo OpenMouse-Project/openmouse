@@ -21,7 +21,7 @@ function harness(saved = "Same model", profiles: unknown[] = []) {
   let restorePending = false;
   let restoreCalls = 0;
   let draftOpen = false;
-  let deviceStatus: { name: string; dpi: number; ui?: { family?: string; valuesVerified?: boolean } } = { name: "Same model", dpi: 800 };
+  let deviceStatus: { name: string; dpi: number; connectionType?: string; ui?: { family?: string; valuesVerified?: boolean; x11ConfigurationAvailable?: boolean } } = { name: "Same model", dpi: 800 };
   const control = { getGameProfileOwner: () => owner, isGameProfileOwner: (value: unknown) => value === owner, hasGameProfileApplyToRestore: () => restorePending, restoreGameProfileApply: async () => { restoreCalls += 1; restorePending = false; }, flashGameProfileSnapshot: (snapshot: unknown, target: unknown) => new Promise<string>((resolve) => calls.push({ snapshot, owner: target, resolve })), pushToast: (...args: unknown[]) => toasts.push(args) };
   const exports = {};
   const source = readFileSync(new URL("./useBridgeProfileApplier.ts", import.meta.url), "utf8");
@@ -51,7 +51,7 @@ function harness(saved = "Same model", profiles: unknown[] = []) {
     cursor = 0;
     effectCursor = 0;
     (exports as any).useBridgeProfileApplier({
-      deviceStatus: { name: mouse, dpi, pollingRateHz: rate, ui: ui ?? deviceStatus.ui },
+      deviceStatus: { name: mouse, dpi, pollingRateHz: rate, connectionType: deviceStatus.connectionType, ui: ui ?? deviceStatus.ui },
       gameProfileDraft: draftOpen,
       preferences: { locale: "en" },
     });
@@ -207,6 +207,26 @@ test("automatic apply waits until a sleeping Attack Shark reports verified value
   h.render(800);
   assert.equal(h.calls.length, 1);
   assert.equal((h.calls[0].snapshot as any).dpi, 1600);
+});
+
+test("automatic apply waits for a wireless Attack Shark that has not answered its DPI yet", () => {
+  const asleep = harness();
+  const unread = { name: "Same model", dpi: 0, connectionType: "Wireless", ui: { family: "attackshark", x11ConfigurationAvailable: true } };
+  asleep.setStatus(unread);
+  asleep.render(0);
+  asleep.notify();
+  assert.equal(asleep.calls.length, 0);
+  asleep.setStatus({ ...unread, dpi: 800 });
+  asleep.render(800);
+  assert.equal(asleep.calls.length, 1);
+
+  for (const status of [{ ...unread, ui: { family: "attackshark", x11ConfigurationAvailable: false } }, { ...unread, connectionType: "Wired" }]) {
+    const never = harness();
+    never.setStatus(status);
+    never.render(0);
+    never.notify();
+    assert.equal(never.calls.length, 1);
+  }
 });
 
 test("a failed profile write waits for the next Bridge poll instead of retrying on every snapshot", async () => {

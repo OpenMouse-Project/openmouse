@@ -62,7 +62,9 @@ async function ownProfile(active: BridgeProfile, names: readonly string[]): Prom
 }
 
 function attackSharkValuesPending(status: ControlSnapshot["deviceStatus"]): boolean {
-  return status?.ui?.family === "attackshark" && status.ui.valuesVerified === false;
+  if (status?.ui?.family !== "attackshark") return false;
+  const { valuesVerified, x11ConfigurationAvailable } = status.ui;
+  return valuesVerified === false || (status.connectionType === "Wireless" && x11ConfigurationAvailable === true && !status.dpi);
 }
 
 export function useBridgeProfileApplier(snapshot: ControlSnapshot): void {
