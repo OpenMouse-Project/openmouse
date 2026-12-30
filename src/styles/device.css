@@ -19,8 +19,7 @@
 .om-device-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 /* Both hosted Superstrike renders have wide transparent margins. Fit the
    mouse at the same height as the Superlight on the shelf, rail and sidebar. */
-img[src$="/logitech-pro-x2-superstrike.png"],
-img[src$="/logitech-pro-x3-superstrike.png"] {
+:is(.om-device-block-art, .om-device-art, .om-side-device-art) > img:is([src$="/logitech-pro-x2-superstrike.png"], [src$="/logitech-pro-x3-superstrike.png"]) {
   object-view-box: inset(6% 30%);
 }
 @supports not (object-view-box: inset(6% 30%)) {
