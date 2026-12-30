@@ -16,6 +16,10 @@ import type { KeyboardClient } from "./keyboard-client.ts";
 import type { KeyboardCommand, KeyboardWorkspace } from "./keyboard-workspace.ts";
 import type { KeyboardIdentityView, KeyboardPollingView } from "./types.ts";
 
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 export {
   DAREU_BRIGHTNESS_LEVELS,
   DAREU_CONFIG_USAGE,
@@ -206,7 +210,7 @@ export class DareuKeyboardClient implements KeyboardClient {
           : command.color
             ? [command.color]
             : [];
-      await this.inner.writeLightingRegion(
+      await this.writeLightingWithRetry(
         command.regionId,
         command.effect,
         command.flag,
@@ -215,7 +219,8 @@ export class DareuKeyboardClient implements KeyboardClient {
         colorList,
       );
       if (command.syncToMain && command.regionId !== 1) {
-        await this.inner.writeLightingRegion(1, command.effect, command.flag, command.speed, command.brightness, colorList);
+        await wait(60);
+        await this.writeLightingWithRetry(1, command.effect, command.flag, command.speed, command.brightness, colorList);
       }
       return { dareu: await this.refreshWorkspace() };
     }
@@ -255,7 +260,8 @@ export class DareuKeyboardClient implements KeyboardClient {
     }
     if (command.kind === "dareuCreateMacro") {
       const base = this.lastWorkspace ?? (await this.refreshWorkspace());
-      const macros = await this.inner.createMacro(command.id, command.name);
+      await this.inner.createMacro(command.id, command.name);
+      const macros = await this.inner.saveMacroData(command.id, []);
       const next: DareuWorkspace = { ...base, macros, macrosStale: false };
       this.lastWorkspace = next;
       return { dareu: next };
@@ -276,6 +282,11 @@ export class DareuKeyboardClient implements KeyboardClient {
     }
     if (command.kind === "dareuDeleteMacro") {
       const base = this.lastWorkspace ?? (await this.refreshWorkspace());
+      try {
+        await this.inner.saveMacroData(command.id, []);
+      } catch {
+        // Ignore if slot has no writable payload before delete.
+      }
       const macros = await this.inner.deleteMacro(command.id);
       const next: DareuWorkspace = { ...base, macros, macrosStale: false };
       this.lastWorkspace = next;
@@ -294,7 +305,6 @@ export class DareuKeyboardClient implements KeyboardClient {
     const isDongle = this.device.productId === 0x0042;
     const target = isDongle ? 0x10 : 0x00;
     const profileId = this.lastWorkspace?.profileId ?? 1;
-    const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
     if (!this.streamingEffectActive) {
       // Ensure Region 1 hardware brightness is at 255 (100%) before entering Effect 18
@@ -378,5 +388,30 @@ export class DareuKeyboardClient implements KeyboardClient {
       if (isDongle) await wait(5);
     }
     this.lastPerKeyRows = nextCache;
+  }
+
+  private async writeLightingWithRetry(
+    regionId: number,
+    effect: number,
+    flag: number,
+    speed: number,
+    brightness: number,
+    colorList: readonly (readonly [number, number, number])[],
+  ): Promise<void> {
+    let lastError: unknown;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        await this.inner.writeLightingRegion(regionId, effect, flag, speed, brightness, colorList);
+        return;
+      } catch (error) {
+        lastError = error;
+        const message = error instanceof Error ? error.message : String(error);
+        if (!message.includes("did not answer command") || attempt === 2) {
+          throw error;
+        }
+        await wait(120 * (attempt + 1));
+      }
+    }
+    throw lastError;
   }
 }

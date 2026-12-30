@@ -24,6 +24,7 @@ import {
   DAREU_MEDIA_ACTIONS,
   DAREU_POLLING_MAP as DAREU_POLLING_RATES,
   DAREU_SHORTCUT_PRESETS,
+  encodeDareuMacroEvents,
   type DareuKeyBinding,
   type DareuLayoutKey,
   type DareuLedRegionState,
@@ -85,6 +86,124 @@ const CODE_TO_HID_USAGE: Readonly<Record<string, number>> = {
   ControlRight: 0xe4, ShiftRight: 0xe5, AltRight: 0xe6, MetaRight: 0xe7,
 };
 
+const CHAR_TO_HID: Readonly<Record<string, readonly [number, boolean]>> = {
+  " ": [0x2c, false], "\n": [0x28, false], "\t": [0x2b, false],
+  "-": [0x2d, false], "_": [0x2d, true], "=": [0x2e, false], "+": [0x2e, true],
+  "[": [0x2f, false], "{": [0x2f, true], "]": [0x30, false], "}": [0x30, true],
+  "\\": [0x31, false], "|": [0x31, true], ";": [0x33, false], ":": [0x33, true],
+  "'": [0x34, false], "\"": [0x34, true], "`": [0x35, false], "~": [0x35, true],
+  ",": [0x36, false], "<": [0x36, true], ".": [0x37, false], ">": [0x37, true],
+  "/": [0x38, false], "?": [0x38, true],
+  "!": [0x1e, true], "@": [0x1f, true], "#": [0x20, true], "$": [0x21, true],
+  "%": [0x22, true], "^": [0x23, true], "&": [0x24, true], "*": [0x25, true],
+  "(": [0x26, true], ")": [0x27, true],
+};
+
+function charToHidKey(ch: string): readonly [number, boolean] | null {
+  const code = ch.charCodeAt(0);
+  if (code >= 97 && code <= 122) return [0x04 + (code - 97), false]; // a-z
+  if (code >= 65 && code <= 90) return [0x04 + (code - 65), true];   // A-Z
+  if (code >= 49 && code <= 57) return [0x1e + (code - 49), false];  // 1-9
+  if (code === 48) return [0x27, false];                             // 0
+  return CHAR_TO_HID[ch] ?? null;
+}
+
+function vietnameseToTelex(text: string): string {
+  const TONE_MAP: Record<string, string> = {
+    "\u0301": "s", // sắc
+    "\u0300": "f", // huyền
+    "\u0309": "r", // hỏi
+    "\u0303": "x", // ngã
+    "\u0323": "j", // nặng
+  };
+  let out = "";
+  for (const word of text.split(/(\s+)/)) {
+    if (/^\s+$/.test(word)) {
+      out += word;
+      continue;
+    }
+    let wordTone = "";
+    let converted = "";
+    for (const ch of word) {
+      if (ch === "đ") {
+        converted += "dd";
+        continue;
+      }
+      if (ch === "Đ") {
+        converted += "Dd";
+        continue;
+      }
+      const nfd = ch.normalize("NFD");
+      const base = nfd[0] ?? ch;
+      let shape = "";
+      for (let i = 1; i < nfd.length; i++) {
+        const mark = nfd[i]!;
+        if (TONE_MAP[mark]) {
+          wordTone = TONE_MAP[mark]!;
+        } else if (mark === "\u0302") {
+          shape = base.toLowerCase(); // â -> aa, ê -> ee, ô -> oo
+        } else if (mark === "\u0306" || mark === "\u031b") {
+          shape = "w"; // ă -> aw, ơ -> ow, ư -> uw
+        }
+      }
+      converted += base + shape;
+    }
+    out += converted + wordTone;
+  }
+  return out;
+}
+
+function textToMacroEvents(text: string, delayMs: number): DareuMacroEvent[] {
+  const holdDelay = Math.max(12, delayMs);
+  const gapDelay = Math.max(15, delayMs);
+  const events: DareuMacroEvent[] = [];
+  let prevUsage: number | null = null;
+  for (const ch of vietnameseToTelex(text)) {
+    const mapped = charToHidKey(ch);
+    if (!mapped) continue;
+    const [usage, shift] = mapped;
+    if (prevUsage === usage && events.length > 0 && events[events.length - 1]?.kind === "delay") {
+      // Extra settle gap when repeating the exact same key (e.g. "ll", "aa", "dd")
+      const last = events[events.length - 1] as { kind: "delay"; ms: number };
+      last.ms = Math.max(last.ms, Math.max(20, gapDelay));
+    }
+    if (shift) {
+      events.push({ kind: "keyDown", usage: 0xe1 }, { kind: "delay", ms: holdDelay });
+    }
+    events.push({ kind: "keyDown", usage }, { kind: "delay", ms: holdDelay }, { kind: "keyUp", usage });
+    if (shift) {
+      events.push({ kind: "delay", ms: holdDelay }, { kind: "keyUp", usage: 0xe1 });
+    }
+    events.push({ kind: "delay", ms: gapDelay });
+    prevUsage = usage;
+  }
+  if (events.length > 0 && events[events.length - 1]?.kind === "delay") {
+    events.pop();
+  }
+  return events;
+}
+
+function debounceMacroEvents(events: readonly DareuMacroEvent[], minDelayMs = 15): DareuMacroEvent[] {
+  const held = new Set<number>();
+  const cleaned: DareuMacroEvent[] = [];
+  for (const ev of events) {
+    if (ev.kind === "keyDown") {
+      if (held.has(ev.usage)) continue; // drop chattered duplicate keyDown
+      held.add(ev.usage);
+      cleaned.push(ev);
+    } else if (ev.kind === "keyUp") {
+      if (!held.has(ev.usage)) continue; // drop stray keyUp
+      held.delete(ev.usage);
+      cleaned.push(ev);
+    } else if (ev.kind === "delay") {
+      cleaned.push({ kind: "delay", ms: Math.max(minDelayMs, ev.ms) });
+    } else {
+      cleaned.push(ev);
+    }
+  }
+  return cleaned;
+}
+
 function toHexColor([r, g, b]: readonly [number, number, number]): string {
   return `#${[r, g, b].map((c) => Math.max(0, Math.min(255, c)).toString(16).padStart(2, "0")).join("")}`;
 }
@@ -111,6 +230,164 @@ function sameBinding(
 }
 
 const EK75_PRO_VERIFIED_EFFECT_IDS = [0, 1, 2, 3, 4, 5, 6, 10, 11, 20, 21, 22] as const;
+
+function FloatingApplyBar({
+  visible,
+  label,
+  applyLabel,
+  discardLabel = "Discard",
+  busy,
+  onApply,
+  onDiscard,
+}: {
+  visible: boolean;
+  label: string;
+  applyLabel: string;
+  discardLabel?: string;
+  busy?: boolean;
+  onApply: () => void;
+  onDiscard: () => void;
+}): ReactNode {
+  if (!visible) return null;
+  return (
+    <div
+      role="region"
+      aria-label={label}
+      style={{
+        position: "fixed",
+        bottom: "20px",
+        left: "50%",
+        transform: "translateX(-50%)",
+        zIndex: 60,
+        display: "flex",
+        alignItems: "center",
+        flexWrap: "wrap",
+        gap: "12px",
+        padding: "10px 14px",
+        borderRadius: "14px",
+        background: "rgba(24, 27, 34, 0.94)",
+        backdropFilter: "blur(12px)",
+        border: "1px solid rgba(255, 255, 255, 0.16)",
+        boxShadow: "0 12px 36px rgba(0, 0, 0, 0.5)",
+        maxWidth: "calc(100vw - 32px)",
+      }}
+    >
+      <span
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          gap: "8px",
+          fontSize: "13px",
+          fontWeight: 500,
+          color: "#f3f4f6",
+        }}
+      >
+        <span
+          aria-hidden="true"
+          style={{
+            width: "8px",
+            height: "8px",
+            borderRadius: "999px",
+            background: "#f59e0b",
+            boxShadow: "0 0 8px rgba(245, 158, 11, 0.7)",
+          }}
+        />
+        {label}
+      </span>
+      <div style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
+        <button type="button" className="om-btn" disabled={busy} onClick={onDiscard}>
+          {discardLabel}
+        </button>
+        <button type="button" className="om-btn is-primary" disabled={busy} onClick={onApply}>
+          {applyLabel}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ConfirmModal({
+  open,
+  title,
+  message,
+  confirmLabel,
+  cancelLabel = "Cancel",
+  onConfirm,
+  onCancel,
+}: {
+  open: boolean;
+  title: string;
+  message: string;
+  confirmLabel: string;
+  cancelLabel?: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+}): ReactNode {
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape") onCancel();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onCancel]);
+
+  if (!open) return null;
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="dareu-confirm-title"
+      onClick={onCancel}
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex: 80,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        padding: "16px",
+        background: "rgba(0, 0, 0, 0.58)",
+        backdropFilter: "blur(6px)",
+      }}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          width: "100%",
+          maxWidth: "380px",
+          borderRadius: "14px",
+          padding: "18px 20px",
+          background: "rgba(26, 29, 36, 0.98)",
+          border: "1px solid rgba(255, 255, 255, 0.14)",
+          boxShadow: "0 20px 50px rgba(0, 0, 0, 0.55)",
+          display: "grid",
+          gap: "12px",
+        }}
+      >
+        <h3 id="dareu-confirm-title" style={{ margin: 0, fontSize: "15px", fontWeight: 600, color: "#f9fafb" }}>
+          {title}
+        </h3>
+        <p style={{ margin: 0, fontSize: "13px", lineHeight: 1.5, color: "#cbd5e1" }}>
+          {message}
+        </p>
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "4px" }}>
+          <button type="button" className="om-btn" onClick={onCancel}>
+            {cancelLabel}
+          </button>
+          <button
+            type="button"
+            className="om-btn is-primary"
+            style={{ background: "#dc2626", borderColor: "#ef4444", color: "#fff" }}
+            onClick={onConfirm}
+          >
+            {confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function RegionCard({
   region,
@@ -178,8 +455,7 @@ function RegionCard({
     }
   };
 
-  const submit = (event: FormEvent<HTMLFormElement>): void => {
-    event.preventDefault();
+  const applyChanges = (): void => {
     const byteBrightness = Math.max(0, Math.min(255, Math.round((brightnessPct / 100) * 255)));
     const nextFlag = effect === 5 ? (flag ? 2 : 0) : 0;
     const nextSpeed = SPEED_DISABLED_EFFECTS.has(effect) ? 0 : Math.max(1, Math.min(3, speed));
@@ -200,6 +476,32 @@ function RegionCard({
       colorList: nextColorList,
       syncToMain: region.regionId !== 1 ? syncToMain : false,
     });
+  };
+
+  const discardChanges = (): void => {
+    setEffect(region.effect);
+    setFlag(region.flag);
+    setSpeed(region.speed === 0 ? 2 : Math.max(1, Math.min(3, region.speed)));
+    setBrightnessPct(Math.round((region.brightness / 255) * 100));
+    setRainbow(region.colorList.length === 0);
+    setColorHex(toHexColor(region.color));
+  };
+
+  const savedBrightnessPct = Math.round((region.brightness / 255) * 100);
+  const savedSpeed = region.speed === 0 ? 2 : Math.max(1, Math.min(3, region.speed));
+  const savedRainbow = region.colorList.length === 0;
+  const savedColorHex = toHexColor(region.color).toLowerCase();
+  const dirty =
+    effect !== region.effect ||
+    brightnessPct !== savedBrightnessPct ||
+    (!speedDisabled && speed !== savedSpeed) ||
+    (directionSupported && (flag ? 2 : 0) !== (region.flag ? 2 : 0)) ||
+    (customColorSupported &&
+      (rainbow !== savedRainbow || (!rainbow && colorHex.toLowerCase() !== savedColorHex)));
+
+  const submit = (event: FormEvent<HTMLFormElement>): void => {
+    event.preventDefault();
+    applyChanges();
   };
 
   return (
@@ -403,11 +705,15 @@ function RegionCard({
           </>
         )}
 
-        <div>
-          <button type="submit" className="om-btn is-primary" disabled={busy}>
-            {t(locale, "kb.dareu.applyLighting")}</button>
-        </div>
       </form>
+      <FloatingApplyBar
+        visible={dirty}
+        label={`${title} · Unsaved changes`}
+        applyLabel={t(locale, "kb.dareu.applyLighting")}
+        busy={busy}
+        onApply={applyChanges}
+        onDiscard={discardChanges}
+      />
     </article>
   );
 }
@@ -753,6 +1059,14 @@ function PerKeyPainterCard({
     }
   }, [timelineFrames]);
 
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [appliedLiveSig, setAppliedLiveSig] = useState<string | null>(null);
+  const currentLiveSig =
+    softMode === "manual"
+      ? "manual"
+      : `${softMode}:${softBrightness}:${softSpeed}:${timelineFade}:${timelineFrames.length}:${brushHex}`;
+  const liveDirty = softMode !== "manual" && appliedLiveSig !== currentLiveSig;
+
   useEffect(() => {
     try {
       window.localStorage.setItem(SAVED_PRESETS_KEY, JSON.stringify(savedPresets));
@@ -775,13 +1089,17 @@ function PerKeyPainterCard({
         const mode = (data.mode ?? "off").toLowerCase();
         setBridgeActiveMode(mode);
         if (mode !== "off" && mode !== "manual") {
+          const nextBri = typeof data.brightness === "number" ? data.brightness : softBrightness;
+          const nextSpd = typeof data.speed === "number" ? data.speed : softSpeed;
+          let nextHex = brushHex;
           setSoftMode(mode as SoftEffectMode);
           if (typeof data.brightness === "number") setSoftBrightness(data.brightness);
           if (typeof data.speed === "number") setSoftSpeed(data.speed);
           if (Array.isArray(data.color) && data.color.length === 3) {
-            const hex = `#${data.color.map((n) => Math.max(0, Math.min(255, n)).toString(16).padStart(2, "0")).join("")}`;
-            setBrushHex(hex);
+            nextHex = `#${data.color.map((n) => Math.max(0, Math.min(255, n)).toString(16).padStart(2, "0")).join("")}`;
+            setBrushHex(nextHex);
           }
+          setAppliedLiveSig(`${mode}:${nextBri}:${nextSpd}:${timelineFade}:${timelineFrames.length}:${nextHex}`);
         }
       })
       .catch(() => {
@@ -848,6 +1166,7 @@ function PerKeyPainterCard({
         prev.map((f, i) => (i === safeIdx ? { ...f, grid: nextGrid.map((r) => r.slice()) } : f)),
       );
       setGrid(nextGrid);
+      void control.streamDareuPerKeyFrame(nextGrid);
       return;
     }
     setCustomGrid(nextGrid);
@@ -1154,39 +1473,6 @@ function PerKeyPainterCard({
     sendGrid(next);
   };
 
-  const applyRainbow = () => {
-    const scale = Math.max(0.1, Math.min(1, softBrightness / 100));
-    const next = Array.from({ length: 6 }, (_, r) =>
-      Array.from({ length: 15 }, (_, c) => {
-        const [rr, gg, bb] = hslToRgbTuple((c * 24 + r * 12) % 360);
-        return richRgb(rr * scale, gg * scale, bb * scale);
-      }),
-    );
-    sendGrid(next);
-  };
-
-  const applyWasd = () => {
-    const next = Array.from({ length: 6 }, () =>
-      Array.from({ length: 15 }, (): readonly [number, number, number] => [12, 18, 36]),
-    );
-    const highlight: Array<[number, readonly [number, number, number]]> = [
-      [41, [255, 48, 48]],
-      [61, [255, 48, 48]],
-      [62, [255, 48, 48]],
-      [63, [255, 48, 48]],
-      [91, [0, 230, 180]],
-      [110, [0, 230, 180]],
-      [111, [0, 230, 180]],
-      [112, [0, 230, 180]],
-    ];
-    for (const [keyId, rgb] of highlight) {
-      for (const [r, c] of getKeyLedCells(keyId)) {
-        next[r][c] = rgb;
-      }
-    }
-    sendGrid(next);
-  };
-
   const applyFill = () => {
     const rgb = fromHexColor(brushHex);
     const next = Array.from({ length: 6 }, () =>
@@ -1405,14 +1691,14 @@ function PerKeyPainterCard({
 
   return (
     <article className="setting-card">
-      <div className="setting-heading dareu-toolbar">
+      <div className="setting-heading dareu-toolbar" style={{ width: "100%", justifyContent: "space-between", alignItems: "center", gap: "12px" }}>
         <div>
           <h2>{t(locale, "kb.dareu.perKeyRgbTitle")}</h2>
           <small className="setting-note">
             {t(locale, "kb.dareu.perKeyRgbDesc")}
           </small>
         </div>
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "10px" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end", gap: "10px" }}>
           <label
             style={{
               display: "inline-flex",
@@ -1473,18 +1759,25 @@ function PerKeyPainterCard({
               />
             ))}
           </div>
-          <button type="button" className="om-btn" disabled={busy} onClick={() => { setSoftMode("manual"); applyRainbow(); }}>
-            {t(locale, "kb.dareu.presetRainbow")}
-          </button>
-          <button type="button" className="om-btn" disabled={busy} onClick={() => { setSoftMode("manual"); applyWasd(); }}>
-            {t(locale, "kb.dareu.presetWasd")}
-          </button>
           <button type="button" className="om-btn" disabled={busy} onClick={() => { setSoftMode("manual"); applyFill(); }}>
             {t(locale, "kb.dareu.presetFill")}
           </button>
           <button type="button" className="om-btn" disabled={busy} onClick={() => { setSoftMode("manual"); applyOff(); }}>
             {t(locale, "kb.dareu.presetOff")}
           </button>
+          {softMode !== "manual" ? (
+            <button
+              type="button"
+              className="om-btn"
+              onClick={() => {
+                setSoftMode("manual");
+                setAppliedLiveSig(null);
+                applyOff();
+              }}
+            >
+              {t(locale, "kb.dareu.stopEffect")}
+            </button>
+          ) : null}
         </div>
       </div>
 
@@ -1503,13 +1796,31 @@ function PerKeyPainterCard({
                   : t(locale, "kb.dareu.statusBridgeOffline")}
           </span>
         </div>
-        <small className="setting-note" style={{ display: "block", marginBottom: "10px" }}>
-          {bridgeOnline === false
-            ? t(locale, "kb.dareu.noteBridgeOffline")
-            : softMode === "ripple"
-              ? t(locale, "kb.dareu.noteRippleFocus")
-              : t(locale, "kb.dareu.noteBridgeRequired")}
-        </small>
+        <div
+          role="note"
+          style={{
+            display: "flex",
+            alignItems: "flex-start",
+            gap: "8px",
+            marginBottom: "10px",
+            padding: "8px 12px",
+            borderRadius: "8px",
+            border: "1px solid rgba(245, 158, 11, 0.45)",
+            background: "rgba(245, 158, 11, 0.12)",
+            color: "#fcd34d",
+            fontSize: "12px",
+            lineHeight: 1.45,
+          }}
+        >
+          <span aria-hidden="true">⚠</span>
+          <span>
+            {bridgeOnline === false
+              ? t(locale, "kb.dareu.noteBridgeOffline")
+              : softMode === "ripple"
+                ? t(locale, "kb.dareu.noteRippleFocus")
+                : t(locale, "kb.dareu.noteBridgeRequired")}
+          </span>
+        </div>
         <div className="dareu-effect-grid" role="group" aria-label="Live Per-Key Effects">
           {(
             [
@@ -1538,6 +1849,14 @@ function PerKeyPainterCard({
                 if (mode === "manual") {
                   const blank = makeBlankGrid();
                   setCustomGrid(blank);
+                  setGrid(blank);
+                  void applyToBridge("manual").then(() => {
+                    void control.streamDareuPerKeyFrame(blank);
+                  });
+                } else if (mode === "custom_timeline") {
+                  const blank = makeBlankGrid();
+                  setTimelineFrames([{ durationMs: 350, grid: blank }]);
+                  setActiveFrameIdx(0);
                   setGrid(blank);
                   void applyToBridge("manual").then(() => {
                     void control.streamDareuPerKeyFrame(blank);
@@ -1584,8 +1903,18 @@ function PerKeyPainterCard({
         ) : null}
       </div>
 
-      <div className="dareu-inline-controls" style={{ marginTop: "14px", gap: "16px" }}>
-        <div className="dareu-control-row">
+      <div
+        className="dareu-inline-controls"
+        style={{
+          marginTop: "14px",
+          display: "grid",
+          gridTemplateColumns: softMode !== "manual" ? "minmax(0, 1fr) auto" : "minmax(0, 1fr)",
+          gap: "20px",
+          alignItems: "end",
+          width: "100%",
+        }}
+      >
+        <div className="dareu-control-row" style={{ width: "100%" }}>
           <div className="dareu-control-head">
             <span>{t(locale, "kb.dareu.brightness")}</span>
             <span className="dareu-control-val">{softBrightness}%</span>
@@ -1593,7 +1922,7 @@ function PerKeyPainterCard({
           <input
             type="range"
             className="dareu-range"
-            style={{ "--fill": `${softBrightness}%` } as CSSProperties}
+            style={{ "--fill": `${softBrightness}%`, width: "100%" } as CSSProperties}
             min={10}
             max={100}
             step={5}
@@ -1628,82 +1957,121 @@ function PerKeyPainterCard({
       {softMode === "custom_timeline" ? (
         <div
           style={{
-            marginTop: "14px",
-            padding: "12px",
-            borderRadius: "8px",
-            border: "1px solid var(--border-1, rgba(255,255,255,0.14))",
+            marginTop: "12px",
+            padding: "10px 12px",
+            borderRadius: "10px",
+            border: "1px solid var(--border-1, rgba(255,255,255,0.12))",
             background: "var(--surface-2, rgba(255,255,255,0.03))",
+            display: "grid",
+            gap: "8px",
+            width: "100%",
+            minWidth: 0,
           }}
         >
-          <div className="dareu-control-head" style={{ marginBottom: "8px" }}>
-            <span>{t(locale, "kb.dareu.customStudioTitle")}</span>
-            <span className="dareu-control-val">
-              {timelineFrames.length} {t(locale, "kb.dareu.framesDot")} {timelineFrames.reduce((s, f) => s + f.durationMs, 0)} {t(locale, "kb.dareu.msLoop")}
-            </span>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+            <div style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
+              <span style={{ fontSize: "12px", fontWeight: 600 }}>{t(locale, "kb.dareu.customStudioTitle")}</span>
+              <span className="dareu-control-val" style={{ fontSize: "11px" }}>
+                {timelineFrames.length} {timelineFrames.length === 1 ? "frame" : "frames"} · {timelineFrames.reduce((s, f) => s + f.durationMs, 0)} {t(locale, "kb.dareu.msLoop")}
+              </span>
+            </div>
+            <div style={{ display: "inline-flex", alignItems: "center", gap: "6px", flexShrink: 0 }}>
+              <button
+                type="button"
+                className="om-btn"
+                style={{ padding: "4px 10px", fontSize: "12px" }}
+                onClick={() => {
+                  const cur = timelineFrames[activeFrameIdx];
+                  const nextGrid = cur ? cur.grid.map((r) => r.slice()) : makeBlankGrid();
+                  const nextFrames = [
+                    ...timelineFrames,
+                    {
+                      durationMs: cur?.durationMs ?? 350,
+                      grid: nextGrid,
+                    },
+                  ];
+                  setTimelineFrames(nextFrames);
+                  setActiveFrameIdx(nextFrames.length - 1);
+                  setGrid(nextGrid);
+                  void control.streamDareuPerKeyFrame(nextGrid);
+                }}
+              >
+                {t(locale, "kb.dareu.addFrame")}
+              </button>
+              {timelineFrames.length > 1 ? (
+                <button
+                  type="button"
+                  className="om-btn"
+                  style={{ padding: "4px 10px", fontSize: "12px" }}
+                  onClick={() => {
+                    const nextFrames = timelineFrames.filter((_, i) => i !== activeFrameIdx);
+                    const nextIdx = Math.max(0, activeFrameIdx - 1);
+                    setTimelineFrames(nextFrames);
+                    setActiveFrameIdx(nextIdx);
+                    const targetGrid = nextFrames[nextIdx]?.grid ?? makeBlankGrid();
+                    setGrid(targetGrid);
+                    void control.streamDareuPerKeyFrame(targetGrid);
+                  }}
+                >
+                  {t(locale, "kb.dareu.deleteFrame")}
+                </button>
+              ) : null}
+            </div>
           </div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center", marginBottom: "10px" }}>
+
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "nowrap",
+              gap: "6px",
+              overflowX: "auto",
+              paddingBottom: "4px",
+              scrollbarWidth: "thin",
+              minWidth: 0,
+            }}
+          >
             {timelineFrames.map((frame, i) => (
               <button
                 key={i}
                 type="button"
                 className={`dareu-effect-chip${activeFrameIdx === i ? " is-active" : ""}`}
-                style={{ width: "auto", padding: "6px 10px" }}
-                onClick={() => setActiveFrameIdx(i)}
+                style={{
+                  width: "auto",
+                  flexShrink: 0,
+                  whiteSpace: "nowrap",
+                  padding: "4px 10px",
+                  fontSize: "12px",
+                }}
+                onClick={() => {
+                  setActiveFrameIdx(i);
+                  setGrid(frame.grid);
+                  void control.streamDareuPerKeyFrame(frame.grid);
+                }}
               >
                 #{i + 1} · {frame.durationMs}ms
               </button>
             ))}
-            <button
-              type="button"
-              className="om-btn"
-              onClick={() => {
-                const cur = timelineFrames[activeFrameIdx];
-                const nextFrames = [
-                  ...timelineFrames,
-                  {
-                    durationMs: cur?.durationMs ?? 300,
-                    grid: cur ? cur.grid.map((r) => r.slice()) : makeBlankGrid(),
-                  },
-                ];
-                setTimelineFrames(nextFrames);
-                setActiveFrameIdx(nextFrames.length - 1);
-              }}
-            >
-              {t(locale, "kb.dareu.addFrame")}
-            </button>
-            {timelineFrames.length > 1 ? (
-              <button
-                type="button"
-                className="om-btn"
-                onClick={() => {
-                  const nextFrames = timelineFrames.filter((_, i) => i !== activeFrameIdx);
-                  setTimelineFrames(nextFrames);
-                  setActiveFrameIdx(Math.max(0, activeFrameIdx - 1));
-                }}
-              >
-                {t(locale, "kb.dareu.deleteFrame")}
-              </button>
-            ) : null}
           </div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "16px", alignItems: "center" }}>
-            <label className="dareu-field" style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
+
+          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: "10px", alignItems: "center", fontSize: "12px" }}>
+            <label className="dareu-field" style={{ display: "inline-flex", alignItems: "center", gap: "8px", margin: 0 }}>
               <span>{t(locale, "kb.dareu.framePrefix")}{activeFrameIdx + 1} {t(locale, "kb.dareu.durationMs")}</span>
               <input
                 type="number"
                 min={30}
                 max={10000}
                 step={25}
-                value={timelineFrames[activeFrameIdx]?.durationMs ?? 300}
+                value={timelineFrames[activeFrameIdx]?.durationMs ?? 350}
                 onChange={(e) => {
-                  const val = Math.max(30, Math.min(10000, Number(e.currentTarget.value) || 300));
+                  const val = Math.max(30, Math.min(10000, Number(e.currentTarget.value) || 350));
                   setTimelineFrames((prev) =>
                     prev.map((f, i) => (i === activeFrameIdx ? { ...f, durationMs: val } : f)),
                   );
                 }}
-                style={{ width: "86px" }}
+                style={{ width: "76px", padding: "3px 8px", fontSize: "12px" }}
               />
             </label>
-            <label className="dareu-check-row" style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+            <label className="dareu-check-row" style={{ display: "inline-flex", alignItems: "center", gap: "6px", margin: 0, cursor: "pointer" }}>
               <input
                 type="checkbox"
                 checked={timelineFade}
@@ -1715,34 +2083,32 @@ function PerKeyPainterCard({
         </div>
       ) : null}
 
-      {softMode !== "manual" ? (
-        <div className="dareu-btn-row" style={{ display: "flex", flexWrap: "wrap", marginTop: "14px", marginBottom: "4px", gap: "10px" }}>
-          <button
-            type="button"
-            className="om-btn is-primary"
-            onClick={() => {
-              void applyToBridge(softMode).then((ok) => {
-                setShareStatus(
-                  ok
-                    ? `Applied ${softMode} (${softBrightness}%, speed ${softSpeed}) to Bridge!`
-                    : "Bridge is offline — running in browser only.",
-                );
-              });
-            }}
-          >
-            {t(locale, "kb.dareu.applyLiveEffect")}
-          </button>
-          <button
-            type="button"
-            className="om-btn"
-            onClick={() => {
-              setSoftMode("manual");
-              applyOff();
-            }}
-          >
-            {t(locale, "kb.dareu.stopEffect")}
-          </button>
-        </div>
+      <FloatingApplyBar
+        visible={liveDirty}
+        label={`${t(locale, "kb.dareu.liveEffectsTitle")} · ${softMode}`}
+        applyLabel={t(locale, "kb.dareu.applyLiveEffect")}
+        busy={busy}
+        onApply={() => {
+          setAppliedLiveSig(currentLiveSig);
+          void applyToBridge(softMode).then((ok) => {
+            setShareStatus(
+              ok
+                ? `Applied ${softMode} (${softBrightness}%, speed ${softSpeed}) to Bridge!`
+                : "Bridge is offline — running in browser only.",
+            );
+          });
+        }}
+        onDiscard={() => {
+          setSoftMode("manual");
+          setAppliedLiveSig(null);
+          applyOff();
+        }}
+      />
+
+      {softMode === "manual" ? (
+        <small className="setting-note" style={{ display: "block", marginTop: "12px", textAlign: "center" }}>
+          {t(locale, "kb.dareu.paintHint")}
+        </small>
       ) : null}
 
       <div
@@ -1794,75 +2160,103 @@ function PerKeyPainterCard({
           marginTop: "14px",
           paddingTop: "12px",
           borderTop: "1px solid var(--border-1, rgba(255,255,255,0.12))",
-          display: "flex",
-          flexWrap: "wrap",
+          display: "grid",
           gap: "10px",
-          alignItems: "center",
-          justifyContent: "space-between",
+          width: "100%",
         }}
       >
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center" }}>
-          <input
-            type="text"
-            placeholder="Preset name"
-            aria-label="Custom LED preset name"
-            value={presetName}
-            onChange={(e) => setPresetName(e.currentTarget.value)}
-            style={{ width: "160px" }}
-          />
-          <button type="button" className="om-btn" onClick={saveCurrentPresetButton}>
-            {t(locale, "kb.dareu.savePreset")}
-          </button>
-          <button type="button" className="om-btn" onClick={exportPresetFile}>
-            {t(locale, "kb.dareu.exportJson")}
-          </button>
-          <button type="button" className="om-btn" onClick={() => void copyShareCode()}>
-            {t(locale, "kb.dareu.copyShareCode")}
-          </button>
-          <button type="button" className="om-btn" onClick={() => importFileRef.current?.click()}>
-            {t(locale, "kb.dareu.importJson")}
-          </button>
-          <input
-            ref={importFileRef}
-            type="file"
-            accept=".json,application/json"
-            style={{ display: "none" }}
-            onChange={(e) => {
-              const file = e.currentTarget.files?.[0];
-              if (!file) return;
-              void file.text().then((text) => importPresetText(text, file.name));
-              e.currentTarget.value = "";
-            }}
-          />
-        </div>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center" }}>
-          <input
-            type="text"
-            placeholder="Paste EK75RGB1:... code or JSON"
-            value={shareCodeInput}
-            onChange={(e) => setShareCodeInput(e.currentTarget.value)}
-            style={{ minWidth: "220px" }}
-          />
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
           <button
             type="button"
             className="om-btn"
-            disabled={!shareCodeInput.trim()}
-            onClick={() => importPresetText(shareCodeInput)}
+            onClick={() => setShowAdvanced((v) => !v)}
           >
-            {t(locale, "kb.dareu.loadCode")}
+            {showAdvanced ? `▾ ${t(locale, "kb.dareu.advancedTools")}` : `▸ ${t(locale, "kb.dareu.advancedTools")}`}
           </button>
-          <button
-            type="button"
-            className="om-btn"
-            onClick={clearImportedPreset}
-          >
-            {t(locale, "kb.dareu.clearPreset")}
-          </button>
+          {shareStatus ? <small className="setting-note">{shareStatus}</small> : null}
         </div>
-        {shareStatus ? <small className="setting-note">{shareStatus}</small> : null}
+        {showAdvanced ? (
+          <>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center", width: "100%" }}>
+              <input
+                type="text"
+                placeholder="Preset name"
+                aria-label="Custom LED preset name"
+                value={presetName}
+                onChange={(e) => setPresetName(e.currentTarget.value)}
+                style={{ flex: "1 1 180px", minWidth: "150px" }}
+              />
+              <button type="button" className="om-btn" onClick={saveCurrentPresetButton}>
+                {t(locale, "kb.dareu.savePreset")}
+              </button>
+              <button type="button" className="om-btn" onClick={exportPresetFile}>
+                {t(locale, "kb.dareu.exportJson")}
+              </button>
+              <button type="button" className="om-btn" onClick={() => void copyShareCode()}>
+                {t(locale, "kb.dareu.copyShareCode")}
+              </button>
+              <button type="button" className="om-btn" onClick={() => importFileRef.current?.click()}>
+                {t(locale, "kb.dareu.importJson")}
+              </button>
+              <input
+                ref={importFileRef}
+                type="file"
+                accept=".json,application/json"
+                style={{ display: "none" }}
+                onChange={(e) => {
+                  const file = e.currentTarget.files?.[0];
+                  if (!file) return;
+                  void file.text().then((text) => importPresetText(text, file.name));
+                  e.currentTarget.value = "";
+                }}
+              />
+            </div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center", width: "100%" }}>
+              <input
+                type="text"
+                placeholder="Paste EK75RGB1:... code or JSON"
+                value={shareCodeInput}
+                onChange={(e) => setShareCodeInput(e.currentTarget.value)}
+                style={{ flex: "1 1 240px", minWidth: "200px" }}
+              />
+              <button
+                type="button"
+                className="om-btn"
+                disabled={!shareCodeInput.trim()}
+                onClick={() => importPresetText(shareCodeInput)}
+              >
+                {t(locale, "kb.dareu.loadCode")}
+              </button>
+              <button
+                type="button"
+                className="om-btn"
+                onClick={clearImportedPreset}
+              >
+                {t(locale, "kb.dareu.clearPreset")}
+              </button>
+            </div>
+          </>
+        ) : null}
       </div>
     </article>
   );
+}
+
+function hidUsageToWinVk(usage: number): number | null {
+  if (usage >= 0x04 && usage <= 0x1d) return 0x41 + (usage - 0x04); // A-Z
+  if (usage >= 0x1e && usage <= 0x26) return 0x31 + (usage - 0x1e); // 1-9
+  if (usage === 0x27) return 0x30; // 0
+  if (usage >= 0x3a && usage <= 0x45) return 0x70 + (usage - 0x3a); // F1-F12
+  if (usage >= 0x68 && usage <= 0x73) return 0x7c + (usage - 0x68); // F13-F24
+  const MAP: Record<number, number> = {
+    0x28: 0x0d, 0x29: 0x1b, 0x2a: 0x08, 0x2b: 0x09, 0x2c: 0x20,
+    0x2d: 0xbd, 0x2e: 0xbb, 0x2f: 0xdb, 0x30: 0xdd, 0x31: 0xdc,
+    0x33: 0xba, 0x34: 0xde, 0x35: 0xc0, 0x36: 0xbc, 0x37: 0xbe, 0x38: 0xbf,
+    0x47: 0x91, 0x48: 0x13, 0x49: 0x2d, 0x4a: 0x24, 0x4b: 0x21,
+    0x4c: 0x2e, 0x4d: 0x23, 0x4e: 0x22,
+    0x4f: 0x27, 0x50: 0x25, 0x51: 0x28, 0x52: 0x26,
+  };
+  return MAP[usage] ?? null;
 }
 
 function KeymapEditor({
@@ -1872,6 +2266,9 @@ function KeymapEditor({
   winMacMode,
   busy,
   locale,
+  bridgeTextMacros,
+  bridgeTextOnline,
+  onSyncBridgeTextMacros,
 }: {
   keymapLayer0: Record<number, DareuKeyBinding>;
   keymapLayer1: Record<number, DareuKeyBinding>;
@@ -1879,6 +2276,9 @@ function KeymapEditor({
   winMacMode: 0 | 1 | null;
   busy: boolean;
   locale: ControlSnapshot["preferences"]["locale"];
+  bridgeTextMacros: readonly BridgeTextMacroEntry[];
+  bridgeTextOnline: boolean | null;
+  onSyncBridgeTextMacros: (next: BridgeTextMacroEntry[]) => Promise<void>;
 }): ReactNode {
   const [layer, setLayer] = useState<0 | 1>(0);
   const [selectedKeyId, setSelectedKeyId] = useState<number>(DAREU_EK75_KEYS[0]?.id ?? 1);
@@ -1888,6 +2288,16 @@ function KeymapEditor({
   const [macroRepeatCount, setMacroRepeatCount] = useState<number>(1);
   const [keySearch, setKeySearch] = useState<string>("");
   const [previewOs, setPreviewOs] = useState<"auto" | "win" | "mac">("auto");
+  const [pendingMacroChoice, setPendingMacroChoice] = useState<
+    | { kind: "none" }
+    | { kind: "hw"; macroId: number; mode: 0 | 1 | 2; count: number }
+    | { kind: "paste"; snippetId: string }
+    | null
+  >(null);
+
+  useEffect(() => {
+    setPendingMacroChoice(null);
+  }, [selectedKeyId, layer]);
   const isMac = previewOs === "auto" ? winMacMode === 1 : previewOs === "mac";
   const filteredUsages = useMemo(() => {
     const q = keySearch.trim().toLowerCase();
@@ -2418,14 +2828,29 @@ function KeymapEditor({
               <section className="dareu-key-group">
                 <div className="dareu-toolbar">
                   <h4 className="dareu-key-group-head">{t(locale, "kb.dareu.savedMacros")}</h4>
-                  <button
-                    type="button"
-                    className="dareu-picker-btn"
-                    disabled={busy}
-                    onClick={() => void control.applyKeyboardCommand({ kind: "dareuReadMacros" })}
-                  >
-                    {t(locale, "kb.dareu.readFromKeyboard")}
-                  </button>
+                  <div className="dareu-inline-controls" style={{ gap: "6px" }}>
+                    {dareuMacroMode(effectiveBinding.functionId) !== null ? (
+                      <button
+                        type="button"
+                        className="dareu-picker-btn"
+                        disabled={busy}
+                        onClick={() => {
+                          const def = getDefaultForKey(selectedKey);
+                          assignKey(def.functionId, def.data);
+                        }}
+                      >
+                        {t(locale, "kb.dareu.turnOffMacro")}
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      className="dareu-picker-btn"
+                      disabled={busy}
+                      onClick={() => void control.applyKeyboardCommand({ kind: "dareuReadMacros" })}
+                    >
+                      {t(locale, "kb.dareu.readFromKeyboard")}
+                    </button>
+                  </div>
                 </div>
                 <div className="dareu-inline-controls" style={{ marginBottom: "8px" }}>
                   <label className="dareu-inline-controls" style={{ gap: "6px" }}>
@@ -2464,20 +2889,52 @@ function KeymapEditor({
                     </label>
                   ) : null}
                 </div>
+                <div className="dareu-keycap-list" style={{ marginBottom: "8px" }}>
+                  {(() => {
+                    const keyVk = selectedKey ? hidUsageToWinVk(selectedKey.defaultData[1] ?? 0) : null;
+                    const hasSavedHw = dareuMacroMode(effectiveBinding.functionId) !== null;
+                    const hasSavedPaste = Boolean(keyVk && bridgeTextMacros.some((s) => s.enabled && s.vk === keyVk));
+                    const isNoneActive = pendingMacroChoice
+                      ? pendingMacroChoice.kind === "none"
+                      : !hasSavedHw && !hasSavedPaste;
+                    return (
+                      <button
+                        type="button"
+                        className={`dareu-keycap-chip${isNoneActive ? " is-active" : ""}`}
+                        disabled={busy}
+                        onClick={() => setPendingMacroChoice({ kind: "none" })}
+                      >
+                        {t(locale, "kb.dareu.none")}
+                      </button>
+                    );
+                  })()}
+                </div>
                 {macros.length ? (
                   <div className="dareu-keycap-list">
                     {macros.map((m) => {
-                      const isActive =
-                        dareuMacroMode(effectiveBinding.functionId) === macroRepeatMode &&
+                      const activeMode = dareuMacroMode(effectiveBinding.functionId);
+                      const savedActive =
+                        activeMode !== null &&
                         (effectiveBinding.data[0] ?? 0) === m.id &&
+                        activeMode === macroRepeatMode &&
                         (macroRepeatMode !== 0 || dareuMacroCount(effectiveBinding.data) === macroRepeatCount);
+                      const isActive = pendingMacroChoice
+                        ? pendingMacroChoice.kind === "hw" && pendingMacroChoice.macroId === m.id
+                        : savedActive;
                       return (
                         <button
                           key={m.id}
                           type="button"
                           className={`dareu-keycap-chip${isActive ? " is-active" : ""}`}
                           disabled={busy}
-                          onClick={() => assignKey(...dareuMacroBinding(m.id, macroRepeatMode, macroRepeatCount))}
+                          onClick={() =>
+                            setPendingMacroChoice({
+                              kind: "hw",
+                              macroId: m.id,
+                              mode: macroRepeatMode,
+                              count: macroRepeatCount,
+                            })
+                          }
                         >
                           #{m.id} {m.name}
                         </button>
@@ -2487,6 +2944,35 @@ function KeymapEditor({
                 ) : (
                   <small className="setting-note">{t(locale, "kb.dareu.noMacrosLoadedClickRead")}</small>
                 )}
+
+                {bridgeTextMacros.length > 0 ? (
+                  <div style={{ marginTop: "12px", paddingTop: "10px", borderTop: "1px solid var(--line-1)" }}>
+                    <div className="dareu-toolbar" style={{ marginBottom: "8px" }}>
+                      <h4 className="dareu-key-group-head">{t(locale, "kb.dareu.unicodePasteSnippets")}</h4>
+                    </div>
+                    <div className="dareu-keycap-list">
+                      {bridgeTextMacros.map((s) => {
+                        const keyVk = selectedKey ? hidUsageToWinVk(selectedKey.defaultData[1] ?? 0) : null;
+                        const savedActive = Boolean(keyVk && s.enabled && s.vk === keyVk);
+                        const isActive = pendingMacroChoice
+                          ? pendingMacroChoice.kind === "paste" && pendingMacroChoice.snippetId === s.id
+                          : savedActive;
+                        return (
+                          <button
+                            key={s.id}
+                            type="button"
+                            className={`dareu-keycap-chip${isActive ? " is-active" : ""}`}
+                            disabled={busy || !keyVk || bridgeTextOnline === false}
+                            title={s.text}
+                            onClick={() => setPendingMacroChoice({ kind: "paste", snippetId: s.id })}
+                          >
+                            {s.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : null}
               </section>
             ) : null}
 
@@ -2515,6 +3001,54 @@ function KeymapEditor({
           )}
         </article>
       ) : null}
+      <FloatingApplyBar
+        visible={pendingMacroChoice !== null}
+        label={
+          pendingMacroChoice?.kind === "none"
+            ? `${selectedKey?.label ?? "Key"} · None (Clear macro / paste)`
+            : pendingMacroChoice?.kind === "hw"
+              ? `${selectedKey?.label ?? "Key"} · Macro #${pendingMacroChoice.macroId}`
+              : pendingMacroChoice?.kind === "paste"
+                ? `${selectedKey?.label ?? "Key"} · ${
+                    bridgeTextMacros.find((s) => s.id === pendingMacroChoice.snippetId)?.name ?? "Paste"
+                  }`
+                : ""
+        }
+        applyLabel={t(locale, "kb.dareu.apply")}
+        busy={busy}
+        onDiscard={() => setPendingMacroChoice(null)}
+        onApply={() => {
+          if (!selectedKey || !pendingMacroChoice) return;
+          const keyVk = hidUsageToWinVk(selectedKey.defaultData[1] ?? 0);
+          if (pendingMacroChoice.kind === "none") {
+            const def = getDefaultForKey(selectedKey);
+            assignKey(def.functionId, def.data);
+            if (keyVk && bridgeTextMacros.some((s) => s.vk === keyVk)) {
+              void onSyncBridgeTextMacros(bridgeTextMacros.map((s) => (s.vk === keyVk ? { ...s, vk: 0 } : s)));
+            }
+          } else if (pendingMacroChoice.kind === "hw") {
+            if (keyVk && bridgeTextMacros.some((s) => s.vk === keyVk)) {
+              void onSyncBridgeTextMacros(bridgeTextMacros.map((s) => (s.vk === keyVk ? { ...s, vk: 0 } : s)));
+            }
+            const [fnId, data] = dareuMacroBinding(
+              pendingMacroChoice.macroId,
+              pendingMacroChoice.mode,
+              pendingMacroChoice.count,
+            );
+            assignKey(fnId, data);
+          } else if (pendingMacroChoice.kind === "paste" && keyVk) {
+            const def = getDefaultForKey(selectedKey);
+            assignKey(def.functionId, def.data);
+            const next = bridgeTextMacros.map((it) => {
+              if (it.id === pendingMacroChoice.snippetId) return { ...it, vk: keyVk, enabled: true };
+              if (it.vk === keyVk) return { ...it, vk: 0 };
+              return it;
+            });
+            void onSyncBridgeTextMacros(next);
+          }
+          setPendingMacroChoice(null);
+        }}
+      />
     </div>
   );
 }
@@ -2546,6 +3080,14 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
     () => draftEvents.reduce((sum, ev) => sum + (ev.kind === "delay" ? ev.ms : 0), 0),
     [draftEvents],
   );
+  const draftBytes = useMemo(() => {
+    try {
+      return encodeDareuMacroEvents(draftEvents).length;
+    } catch {
+      return 999;
+    }
+  }, [draftEvents]);
+
   const hasUnknownTail = useMemo(
     () => draftEvents.some((ev) => ev.kind === "raw" && ev.unknownLength),
     [draftEvents],
@@ -2602,6 +3144,57 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
     };
   }, [isRecording, useFixedDelay, stepDelay]);
 
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    onConfirm: () => void;
+  } | null>(null);
+  const [macroTextInput, setMacroTextInput] = useState("");
+  const [macroSavedNotice, setMacroSavedNotice] = useState(false);
+  const [bridgeTextMacros, setBridgeTextMacros] = useState<BridgeTextMacroEntry[]>([]);
+  const [bridgeTextOnline, setBridgeTextOnline] = useState<boolean | null>(null);
+  const [bridgeTextSaving, setBridgeTextSaving] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    void fetch("http://127.0.0.1:17846/v1/dareu/text-macros")
+      .then(async (res) => {
+        if (!res.ok) throw new Error("offline");
+        return (await res.json()) as { macros?: BridgeTextMacroEntry[] };
+      })
+      .then((data) => {
+        if (!alive) return;
+        setBridgeTextOnline(true);
+        setBridgeTextMacros(Array.isArray(data.macros) ? data.macros : []);
+      })
+      .catch(() => {
+        if (alive) setBridgeTextOnline(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const syncBridgeTextMacros = async (next: BridgeTextMacroEntry[]): Promise<void> => {
+    setBridgeTextSaving(true);
+    try {
+      const res = await fetch("http://127.0.0.1:17846/v1/dareu/text-macros", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ macros: next }),
+      });
+      if (!res.ok) throw new Error("offline");
+      const data = (await res.json()) as { macros?: BridgeTextMacroEntry[] };
+      setBridgeTextOnline(true);
+      setBridgeTextMacros(Array.isArray(data.macros) ? data.macros : next);
+    } catch {
+      setBridgeTextOnline(false);
+    } finally {
+      setBridgeTextSaving(false);
+    }
+  };
+
   const selectedMacro = useMemo(
     () => (dareu?.macros ?? []).find((m) => m.id === selectedMacroId) ?? null,
     [dareu?.macros, selectedMacroId],
@@ -2612,6 +3205,17 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
       setIsRecording(false);
     }
   }, [snapshot.workspaceTab, dareu?.connectionMode, selectedMacro]);
+
+  const autoReadMacrosRef = useRef(false);
+  useEffect(() => {
+    if (snapshot.workspaceTab !== "macro") {
+      autoReadMacrosRef.current = false;
+      return;
+    }
+    if (dareu?.macrosStale === false || busy || autoReadMacrosRef.current) return;
+    autoReadMacrosRef.current = true;
+    void control.applyKeyboardCommand({ kind: "dareuReadMacros" });
+  }, [snapshot.workspaceTab, dareu?.macrosStale, busy]);
 
   const nextMacroId = useMemo<number | null>(() => {
     const used = new Set((dareu?.macros ?? []).map((m) => m.id));
@@ -2703,6 +3307,9 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
           winMacMode={dareu?.winMacMode ?? null}
           busy={busy}
           locale={locale}
+          bridgeTextMacros={bridgeTextMacros}
+          bridgeTextOnline={bridgeTextOnline}
+          onSyncBridgeTextMacros={syncBridgeTextMacros}
         />
       </div>
 
@@ -2762,13 +3369,27 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
               <small className="setting-note">
                 {t(locale, "kb.dareu.readCreateAndDeleteMacroSlotsS")}</small>
             </div>
-            <button
-              type="button"
-              className="om-btn"
-              disabled={busy}
-              onClick={() => void control.applyKeyboardCommand({ kind: "dareuReadMacros" })}
-            >
-              {t(locale, "kb.dareu.readFromKeyboard")}</button>
+            <div className="dareu-inline-controls" style={{ gap: "8px" }}>
+              {macroSavedNotice ? (
+                <span
+                  className="dareu-badge"
+                  style={{
+                    background: "rgba(34, 197, 94, 0.16)",
+                    borderColor: "rgba(34, 197, 94, 0.45)",
+                    color: "#86efac",
+                  }}
+                >
+                  {t(locale, "kb.dareu.savedBadge")}
+                </span>
+              ) : null}
+              <button
+                type="button"
+                className="om-btn"
+                disabled={busy}
+                onClick={() => void control.applyKeyboardCommand({ kind: "dareuReadMacros" })}
+              >
+                {t(locale, "kb.dareu.readFromKeyboard")}</button>
+            </div>
           </div>
 
           {dareu?.connectionMode === "2.4g" ? (
@@ -2846,14 +3467,18 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                         className="om-btn"
                         disabled={busy || dareu?.connectionMode === "2.4g"}
                         onClick={() => {
-                          if (!window.confirm(displayText(locale, `Delete macro #${m.id} (${m.name})?`))) {
-                            return;
-                          }
-                          if (selectedMacroId === m.id) {
-                            setIsRecording(false);
-                            setSelectedMacroId(null);
-                          }
-                          void control.applyKeyboardCommand({ kind: "dareuDeleteMacro", id: m.id });
+                          setPendingConfirm({
+                            title: t(locale, "kb.dareu.delete"),
+                            message: displayText(locale, `Delete macro #${m.id} (${m.name})?`),
+                            confirmLabel: t(locale, "kb.dareu.delete"),
+                            onConfirm: () => {
+                              if (selectedMacroId === m.id) {
+                                setIsRecording(false);
+                                setSelectedMacroId(null);
+                              }
+                              void control.applyKeyboardCommand({ kind: "dareuDeleteMacro", id: m.id });
+                            },
+                          });
                         }}
                       >
                         {t(locale, "kb.dareu.delete")}</button>
@@ -2883,8 +3508,20 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                     #{selectedMacro.id}: {selectedMacro.name}
                   </strong>
                   <span className="dareu-badge">
-                    {draftEvents.length} {t(locale, "kb.dareu.steps")} {draftDurationMs}ms
+                    {draftEvents.length} {t(locale, "kb.dareu.steps")} {`${draftDurationMs}ms · ${draftBytes}/256 B`}
                   </span>
+                  {macroSavedNotice ? (
+                    <span
+                      className="dareu-badge"
+                      style={{
+                        background: "rgba(34, 197, 94, 0.16)",
+                        borderColor: "rgba(34, 197, 94, 0.45)",
+                        color: "#86efac",
+                      }}
+                    >
+                      {t(locale, "kb.dareu.savedBadge")}
+                    </span>
+                  ) : null}
                 </div>
                 <div className="dareu-inline-controls">
                   <button
@@ -2910,20 +3547,83 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                     {t(locale, "kb.dareu.clear")}</button>
                   <button
                     type="button"
-                    className="om-btn is-primary"
-                    disabled={busy || dareu?.connectionMode === "2.4g"}
+                    className="om-btn"
+                    disabled={busy}
                     onClick={() => {
                       setIsRecording(false);
-                      void control.applyKeyboardCommand({
-                        kind: "dareuSaveMacroData",
-                        id: selectedMacro.id,
-                        events: draftEvents,
-                      });
+                      setSelectedMacroId(null);
+                    }}
+                  >
+                    {t(locale, "kb.dareu.cancel")}
+                  </button>
+                  <button
+                    type="button"
+                    className="om-btn is-primary"
+                    disabled={busy || dareu?.connectionMode === "2.4g" || draftBytes > 256}
+                    onClick={() => {
+                      setIsRecording(false);
+                      setMacroSavedNotice(false);
+                      void control
+                        .runKeyboardCommand({
+                          kind: "dareuSaveMacroData",
+                          id: selectedMacro.id,
+                          events: draftEvents,
+                        })
+                        .then((ok) => {
+                          if (ok) {
+                            setSelectedMacroId(null);
+                            setMacroSavedNotice(true);
+                            window.setTimeout(() => setMacroSavedNotice(false), 3000);
+                          }
+                        });
                     }}
                   >
                     {t(locale, "kb.dareu.saveToKeyboard")}</button>
                 </div>
               </div>
+
+              {hasUnknownTail ? (
+                <div
+                  role="note"
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: "10px",
+                    padding: "8px 12px",
+                    borderRadius: "8px",
+                    border: "1px solid rgba(245, 158, 11, 0.45)",
+                    background: "rgba(245, 158, 11, 0.12)",
+                    color: "#fcd34d",
+                    fontSize: "12px",
+                  }}
+                >
+                  <span>{t(locale, "kb.dareu.rawFlashWarning")}</span>
+                  <button
+                    type="button"
+                    className="om-btn"
+                    disabled={busy}
+                    onClick={() => setDraftEvents([])}
+                  >
+                    {t(locale, "kb.dareu.clearAndEdit")}
+                  </button>
+                </div>
+              ) : null}
+              {draftBytes > 256 ? (
+                <div
+                  role="alert"
+                  style={{
+                    padding: "8px 12px",
+                    borderRadius: "8px",
+                    border: "1px solid rgba(239, 68, 68, 0.45)",
+                    background: "rgba(239, 68, 68, 0.12)",
+                    color: "#fca5a5",
+                    fontSize: "12px",
+                  }}
+                >
+                  {t(locale, "kb.dareu.exceeds256Prefix")}{draftBytes}{t(locale, "kb.dareu.exceeds256Suffix")}
+                </div>
+              ) : null}
 
               <div className="dareu-inline-controls">
                 <input
@@ -3051,8 +3751,111 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                   {t(locale, "kb.dareu.delayMs")}</button>
               </div>
 
+              <div className="dareu-inline-controls" style={{ width: "100%", gap: "8px" }}>
+                <input
+                  type="text"
+                  className="dareu-search-input"
+                  value={macroTextInput}
+                  placeholder="Type or paste text to insert as keystrokes (A-Z, 0-9, symbols)..."
+                  disabled={busy || hasUnknownTail}
+                  style={{ flex: "1 1 240px" }}
+                  onChange={(e) => setMacroTextInput(e.currentTarget.value)}
+                />
+                <button
+                  type="button"
+                  className="dareu-picker-btn"
+                  disabled={busy || hasUnknownTail || !macroTextInput}
+                  onClick={() => {
+                    const generated = textToMacroEvents(macroTextInput, stepDelay);
+                    if (!generated.length) return;
+                    setDraftEvents((prev) => [...prev, ...generated]);
+                    setMacroTextInput("");
+                  }}
+                >
+                  {t(locale, "kb.dareu.insertText")}
+                </button>
+              </div>
+              <small className="setting-note" style={{ display: "block" }}>
+                {t(locale, "kb.dareu.telexHint")}
+              </small>
+
               {draftEvents.length ? (
-                <div className="dareu-stack" style={{ gap: "6px", maxHeight: "320px", overflowY: "auto" }}>
+                <>
+                  <div
+                    className="dareu-toolbar"
+                    style={{
+                      padding: "8px 10px",
+                      borderRadius: "var(--r-sm)",
+                      border: "1px solid var(--line-1)",
+                      background: "var(--surface-2)",
+                      justifyContent: "space-between",
+                      gap: "8px",
+                    }}
+                  >
+                    <small className="setting-note" style={{ fontFamily: "var(--font-mono)" }}>
+                      {draftEvents.length} {t(locale, "kb.dareu.stepsDot")}{" "}
+                      {draftEvents.reduce((sum, ev) => sum + (ev.kind === "delay" ? ev.ms : 0), 0)} {t(locale, "kb.dareu.ms")}
+                    </small>
+                    <div className="dareu-inline-controls" style={{ gap: "6px" }}>
+                      <button
+                        type="button"
+                        className="dareu-picker-btn"
+                        disabled={busy || hasUnknownTail}
+                        title="Scale all delays x0.5 (2x faster)"
+                        onClick={() =>
+                          setDraftEvents((prev) =>
+                            prev.map((ev) =>
+                              ev.kind === "delay" ? { kind: "delay", ms: Math.max(1, Math.round(ev.ms * 0.5)) } : ev,
+                            ),
+                          )
+                        }
+                      >
+                        0.5×
+                      </button>
+                      <button
+                        type="button"
+                        className="dareu-picker-btn"
+                        disabled={busy || hasUnknownTail}
+                        title="Scale all delays x2 (2x slower)"
+                        onClick={() =>
+                          setDraftEvents((prev) =>
+                            prev.map((ev) =>
+                              ev.kind === "delay"
+                                ? { kind: "delay", ms: Math.min(65535, Math.round(ev.ms * 2)) }
+                                : ev,
+                            ),
+                          )
+                        }
+                      >
+                        2×
+                      </button>
+                      <button
+                        type="button"
+                        className="dareu-picker-btn"
+                        disabled={busy || hasUnknownTail}
+                        title={`Set every delay step to ${stepDelay} ms`}
+                        onClick={() =>
+                          setDraftEvents((prev) =>
+                            prev.map((ev) =>
+                              ev.kind === "delay" ? { kind: "delay", ms: Math.max(1, stepDelay) } : ev,
+                            ),
+                          )
+                        }
+                      >
+                        {t(locale, "kb.dareu.setAllDelaysPrefix")}{stepDelay}{t(locale, "kb.dareu.setAllDelaysSuffix")}
+                      </button>
+                      <button
+                        type="button"
+                        className="dareu-picker-btn"
+                        disabled={busy || hasUnknownTail}
+                        title="Remove duplicate chattered key events and clamp delays to at least 15ms"
+                        onClick={() => setDraftEvents((prev) => debounceMacroEvents(prev, 15))}
+                      >
+                        {t(locale, "kb.dareu.debounceBtn")}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="dareu-stack" style={{ gap: "6px", maxHeight: "320px", overflowY: "auto" }}>
                   {draftEvents.map((ev, idx) => (
                     <div
                       key={`${idx}-${ev.kind}`}
@@ -3105,10 +3908,58 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                             {displayText(locale, `Raw event (${ev.bytes.length} B)`)}
                           </span>
                         ) : (
-                          <span style={{ fontFamily: "var(--font-mono)", color: ev.kind === "keyDown" ? "var(--ok)" : "var(--text-2)" }}>
-                            {ev.kind === "keyDown" ? "↓ Down" : "↑ Up"}{" "}
-                            <strong>{DAREU_HID_USAGE_LABELS[ev.usage] ?? `0x${ev.usage.toString(16)}`}</strong>
-                          </span>
+                          <div className="dareu-inline-controls" style={{ gap: "6px" }}>
+                            <button
+                              type="button"
+                              className="dareu-picker-btn"
+                              disabled={busy}
+                              title="Toggle Down / Up"
+                              style={{
+                                minWidth: "58px",
+                                padding: "2px 8px",
+                                fontFamily: "var(--font-mono)",
+                                color: ev.kind === "keyDown" ? "var(--ok)" : "var(--text-2)",
+                              }}
+                              onClick={() =>
+                                setDraftEvents((prev) =>
+                                  prev.map((it, i) =>
+                                    i === idx && (it.kind === "keyDown" || it.kind === "keyUp")
+                                      ? { kind: it.kind === "keyDown" ? "keyUp" : "keyDown", usage: it.usage }
+                                      : it,
+                                  ),
+                                )
+                              }
+                            >
+                              {ev.kind === "keyDown" ? "↓ Down" : "↑ Up"}
+                            </button>
+                            <select
+                              value={ev.usage}
+                              disabled={busy}
+                              aria-label={`Key for step ${idx + 1}`}
+                              onChange={(e) => {
+                                const nextUsage = Number(e.currentTarget.value);
+                                setDraftEvents((prev) =>
+                                  prev.map((it, i) =>
+                                    i === idx && (it.kind === "keyDown" || it.kind === "keyUp")
+                                      ? { ...it, usage: nextUsage }
+                                      : it,
+                                  ),
+                                );
+                              }}
+                              style={{ height: "26px", padding: "0 6px", fontSize: "12px" }}
+                            >
+                              {KEY_PICKER_USAGES.map((u) => (
+                                <option key={u} value={u}>
+                                  {DAREU_HID_USAGE_LABELS[u]}
+                                </option>
+                              ))}
+                              {KEY_PICKER_USAGES.includes(ev.usage) ? null : (
+                                <option value={ev.usage}>
+                                  {DAREU_HID_USAGE_LABELS[ev.usage] ?? `0x${ev.usage.toString(16)}`}
+                                </option>
+                              )}
+                            </select>
+                          </div>
                         )}
                       </div>
                       <div className="dareu-inline-controls" style={{ gap: "4px" }}>
@@ -3173,12 +4024,20 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                     </div>
                   ))}
                 </div>
+                </>
               ) : (
                 <small className="setting-note">{displayText(locale, 'Add steps or click "Record live" above, then click "Save to keyboard".')}</small>
               )}
             </div>
           ) : null}
         </article>
+        <BridgeTextMacroCard
+          macros={bridgeTextMacros}
+          online={bridgeTextOnline}
+          saving={bridgeTextSaving}
+          locale={locale}
+          onSync={syncBridgeTextMacros}
+        />
       </div>
 
       <div className="dareu-stack" hidden={snapshot.workspaceTab !== "profiles"}>
@@ -3223,10 +4082,14 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
                       className="om-btn"
                       disabled={busy}
                       onClick={() => {
-                        if (!window.confirm(displayText(locale, `Reset Profile ${id} to factory defaults?`))) {
-                          return;
-                        }
-                        void control.applyKeyboardCommand({ kind: "dareuResetProfile", profileId: id });
+                        setPendingConfirm({
+                          title: t(locale, "kb.dareu.reset"),
+                          message: displayText(locale, `Reset Profile ${id} to factory defaults?`),
+                          confirmLabel: t(locale, "kb.dareu.reset"),
+                          onConfirm: () => {
+                            void control.applyKeyboardCommand({ kind: "dareuResetProfile", profileId: id });
+                          },
+                        });
                       }}
                     >
                       {t(locale, "kb.dareu.reset")}</button>
@@ -3237,6 +4100,18 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
           </div>
         </article>
       </div>
+      <ConfirmModal
+        open={pendingConfirm !== null}
+        title={pendingConfirm?.title ?? ""}
+        message={pendingConfirm?.message ?? ""}
+        confirmLabel={pendingConfirm?.confirmLabel ?? "Confirm"}
+        onCancel={() => setPendingConfirm(null)}
+        onConfirm={() => {
+          const action = pendingConfirm?.onConfirm;
+          setPendingConfirm(null);
+          action?.();
+        }}
+      />
 
       <article className="setting-card" hidden={snapshot.workspaceTab !== "advanced"}>
         <div className="setting-heading">
@@ -3294,5 +4169,175 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
         </dl>
       </article>
     </section>
+  );
+}
+
+interface BridgeTextMacroEntry {
+  id: string;
+  name: string;
+  vk: number;
+  text: string;
+  enabled: boolean;
+}
+
+function BridgeTextMacroCard({
+  macros,
+  online,
+  saving,
+  locale,
+  onSync,
+}: {
+  macros: readonly BridgeTextMacroEntry[];
+  online: boolean | null;
+  saving: boolean;
+  locale: ControlSnapshot["preferences"]["locale"];
+  onSync: (next: BridgeTextMacroEntry[]) => Promise<void>;
+}): ReactNode {
+  const [name, setName] = useState("");
+  const [text, setText] = useState("");
+
+  const vkLabel = (vk: number): string => {
+    if (!vk) return "Not assigned";
+    const key = DAREU_EK75_KEYS.find((k) => hidUsageToWinVk(k.defaultData[1] ?? 0) === vk);
+    return key ? `Key: ${key.label}` : `VK 0x${vk.toString(16)}`;
+  };
+
+  return (
+    <article className="setting-card">
+      <div className="setting-heading dareu-toolbar">
+        <div>
+          <h2>{t(locale, "kb.dareu.instantUnicodePaste")}</h2>
+          <small className="setting-note">
+            {t(locale, "kb.dareu.instantUnicodePasteDesc")}
+          </small>
+        </div>
+        <div className="dareu-inline-controls" style={{ gap: "8px" }}>
+          {macros.length > 0 ? (
+            <button
+              type="button"
+              className="om-btn"
+              disabled={saving}
+              onClick={() => {
+                const anyEnabled = macros.some((m) => m.enabled);
+                void onSync(macros.map((m) => ({ ...m, enabled: !anyEnabled })));
+              }}
+            >
+              {macros.some((m) => m.enabled) ? "Turn Off All" : "Turn On All"}
+            </button>
+          ) : null}
+          <span className="dareu-badge">
+            {online === true ? "OpenMouse-Bridge (Active)" : online === false ? "OpenMouse-Bridge Offline" : "Checking..."}
+          </span>
+        </div>
+      </div>
+
+      <div
+        role="note"
+        style={{
+          display: "flex",
+          alignItems: "flex-start",
+          gap: "8px",
+          padding: "8px 12px",
+          borderRadius: "8px",
+          border: "1px solid rgba(245, 158, 11, 0.45)",
+          background: "rgba(245, 158, 11, 0.12)",
+          color: "#fcd34d",
+          fontSize: "12px",
+          lineHeight: 1.45,
+        }}
+      >
+        <span aria-hidden="true">⚠</span>
+        <span>
+          {t(locale, "kb.dareu.instantUnicodePasteNote")}
+        </span>
+      </div>
+
+      <div className="dareu-inline-controls" style={{ width: "100%", gap: "8px", flexWrap: "wrap" }}>
+        <input
+          type="text"
+          className="dareu-search-input"
+          value={name}
+          placeholder="Label (e.g. Lời chào)"
+          disabled={saving || online === false}
+          style={{ flex: "0 1 180px" }}
+          onChange={(e) => setName(e.currentTarget.value)}
+        />
+        <input
+          type="text"
+          className="dareu-search-input"
+          value={text}
+          placeholder="Text to paste (e.g. Xin chào!)"
+          disabled={saving || online === false}
+          style={{ flex: "1 1 240px" }}
+          onChange={(e) => setText(e.currentTarget.value)}
+        />
+        <button
+          type="button"
+          className="om-btn is-primary"
+          disabled={saving || online === false || !text}
+          onClick={() => {
+            const entry: BridgeTextMacroEntry = {
+              id: `${Date.now()}`,
+              name: name.trim() || text.trim().slice(0, 20),
+              vk: 0,
+              text,
+              enabled: true,
+            };
+            void onSync([...macros, entry]).then(() => {
+              setName("");
+              setText("");
+            });
+          }}
+        >
+          {t(locale, "kb.dareu.saveSnippet")}
+        </button>
+      </div>
+
+      {macros.length > 0 ? (
+        <div className="dareu-stack" style={{ gap: "8px" }}>
+          {macros.map((m) => (
+            <div
+              key={m.id}
+              className="dareu-toolbar"
+              style={{
+                padding: "8px 12px",
+                borderRadius: "var(--r-sm)",
+                border: "1px solid var(--line-1)",
+                background: "var(--surface-2)",
+                gap: "10px",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0, flex: 1 }}>
+                <strong>{m.name}</strong>
+                <span className="dareu-badge">{vkLabel(m.vk)}</span>
+                <span style={{ fontSize: "13px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "var(--text-2)" }}>
+                  {m.text}
+                </span>
+              </div>
+              <div className="dareu-inline-controls" style={{ gap: "6px" }}>
+                <button
+                  type="button"
+                  className={`om-btn${m.enabled ? " is-primary" : ""}`}
+                  disabled={saving}
+                  onClick={() =>
+                    void onSync(macros.map((it) => (it.id === m.id ? { ...it, enabled: !it.enabled } : it)))
+                  }
+                >
+                  {m.enabled ? "On" : "Off"}
+                </button>
+                <button
+                  type="button"
+                  className="om-btn"
+                  disabled={saving}
+                  onClick={() => void onSync(macros.filter((it) => it.id !== m.id))}
+                >
+                  {t(locale, "kb.dareu.deleteBtn")}
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </article>
   );
 }
