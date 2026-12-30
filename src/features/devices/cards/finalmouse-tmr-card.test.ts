@@ -125,6 +125,7 @@ test("swapping mixed modes shows both reported buttons in shared scope", () => {
 test("firmware without Ultraclick shows plain analog when it does not report Intent", () => {
   const live = { finalmouseUltraclickSupported: false, finalmouseClickIntentL: null, finalmouseClickIntentR: null };
   assert.equal(card(live, undefined, "both").field("click-mode-both").value, 1);
+  assert.equal(card({ ...live, finalmouseUltraclickSupported: null }, undefined, "both").field("click-mode-both").value, 1);
   const h = card(live, { finalmouseClickModeL: 0 }, "independent");
   assert.equal(h.field("click-mode-right").value, 1);
   assert.match(h.text, /Pending · Mouse reported TMR Analog/);

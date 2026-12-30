@@ -1358,7 +1358,7 @@ function TmrSideControl({ snapshot, side, both }: {
   const live = slxTmr(snapshot.deviceStatus);
   const staged = snapshot.pending.keys.includes("finalmouse-click-mode");
   const blocked = slxUltraclickBlock(snapshot.deviceStatus);
-  const plainAnalog = blocked === "driver" || blocked === "firmware";
+  const plainAnalog = snapshot.deviceStatus?.finalmouseUltraclickSupported !== true && live?.intL == null && live?.intR == null;
   const modes = tmrModes(tmr, staged ? live : null, plainAnalog);
   const reportedModes = tmrModes(live, null, plainAnalog);
   const mode = tmrChoice(modes, suffix);

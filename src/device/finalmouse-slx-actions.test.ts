@@ -577,17 +577,35 @@ test("both buttons can repair a reset distance the mouse reports out of range", 
   assert.deepEqual(await h.flash(), [["setTmrActuation", 0.2, 0.15, 200, 200]]);
   const odd = finalmouseHarness({ ...ready, finalmouseTmrHystR: 225 });
   odd.control.applyFinalmouseRtSensitivity("left", 180);
-  assert.deepEqual(await odd.flash(), [["setTmrActuation", 0.2, 0.15, 180, 225]]);
+  odd.control.applyFinalmouseRtSensitivity("right", 215);
+  assert.deepEqual(await odd.flash(), [["setTmrActuation", 0.2, 0.15, 180, 215]]);
 });
 
-test("a cleared click report after a profile switch blocks writes built from the old profile", async () => {
-  for (const edit of ["applyFinalmouseRelease", "applyFinalmouseTmrActuation"]) {
-    const h = finalmouseHarness(ready);
-    h.replies.before = null as never;
-    h.control[edit]("left", edit === "applyFinalmouseRelease" ? 0 : 0.12);
-    await assert.rejects(h.flash(), /tmr.incomplete/);
-    assert.deepEqual(h.calls, []);
+test("button edits wait for a fresh status after a profile switch whose read failed", async () => {
+  for (const live of [ready, { ...ready, finalmouseClickIntentL: null, finalmouseClickIntentR: null }]) {
+    const h = finalmouseHarness(live);
+    h.control.applyFinalmouseProfileActive(2);
+    assert.equal(await h.control.flashPendingChanges(), "written");
+    h.control.applyFinalmouseRelease("left", 0);
+    h.control.applyFinalmouseTmrActuation("left", 0.12);
+    assert.deepEqual(h.staged(), []);
+    assert.equal(h.control.testToasts()[0].title, "tmr.incomplete");
+    h.control.testRefresh({ ...live, finalmouseProfileActive: 2, finalmouseTmrThrR: 30 });
+    h.control.applyFinalmouseTmrActuation("left", 0.12);
+    assert.deepEqual(await h.flash(), [["switch", 2], ["setTmrActuation", 0.12, 0.3, 220, 200]]);
   }
+});
+
+test("a draft keeps the first profile it learns and a lost profile reply is not a switch", async () => {
+  const h = finalmouseHarness({ ...ready, finalmouseProfileActive: null });
+  h.control.applyFinalmouseTmrActuation("left", 0.12);
+  h.control.testRefresh(ready);
+  h.control.testRefresh({ ...ready, finalmouseProfileActive: 2 });
+  await assert.rejects(h.flash(), /tmr.profileChanged/);
+  h.control.testRefresh({ ...ready, finalmouseProfileActive: null });
+  await assert.rejects(h.flash(), /tmr.incomplete/);
+  h.control.testRefresh(ready);
+  assert.deepEqual(await h.flash(), [["setTmrActuation", 0.12, 0.15, 220, 200]]);
 });
 
 test("a confirmed Ultraclick lets travel through after the mode was toggled away and back", async () => {

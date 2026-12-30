@@ -516,6 +516,7 @@ let deviceListView: "list" | "device" = "list";
 let interfacePreferences = loadInterfacePreferences(localStorage);
 let instantFlashQueued = false;
 let manualFlashBatch = false;
+let slxProfileUnread = false;
 /** Pending restore of a driver's own backup, imported with a profile key. */
 const SAVED_SETTINGS_KEY = "saved-settings";
 const RIVAL650_BUTTON_MAP_KEY = "rival650-button-map";
@@ -4480,6 +4481,8 @@ function applyStatusInner(deviceStatus: MouseStatus, statusKey?: string): void {
   }
   latestDeviceStatus = deviceStatus;
   latestDiagnosticStatus = deviceStatus;
+  slxProfileUnread = false;
+  reconcileSlxDrafts();
   const effectiveStatus = applySharedModelOverride(
     deviceStatus,
     currentSelectedDeviceModel(deviceStatus),
@@ -9701,8 +9704,9 @@ function slxStatus(): SlxStatus | null {
     pushToast("warning", st("tmr.profileFirst"));
     return null;
   }
-  if (slxButtonBaseline()?.finalmouseProfileActive !== latestDeviceStatus.finalmouseProfileActive) {
-    pushToast("warning", st("tmr.profileChanged"));
+  const problem = slxProfileProblem(slxButtonBaseline(), latestDeviceStatus);
+  if (problem) {
+    pushToast("warning", problem);
     return null;
   }
   return status;
@@ -9776,8 +9780,12 @@ function reconcileSlxDrafts(): void {
   }
 }
 
-function slxReadingsCleared(client: SlxWriteClient, live: SlxStatus): boolean {
-  return slxClickFields.every(key => live[key] != null) && client.getClickReadback?.() === null;
+function slxProfileProblem(before: SlxStatus | null, live: SlxStatus): string | null {
+  if (slxProfileUnread) return st("tmr.incomplete");
+  const from = before?.finalmouseProfileActive ?? null;
+  const to = live.finalmouseProfileActive ?? null;
+  if (from === to) return null;
+  return st(from === null || to === null ? "tmr.incomplete" : "tmr.profileChanged");
 }
 
 function acceptSlxClick(report: SlxClickReport): void {
@@ -9839,10 +9847,12 @@ function stageFinalmouseClick(
     apply: async () => {
       const live = latestDeviceStatus;
       reconcileSlxDrafts();
-      if (!live || change.initial.finalmouseProfileActive !== live.finalmouseProfileActive) throw new Error(st("tmr.profileChanged"));
+      if (!live) throw new Error(st("tmr.incomplete"));
+      const problem = slxProfileProblem(change.initial, live);
+      if (problem) throw new Error(problem);
       const verify = preset || slxHasUltraclick(live, "both");
       const client = requireSlxWrite("setClickMode", text.what);
-      if (slxButtonWritesBlocked(live) || (verify && !intentKnown) || slxReadingsCleared(client, live)
+      if (slxButtonWritesBlocked(live) || (verify && !intentKnown)
         || (slxEnablesUltraclick(live, target) && slxUltraclickBlock(live))) throw new Error(st("tmr.incomplete"));
       if (verify) {
         const current = client.getClickReadback?.();
@@ -10027,15 +10037,16 @@ function stageFinalmouseTravel(status: SlxStatus): void {
       const live = latestDeviceStatus;
       reconcileSlxDrafts();
       const before = change.initial;
-      if (!live || before.finalmouseProfileActive !== live.finalmouseProfileActive) throw new Error(st("tmr.profileChanged"));
-      const client = requireSlxWrite("setTmrActuation", "button travel");
-      if (slxButtonWritesBlocked(live) || !slxTravelKnown(live) || slxReadingsCleared(client, live)) throw new Error(st("tmr.incomplete"));
+      if (!live) throw new Error(st("tmr.incomplete"));
+      const problem = slxProfileProblem(before, live);
+      if (problem) throw new Error(problem);
+      if (slxButtonWritesBlocked(live) || !slxTravelKnown(live)) throw new Error(st("tmr.incomplete"));
       if (!sameSlxClick(before, live)
         || before.finalmouseTmrThrL !== live.finalmouseTmrThrL || before.finalmouseTmrThrR !== live.finalmouseTmrThrR
         || before.finalmouseTmrHystL !== live.finalmouseTmrHystL || before.finalmouseTmrHystR !== live.finalmouseTmrHystR) {
         throw new Error(st("tmr.changed"));
       }
-      await client.setTmrActuation(
+      await requireSlxWrite("setTmrActuation", "button travel").setTmrActuation(
         left / 100, right / 100, reset ? rtL : undefined, reset ? rtR : undefined,
       );
     },
@@ -10057,7 +10068,7 @@ function editFinalmouseTravel(scope: SlxClickScope, kind: "actuation" | "reset",
       finalmouseTmrThrR: scope === "left" || right === 0 ? right : steps,
     });
   } else {
-    if (!slxResetEditable(status, scope) || value < SLX_TMR.rtMinUm || value > SLX_TMR.rtMaxUm || value % SLX_TMR.rtStepUm) return;
+    if (!slxResetEditable(status, scope) || !Number.isInteger(value) || value < SLX_TMR.rtMinUm || value > SLX_TMR.rtMaxUm) return;
     stageFinalmouseTravel({
       ...status,
       finalmouseTmrHystL: scope === "right" ? rtL : value,
@@ -10108,6 +10119,8 @@ export function applyFinalmouseProfileActive(index: number): void {
     },
     apply: async () => {
       await requireSlxWrite("setActiveProfile", "active profile").setActiveProfile(index);
+      slxProfileUnread = true;
+      lastRenderedStatusKey = null;
     },
   });
 }
