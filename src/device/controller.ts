@@ -220,7 +220,11 @@ import { RAZER_PRODUCTS } from "@openmouse/protocol/razer-devices";
 import { parsePreviewMode, previewsEnabled, type FixturePreviewMode, type KeyboardPreviewMode, type PreviewMode } from "./preview/preview-modes";
 import { sleepLabel } from "./options";
 import { traitsFor, verifiedDeviceSettings } from "./traits";
-import { SLX_CLICK_INTENT_OFF, SLX_CLICK_INTENT_ON, type SlxStatus } from "./finalmouse-slx.ts";
+import {
+  SLX_CLICK_ANALOG, SLX_CLICK_INTENT_OFF, SLX_CLICK_INTENT_ON, SLX_CLICK_MECHANICAL, SLX_TMR, SLX_ULTRACLICK_FLAG,
+  slxButtonWritesBlocked, slxEnablesUltraclick, slxHasUltraclick, slxResetEditable, slxTravelKnown, slxUltraclickBlock,
+  type SlxClickChoice, type SlxClickScope, type SlxStatus,
+} from "./finalmouse-slx.ts";
 import type {
   AnalogTuning,
   AnalogTuningState,
@@ -512,6 +516,7 @@ let deviceListView: "list" | "device" = "list";
 let interfacePreferences = loadInterfacePreferences(localStorage);
 let instantFlashQueued = false;
 let manualFlashBatch = false;
+let slxProfileUnread = false;
 /** Pending restore of a driver's own backup, imported with a profile key. */
 const SAVED_SETTINGS_KEY = "saved-settings";
 const RIVAL650_BUTTON_MAP_KEY = "rival650-button-map";
@@ -3843,6 +3848,7 @@ async function flashStagedChanges(canWrite?: () => boolean): Promise<FlashResult
   }
   if (failure) {
     flashQueued = false;
+    if (interfacePreferences.instantFlash && (isPendingChange("finalmouse-click-mode") || isPendingChange("finalmouse-tmr"))) manualFlashBatch = true;
     pendingStatusText = failure;
     setReadStatus(failure);
     pushToast("error", st("ctl.flashFailed"), failure);
@@ -4475,6 +4481,8 @@ function applyStatusInner(deviceStatus: MouseStatus, statusKey?: string): void {
   }
   latestDeviceStatus = deviceStatus;
   latestDiagnosticStatus = deviceStatus;
+  slxProfileUnread = false;
+  reconcileSlxDrafts();
   const effectiveStatus = applySharedModelOverride(
     deviceStatus,
     currentSelectedDeviceModel(deviceStatus),
@@ -6825,6 +6833,44 @@ export function subscribeButtonDepth(listener: (left: number, right: number) => 
   bind();
   const unsubscribe = subscribe(bind);
   return () => { unsubscribe(); stop(); };
+}
+
+export function subscribeSlxTravel(listener: (left: number | null, right: number | null) => void): () => void {
+  let shown: FinalmouseHidClient | null = null;
+  let current: FinalmouseHidClient | null = null;
+  let stop = () => {};
+  const bind = () => {
+    const mouse = !isAnyPreview && latestDeviceStatus?.finalmouseIsSlx ? finalmouseClient() : null;
+    if (mouse !== shown) {
+      shown = mouse;
+      listener(null, null);
+    }
+    const next = settingInProgress || document.hidden || !document.hasFocus() ? null : mouse;
+    if (next === current) return;
+    stop();
+    stop = () => {};
+    current = next;
+    if (!next || typeof next.onTmrTravel !== "function") return;
+    try {
+      stop = next.onTmrTravel(sample => {
+        if (finalmouseClient() === next) listener(sample.lValid ? sample.lUm : null, sample.rValid ? sample.rUm : null);
+      });
+    } catch {
+      current = null;
+    }
+  };
+  bind();
+  const unsubscribe = subscribe(bind);
+  window.addEventListener("focus", bind);
+  window.addEventListener("blur", bind);
+  document.addEventListener("visibilitychange", bind);
+  return () => {
+    unsubscribe();
+    window.removeEventListener("focus", bind);
+    window.removeEventListener("blur", bind);
+    document.removeEventListener("visibilitychange", bind);
+    stop();
+  };
 }
 
 export async function startMagneticCalibration(): Promise<void> {
@@ -9641,6 +9687,7 @@ export function applyFinalmouseSetting(
 
 type SlxWriteClient = {
   setClickMode(modeL: number, modeR: number, relL?: number, relR?: number, intL?: number, intR?: number): Promise<unknown>;
+  getClickReadback?(): SlxClickReport | null;
   setTmrActuation(actuationMmL: number, actuationMmR: number, rtUmL?: number, rtUmR?: number): Promise<unknown>;
   setActiveProfile(index: number): Promise<unknown>;
   setProfileName(index: number, name: string): Promise<unknown>;
@@ -9649,8 +9696,20 @@ type SlxWriteClient = {
 };
 
 function slxStatus(): SlxStatus | null {
-  if (!finalmouseClient() || !latestDeviceStatus) return null;
-  return withPendingChanges(latestDeviceStatus) as SlxStatus;
+  if (!finalmouseClient() || !latestDeviceStatus?.finalmouseIsSlx || settingInProgress
+    || slxButtonWritesBlocked(latestDeviceStatus)) return null;
+  reconcileSlxDrafts();
+  const status = withPendingChanges(latestDeviceStatus) as SlxStatus;
+  if (status.finalmouseProfileActive !== latestDeviceStatus.finalmouseProfileActive) {
+    pushToast("warning", st("tmr.profileFirst"));
+    return null;
+  }
+  const problem = slxProfileProblem(slxButtonBaseline(), latestDeviceStatus);
+  if (problem) {
+    pushToast("warning", problem);
+    return null;
+  }
+  return status;
 }
 
 function requireSlxWrite(
@@ -9669,6 +9728,76 @@ type SlxClickState = {
   intR: number | null | undefined;
 };
 
+const slxClickFields = ["finalmouseClickModeL", "finalmouseClickModeR", "finalmouseClickReleaseL",
+  "finalmouseClickReleaseR", "finalmouseClickIntentL", "finalmouseClickIntentR"] as const;
+type SlxClickReport = Pick<SlxStatus, typeof slxClickFields[number]>;
+type SlxButtonChange = PendingChange & { initial: SlxStatus };
+
+type SlxClickChange = SlxButtonChange & {
+  manual: Partial<Record<"left" | "right", { threshold: number; intent: number }>>;
+  sent?: SlxClickReport;
+};
+
+function slxClickDraft(): SlxClickChange | undefined {
+  return pendingChanges().find(change => change.key === "finalmouse-click-mode") as SlxClickChange | undefined;
+}
+
+function slxButtonBaseline(): SlxStatus | null {
+  const first = pendingChanges().find(change => change.key === "finalmouse-click-mode" || change.key === "finalmouse-tmr");
+  return (first as SlxButtonChange | undefined)?.initial ?? latestDeviceStatus;
+}
+
+function sameSlxClick(a: SlxClickReport, b: SlxClickReport): boolean {
+  return slxClickFields.every(key => a[key] === b[key]);
+}
+
+function updateSlxTravelBaseline(report: SlxClickReport): void {
+  const travel = pendingChanges().find(change => change.key === "finalmouse-tmr") as SlxButtonChange | undefined;
+  if (!travel) return;
+  travel.initial = { ...travel.initial };
+  for (const key of slxClickFields) travel.initial[key] = report[key];
+}
+
+function reconcileSlxDrafts(): void {
+  const live: SlxStatus | null = latestDeviceStatus;
+  if (!live) return;
+  const known: Partial<SlxStatus> = {
+    finalmouseProfileActive: live.finalmouseProfileActive,
+    finalmouseTmrThrL: live.finalmouseTmrThrL, finalmouseTmrThrR: live.finalmouseTmrThrR,
+    finalmouseTmrHystL: live.finalmouseTmrHystL, finalmouseTmrHystR: live.finalmouseTmrHystR,
+  };
+  for (const key of slxClickFields) known[key] = live[key];
+  for (const change of pendingChanges()) {
+    if (change.key !== "finalmouse-click-mode" && change.key !== "finalmouse-tmr") continue;
+    const draft = change as SlxButtonChange;
+    const reported = Object.entries(draft.initial).filter(([, value]) => value != null);
+    draft.initial = { ...draft.initial, ...known, ...Object.fromEntries(reported) };
+  }
+  const click = slxClickDraft();
+  if (click?.sent && sameSlxClick(click.sent, live)) {
+    click.initial = { ...click.initial, ...click.sent };
+    updateSlxTravelBaseline(click.sent);
+  }
+}
+
+function slxProfileProblem(before: SlxStatus | null, live: SlxStatus): string | null {
+  if (slxProfileUnread) return st("tmr.incomplete");
+  const from = before?.finalmouseProfileActive ?? null;
+  const to = live.finalmouseProfileActive ?? null;
+  if (from === to) return null;
+  return st(from === null || to === null ? "tmr.incomplete" : "tmr.profileChanged");
+}
+
+function acceptSlxClick(report: SlxClickReport): void {
+  if (!latestDeviceStatus) return;
+  const next: SlxStatus = { ...latestDeviceStatus };
+  for (const key of slxClickFields) next[key] = report[key] ?? next[key];
+  latestDeviceStatus = next;
+  latestDiagnosticStatus = latestDeviceStatus;
+  lastRenderedStatusKey = null;
+  updateSlxTravelBaseline(next);
+}
+
 function slxClickState(status: SlxStatus): SlxClickState {
   return {
     modeL: status.finalmouseClickModeL ?? 0,
@@ -9683,77 +9812,175 @@ function slxClickState(status: SlxStatus): SlxClickState {
 function stageFinalmouseClick(
   state: SlxClickState,
   text: { label: string; command: string; progress: string; what: string },
+  manual: SlxClickChange["manual"] = slxClickDraft()?.manual ?? {},
 ): void {
+  const initial = slxButtonBaseline();
+  if (!initial) return;
   const { modeL, modeR, relL, relR, intL, intR } = state;
+  const sent = slxClickDraft()?.sent;
+  const target: SlxClickReport = {
+    finalmouseClickModeL: modeL, finalmouseClickModeR: modeR,
+    finalmouseClickReleaseL: relL, finalmouseClickReleaseR: relR,
+    finalmouseClickIntentL: intL, finalmouseClickIntentR: intR,
+  };
   const relKnown = relL != null && relR != null;
   const intentKnown = relKnown && intL != null && intR != null;
-  stageChange({
+  const preset = [intL, intR].some(raw => raw != null && (raw & SLX_ULTRACLICK_FLAG) !== 0)
+    || slxHasUltraclick(latestDeviceStatus, "both");
+  if (preset && !intentKnown) return;
+  if (slxEnablesUltraclick(latestDeviceStatus, target) && slxUltraclickBlock(latestDeviceStatus)) return;
+  const change: SlxClickChange = {
     key: "finalmouse-click-mode",
+    initial, manual, sent,
+    priority: -1,
     label: text.label,
     command: text.command,
     progress: text.progress,
     preview: (next) => {
-      const fields = next as unknown as Record<string, unknown>;
-      fields.finalmouseClickModeL = modeL;
-      fields.finalmouseClickModeR = modeR;
-      if (relL != null) fields.finalmouseClickReleaseL = relL;
-      if (relR != null) fields.finalmouseClickReleaseR = relR;
-      if (intL != null) fields.finalmouseClickIntentL = intL;
-      if (intR != null) fields.finalmouseClickIntentR = intR;
+      next.finalmouseClickModeL = modeL;
+      next.finalmouseClickModeR = modeR;
+      if (relL != null) next.finalmouseClickReleaseL = relL;
+      if (relR != null) next.finalmouseClickReleaseR = relR;
+      if (intL != null) next.finalmouseClickIntentL = intL;
+      if (intR != null) next.finalmouseClickIntentR = intR;
     },
     apply: async () => {
-      await requireSlxWrite("setClickMode", text.what).setClickMode(
-        modeL, modeR,
-        relKnown ? relL : undefined, relKnown ? relR : undefined,
-        intentKnown ? intL : undefined, intentKnown ? intR : undefined,
-      );
+      const live = latestDeviceStatus;
+      reconcileSlxDrafts();
+      if (!live) throw new Error(st("tmr.incomplete"));
+      const problem = slxProfileProblem(change.initial, live);
+      if (problem) throw new Error(problem);
+      const verify = preset || slxHasUltraclick(live, "both");
+      const client = requireSlxWrite("setClickMode", text.what);
+      if (slxButtonWritesBlocked(live) || (verify && !intentKnown)
+        || (slxEnablesUltraclick(live, target) && slxUltraclickBlock(live))) throw new Error(st("tmr.incomplete"));
+      if (verify) {
+        const current = client.getClickReadback?.();
+        if (!current || !sameSlxClick(current, live)) throw new Error(st("tmr.changed"));
+      }
+      if (change.sent && sameSlxClick(change.sent, live) && sameSlxClick(target, live)) return;
+      if (!sameSlxClick(change.initial, live)) throw new Error(st("tmr.changed"));
+      try {
+        await client.setClickMode(
+          modeL, modeR,
+          relKnown ? relL : undefined, relKnown ? relR : undefined,
+          intentKnown ? intL : undefined, intentKnown ? intR : undefined,
+        );
+      } catch (error) {
+        const name = (error as { name?: string } | null)?.name;
+        if (name === "FinalmouseClickMismatch") throw new Error(st("tmr.mismatch"));
+        if (name !== "FinalmouseClickUnconfirmed") throw error;
+        change.sent = target;
+        throw new Error(st("tmr.unconfirmed"));
+      }
+      if (verify) {
+        const report = client.getClickReadback?.();
+        if (!report || slxClickFields.some(key => report[key] == null)) {
+          change.sent = target;
+          throw new Error(st("tmr.unconfirmed"));
+        }
+        if (!sameSlxClick(report, target)) throw new Error(st("tmr.mismatch"));
+      }
+      acceptSlxClick(target);
     },
-  });
+  };
+  stageChange(change);
 }
 
-export function applyFinalmouseClickMode(side: "left" | "right", mode: number): void {
+function slxSideLabel(scope: SlxClickScope): string {
+  return st(scope === "both" ? "super.both" : scope === "left" ? "tmr.leftClick" : "tmr.rightClick");
+}
+
+function stageFinalmouseMode(scope: SlxClickScope, choice: SlxClickChoice): void {
   const status = slxStatus();
-  if (!status) return;
+  if (!status || status.finalmouseClickModeL == null || status.finalmouseClickModeR == null) return;
+  if (choice === "ultraclick" && slxUltraclickBlock(latestDeviceStatus)) return;
+  if (choice !== SLX_CLICK_MECHANICAL && ((scope !== "right" && status.finalmouseTmrThrL === 0)
+    || (scope !== "left" && status.finalmouseTmrThrR === 0))) return;
+  if (choice !== "ultraclick" && choice !== SLX_CLICK_ANALOG && choice !== SLX_CLICK_MECHANICAL) return;
   const state = slxClickState(status);
-  stageFinalmouseClick({ ...state, [side === "left" ? "modeL" : "modeR"]: mode }, {
-    label: `Finalmouse ${side} click ${mode === 1 ? "TMR analog" : "mechanical"}`,
-    command: `Change Finalmouse ${side} click mode`,
-    progress: `Changing Finalmouse ${side} click mode…`,
-    what: "click mode",
+  const mode = choice === "ultraclick" ? SLX_CLICK_ANALOG : choice;
+  const manual = { ...slxClickDraft()?.manual };
+  const travel = { ...status };
+  let restore = false;
+  for (const hand of ["left", "right"] as const) {
+    if (scope !== "both" && scope !== hand) continue;
+    const intent = hand === "left" ? "intL" : "intR";
+    const threshold = hand === "left" ? "finalmouseTmrThrL" : "finalmouseTmrThrR";
+    const raw = state[intent];
+    state[hand === "left" ? "modeL" : "modeR"] = mode;
+    if (raw == null) continue;
+    if (choice === "ultraclick") {
+      const stored = hand === "left" ? latestDeviceStatus?.finalmouseClickIntentL : latestDeviceStatus?.finalmouseClickIntentR;
+      if (stored == null || status[threshold] == null) return;
+      manual[hand] ??= { threshold: status[threshold], intent: raw & ~SLX_ULTRACLICK_FLAG };
+      state[intent] = stored | SLX_ULTRACLICK_FLAG;
+    } else {
+      state[intent] = manual[hand]?.intent ?? (raw & ~SLX_ULTRACLICK_FLAG);
+      if (manual[hand]) {
+        travel[threshold] = manual[hand].threshold;
+        delete manual[hand];
+        restore = true;
+      }
+    }
+  }
+  const name = st(choice === "ultraclick" ? "tmr.ultraclick" : mode === SLX_CLICK_ANALOG ? "tmr.analog" : "tmr.mechanical");
+  batch(() => {
+    stageFinalmouseClick(state, {
+      label: `${slxSideLabel(scope)} · ${name}`,
+      command: `Change Finalmouse ${scope} click mode`,
+      progress: `${name} · ${st("pend.applying")}`,
+      what: "click mode",
+    }, manual);
+    if (restore || (choice === "ultraclick" && isPendingChange("finalmouse-tmr"))) {
+      const next = slxStatus();
+      if (next) stageFinalmouseTravel({
+        ...next, finalmouseTmrThrL: travel.finalmouseTmrThrL, finalmouseTmrThrR: travel.finalmouseTmrThrR,
+      });
+    }
   });
 }
 
-const SLX_RELEASE_NAMES = ["normal", "early", "late"] as const;
+export function applyFinalmouseClickMode(side: "left" | "right", mode: SlxClickChoice): void {
+  stageFinalmouseMode(side, mode);
+}
 
-export function applyFinalmouseRelease(side: "left" | "right", rel: number): void {
+const SLX_RELEASE_NAMES = ["tmr.releaseNormal", "tmr.releaseEarly", "tmr.releaseLate"] as const;
+
+function stageFinalmouseRelease(scope: SlxClickScope, rel: number): void {
   const status = slxStatus();
-  if (!status) return;
+  const name = SLX_RELEASE_NAMES[rel];
+  if (!status || !name || status.finalmouseClickReleaseL == null || status.finalmouseClickReleaseR == null) return;
   const state = slxClickState(status);
   stageFinalmouseClick({
     ...state,
-    relL: side === "left" ? rel : (state.relL ?? 0),
-    relR: side === "right" ? rel : (state.relR ?? 0),
+    relL: scope === "right" ? state.relL : rel,
+    relR: scope === "left" ? state.relR : rel,
   }, {
-    label: `Finalmouse ${side} release ${SLX_RELEASE_NAMES[rel] ?? rel}`,
-    command: `Change Finalmouse ${side} release point`,
-    progress: `Changing Finalmouse ${side} release point…`,
+    label: `${slxSideLabel(scope)} · ${st("tmr.release")} · ${st(name)}`,
+    command: `Change Finalmouse ${scope} release point`,
+    progress: `${st("tmr.release")} · ${st("pend.applying")}`,
     what: "release point",
   });
 }
 
+export function applyFinalmouseRelease(side: "left" | "right", rel: number): void {
+  stageFinalmouseRelease(side, rel);
+}
+
 function stageFinalmouseIntent(scope: "left" | "right" | "both", enabled: boolean): void {
   const status = slxStatus();
-  if (!status) return;
+  if (!status || slxHasUltraclick(status, scope)) return;
   const state = slxClickState(status);
   const next = enabled ? SLX_CLICK_INTENT_ON : SLX_CLICK_INTENT_OFF;
   const intL = scope === "right" ? state.intL : next;
   const intR = scope === "left" ? state.intR : next;
   if (intL == null || intR == null || state.relL == null || state.relR == null) return;
-  const name = scope === "both" ? "both clicks" : scope;
+  const name = st("tmr.intentTrigger");
   stageFinalmouseClick({ ...state, intL, intR }, {
-    label: `Finalmouse ${name} Intent Trigger ${enabled ? "on" : "off"}`,
-    command: `Change Finalmouse ${name} Intent Trigger`,
-    progress: `Changing Finalmouse ${name} Intent Trigger…`,
+    label: `${slxSideLabel(scope)} · ${name} · ${st(enabled ? "common.on" : "common.off")}`,
+    command: `Change Finalmouse ${scope} Intent Trigger`,
+    progress: `${name} · ${st("pend.applying")}`,
     what: "Intent Trigger",
   });
 }
@@ -9782,131 +10009,106 @@ export function applyFinalmouseIndicatorColor(r: number, g: number, b: number): 
   });
 }
 
-/**
- * Starlight X TMR actuation per switch in millimetres (0.01-0.40). The
- * rapid-trigger pair rides along only when both sides are known.
- */
-export function applyFinalmouseTmrActuation(side: "left" | "right", mm: number): void {
-  const status = slxStatus();
-  if (!status) return;
-  const currentL = status.finalmouseTmrThrL != null ? status.finalmouseTmrThrL / 100 : 0.2;
-  const currentR = status.finalmouseTmrThrR != null ? status.finalmouseTmrThrR / 100 : 0.2;
-  const mmL = side === "left" ? mm : currentL;
-  const mmR = side === "right" ? mm : currentR;
-  const umL = status.finalmouseTmrHystL ?? undefined;
-  const umR = status.finalmouseTmrHystR ?? undefined;
-  const bothKnown = umL !== undefined && umR !== undefined;
-  stageChange({
+function stageFinalmouseTravel(status: SlxStatus): void {
+  const base = slxButtonBaseline();
+  if (!base || !slxTravelKnown(base) || !slxTravelKnown(status)) return;
+  const left = slxHasUltraclick(status, "left") ? base.finalmouseTmrThrL : status.finalmouseTmrThrL;
+  const right = slxHasUltraclick(status, "right") ? base.finalmouseTmrThrR : status.finalmouseTmrThrR;
+  const rtL = status.finalmouseTmrHystL;
+  const rtR = status.finalmouseTmrHystR;
+  if (left == null || right == null) return;
+  const reset = rtL != null && rtR != null && slxResetEditable(status, "left") && slxResetEditable(status, "right");
+  const label = st("tmr.title");
+  const change: SlxButtonChange = {
     key: "finalmouse-tmr",
-    label: `Finalmouse ${side} actuation ${mm.toFixed(2)} mm`,
-    command: `Change Finalmouse ${side} actuation`,
-    progress: `Changing Finalmouse ${side} actuation…`,
+    initial: base,
+    label,
+    command: "Change Finalmouse button travel",
+    progress: `${label} · ${st("pend.applying")}`,
     preview: (next) => {
-      (next as unknown as Record<string, unknown>).finalmouseTmrThrL = Math.round(mmL * 100);
-      (next as unknown as Record<string, unknown>).finalmouseTmrThrR = Math.round(mmR * 100);
+      next.finalmouseTmrThrL = left;
+      next.finalmouseTmrThrR = right;
+      if (reset) {
+        next.finalmouseTmrHystL = rtL;
+        next.finalmouseTmrHystR = rtR;
+      }
     },
     apply: async () => {
-      await requireSlxWrite("setTmrActuation", "actuation").setTmrActuation(
-        mmL, mmR, bothKnown ? umL : undefined, bothKnown ? umR : undefined,
+      const live = latestDeviceStatus;
+      reconcileSlxDrafts();
+      const before = change.initial;
+      if (!live) throw new Error(st("tmr.incomplete"));
+      const problem = slxProfileProblem(before, live);
+      if (problem) throw new Error(problem);
+      if (slxButtonWritesBlocked(live) || !slxTravelKnown(live)) throw new Error(st("tmr.incomplete"));
+      if (!sameSlxClick(before, live)
+        || before.finalmouseTmrThrL !== live.finalmouseTmrThrL || before.finalmouseTmrThrR !== live.finalmouseTmrThrR
+        || before.finalmouseTmrHystL !== live.finalmouseTmrHystL || before.finalmouseTmrHystR !== live.finalmouseTmrHystR) {
+        throw new Error(st("tmr.changed"));
+      }
+      await requireSlxWrite("setTmrActuation", "button travel").setTmrActuation(
+        left / 100, right / 100, reset ? rtL : undefined, reset ? rtR : undefined,
       );
     },
-  });
+  };
+  stageChange(change);
 }
 
-/** Starlight X rapid-trigger sensitivity per switch in µm (150-250). */
+function editFinalmouseTravel(scope: SlxClickScope, kind: "actuation" | "reset", value: number): void {
+  const status = slxStatus();
+  if (!status || !slxTravelKnown(status) || !Number.isFinite(value)) return;
+  const { finalmouseTmrThrL: left, finalmouseTmrThrR: right, finalmouseTmrHystL: rtL, finalmouseTmrHystR: rtR } = status;
+  if (left == null || right == null) return;
+  if (kind === "actuation") {
+    const steps = Math.round(value * 100);
+    if (steps < SLX_TMR.actuationMinSteps || steps > SLX_TMR.actuationMaxSteps || slxHasUltraclick(status, scope)) return;
+    stageFinalmouseTravel({
+      ...status,
+      finalmouseTmrThrL: scope === "right" || left === 0 ? left : steps,
+      finalmouseTmrThrR: scope === "left" || right === 0 ? right : steps,
+    });
+  } else {
+    if (!slxResetEditable(status, scope) || !Number.isInteger(value) || value < SLX_TMR.rtMinUm || value > SLX_TMR.rtMaxUm) return;
+    stageFinalmouseTravel({
+      ...status,
+      finalmouseTmrHystL: scope === "right" ? rtL : value,
+      finalmouseTmrHystR: scope === "left" ? rtR : value,
+    });
+  }
+}
+
+export function applyFinalmouseTmrActuation(side: "left" | "right", mm: number): void {
+  editFinalmouseTravel(side, "actuation", mm);
+}
+
 export function applyFinalmouseRtSensitivity(side: "left" | "right", um: number): void {
-  const status = slxStatus();
-  if (!status) return;
-  const currentL = status.finalmouseTmrThrL != null ? status.finalmouseTmrThrL / 100 : 0.2;
-  const currentR = status.finalmouseTmrThrR != null ? status.finalmouseTmrThrR / 100 : 0.2;
-  const umL = side === "left" ? um : (status.finalmouseTmrHystL ?? 220);
-  const umR = side === "right" ? um : (status.finalmouseTmrHystR ?? 220);
-  stageChange({
-    key: "finalmouse-tmr",
-    label: `Finalmouse ${side} rapid trigger ${um} µm`,
-    command: `Change Finalmouse ${side} rapid trigger`,
-    progress: `Changing Finalmouse ${side} rapid trigger…`,
-    preview: (next) => {
-      (next as unknown as Record<string, unknown>).finalmouseTmrHystL = umL;
-      (next as unknown as Record<string, unknown>).finalmouseTmrHystR = umR;
-    },
-    apply: async () => {
-      await requireSlxWrite("setTmrActuation", "rapid trigger").setTmrActuation(currentL, currentR, umL, umR);
-    },
-  });
+  editFinalmouseTravel(side, "reset", um);
 }
 
-/** Starlight X click mode for both switches together. */
-export function applyFinalmouseClickModeBoth(mode: number): void {
-  const status = slxStatus();
-  if (!status) return;
-  stageFinalmouseClick({ ...slxClickState(status), modeL: mode, modeR: mode }, {
-    label: `Finalmouse both clicks ${mode === 1 ? "TMR analog" : "mechanical"}`,
-    command: "Change Finalmouse click mode for both switches",
-    progress: "Changing Finalmouse click mode…",
-    what: "click mode",
-  });
+export function applyFinalmouseClickModeBoth(mode: SlxClickChoice): void {
+  stageFinalmouseMode("both", mode);
 }
 
 /** Starlight X release point for both switches together. */
 export function applyFinalmouseReleaseBoth(rel: number): void {
-  const status = slxStatus();
-  if (!status) return;
-  stageFinalmouseClick({ ...slxClickState(status), relL: rel, relR: rel }, {
-    label: `Finalmouse both clicks release ${SLX_RELEASE_NAMES[rel] ?? rel}`,
-    command: "Change Finalmouse release point for both switches",
-    progress: "Changing Finalmouse release point…",
-    what: "release point",
-  });
+  stageFinalmouseRelease("both", rel);
 }
 
-/** Starlight X TMR actuation for both switches together, in millimetres. */
 export function applyFinalmouseTmrActuationBoth(mm: number): void {
-  const status = slxStatus();
-  if (!status) return;
-  const umL = status.finalmouseTmrHystL ?? undefined;
-  const umR = status.finalmouseTmrHystR ?? undefined;
-  const bothKnown = umL !== undefined && umR !== undefined;
-  stageChange({
-    key: "finalmouse-tmr",
-    label: `Finalmouse both clicks actuation ${mm.toFixed(2)} mm`,
-    command: "Change Finalmouse actuation for both switches",
-    progress: "Changing Finalmouse actuation…",
-    preview: (next) => {
-      (next as unknown as Record<string, unknown>).finalmouseTmrThrL = Math.round(mm * 100);
-      (next as unknown as Record<string, unknown>).finalmouseTmrThrR = Math.round(mm * 100);
-    },
-    apply: async () => {
-      await requireSlxWrite("setTmrActuation", "actuation").setTmrActuation(
-        mm, mm, bothKnown ? umL : undefined, bothKnown ? umR : undefined,
-      );
-    },
-  });
+  editFinalmouseTravel("both", "actuation", mm);
 }
 
-/** Starlight X rapid-trigger sensitivity for both switches together, in µm. */
 export function applyFinalmouseRtSensitivityBoth(um: number): void {
-  const status = slxStatus();
-  if (!status) return;
-  const currentL = status.finalmouseTmrThrL != null ? status.finalmouseTmrThrL / 100 : 0.2;
-  const currentR = status.finalmouseTmrThrR != null ? status.finalmouseTmrThrR / 100 : 0.2;
-  stageChange({
-    key: "finalmouse-tmr",
-    label: `Finalmouse both clicks rapid trigger ${um} µm`,
-    command: "Change Finalmouse rapid trigger for both switches",
-    progress: "Changing Finalmouse rapid trigger…",
-    preview: (next) => {
-      (next as unknown as Record<string, unknown>).finalmouseTmrHystL = um;
-      (next as unknown as Record<string, unknown>).finalmouseTmrHystR = um;
-    },
-    apply: async () => {
-      await requireSlxWrite("setTmrActuation", "rapid trigger").setTmrActuation(currentL, currentR, um, um);
-    },
-  });
+  editFinalmouseTravel("both", "reset", um);
 }
+
 /** Starlight X active profile by 0-based index. */
 export function applyFinalmouseProfileActive(index: number): void {
   if (!finalmouseClient()) return;
+  if (isPendingChange("finalmouse-click-mode") || isPendingChange("finalmouse-tmr")) {
+    pushToast("warning", st("tmr.profileFirst"));
+    return;
+  }
   stageChange({
     key: "finalmouse-profile",
     label: `Finalmouse profile ${index + 1}`,
@@ -9917,6 +10119,8 @@ export function applyFinalmouseProfileActive(index: number): void {
     },
     apply: async () => {
       await requireSlxWrite("setActiveProfile", "active profile").setActiveProfile(index);
+      slxProfileUnread = true;
+      lastRenderedStatusKey = null;
     },
   });
 }
@@ -9944,8 +10148,7 @@ export function applyFinalmouseProfileEnabled(index: number, enabled: boolean): 
 
 /** Starlight X profile rename (31 chars max). */
 export function applyFinalmouseProfileName(index: number, name: string): void {
-  const status = slxStatus();
-  if (!status) return;
+  if (!finalmouseClient() || !latestDeviceStatus) return;
   const trimmed = name.trim().slice(0, 31);
   if (!trimmed) return;
   stageChange({
@@ -10564,13 +10767,18 @@ function finalmousePreviewClient(initial: MouseStatus): FinalmouseHidClient {
       (status as unknown as Record<string, unknown>).finalmouseTournamentScrollTimeoutMs = milliseconds;
       return milliseconds;
     },
-    setClickMode: async (modeL: number, modeR: number, relL?: number, relR?: number) => {
+    getClickReadback: () => structuredClone(status),
+    setClickMode: async (modeL: number, modeR: number, relL?: number, relR?: number, intL?: number, intR?: number) => {
       const slxStatus = status as unknown as Record<string, unknown>;
       slxStatus.finalmouseClickModeL = modeL;
       slxStatus.finalmouseClickModeR = modeR;
       if (relL !== undefined && relR !== undefined) {
         slxStatus.finalmouseClickReleaseL = relL;
         slxStatus.finalmouseClickReleaseR = relR;
+      }
+      if (intL !== undefined && intR !== undefined) {
+        slxStatus.finalmouseClickIntentL = intL;
+        slxStatus.finalmouseClickIntentR = intR;
       }
     },
     setTmrActuation: async (mmL: number, mmR: number, umL?: number, umR?: number) => {
