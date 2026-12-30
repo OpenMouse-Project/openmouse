@@ -1061,6 +1061,8 @@ function PerKeyPainterCard({
 
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [appliedLiveSig, setAppliedLiveSig] = useState<string | null>(null);
+  const configRef = useRef({ softMode, softBrightness, softSpeed, brushHex });
+  configRef.current = { softMode, softBrightness, softSpeed, brushHex };
   const currentLiveSig =
     softMode === "manual"
       ? "manual"
@@ -1078,6 +1080,7 @@ function PerKeyPainterCard({
   // Sync current Bridge background effect when opening tab
   useEffect(() => {
     let alive = true;
+    const initialConfig = { softMode, softBrightness, softSpeed, brushHex };
     void fetch("http://127.0.0.1:17846/v1/dareu/live-effect")
       .then(async (res) => {
         if (!res.ok) throw new Error("offline");
@@ -1086,6 +1089,12 @@ function PerKeyPainterCard({
       .then((data) => {
         if (!alive) return;
         setBridgeOnline(true);
+        const current = configRef.current;
+        // A slow initial read must not undo a setting the user changed meanwhile.
+        if (current.softMode !== initialConfig.softMode
+          || current.softBrightness !== initialConfig.softBrightness
+          || current.softSpeed !== initialConfig.softSpeed
+          || current.brushHex !== initialConfig.brushHex) return;
         const mode = (data.mode ?? "off").toLowerCase();
         setBridgeActiveMode(mode);
         if (mode !== "off" && mode !== "manual") {
@@ -1476,12 +1485,18 @@ function PerKeyPainterCard({
     sendGrid(next);
   };
 
+  const sendManualGrid = (nextGrid: readonly (readonly [number, number, number])[][]) => {
+    setCustomGrid(nextGrid);
+    setGrid(nextGrid);
+    void control.streamDareuPerKeyFrame(nextGrid);
+  };
+
   const applyFill = () => {
     const rgb = fromHexColor(brushHex);
     const next = Array.from({ length: 6 }, () =>
       Array.from({ length: 15 }, () => rgb),
     );
-    sendGrid(next);
+    sendManualGrid(next);
   };
 
   const buildPresetPayload = () => ({
@@ -1516,7 +1531,7 @@ function PerKeyPainterCard({
               (cell) =>
                 Array.isArray(cell) &&
                 cell.length === 3 &&
-                cell.every((v) => typeof v === "number"),
+                cell.every((v) => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 255),
             ),
         );
       const fallbackFromFile = sourceFileName ? sourceFileName.replace(/\.json$/i, "").trim() : "";
@@ -1689,7 +1704,7 @@ function PerKeyPainterCard({
     const next = Array.from({ length: 6 }, () =>
       Array.from({ length: 15 }, (): readonly [number, number, number] => [0, 0, 0]),
     );
-    sendGrid(next);
+    sendManualGrid(next);
   };
 
   return (
@@ -2965,8 +2980,8 @@ function KeymapEditor({
                             key={s.id}
                             type="button"
                             className={`dareu-keycap-chip${isActive ? " is-active" : ""}`}
-                            disabled={busy || !keyVk || bridgeTextOnline === false}
-                            title={s.text}
+                            disabled={busy || !keyVk || bridgeTextOnline === false || layer === 1}
+                            title={layer === 1 ? t(locale, "kb.dareu.fnMode") : s.text}
                             onClick={() => setPendingMacroChoice({ kind: "paste", snippetId: s.id })}
                           >
                             {s.name}
@@ -3039,7 +3054,7 @@ function KeymapEditor({
               pendingMacroChoice.count,
             );
             assignKey(fnId, data);
-          } else if (pendingMacroChoice.kind === "paste" && keyVk) {
+          } else if (pendingMacroChoice.kind === "paste" && keyVk && layer === 0) {
             const def = getDefaultForKey(selectedKey);
             assignKey(def.functionId, def.data);
             const next = bridgeTextMacros.map((it) => {
