@@ -2074,15 +2074,56 @@ function PerKeyPainterCard({
 
       <FloatingApplyBar
         visible={liveDirty}
-        label={`${t(locale, "kb.dareu.liveEffectsTitle")} · ${softMode}`}
+        label={`${t(locale, "kb.dareu.liveEffectsTitle")} · ${t(
+          locale,
+          (
+            {
+              manual: "kb.dareu.fxManual",
+              custom_timeline: "kb.dareu.fxCustomStudio",
+              custom_sparkle: "kb.dareu.fxCustomSparkle",
+              aurora: "kb.dareu.fxAurora",
+              fire: "kb.dareu.fxCampfire",
+              cyberpunk: "kb.dareu.fxCyberpunk",
+              plasma: "kb.dareu.fxPlasma",
+              heartbeat: "kb.dareu.fxHeartbeat",
+              breathing: "kb.dareu.fxBreathing",
+              wave: "kb.dareu.fxRainbowWave",
+              scanner: "kb.dareu.fxScanner",
+              rain: "kb.dareu.fxMatrixRain",
+              mario: "kb.dareu.fxMarioRun",
+              ripple: "kb.dareu.fxRipple",
+            } as const
+          )[softMode],
+        )}`}
         applyLabel={t(locale, "kb.dareu.applyLiveEffect")}
         busy={busy}
         onApply={() => {
           setAppliedLiveSig(currentLiveSig);
+          const modeLabel = t(
+            locale,
+            (
+              {
+                manual: "kb.dareu.fxManual",
+                custom_timeline: "kb.dareu.fxCustomStudio",
+                custom_sparkle: "kb.dareu.fxCustomSparkle",
+                aurora: "kb.dareu.fxAurora",
+                fire: "kb.dareu.fxCampfire",
+                cyberpunk: "kb.dareu.fxCyberpunk",
+                plasma: "kb.dareu.fxPlasma",
+                heartbeat: "kb.dareu.fxHeartbeat",
+                breathing: "kb.dareu.fxBreathing",
+                wave: "kb.dareu.fxRainbowWave",
+                scanner: "kb.dareu.fxScanner",
+                rain: "kb.dareu.fxMatrixRain",
+                mario: "kb.dareu.fxMarioRun",
+                ripple: "kb.dareu.fxRipple",
+              } as const
+            )[softMode],
+          );
           void applyToBridge(softMode).then((ok) => {
             setShareStatus(
               ok
-                ? `Applied ${softMode} (${softBrightness}%, speed ${softSpeed}) to Bridge!`
+                ? `Applied ${modeLabel} (${softBrightness}%, speed ${softSpeed}) to Bridge!`
                 : "Bridge is offline — running in browser only.",
             );
           });
