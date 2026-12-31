@@ -194,4 +194,5 @@ export const DAREU_UI_STRINGS = {
   "kb.dareu.instantUnicodePasteNote": "Instant Unicode Paste requires OpenMouse-Bridge running in the background (no UniKey needed and does not overwrite your Clipboard).",
   "kb.dareu.saveSnippet": "Save Snippet",
   "kb.dareu.deleteBtn": "Delete",
+  "kb.dareu.clearFrame": "Clear Frame",
 } as const;

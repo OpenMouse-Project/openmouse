@@ -50,6 +50,7 @@ export type DareuKeyboardCommand =
   | { kind: "dareuRenameMacro"; id: number; name: string }
   | { kind: "dareuSaveMacroData"; id: number; events: readonly DareuMacroEvent[] }
   | { kind: "dareuDeleteMacro"; id: number }
+  | { kind: "dareuRestorePerKeyLighting" }
   | {
       kind: "dareuSetLighting";
       regionId: number;
@@ -82,6 +83,13 @@ export class DareuKeyboardClient implements KeyboardClient {
   private lastWorkspace: DareuWorkspace | null = null;
   private streamingEffectActive = false;
   private lastPerKeyRows: Uint8Array[] | null = null;
+  private savedRegion1BeforeStream: {
+    effect: number;
+    flag: number;
+    speed: number;
+    brightness: number;
+    colorList: readonly (readonly [number, number, number])[];
+  } | null = null;
   private profileUnconfirmed = false;
   private recovered: DareuWorkspace | null = null;
 
@@ -174,6 +182,9 @@ export class DareuKeyboardClient implements KeyboardClient {
       return { dareu: await this.refreshWorkspace() };
     }
     if (command.kind === "dareuSetProfile") {
+      this.streamingEffectActive = false;
+      this.lastPerKeyRows = null;
+      this.savedRegion1BeforeStream = null;
       this.profileUnconfirmed = true;
       const ws = await this.inner.setActiveProfile(command.profileId - 1);
       this.profileUnconfirmed = false;
@@ -181,6 +192,9 @@ export class DareuKeyboardClient implements KeyboardClient {
       return { dareu: ws };
     }
     if (command.kind === "dareuResetProfile") {
+      this.streamingEffectActive = false;
+      this.lastPerKeyRows = null;
+      this.savedRegion1BeforeStream = null;
       this.profileUnconfirmed = true;
       if (this.lastWorkspace?.profileId === command.profileId) {
         this.lastWorkspace = { ...this.lastWorkspace, keymapLayer0: {}, keymapLayer1: {} };
@@ -296,6 +310,25 @@ export class DareuKeyboardClient implements KeyboardClient {
       await this.sendPerKeyFrame(command.rows);
       return {};
     }
+    if (command.kind === "dareuRestorePerKeyLighting") {
+      this.streamingEffectActive = false;
+      this.lastPerKeyRows = null;
+      const saved = this.savedRegion1BeforeStream;
+      this.savedRegion1BeforeStream = null;
+      if (saved) {
+        await this.confirmProfile();
+        await this.writeLightingWithRetry(
+          1,
+          saved.effect,
+          saved.flag,
+          saved.speed,
+          saved.brightness,
+          saved.colorList,
+        );
+        return { dareu: await this.refreshWorkspace() };
+      }
+      return {};
+    }
     this.streamingEffectActive = false;
     throw new Error("This command is not supported by the Dareu EK75 PRO.");
   }
@@ -307,6 +340,18 @@ export class DareuKeyboardClient implements KeyboardClient {
     const profileId = this.lastWorkspace?.profileId ?? 1;
 
     if (!this.streamingEffectActive) {
+      if (!this.savedRegion1BeforeStream) {
+        const reg1 = this.lastWorkspace?.lighting.find((r) => r.regionId === 1);
+        if (reg1 && reg1.effect !== 18) {
+          this.savedRegion1BeforeStream = {
+            effect: reg1.effect,
+            flag: reg1.flag,
+            speed: reg1.speed,
+            brightness: reg1.brightness,
+            colorList: reg1.colorList.length ? reg1.colorList : [],
+          };
+        }
+      }
       // Ensure Region 1 hardware brightness is at 255 (100%) before entering Effect 18
       const briPkt = new Uint8Array(64).fill(0);
       briPkt[0] = target;

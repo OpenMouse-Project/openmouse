@@ -41,6 +41,9 @@ import {
   dareuMacroBinding,
   dareuMacroCount,
   dareuMacroMode,
+  debounceMacroEvents,
+  hidUsageToWinVk,
+  textToMacroEvents,
   type DareuMacroMode,
 } from "./dareu-key-actions";
 import "./dareu-keyboard.css";
@@ -85,124 +88,6 @@ const CODE_TO_HID_USAGE: Readonly<Record<string, number>> = {
   ControlLeft: 0xe0, ShiftLeft: 0xe1, AltLeft: 0xe2, MetaLeft: 0xe3,
   ControlRight: 0xe4, ShiftRight: 0xe5, AltRight: 0xe6, MetaRight: 0xe7,
 };
-
-const CHAR_TO_HID: Readonly<Record<string, readonly [number, boolean]>> = {
-  " ": [0x2c, false], "\n": [0x28, false], "\t": [0x2b, false],
-  "-": [0x2d, false], "_": [0x2d, true], "=": [0x2e, false], "+": [0x2e, true],
-  "[": [0x2f, false], "{": [0x2f, true], "]": [0x30, false], "}": [0x30, true],
-  "\\": [0x31, false], "|": [0x31, true], ";": [0x33, false], ":": [0x33, true],
-  "'": [0x34, false], "\"": [0x34, true], "`": [0x35, false], "~": [0x35, true],
-  ",": [0x36, false], "<": [0x36, true], ".": [0x37, false], ">": [0x37, true],
-  "/": [0x38, false], "?": [0x38, true],
-  "!": [0x1e, true], "@": [0x1f, true], "#": [0x20, true], "$": [0x21, true],
-  "%": [0x22, true], "^": [0x23, true], "&": [0x24, true], "*": [0x25, true],
-  "(": [0x26, true], ")": [0x27, true],
-};
-
-function charToHidKey(ch: string): readonly [number, boolean] | null {
-  const code = ch.charCodeAt(0);
-  if (code >= 97 && code <= 122) return [0x04 + (code - 97), false]; // a-z
-  if (code >= 65 && code <= 90) return [0x04 + (code - 65), true];   // A-Z
-  if (code >= 49 && code <= 57) return [0x1e + (code - 49), false];  // 1-9
-  if (code === 48) return [0x27, false];                             // 0
-  return CHAR_TO_HID[ch] ?? null;
-}
-
-function vietnameseToTelex(text: string): string {
-  const TONE_MAP: Record<string, string> = {
-    "\u0301": "s", // sắc
-    "\u0300": "f", // huyền
-    "\u0309": "r", // hỏi
-    "\u0303": "x", // ngã
-    "\u0323": "j", // nặng
-  };
-  let out = "";
-  for (const word of text.split(/(\s+)/)) {
-    if (/^\s+$/.test(word)) {
-      out += word;
-      continue;
-    }
-    let wordTone = "";
-    let converted = "";
-    for (const ch of word) {
-      if (ch === "đ") {
-        converted += "dd";
-        continue;
-      }
-      if (ch === "Đ") {
-        converted += "Dd";
-        continue;
-      }
-      const nfd = ch.normalize("NFD");
-      const base = nfd[0] ?? ch;
-      let shape = "";
-      for (let i = 1; i < nfd.length; i++) {
-        const mark = nfd[i]!;
-        if (TONE_MAP[mark]) {
-          wordTone = TONE_MAP[mark]!;
-        } else if (mark === "\u0302") {
-          shape = base.toLowerCase(); // â -> aa, ê -> ee, ô -> oo
-        } else if (mark === "\u0306" || mark === "\u031b") {
-          shape = "w"; // ă -> aw, ơ -> ow, ư -> uw
-        }
-      }
-      converted += base + shape;
-    }
-    out += converted + wordTone;
-  }
-  return out;
-}
-
-function textToMacroEvents(text: string, delayMs: number): DareuMacroEvent[] {
-  const holdDelay = Math.max(12, delayMs);
-  const gapDelay = Math.max(15, delayMs);
-  const events: DareuMacroEvent[] = [];
-  let prevUsage: number | null = null;
-  for (const ch of vietnameseToTelex(text)) {
-    const mapped = charToHidKey(ch);
-    if (!mapped) continue;
-    const [usage, shift] = mapped;
-    if (prevUsage === usage && events.length > 0 && events[events.length - 1]?.kind === "delay") {
-      // Extra settle gap when repeating the exact same key (e.g. "ll", "aa", "dd")
-      const last = events[events.length - 1] as { kind: "delay"; ms: number };
-      last.ms = Math.max(last.ms, Math.max(20, gapDelay));
-    }
-    if (shift) {
-      events.push({ kind: "keyDown", usage: 0xe1 }, { kind: "delay", ms: holdDelay });
-    }
-    events.push({ kind: "keyDown", usage }, { kind: "delay", ms: holdDelay }, { kind: "keyUp", usage });
-    if (shift) {
-      events.push({ kind: "delay", ms: holdDelay }, { kind: "keyUp", usage: 0xe1 });
-    }
-    events.push({ kind: "delay", ms: gapDelay });
-    prevUsage = usage;
-  }
-  if (events.length > 0 && events[events.length - 1]?.kind === "delay") {
-    events.pop();
-  }
-  return events;
-}
-
-function debounceMacroEvents(events: readonly DareuMacroEvent[], minDelayMs = 15): DareuMacroEvent[] {
-  const held = new Set<number>();
-  const cleaned: DareuMacroEvent[] = [];
-  for (const ev of events) {
-    if (ev.kind === "keyDown") {
-      if (held.has(ev.usage)) continue; // drop chattered duplicate keyDown
-      held.add(ev.usage);
-      cleaned.push(ev);
-    } else if (ev.kind === "keyUp") {
-      if (!held.has(ev.usage)) continue; // drop stray keyUp
-      held.delete(ev.usage);
-      cleaned.push(ev);
-    } else if (ev.kind === "delay") {
-      cleaned.push({ kind: "delay", ms: Math.max(minDelayMs, ev.ms) });
-    } else {
-      cleaned.push(ev);
-    }
-  }
-  return cleaned;
-}
 
 function toHexColor([r, g, b]: readonly [number, number, number]): string {
   return `#${[r, g, b].map((c) => Math.max(0, Math.min(255, c)).toString(16).padStart(2, "0")).join("")}`;
@@ -265,9 +150,9 @@ function FloatingApplyBar({
         gap: "12px",
         padding: "10px 14px",
         borderRadius: "14px",
-        background: "rgba(24, 27, 34, 0.94)",
+        background: "var(--surface-1)",
         backdropFilter: "blur(12px)",
-        border: "1px solid rgba(255, 255, 255, 0.16)",
+        border: "1px solid var(--line-2)",
         boxShadow: "0 12px 36px rgba(0, 0, 0, 0.5)",
         maxWidth: "calc(100vw - 32px)",
       }}
@@ -279,7 +164,7 @@ function FloatingApplyBar({
           gap: "8px",
           fontSize: "13px",
           fontWeight: 500,
-          color: "#f3f4f6",
+          color: "var(--text-1)",
         }}
       >
         <span
@@ -288,8 +173,7 @@ function FloatingApplyBar({
             width: "8px",
             height: "8px",
             borderRadius: "999px",
-            background: "#f59e0b",
-            boxShadow: "0 0 8px rgba(245, 158, 11, 0.7)",
+            background: "var(--warn)",
           }}
         />
         {label}
@@ -358,17 +242,17 @@ function ConfirmModal({
           maxWidth: "380px",
           borderRadius: "14px",
           padding: "18px 20px",
-          background: "rgba(26, 29, 36, 0.98)",
-          border: "1px solid rgba(255, 255, 255, 0.14)",
+          background: "var(--surface-1)",
+          border: "1px solid var(--line-2)",
           boxShadow: "0 20px 50px rgba(0, 0, 0, 0.55)",
           display: "grid",
           gap: "12px",
         }}
       >
-        <h3 id="dareu-confirm-title" style={{ margin: 0, fontSize: "15px", fontWeight: 600, color: "#f9fafb" }}>
+        <h3 id="dareu-confirm-title" style={{ margin: 0, fontSize: "15px", fontWeight: 600, color: "var(--text-1)" }}>
           {title}
         </h3>
-        <p style={{ margin: 0, fontSize: "13px", lineHeight: 1.5, color: "#cbd5e1" }}>
+        <p style={{ margin: 0, fontSize: "13px", lineHeight: 1.5, color: "var(--text-2)" }}>
           {message}
         </p>
         <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "4px" }}>
@@ -378,7 +262,7 @@ function ConfirmModal({
           <button
             type="button"
             className="om-btn is-primary"
-            style={{ background: "#dc2626", borderColor: "#ef4444", color: "#fff" }}
+            style={{ background: "var(--bad)", borderColor: "var(--bad)", color: "var(--text-1)" }}
             onClick={onConfirm}
           >
             {confirmLabel}
@@ -983,10 +867,12 @@ const SAVED_PRESETS_KEY = "openmouse.dareu.savedPresets.v1";
 function PerKeyPainterCard({
   busy,
   stopEpoch,
+  profileId,
   locale,
 }: {
   busy: boolean;
   stopEpoch: number;
+  profileId: number;
   locale: ControlSnapshot["preferences"]["locale"];
 }) {
   const [brushHex, setBrushHex] = useState("#ff0044");
@@ -1015,7 +901,20 @@ function PerKeyPainterCard({
   const [grid, setGrid] = useState<readonly (readonly [number, number, number])[][]>(() =>
     Array.from({ length: 6 }, () => Array.from({ length: 15 }, (): readonly [number, number, number] => [0, 0, 0])),
   );
-  const [customGrid, setCustomGrid] = useState<readonly (readonly [number, number, number])[][]>(() => makeBlankGrid());
+  const [customGrid, setCustomGrid] = useState<readonly (readonly [number, number, number])[][]>(() => {
+    try {
+      const raw = window.localStorage.getItem("openmouse.dareu.customGrid.v1");
+      if (raw) {
+        const parsed = JSON.parse(raw) as unknown;
+        if (Array.isArray(parsed) && parsed.length === 6) {
+          return parsed as (readonly [number, number, number])[][];
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return makeBlankGrid();
+  });
   const [timelineFrames, setTimelineFrames] = useState<CustomTimelineFrame[]>(() => {
     try {
       const raw = window.localStorage.getItem("openmouse.dareu.customTimeline.v1");
@@ -1142,6 +1041,7 @@ function PerKeyPainterCard({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           mode: payloadMode,
+          profile_id: profileId,
           color: fromHexColor(brushHex),
           brightness: softBrightness,
           speed: softSpeed,
@@ -1171,6 +1071,30 @@ function PerKeyPainterCard({
     void applyToBridge("manual");
   }, [softMode]);
 
+  const scaleGrid = (
+    rawGrid: readonly (readonly [number, number, number])[][],
+    brightnessPct: number,
+  ): (readonly [number, number, number])[][] => {
+    const scale = Math.max(0.1, Math.min(1, brightnessPct / 100));
+    return rawGrid.map((row) =>
+      row.map(([r, g, b]) => [Math.round(r * scale), Math.round(g * scale), Math.round(b * scale)] as const),
+    );
+  };
+
+  const sendManualGrid = (nextGrid: readonly (readonly [number, number, number])[][], persist = true) => {
+    if (persist) {
+      setCustomGrid(nextGrid);
+      try {
+        window.localStorage.setItem("openmouse.dareu.customGrid.v1", JSON.stringify(nextGrid));
+      } catch {
+        // ignore
+      }
+    }
+    const scaled = scaleGrid(nextGrid, softBrightness);
+    setGrid(scaled);
+    void control.streamDareuPerKeyFrame(scaled);
+  };
+
   const sendGrid = (nextGrid: readonly (readonly [number, number, number])[][]) => {
     if (softMode === "custom_timeline") {
       const safeIdx = Math.min(activeFrameIdx, Math.max(0, timelineFrames.length - 1));
@@ -1182,13 +1106,29 @@ function PerKeyPainterCard({
       return;
     }
     setCustomGrid(nextGrid);
-    setGrid(nextGrid);
+    try {
+      window.localStorage.setItem("openmouse.dareu.customGrid.v1", JSON.stringify(nextGrid));
+    } catch {
+      // ignore
+    }
     if (softMode === "custom_sparkle") {
+      setGrid(nextGrid);
       void applyToBridge(softMode, nextGrid);
     } else {
-      void control.streamDareuPerKeyFrame(nextGrid);
+      const scaled = scaleGrid(nextGrid, softBrightness);
+      setGrid(scaled);
+      void control.streamDareuPerKeyFrame(scaled);
     }
   };
+
+  useEffect(() => {
+    if (softMode !== "manual") return;
+    const hasLit = customGrid.some((row) => row.some(([r, g, b]) => r > 0 || g > 0 || b > 0));
+    if (!hasLit) return;
+    const scaled = scaleGrid(customGrid, softBrightness);
+    setGrid(scaled);
+    void control.streamDareuPerKeyFrame(scaled);
+  }, [softBrightness, profileId]);
 
   useEffect(() => {
     if (softMode !== "ripple") return;
@@ -1788,9 +1728,14 @@ function PerKeyPainterCard({
               type="button"
               className="om-btn"
               onClick={() => {
+                bridgeSyncEpochRef.current += 1;
                 setSoftMode("manual");
                 setAppliedLiveSig(null);
-                applyOff();
+                const blank = makeBlankGrid();
+                sendManualGrid(blank, false);
+                void applyToBridge("manual").then(() => {
+                  void control.applyKeyboardCommand({ kind: "dareuRestorePerKeyLighting" });
+                });
               }}
             >
               {t(locale, "kb.dareu.stopEffect")}
@@ -1823,9 +1768,9 @@ function PerKeyPainterCard({
             marginBottom: "10px",
             padding: "8px 12px",
             borderRadius: "8px",
-            border: "1px solid rgba(245, 158, 11, 0.45)",
-            background: "rgba(245, 158, 11, 0.12)",
-            color: "#fcd34d",
+            border: "1px solid var(--warn)",
+            background: "var(--surface-2)",
+            color: "var(--warn)",
             fontSize: "12px",
             lineHeight: 1.45,
           }}
@@ -1863,21 +1808,20 @@ function PerKeyPainterCard({
               type="button"
               className={`dareu-effect-chip${softMode === mode ? " is-active" : ""}`}
               onClick={() => {
+                bridgeSyncEpochRef.current += 1;
                 setSoftMode(mode);
                 if (mode === "manual") {
-                  const blank = makeBlankGrid();
-                  setCustomGrid(blank);
-                  setGrid(blank);
+                  const scaled = scaleGrid(customGrid, softBrightness);
+                  setGrid(scaled);
                   void applyToBridge("manual").then(() => {
-                    void control.streamDareuPerKeyFrame(blank);
+                    void control.streamDareuPerKeyFrame(scaled);
                   });
                 } else if (mode === "custom_timeline") {
-                  const blank = makeBlankGrid();
-                  setTimelineFrames([{ durationMs: 350, grid: blank }]);
-                  setActiveFrameIdx(0);
-                  setGrid(blank);
+                  const safeIdx = Math.min(activeFrameIdx, Math.max(0, timelineFrames.length - 1));
+                  const frameGrid = timelineFrames[safeIdx]?.grid ?? makeBlankGrid();
+                  setGrid(frameGrid);
                   void applyToBridge("manual").then(() => {
-                    void control.streamDareuPerKeyFrame(blank);
+                    void control.streamDareuPerKeyFrame(frameGrid);
                   });
                 }
               }}
@@ -1994,6 +1938,21 @@ function PerKeyPainterCard({
               </span>
             </div>
             <div style={{ display: "inline-flex", alignItems: "center", gap: "6px", flexShrink: 0 }}>
+              <button
+                type="button"
+                className="om-btn"
+                style={{ padding: "4px 10px", fontSize: "12px" }}
+                onClick={() => {
+                  const blank = makeBlankGrid();
+                  setTimelineFrames((prev) =>
+                    prev.map((f, i) => (i === activeFrameIdx ? { ...f, grid: blank } : f)),
+                  );
+                  setGrid(blank);
+                  void control.streamDareuPerKeyFrame(blank);
+                }}
+              >
+                {t(locale, "kb.dareu.clearFrame")}
+              </button>
               <button
                 type="button"
                 className="om-btn"
@@ -2258,23 +2217,6 @@ function PerKeyPainterCard({
       </div>
     </article>
   );
-}
-
-function hidUsageToWinVk(usage: number): number | null {
-  if (usage >= 0x04 && usage <= 0x1d) return 0x41 + (usage - 0x04); // A-Z
-  if (usage >= 0x1e && usage <= 0x26) return 0x31 + (usage - 0x1e); // 1-9
-  if (usage === 0x27) return 0x30; // 0
-  if (usage >= 0x3a && usage <= 0x45) return 0x70 + (usage - 0x3a); // F1-F12
-  if (usage >= 0x68 && usage <= 0x73) return 0x7c + (usage - 0x68); // F13-F24
-  const MAP: Record<number, number> = {
-    0x28: 0x0d, 0x29: 0x1b, 0x2a: 0x08, 0x2b: 0x09, 0x2c: 0x20,
-    0x2d: 0xbd, 0x2e: 0xbb, 0x2f: 0xdb, 0x30: 0xdd, 0x31: 0xdc,
-    0x33: 0xba, 0x34: 0xde, 0x35: 0xc0, 0x36: 0xbc, 0x37: 0xbe, 0x38: 0xbf,
-    0x47: 0x91, 0x48: 0x13, 0x49: 0x2d, 0x4a: 0x24, 0x4b: 0x21,
-    0x4c: 0x2e, 0x4d: 0x23, 0x4e: 0x22,
-    0x4f: 0x27, 0x50: 0x25, 0x51: 0x28, 0x52: 0x26,
-  };
-  return MAP[usage] ?? null;
 }
 
 function KeymapEditor({
@@ -3360,7 +3302,7 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
       </article>
 
       <div className="dareu-stack" hidden={snapshot.workspaceTab !== "lighting"}>
-        <PerKeyPainterCard busy={busy} stopEpoch={softStopEpoch} locale={locale} />
+        <PerKeyPainterCard busy={busy} stopEpoch={softStopEpoch} profileId={dareu?.profileId ?? 1} locale={locale} />
         {dareu?.regions.length ? (
           dareu.regions.map((region) => (
             <RegionCard

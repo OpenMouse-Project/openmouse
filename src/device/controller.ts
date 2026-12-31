@@ -5021,7 +5021,12 @@ export async function paintLogitechZones(session: unknown, colors: Extract<Keybo
 export async function streamDareuPerKeyFrame(rows: readonly (readonly [number, number, number])[][]): Promise<void> {
   const client = activeKeyboard;
   if (client?.family !== "dareu" || keyboardBusy) return;
-  await client.command({ kind: "dareuSetPerKeyFrame", rows });
+  keyboardBusy = true;
+  try {
+    await client.command({ kind: "dareuSetPerKeyFrame", rows });
+  } finally {
+    keyboardBusy = false;
+  }
 }
 
 /** Runs a command on the active keyboard; with `session`, only while that keyboard is still the active one. */
