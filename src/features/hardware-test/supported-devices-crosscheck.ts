@@ -62,6 +62,7 @@ export function crosscheckSupportedDevices(
 
   let match: { brand: string; model: string; status: SupportedDevicesStatus } | null = null;
   let matchedBy: "pid" | "name" | null = null;
+  let sharedReceiver = false;
 
   if (byPid.length > 0) {
     matchedBy = "pid";
@@ -70,16 +71,24 @@ export function crosscheckSupportedDevices(
     const name = normalize(device.name ?? "");
     const modelMatches = (entry: { brand: string; model: string }): boolean =>
       normalize(entry.model) === name || normalize(entry.brand + entry.model) === name;
+    const partialMatches = (entry: { model: string }): boolean => {
+      const model = normalize(entry.model);
+      return name !== "" && (model.includes(name) || name.includes(model));
+    };
     const ranked = byPid.sort(
       (left, right) =>
         Number(modelMatches(right)) - Number(modelMatches(left))
         || Number(brandMatches(right)) - Number(brandMatches(left))
+        || Number(partialMatches(right)) - Number(partialMatches(left))
         || STATUS_ORDER[left.status] - STATUS_ORDER[right.status],
     );
     match = ranked[0] ?? null;
+    // A receiver PID shared by several models of one brand (Logi Bolt 0xc548)
+    // identifies the receiver, not the mouse, so let the name decide first.
+    sharedReceiver = byPid.filter(brandMatches).length > 1 && !byPid.some(partialMatches);
   }
 
-  if (!match && device.brand !== null && device.name !== null) {
+  if ((!match || sharedReceiver) && device.brand !== null && device.name !== null) {
     const brandNorm = normalize(device.brand);
     const nameNorm = normalize(device.name);
     const byName = SUPPORTED_DEVICES.filter((entry) => {
