@@ -140,20 +140,22 @@ function FloatingApplyBar({
       aria-label={label}
       style={{
         position: "fixed",
-        bottom: "20px",
+        bottom: "24px",
         left: "50%",
         transform: "translateX(-50%)",
         zIndex: 60,
         display: "flex",
         alignItems: "center",
+        justifyContent: "space-between",
         flexWrap: "wrap",
-        gap: "12px",
-        padding: "10px 14px",
-        borderRadius: "14px",
-        background: "var(--surface-1)",
-        backdropFilter: "blur(12px)",
-        border: "1px solid var(--line-2)",
-        boxShadow: "0 12px 36px rgba(0, 0, 0, 0.5)",
+        gap: "18px",
+        minWidth: "min(560px, calc(100vw - 32px))",
+        padding: "14px 20px",
+        borderRadius: "16px",
+        background: "var(--surface-2)",
+        backdropFilter: "blur(16px)",
+        border: "1.5px solid var(--accent)",
+        boxShadow: "0 16px 44px rgba(0, 0, 0, 0.65)",
         maxWidth: "calc(100vw - 32px)",
       }}
     >
@@ -161,28 +163,41 @@ function FloatingApplyBar({
         style={{
           display: "inline-flex",
           alignItems: "center",
-          gap: "8px",
-          fontSize: "13px",
-          fontWeight: 500,
+          gap: "10px",
+          fontSize: "14px",
+          fontWeight: 600,
           color: "var(--text-1)",
         }}
       >
         <span
           aria-hidden="true"
           style={{
-            width: "8px",
-            height: "8px",
+            width: "10px",
+            height: "10px",
             borderRadius: "999px",
             background: "var(--warn)",
+            flexShrink: 0,
           }}
         />
         {label}
       </span>
-      <div style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
-        <button type="button" className="om-btn" disabled={busy} onClick={onDiscard}>
+      <div style={{ display: "inline-flex", alignItems: "center", gap: "10px", marginLeft: "auto" }}>
+        <button
+          type="button"
+          className="om-btn"
+          style={{ padding: "8px 16px", fontSize: "13px", fontWeight: 600 }}
+          disabled={busy}
+          onClick={onDiscard}
+        >
           {discardLabel}
         </button>
-        <button type="button" className="om-btn is-primary" disabled={busy} onClick={onApply}>
+        <button
+          type="button"
+          className="om-btn is-primary"
+          style={{ padding: "8px 18px", fontSize: "13px", fontWeight: 600 }}
+          disabled={busy}
+          onClick={onApply}
+        >
           {applyLabel}
         </button>
       </div>
