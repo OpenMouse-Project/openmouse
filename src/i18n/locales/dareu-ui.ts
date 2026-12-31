@@ -57,7 +57,7 @@ export const DAREU_UI_STRINGS = {
   "kb.dareu.battery": "Battery",
   "kb.dareu.connection": "Connection",
   "kb.dareu.osMode": "OS Mode",
-  "kb.dareu.holdFnF123s": "Hold Fn + F12 (3s)",
+  "kb.dareu.holdFnF123s": "Hold Fn + F12 (6s)",
   "kb.dareu.firmware": "Firmware",
   "kb.dareu.profile": "Profile",
   "kb.dareu.sn": "· SN:",

@@ -604,7 +604,7 @@ function RegionCard({
 
 const KNOB_IDS = new Set([170, 171, 172]);
 // Verified from dr.dareu.com Fn Mode map on EK75 PRO (PID 0046 / 0101):
-// Red = hardware-reserved / locked in Fn Mode (Fn+Esc = Factory Reset, Fn+F12 3s = Win/Mac switch).
+// Red = hardware-reserved / locked in Fn Mode (Fn+Esc = Factory Reset, Fn+F12 6s = Win/Mac switch).
 const FN_LOCKED_KEY_IDS = new Set([1, 13, 17, 18, 19, 20, 28, 29, 40, 92, 98, 102, 106, 107, 110, 111, 112, 170, 171, 172]);
 // Amber/orange = default Fn-layer functions (still visible as assigned in Fn Mode).
 const FN_BOUND_KEY_IDS = new Set([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 47, 48, 49, 50, 68, 69]);
@@ -868,11 +868,13 @@ function PerKeyPainterCard({
   busy,
   stopEpoch,
   profileId,
+  winMacMode,
   locale,
 }: {
   busy: boolean;
   stopEpoch: number;
   profileId: number;
+  winMacMode: 0 | 1 | null;
   locale: ControlSnapshot["preferences"]["locale"];
 }) {
   const [brushHex, setBrushHex] = useState("#ff0044");
@@ -2098,13 +2100,14 @@ function PerKeyPainterCard({
           const [r, g, b] = first ? grid[first[0]][first[1]] : [0, 0, 0];
           const isLit = r > 0 || g > 0 || b > 0;
           const lum = r * 0.299 + g * 0.587 + b * 0.114;
+          const displayLabel = formatKeyLabel(key, winMacMode === 1);
           return (
             <button
               key={key.id}
               type="button"
               disabled={!cells.length}
               onClick={() => paintKey(key.id)}
-              title={`${key.label} (ID ${key.id}${first ? ` -> R${first[0]}C${first[1]}` : ""})`}
+              title={`${displayLabel} (ID ${key.id}${first ? ` -> R${first[0]}C${first[1]}` : ""})`}
               style={{
                 position: "absolute",
                 left: `${(key.x / DAREU_EK75_CANVAS_WIDTH) * 100}%`,
@@ -2121,7 +2124,7 @@ function PerKeyPainterCard({
                 boxShadow: isLit ? `0 0 8px rgba(${r}, ${g}, ${b}, 0.55)` : "none",
               }}
             >
-              {key.label}
+              {displayLabel}
             </button>
           );
         })}
@@ -2253,6 +2256,13 @@ function KeymapEditor({
   useEffect(() => {
     setPendingMacroChoice(null);
   }, [selectedKeyId, layer]);
+  const prevWinMacRef = useRef<0 | 1 | null>(winMacMode);
+  useEffect(() => {
+    if (prevWinMacRef.current !== winMacMode) {
+      prevWinMacRef.current = winMacMode;
+      setPreviewOs("auto");
+    }
+  }, [winMacMode]);
   const isMac = previewOs === "auto" ? winMacMode === 1 : previewOs === "mac";
   const filteredUsages = useMemo(() => {
     const q = keySearch.trim().toLowerCase();
@@ -2512,7 +2522,7 @@ function KeymapEditor({
                 {t(locale, "kb.dareu.default")}{" "}
                 {dareuBindingLabel(getDefaultForKey(selectedKey).functionId, getDefaultForKey(selectedKey).data, macros)}
                 {layer === 1 && selectedKey.id === 1 ? " · Hold Fn + Esc to Factory Reset" : ""}
-                {layer === 1 && selectedKey.id === 13 ? " · Hold Fn + F12 (3s) to switch Windows / Mac" : ""}
+                {layer === 1 && selectedKey.id === 13 ? ` · ${t(locale, "kb.dareu.holdFnF123s")}` : ""}
               </small>
             </div>
             <button
@@ -3218,6 +3228,23 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
     }
   }, [dareu?.sleep?.enabled, dareu?.sleep?.seconds]);
 
+  // Poll keyboard workspace gently so hardware toggles (e.g. Fn + F12 6s Win/Mac) reflect automatically.
+  const pollStateRef = useRef({ busy, isRecording });
+  pollStateRef.current = { busy, isRecording };
+  useEffect(() => {
+    const poll = () => {
+      if (document.visibilityState !== "visible") return;
+      if (pollStateRef.current.busy || pollStateRef.current.isRecording) return;
+      void control.applyKeyboardCommand({ kind: "refresh" });
+    };
+    const timer = window.setInterval(poll, 4000);
+    window.addEventListener("focus", poll);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", poll);
+    };
+  }, []);
+
   const submitSleep = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
     void control.applyKeyboardCommand({ kind: "dareuSetSleep", enabled: sleepEnabled, seconds: sleepSeconds });
@@ -3272,8 +3299,8 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
           </div>
           <div className="dareu-kpi">
             <span className="dareu-kpi-label">{t(locale, "kb.dareu.osMode")}</span>
-            <span className="dareu-kpi-val">
-              {dareu?.winMacMode === 1 ? "macOS" : dareu?.winMacMode === 0 ? "Windows" : notReported}
+            <span className="dareu-kpi-val" style={dareu?.winMacMode === 1 ? { color: "var(--accent)" } : undefined}>
+              {dareu?.winMacMode === 1 ? "⌘ macOS" : dareu?.winMacMode === 0 ? "Windows" : notReported}
             </span>
             <small className="setting-note">{t(locale, "kb.dareu.holdFnF123s")}</small>
           </div>
@@ -3328,7 +3355,7 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
       </article>
 
       <div className="dareu-stack" hidden={snapshot.workspaceTab !== "lighting"}>
-        <PerKeyPainterCard busy={busy} stopEpoch={softStopEpoch} profileId={dareu?.profileId ?? 1} locale={locale} />
+        <PerKeyPainterCard busy={busy} stopEpoch={softStopEpoch} profileId={dareu?.profileId ?? 1} winMacMode={dareu?.winMacMode ?? null} locale={locale} />
         {dareu?.regions.length ? (
           dareu.regions.map((region) => (
             <RegionCard
