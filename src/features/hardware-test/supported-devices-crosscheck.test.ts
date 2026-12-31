@@ -122,6 +122,20 @@ test("Delux M800 Mini still resolves to its supported row on the shared PIDs", (
   assert.equal(sora.pageModel, "Sora");
 });
 
+test("a mouse behind a shared Logi Bolt receiver resolves by name, not to a sibling", () => {
+  const lift = crosscheckSupportedDevices(
+    device({ brand: "Logitech", name: "LIFT VERTICAL ERGONOMIC MOUSE", vendorId: 0x046d, productId: 0xc548 }),
+    "pass",
+  );
+  assert.equal(lift.pageModel, "Lift Vertical");
+  const anywhere = crosscheckSupportedDevices(
+    device({ brand: "Logitech", name: "MX Anywhere 3S", vendorId: 0x046d, productId: 0xc548 }),
+    "pass",
+  );
+  assert.equal(anywhere.matchedBy, "pid");
+  assert.equal(anywhere.pageModel, "MX Anywhere 3S");
+});
+
 test("M2-NEX resolves by product name since its row pins no PIDs", () => {
   const result = crosscheckSupportedDevices(
     device({ brand: "Noir Gear", name: "M2-NEX", vendorId: 0xa8a4, productId: null }),

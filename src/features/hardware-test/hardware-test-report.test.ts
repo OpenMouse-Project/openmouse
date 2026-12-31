@@ -198,6 +198,38 @@ test("automatic checks flag a polling rate outside the supported set", () => {
   assert.match(rate?.detail ?? "", /not in the supported set/);
 });
 
+test("a mouse without a polling-rate control skips that check and can still pass", () => {
+  // Values from a real Logitech Lift on a Logi Bolt receiver.
+  const info = deviceInfoFromSnapshot(snapshotFor({
+    status: mouseStatus({
+      brand: "Logitech",
+      name: "LIFT VERTICAL ERGONOMIC MOUSE",
+      ui: { family: "logitech-hidpp" },
+      dpi: 1000,
+      batteryPercent: 75,
+      pollingRateHz: 0,
+      supportedPollingRates: [],
+      liftOffDistance: null,
+    }),
+  }));
+  const results = automaticChecks(info);
+  assert.equal(results.find((result) => result.key === "pollingRead")?.status, "skip");
+  assert.equal(results.find((result) => result.key === "flashRead")?.status, "pass");
+  const interactive: HardwareTestResult[] = [
+    { key: "sampling", label: "Polling rate sampling", status: "pass", detail: null },
+    { key: "flashWrite", label: "Flash write round-trip", status: "pass", detail: null },
+  ];
+  assert.equal(verdictFor({ results: [...results, ...interactive], incomplete: false }), "pass");
+});
+
+test("0 Hz still fails on a mouse that lists polling rates", () => {
+  const results = automaticChecks(deviceInfoFromSnapshot(snapshotFor({
+    status: mouseStatus({ pollingRateHz: 0 }),
+  })));
+  assert.equal(results.find((result) => result.key === "pollingRead")?.status, "fail");
+  assert.equal(results.find((result) => result.key === "flashRead")?.status, "fail");
+});
+
 test("flash read-back fails when a decoded field is out of range", () => {
   const results = automaticChecks(
     deviceInfoFromSnapshot(

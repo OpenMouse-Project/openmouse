@@ -220,7 +220,13 @@ export function automaticChecks(info: HardwareDeviceInfo): HardwareTestResult[] 
 
   const rate = info.pollingRateHz;
   const supported = info.supportedPollingRates;
-  if (rate !== null && rate > 0) {
+  // Logitech's productivity mice (MX Master, Lift) expose no polling-rate
+  // feature: the driver answers 0 Hz with an empty rate list. That is "not
+  // applicable", unlike a 0 Hz read on a mouse that does list its rates.
+  const noPollingControl = rate === 0 && supported !== null && supported.length === 0;
+  if (noPollingControl) {
+    results.push({ key: "pollingRead", label: "Polling rate read-back", status: "skip", detail: "Not reported by this device." });
+  } else if (rate !== null && rate > 0) {
     const inSet = !supported || supported.length === 0 || supported.includes(rate);
     results.push({
       key: "pollingRead",
@@ -324,7 +330,8 @@ export function automaticChecks(info: HardwareDeviceInfo): HardwareTestResult[] 
   const lodOk = info.liftOffDistance === null || LOD_VALUES.has(info.liftOffDistance);
   const batteryOk = info.batteryPercent === null || (info.batteryPercent >= 0 && info.batteryPercent <= 100);
   const stagesOk = !info.dpiStages || info.dpiStages.length === 0 || info.dpiStages.every((value) => value > 0 && value <= MAX_PLAUSIBLE_DPI);
-  const flashOk = dpiOk && rate !== null && rate > 0 && lodOk && batteryOk && stagesOk;
+  const pollingOk = noPollingControl || (rate !== null && rate > 0);
+  const flashOk = dpiOk && pollingOk && lodOk && batteryOk && stagesOk;
   results.push({
     key: "flashRead",
     label: "Flash / EEPROM read-back",
