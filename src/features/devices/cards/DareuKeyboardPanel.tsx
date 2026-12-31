@@ -962,6 +962,7 @@ function PerKeyPainterCard({
   const [appliedLiveSig, setAppliedLiveSig] = useState<string | null>(null);
   const configRef = useRef({ softMode, softBrightness, softSpeed, brushHex });
   configRef.current = { softMode, softBrightness, softSpeed, brushHex };
+  const bridgeSyncEpochRef = useRef(0);
   const currentLiveSig =
     softMode === "manual"
       ? "manual"
@@ -1423,12 +1424,6 @@ function PerKeyPainterCard({
       }
     }
     sendGrid(next);
-  };
-
-  const sendManualGrid = (nextGrid: readonly (readonly [number, number, number])[][]) => {
-    setCustomGrid(nextGrid);
-    setGrid(nextGrid);
-    void control.streamDareuPerKeyFrame(nextGrid);
   };
 
   const applyFill = () => {

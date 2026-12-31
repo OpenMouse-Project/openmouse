@@ -341,7 +341,7 @@ export class DareuKeyboardClient implements KeyboardClient {
 
     if (!this.streamingEffectActive) {
       if (!this.savedRegion1BeforeStream) {
-        const reg1 = this.lastWorkspace?.lighting.find((r) => r.regionId === 1);
+        const reg1 = this.lastWorkspace?.regions.find((r) => r.regionId === 1);
         if (reg1 && reg1.effect !== 18) {
           this.savedRegion1BeforeStream = {
             effect: reg1.effect,
