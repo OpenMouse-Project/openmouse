@@ -885,12 +885,14 @@ function PerKeyPainterCard({
   profileId,
   winMacMode,
   locale,
+  onBridgeActiveChange,
 }: {
   busy: boolean;
   stopEpoch: number;
   profileId: number;
   winMacMode: 0 | 1 | null;
   locale: ControlSnapshot["preferences"]["locale"];
+  onBridgeActiveChange?: (active: boolean) => void;
 }) {
   const [brushHex, setBrushHex] = useState("#ff0044");
   const [softMode, setSoftMode] = useState<SoftEffectMode>("manual");
@@ -898,6 +900,9 @@ function PerKeyPainterCard({
   const [softBrightness, setSoftBrightness] = useState<number>(100);
   const [bridgeOnline, setBridgeOnline] = useState<boolean | null>(null);
   const [bridgeActiveMode, setBridgeActiveMode] = useState<string>("off");
+  useEffect(() => {
+    onBridgeActiveChange?.(bridgeActiveMode !== "off" && bridgeActiveMode !== "manual");
+  }, [bridgeActiveMode, onBridgeActiveChange]);
   const [presetName, setPresetName] = useState<string>("My EK75 Preset");
   const [savedPresets, setSavedPresets] = useState<SavedDareuPreset[]>(() => {
     try {
@@ -3115,6 +3120,7 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
 
   const [sleepEnabled, setSleepEnabled] = useState<boolean>(dareu?.sleep?.enabled ?? false);
   const [softStopEpoch, setSoftStopEpoch] = useState(0);
+  const [bridgeLiveRunning, setBridgeLiveRunning] = useState(false);
   const [sleepSeconds, setSleepSeconds] = useState<number>(dareu?.sleep?.seconds ?? 180);
   const sleepLoaded = dareu?.sleep != null;
   const [macroName, setMacroName] = useState("Macro 1");
@@ -3284,16 +3290,18 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
     }
   }, [dareu?.sleep?.enabled, dareu?.sleep?.seconds]);
 
-  // Poll keyboard workspace gently so hardware toggles (e.g. Fn + F12 6s Win/Mac) reflect automatically.
-  const pollStateRef = useRef({ busy, isRecording });
-  pollStateRef.current = { busy, isRecording };
+  // Poll keyboard workspace gently (6s) so hardware toggles (Fn + F12 6s Win/Mac) reflect
+  // without colliding with Per-Key RGB / Bridge live LED streaming.
+  const pollStateRef = useRef({ busy, isRecording, bridgeLiveRunning, tab: snapshot.workspaceTab });
+  pollStateRef.current = { busy, isRecording, bridgeLiveRunning, tab: snapshot.workspaceTab };
   useEffect(() => {
     const poll = () => {
       if (document.visibilityState !== "visible") return;
-      if (pollStateRef.current.busy || pollStateRef.current.isRecording) return;
+      const { busy: b, isRecording: rec, bridgeLiveRunning: live, tab } = pollStateRef.current;
+      if (b || rec || live || tab === "lighting") return;
       void control.applyKeyboardCommand({ kind: "dareuPollStatus" });
     };
-    const timer = window.setInterval(poll, 2500);
+    const timer = window.setInterval(poll, 6000);
     window.addEventListener("focus", poll);
     return () => {
       window.clearInterval(timer);
@@ -3411,7 +3419,14 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
       </article>
 
       <div className="dareu-stack" hidden={snapshot.workspaceTab !== "lighting"}>
-        <PerKeyPainterCard busy={busy} stopEpoch={softStopEpoch} profileId={dareu?.profileId ?? 1} winMacMode={dareu?.winMacMode ?? null} locale={locale} />
+        <PerKeyPainterCard
+          busy={busy}
+          stopEpoch={softStopEpoch}
+          profileId={dareu?.profileId ?? 1}
+          winMacMode={dareu?.winMacMode ?? null}
+          locale={locale}
+          onBridgeActiveChange={setBridgeLiveRunning}
+        />
         {dareu?.regions.length ? (
           dareu.regions.map((region) => (
             <RegionCard

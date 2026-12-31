@@ -183,6 +183,7 @@ export class DareuKeyboardClient implements KeyboardClient {
       return { dareu: await this.refreshWorkspace() };
     }
     if (command.kind === "dareuPollStatus") {
+      if (this.streamingEffectActive) return {};
       return { dareu: await this.refreshWorkspace() };
     }
     if (command.kind === "dareuSetProfile") {
