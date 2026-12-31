@@ -5025,7 +5025,7 @@ export async function streamDareuPerKeyFrame(rows: readonly (readonly [number, n
   try {
     await client.command({ kind: "dareuSetPerKeyFrame", rows });
   } finally {
-    keyboardBusy = false;
+    if (activeKeyboard === client) keyboardBusy = false;
   }
 }
 

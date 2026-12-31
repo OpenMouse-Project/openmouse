@@ -222,6 +222,7 @@ export class DareuKeyboardClient implements KeyboardClient {
     if (command.kind === "dareuSetLighting") {
       this.streamingEffectActive = false;
       this.lastPerKeyRows = null;
+      this.savedRegion1BeforeStream = null;
       await this.confirmProfile();
       const colorList: readonly (readonly [number, number, number])[] =
         command.colorList !== undefined
@@ -319,7 +320,6 @@ export class DareuKeyboardClient implements KeyboardClient {
       this.streamingEffectActive = false;
       this.lastPerKeyRows = null;
       const saved = this.savedRegion1BeforeStream;
-      this.savedRegion1BeforeStream = null;
       if (saved) {
         await this.confirmProfile();
         await this.writeLightingWithRetry(
@@ -330,6 +330,7 @@ export class DareuKeyboardClient implements KeyboardClient {
           saved.brightness,
           saved.colorList,
         );
+        this.savedRegion1BeforeStream = null;
         return { dareu: await this.refreshWorkspace() };
       }
       return {};
@@ -347,7 +348,7 @@ export class DareuKeyboardClient implements KeyboardClient {
     if (!this.streamingEffectActive) {
       if (!this.savedRegion1BeforeStream) {
         const reg1 = this.lastWorkspace?.regions.find((r) => r.regionId === 1);
-        if (reg1 && reg1.effect !== 18) {
+        if (reg1) {
           this.savedRegion1BeforeStream = {
             effect: reg1.effect,
             flag: reg1.flag,
