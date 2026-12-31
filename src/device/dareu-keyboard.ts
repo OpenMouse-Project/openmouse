@@ -41,6 +41,7 @@ export {
 export const DAREU_POLLING_RATES = DAREU_POLLING_MAP;
 
 export type DareuKeyboardCommand =
+  | { kind: "dareuPollStatus" }
   | { kind: "dareuSetProfile"; profileId: number }
   | { kind: "dareuResetProfile"; profileId: number }
   | { kind: "dareuSetPollingRate"; hz: number }
@@ -179,6 +180,9 @@ export class DareuKeyboardClient implements KeyboardClient {
     if (command.kind === "refresh") {
       this.streamingEffectActive = false;
       this.lastPerKeyRows = null;
+      return { dareu: await this.refreshWorkspace() };
+    }
+    if (command.kind === "dareuPollStatus") {
       return { dareu: await this.refreshWorkspace() };
     }
     if (command.kind === "dareuSetProfile") {

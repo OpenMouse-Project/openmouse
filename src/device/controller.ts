@@ -5033,7 +5033,7 @@ export async function streamDareuPerKeyFrame(rows: readonly (readonly [number, n
 export async function runKeyboardCommand(command: KeyboardCommand, session?: unknown): Promise<boolean> {
   const client = activeKeyboard;
   if (!client || keyboardBusy || (session !== undefined && client !== session)) return false;
-  const telemetry = command.kind === "keychronKeyTravel" || command.kind === "m484Travel" || command.kind === "m484RawHall" || command.kind === "m484CalibrateAll";
+  const telemetry = command.kind === "keychronKeyTravel" || command.kind === "m484Travel" || command.kind === "m484RawHall" || command.kind === "m484CalibrateAll" || command.kind === "dareuPollStatus";
   keyboardBusy = true;
   const polled = telemetry && command.kind !== "m484CalibrateAll";
   if (!telemetry) keyboardStatusText = st("kb.applying");

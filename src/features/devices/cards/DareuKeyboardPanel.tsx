@@ -3235,9 +3235,9 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
     const poll = () => {
       if (document.visibilityState !== "visible") return;
       if (pollStateRef.current.busy || pollStateRef.current.isRecording) return;
-      void control.applyKeyboardCommand({ kind: "refresh" });
+      void control.applyKeyboardCommand({ kind: "dareuPollStatus" });
     };
-    const timer = window.setInterval(poll, 4000);
+    const timer = window.setInterval(poll, 2500);
     window.addEventListener("focus", poll);
     return () => {
       window.clearInterval(timer);
