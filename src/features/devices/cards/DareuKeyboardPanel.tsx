@@ -2278,13 +2278,28 @@ function KeymapEditor({
   const savedMacroMode = currentBinding ? dareuMacroMode(currentBinding.functionId) : null;
   const savedMacroCount = currentBinding && savedMacroMode !== null ? (savedMacroMode === 0 ? dareuMacroCount(currentBinding.data) : 1) : null;
   useEffect(() => {
-    if (savedMacroMode === null || savedMacroCount === null) return;
+    if (savedMacroMode === null || savedMacroCount === null) {
+      setMacroRepeatMode(0);
+      setMacroRepeatCount(1);
+      return;
+    }
     setMacroRepeatMode(savedMacroMode);
     setMacroRepeatCount(savedMacroCount);
   }, [selectedKeyId, layer, savedMacroMode, savedMacroCount]);
 
-  const assignKey = (functionId: number, data: readonly [number, number, number, number, number]): void => {
+  const assignKey = (
+    functionId: number,
+    data: readonly [number, number, number, number, number],
+    preserveBridgePaste = false,
+  ): void => {
     if (!selectedKey) return;
+    setPendingMacroChoice(null);
+    if (!preserveBridgePaste && layer === 0) {
+      const keyVk = hidUsageToWinVk(selectedKey.defaultData[1] ?? 0);
+      if (keyVk && bridgeTextMacros.some((s) => s.vk === keyVk)) {
+        void onSyncBridgeTextMacros(bridgeTextMacros.map((s) => (s.vk === keyVk ? { ...s, vk: 0 } : s)));
+      }
+    }
     void control.applyKeyboardCommand({
       kind: "dareuSetKey",
       keyId: selectedKey.id,
@@ -2388,15 +2403,19 @@ function KeymapEditor({
             {DAREU_EK75_KEYS.filter((k) => !KNOB_IDS.has(k.id)).map((key) => {
               const def = getDefaultForKey(key);
               const live = activeMap[key.id];
-              const isModified = live ? !sameBinding(live, def) : false;
+              const keyVk = layer === 0 ? hidUsageToWinVk(key.defaultData[1] ?? 0) : null;
+              const pasteBinding = keyVk ? bridgeTextMacros.find((s) => s.enabled && s.vk === keyVk) : undefined;
+              const isModified = (live ? !sameBinding(live, def) : false) || Boolean(pasteBinding);
               const isFnLocked = layer === 1 && FN_LOCKED_KEY_IDS.has(key.id);
               const isFnBound = layer === 1 && FN_BOUND_KEY_IDS.has(key.id);
               const displayLabel = formatKeyLabel(key, isMac);
-              const subText = live
-                ? dareuBindingLabel(live.functionId, live.data)
-                : layer === 1
-                  ? dareuBindingLabel(def.functionId, def.data)
-                  : "";
+              const subText = pasteBinding
+                ? `Paste: ${pasteBinding.name}`
+                : live
+                  ? dareuBindingLabel(live.functionId, live.data)
+                  : layer === 1
+                    ? dareuBindingLabel(def.functionId, def.data)
+                    : "";
               const showSub = subText !== "" && subText !== key.label && subText !== displayLabel;
               return (
                 <button
@@ -2409,7 +2428,7 @@ function KeymapEditor({
                     width: `${((key.w - 3) / DAREU_EK75_CANVAS_WIDTH) * 100}%`,
                     height: `${((key.h - 3) / DAREU_EK75_CANVAS_HEIGHT) * 100}%`,
                   }}
-                  title={`${displayLabel} (ID ${key.id}) -> ${dareuBindingLabel((live ?? def).functionId, (live ?? def).data)}`}
+                  title={`${displayLabel} (ID ${key.id}) -> ${pasteBinding ? `Paste: ${pasteBinding.name}` : dareuBindingLabel((live ?? def).functionId, (live ?? def).data)}`}
                   onClick={() => setSelectedKeyId(key.id)}
                 >
                   <span>{displayLabel}</span>
@@ -2479,7 +2498,17 @@ function KeymapEditor({
                 ) : null}
               </h2>
               <small className="setting-note">
-                {t(locale, "kb.dareu.current")} {currentBinding ? dareuBindingLabel(currentBinding.functionId, currentBinding.data, macros) : loadedCount > 0 ? t(locale, "kb.dareu.unread") : dareuBindingLabel(effectiveBinding.functionId, effectiveBinding.data, macros)}{" "}
+                {t(locale, "kb.dareu.current")}{" "}
+                {(() => {
+                  const selectedKeyVk = layer === 0 ? hidUsageToWinVk(selectedKey.defaultData[1] ?? 0) : null;
+                  const selectedPasteBinding = selectedKeyVk
+                    ? bridgeTextMacros.find((s) => s.enabled && s.vk === selectedKeyVk)
+                    : undefined;
+                  if (selectedPasteBinding) return `Paste: ${selectedPasteBinding.name}`;
+                  if (currentBinding) return dareuBindingLabel(currentBinding.functionId, currentBinding.data, macros);
+                  if (loadedCount > 0) return t(locale, "kb.dareu.unread");
+                  return dareuBindingLabel(effectiveBinding.functionId, effectiveBinding.data, macros);
+                })()}{" "}
                 {t(locale, "kb.dareu.default")}{" "}
                 {dareuBindingLabel(getDefaultForKey(selectedKey).functionId, getDefaultForKey(selectedKey).data, macros)}
                 {layer === 1 && selectedKey.id === 1 ? " · Hold Fn + Esc to Factory Reset" : ""}
@@ -2813,7 +2842,11 @@ function KeymapEditor({
                     <select
                       value={macroRepeatMode}
                       disabled={busy}
-                      onChange={(e) => setMacroRepeatMode(Number(e.currentTarget.value) as DareuMacroMode)}
+                      onChange={(e) => {
+                        const nextMode = Number(e.currentTarget.value) as DareuMacroMode;
+                        setMacroRepeatMode(nextMode);
+                        setPendingMacroChoice((prev) => (prev?.kind === "hw" ? { ...prev, mode: nextMode } : prev));
+                      }}
                     >
                       <option value={0}>{t(locale, "kb.dareu.repeatCount")}</option>
                       <option value={1}>{t(locale, "kb.dareu.holdToRepeat")}</option>
@@ -2829,7 +2862,11 @@ function KeymapEditor({
                         max={255}
                         value={macroRepeatCount}
                         disabled={busy}
-                        onChange={(e) => setMacroRepeatCount(Math.max(1, Math.min(255, Math.round(Number(e.currentTarget.value) || 1))))}
+                        onChange={(e) => {
+                          const nextCount = Math.max(1, Math.min(255, Math.round(Number(e.currentTarget.value) || 1)));
+                          setMacroRepeatCount(nextCount);
+                          setPendingMacroChoice((prev) => (prev?.kind === "hw" ? { ...prev, count: nextCount } : prev));
+                        }}
                         style={{
                           width: "68px",
                           height: "30px",
@@ -2846,7 +2883,7 @@ function KeymapEditor({
                 </div>
                 <div className="dareu-keycap-list" style={{ marginBottom: "8px" }}>
                   {(() => {
-                    const keyVk = selectedKey ? hidUsageToWinVk(selectedKey.defaultData[1] ?? 0) : null;
+                    const keyVk = layer === 0 && selectedKey ? hidUsageToWinVk(selectedKey.defaultData[1] ?? 0) : null;
                     const hasSavedHw = dareuMacroMode(effectiveBinding.functionId) !== null;
                     const hasSavedPaste = Boolean(keyVk && bridgeTextMacros.some((s) => s.enabled && s.vk === keyVk));
                     const isNoneActive = pendingMacroChoice
@@ -2907,7 +2944,7 @@ function KeymapEditor({
                     </div>
                     <div className="dareu-keycap-list">
                       {bridgeTextMacros.map((s) => {
-                        const keyVk = selectedKey ? hidUsageToWinVk(selectedKey.defaultData[1] ?? 0) : null;
+                        const keyVk = layer === 0 && selectedKey ? hidUsageToWinVk(selectedKey.defaultData[1] ?? 0) : null;
                         const savedActive = Boolean(keyVk && s.enabled && s.vk === keyVk);
                         const isActive = pendingMacroChoice
                           ? pendingMacroChoice.kind === "paste" && pendingMacroChoice.snippetId === s.id
@@ -2918,7 +2955,7 @@ function KeymapEditor({
                             type="button"
                             className={`dareu-keycap-chip${isActive ? " is-active" : ""}`}
                             disabled={busy || !keyVk || bridgeTextOnline === false || layer === 1}
-                            title={layer === 1 ? t(locale, "kb.dareu.fnMode") : s.text}
+                            title={layer === 1 ? t(locale, "kb.dareu.fnMode") : !keyVk ? "Key not supported for Unicode Paste" : s.text}
                             onClick={() => setPendingMacroChoice({ kind: "paste", snippetId: s.id })}
                           >
                             {s.name}
@@ -2978,13 +3015,7 @@ function KeymapEditor({
           if (pendingMacroChoice.kind === "none") {
             const def = getDefaultForKey(selectedKey);
             assignKey(def.functionId, def.data);
-            if (keyVk && bridgeTextMacros.some((s) => s.vk === keyVk)) {
-              void onSyncBridgeTextMacros(bridgeTextMacros.map((s) => (s.vk === keyVk ? { ...s, vk: 0 } : s)));
-            }
           } else if (pendingMacroChoice.kind === "hw") {
-            if (keyVk && bridgeTextMacros.some((s) => s.vk === keyVk)) {
-              void onSyncBridgeTextMacros(bridgeTextMacros.map((s) => (s.vk === keyVk ? { ...s, vk: 0 } : s)));
-            }
             const [fnId, data] = dareuMacroBinding(
               pendingMacroChoice.macroId,
               pendingMacroChoice.mode,
@@ -2993,7 +3024,7 @@ function KeymapEditor({
             assignKey(fnId, data);
           } else if (pendingMacroChoice.kind === "paste" && keyVk && layer === 0) {
             const def = getDefaultForKey(selectedKey);
-            assignKey(def.functionId, def.data);
+            assignKey(def.functionId, def.data, true);
             const next = bridgeTextMacros.map((it) => {
               if (it.id === pendingMacroChoice.snippetId) return { ...it, vk: keyVk, enabled: true };
               if (it.vk === keyVk) return { ...it, vk: 0 };
