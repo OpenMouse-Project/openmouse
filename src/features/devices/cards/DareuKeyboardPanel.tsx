@@ -1192,8 +1192,14 @@ function PerKeyPainterCard({
       return applyToBridge(softMode);
     };
 
+    let lastPreviewMs = 0;
     const tick = async () => {
       if (cancelled || inFlight) return;
+      if (bridgeOwned && softMode !== "ripple") {
+        const nowMs = performance.now();
+        if (nowMs - lastPreviewMs < 120) return;
+        lastPreviewMs = nowMs;
+      }
       inFlight = true;
       const curState = stateRef.current;
       const now = performance.now();
