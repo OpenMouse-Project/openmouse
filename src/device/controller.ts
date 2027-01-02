@@ -6459,14 +6459,21 @@ export function cancelCustomDpi(dpi?: number): void {
 
 export function applyDpiValue(dpi: number, options?: { force?: boolean }): boolean {
   if (!hasActiveClient() || !activeDpiOptions().includes(dpi)) return false;
-  const liveDpiStage = latestDeviceStatus && workspaceDevice(latestDeviceStatus)
-    ? withPendingChanges(latestDeviceStatus).activeDpiStage : undefined;
   stageChange({
     key: "dpi",
-    liveDpiStage,
     label: `DPI ${dpi.toLocaleString()}`,
     command: `Set DPI to ${dpi.toLocaleString()}`,
     progress: `Setting ${dpi.toLocaleString()} DPI…`,
+    ...dpiValueWrite(dpi),
+  }, options);
+  return true;
+}
+
+function dpiValueWrite(dpi: number): Pick<PendingChange, "liveDpiStage" | "preview" | "apply"> {
+  const liveDpiStage = latestDeviceStatus && workspaceDevice(latestDeviceStatus)
+    ? withPendingChanges(latestDeviceStatus).activeDpiStage : undefined;
+  return {
+    liveDpiStage,
     preview: (status) => {
       const stage = liveDpiStage ?? status.activeDpiStage;
       if (stage === status.activeDpiStage) {
@@ -6486,8 +6493,7 @@ export function applyDpiValue(dpi: number, options?: { force?: boolean }): boole
         await requireClientMethod("setDpi", "DPI").setDpi(dpi);
       }
     },
-  }, options);
-  return true;
+  };
 }
 
 export function applyDpiStageCount(count: number): void {

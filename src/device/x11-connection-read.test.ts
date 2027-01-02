@@ -8,6 +8,7 @@ import * as pending from "./pending-changes.ts";
 import * as feedback from "./workspace-feedback.ts";
 import * as traits from "./traits.ts";
 import * as profiles from "./game-profile-snapshot.ts";
+import * as sharedModels from "./shared-models.ts";
 import * as dpiPresets from "./dpi-presets.ts";
 import { x3Fixture, x3PreviewClient } from "./preview/attack-shark-x3.ts";
 
@@ -41,6 +42,7 @@ startAutomaticRefresh = () => {};
     require(name: string) {
       if (name === "@openmouse/protocol/xiaomi") return { XIAOMI_BUTTON_NAMES: [] };
       if (name.endsWith("game-profile-snapshot")) return profiles;
+      if (name.endsWith("shared-models")) return sharedModels;
       if (name.endsWith("dpi-presets")) return dpiPresets;
       if (name.endsWith("pending-changes")) return pending;
       if (name.endsWith("workspace-feedback.ts")) return feedback;
@@ -393,8 +395,7 @@ for (const reject of ["dpi", "selection"] as const) {
         if (retry || reject !== "selection") await client.setActiveDpiStage(stage);
       },
     });
-    control.applyDpiValue(1200);
-    control.applyActiveDpiStage(1);
+    control.applyGameProfileSnapshot({ dpi: 1200, activeDpiStage: 1 }, true);
     assert.equal(await control.flashPendingChanges(), "partial");
     const [dpi, selection] = control.testFeedback().results;
     assert.equal(dpi.reading, "dpi-stage-0");
