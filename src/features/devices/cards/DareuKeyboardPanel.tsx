@@ -1907,7 +1907,7 @@ function PerKeyPainterCard({
           <input
             type="range"
             className="dareu-range"
-            style={{ "--fill": `${softBrightness}%`, width: "100%" } as CSSProperties}
+            style={{ "--fill": `${((softBrightness - 10) / 90) * 100}%`, width: "100%" } as CSSProperties}
             min={10}
             max={100}
             step={5}
