@@ -6056,8 +6056,9 @@ function handleHidDisconnect(event: HIDConnectionEvent): void {
     void refreshSidebar();
     return;
   }
+  const wasKeyboard = activeKeyboard !== null;
   showDisconnectedState();
-  pushToast("info", st("ctl.mouseGone"), event.device.productName || st("ctl.deviceRemoved"));
+  pushToast("info", st(wasKeyboard ? "kb.dareu.keyboardGone" : "ctl.mouseGone"), event.device.productName || st("ctl.deviceRemoved"));
   void (async () => {
     const devices = (await navigator.hid?.getDevices() ?? [])
       .filter((device) => device !== event.device);
