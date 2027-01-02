@@ -2420,8 +2420,8 @@ function KeymapEditor({
 
   return (
     <div className="dareu-stack">
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "16px", alignItems: "stretch" }}>
-        <article className="setting-card" style={{ flex: "1 1 620px", minWidth: 0 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "14px", alignItems: "stretch" }}>
+        <article className="setting-card" style={{ flex: "1 1 460px", minWidth: 0 }}>
           <div className="setting-heading dareu-toolbar">
             <div>
               <h2>{t(locale, "kb.dareu.ek75ProKeymap")}</h2>
@@ -2432,7 +2432,7 @@ function KeymapEditor({
               </small>
             </div>
             <span className="dareu-badge">
-              {loadedCount > 0 ? `${loadedCount}/${DAREU_EK75_KEYS.length}` : t(locale, "kb.dareu.default")}
+              {loadedCount > 0 ? `${loadedCount}/${DAREU_EK75_KEYS.length}` : t(locale, "kb.dareu.standard")}
             </span>
           </div>
 
@@ -2522,18 +2522,23 @@ function KeymapEditor({
         <article
           className="setting-card"
           style={{
-            flex: "0 1 300px",
-            minWidth: "260px",
+            flex: "0 1 250px",
+            minWidth: "230px",
             display: "flex",
             flexDirection: "column",
             justifyContent: "space-between",
-            gap: "16px",
+            gap: "14px",
           }}
         >
           <div style={{ display: "grid", gap: "14px" }}>
             <div style={{ display: "grid", gap: "6px" }}>
               <small className="setting-note">{t(locale, "kb.dareu.osMode")}</small>
-              <div className="dareu-segmented" role="group" aria-label="OS keycap legends">
+              <div
+                className="dareu-segmented"
+                role="group"
+                aria-label="OS keycap legends"
+                style={{ display: "grid", gridTemplateColumns: "1fr 1fr", width: "100%" }}
+              >
                 <button
                   type="button"
                   className={`dareu-seg-btn${!isMac ? " is-active" : ""}`}
@@ -2553,7 +2558,12 @@ function KeymapEditor({
 
             <div style={{ display: "grid", gap: "6px" }}>
               <small className="setting-note">{t(locale, "kb.dareu.fnMode")}</small>
-              <div className="dareu-segmented" role="group" aria-label="Keymap layer">
+              <div
+                className="dareu-segmented"
+                role="group"
+                aria-label="Keymap layer"
+                style={{ display: "grid", gridTemplateColumns: "1fr 1fr", width: "100%" }}
+              >
                 <button
                   type="button"
                   className={`dareu-seg-btn${layer === 0 ? " is-active" : ""}`}
