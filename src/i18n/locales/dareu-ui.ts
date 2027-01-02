@@ -178,7 +178,6 @@ export const DAREU_UI_STRINGS = {
   "kb.dareu.fxMeteorShower": "Meteor Shower",
   "kb.dareu.fxLavaFlow": "Lava Flow",
   "kb.dareu.fxNeonMatrix": "Neon Matrix",
-  "kb.dareu.colorDepth": "Color Depth",
   "kb.dareu.keyboardGone": "Keyboard disconnected",
   "kb.dareu.fxRipple": "Keypress Ripple",
   "kb.dareu.turnOffMacro": "Turn Off Macro",

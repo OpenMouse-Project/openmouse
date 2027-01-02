@@ -886,10 +886,9 @@ const VIVID_SWATCHES = [
   "#d8dee9",
 ] as const;
 
-function richRgb(r: number, g: number, b: number, colorDepth = 35): readonly [number, number, number] {
-  const gamma = 1.0 + (Math.max(0, Math.min(100, colorDepth)) / 100) * 0.9;
+function richRgb(r: number, g: number, b: number): readonly [number, number, number] {
   const lift = (v: number, scale = 1) =>
-    Math.round(Math.pow(Math.max(0, Math.min(255, v)) / 255, gamma) * 255 * scale);
+    Math.round(Math.pow(Math.max(0, Math.min(255, v)) / 255, 1.18) * 255 * scale);
   return [lift(r, 0.82), lift(g), lift(b)];
 }
 
@@ -926,7 +925,6 @@ function PerKeyPainterCard({
   const [softMode, setSoftMode] = useState<SoftEffectMode>("manual");
   const [softSpeed, setSoftSpeed] = useState<number>(2);
   const [softBrightness, setSoftBrightness] = useState<number>(100);
-  const [colorDepth, setColorDepth] = useState<number>(35);
   const [bridgeOnline, setBridgeOnline] = useState<boolean | null>(null);
   const [bridgeActiveMode, setBridgeActiveMode] = useState<string>("off");
   useEffect(() => {
@@ -995,8 +993,8 @@ function PerKeyPainterCard({
   const [timelineFade, setTimelineFade] = useState<boolean>(false);
   const ripplesRef = useRef<Array<{ r: number; c: number; t0: number; color: readonly [number, number, number] }>>([]);
   const rainDropsRef = useRef<number[]>(Array.from({ length: 15 }, (_, c) => -((c * 2) % 7)));
-  const stateRef = useRef({ brushHex, softSpeed, softBrightness, colorDepth, customGrid, timelineFrames, timelineFade });
-  stateRef.current = { brushHex, softSpeed, softBrightness, colorDepth, customGrid, timelineFrames, timelineFade };
+  const stateRef = useRef({ brushHex, softSpeed, softBrightness, customGrid, timelineFrames, timelineFade });
+  stateRef.current = { brushHex, softSpeed, softBrightness, customGrid, timelineFrames, timelineFade };
 
   useEffect(() => {
     try {
@@ -1126,11 +1124,10 @@ function PerKeyPainterCard({
   const scaleGrid = (
     rawGrid: readonly (readonly [number, number, number])[][],
     brightnessPct: number,
-    depthPct = colorDepth,
   ): (readonly [number, number, number])[][] => {
     const scale = Math.max(0.1, Math.min(1, brightnessPct / 100));
     return rawGrid.map((row) =>
-      row.map(([r, g, b]) => richRgb(Math.round(r * scale), Math.round(g * scale), Math.round(b * scale), depthPct)),
+      row.map(([r, g, b]) => richRgb(Math.round(r * scale), Math.round(g * scale), Math.round(b * scale))),
     );
   };
 
@@ -1464,7 +1461,7 @@ function PerKeyPainterCard({
 
       try {
         if (!cancelled) {
-          const richNext = next.map((row) => row.map(([r, g, b]) => richRgb(r, g, b, curState.colorDepth)));
+          const richNext = next.map((row) => row.map(([r, g, b]) => richRgb(r, g, b)));
           if (typeof document === "undefined" || !document.hidden) {
             setGrid(richNext);
           }
@@ -1991,31 +1988,6 @@ function PerKeyPainterCard({
             step={5}
             value={softBrightness}
             onChange={(e) => setSoftBrightness(Number(e.currentTarget.value))}
-          />
-        </div>
-
-        <div className="dareu-control-row" style={{ width: "100%" }}>
-          <div className="dareu-control-head">
-            <span>{t(locale, "kb.dareu.colorDepth")}</span>
-            <span className="dareu-control-val">{colorDepth}%</span>
-          </div>
-          <input
-            type="range"
-            className="dareu-range"
-            style={{ "--fill": `${colorDepth}%`, width: "100%" } as CSSProperties}
-            min={0}
-            max={100}
-            step={5}
-            value={colorDepth}
-            onChange={(e) => {
-              const nextDepth = Number(e.currentTarget.value);
-              setColorDepth(nextDepth);
-              if (softMode === "manual") {
-                const scaled = scaleGrid(customGrid, softBrightness, nextDepth);
-                setGrid(scaled);
-                void control.streamDareuPerKeyFrame(scaled);
-              }
-            }}
           />
         </div>
 
