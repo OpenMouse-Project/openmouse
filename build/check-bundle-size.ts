@@ -110,7 +110,8 @@ export const BUDGET_BYTES: Record<string, number> = {
   // 2026-12-08: Redragon M913 button editor and macro library (#1709) bring
   // CSS to 223,066 bytes.
   // 2026-12-28: the Dareu EK75 PRO panel (#2253) brings CSS to 240,656 bytes.
-  ".css": 245_000,
+  // X3 settings, stage editor and change review bring CSS to 251,970 bytes.
+  ".css": 255_000,
   // 2026-12-03: shared LIGHTSPEED (#1651) plus the G915 X TKL editor (#1724)
   // measured 4,805,489 bytes of JS together; main 1,726,831 bytes.
   // 2026-12-06: the ROG Harpe Ace Mini brings the .js total to 5,159,614, still

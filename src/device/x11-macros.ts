@@ -134,3 +134,10 @@ export function writeX11MacroLibrary(macros: readonly X11Macro[]): boolean {
     return false;
   }
 }
+
+/** Unknown vendor bindings must stay intact for shortcut and macro writes too. */
+export function x11AssignableButtons(status: { buttonMappings?: Record<string, string>; fixedButtons?: readonly string[] } | null): string[] {
+  return Object.entries(status?.buttonMappings ?? {})
+    .filter(([name, action]) => name !== "Left" && action !== "Unknown" && !status?.fixedButtons?.includes(name))
+    .map(([name]) => name);
+}

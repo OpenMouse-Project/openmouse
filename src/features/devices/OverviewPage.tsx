@@ -100,6 +100,11 @@ import { BatteryHistoryPanel, CurrentSetupPanel, DeviceHero } from "./DeviceHero
 import { DevicesHome } from "./DevicesHome";
 import { m484Can } from "./cards/m484-access";
 import { availableKeyboardWorkspaceTabs, availableWorkspaceTab, availableWorkspaceTabs, receiverPanel } from "./workspace-tabs";
+import { BRIDGE_RELEASES_URL } from "../bridge/BridgeStatus";
+import { workspaceDevice } from "../../device/workspace-feedback";
+import type { MouseSnapshot } from "./workspace/controls";
+
+const MouseWorkspace = lazy(() => import("./workspace/MouseWorkspace"));
 
 const IncottMacroCard = lazy(() => import("./cards/IncottMacroCard").then(({ IncottMacroCard }) => ({ default: IncottMacroCard })));
 const RedragonMacroCard = lazy(() => import("./cards/RedragonMacroCard").then(({ RedragonMacroCard }) => ({ default: RedragonMacroCard })));
@@ -346,9 +351,16 @@ export function DeviceShowcaseSidebar({ snapshot }: { snapshot: ControlSnapshot 
   );
 }
 
-function SharedModelCard({ snapshot }: {
+export function SharedModelCard({ snapshot }: {
   snapshot: ControlSnapshot;
 }): ReactNode {
+  const ui = snapshot.deviceStatus?.ui;
+  if (ui?.family === "attackshark" && "x3ConfigurationAvailable" in ui && ui.x3ConfigurationAvailable === false
+    && (snapshot.deviceStatus?.name === "Attack Shark X3" || ui.sharedModelFamily === "attackshark-1d57")) {
+    return <a className="om-btn" href={BRIDGE_RELEASES_URL} target="_blank" rel="noreferrer">
+      {t(snapshot.preferences.locale, "bridge.download")}
+    </a>;
+  }
   const family = sharedModelFamilyOf(snapshot.status);
   const models = family ? SHARED_FAMILY_MODELS[family] : undefined;
   if (family === "ksnake" && (isNoirKsnakeStatus(snapshot.status)
@@ -826,6 +838,16 @@ export function OverviewPage({
 
   const showingDeviceDashboard = (status !== null || snapshot.keyboard !== null)
     && snapshot.deviceView === "device";
+  const kind = workspaceDevice(snapshot.deviceStatus);
+  if (showingDeviceDashboard && status && snapshot.deviceStatus && kind && !keyboard && !snapshot.gameProfileDraft) {
+    return <section className="page page-overview om-page om-device-page mw-page" ref={panel}>
+      <M484RecoveryCard />
+      <Suspense fallback={<p>{status.name}</p>}>
+        <MouseWorkspace key={snapshot.activeDeviceRecordKey ?? snapshot.activeDeviceKey ?? status.name}
+          snapshot={snapshot as MouseSnapshot} onOpenCapture={onOpenCapture} onShareProfile={onShareProfile} />
+      </Suspense>
+    </section>;
+  }
 
   const visibleTabs: readonly WorkspaceTab[] = tabs.includes("profiles")
     ? [...tabs.filter((tab) => tab !== "profiles"), "profiles"]

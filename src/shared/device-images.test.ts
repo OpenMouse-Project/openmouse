@@ -416,6 +416,16 @@ test("Attack Shark X11 does not inherit K-snake artwork", () => {
   assert.equal(deviceImage(null, "Attack Shark X11 SE"), CDN + "unknown-device.png");
 });
 
+test("only the base X3 falls back to its local schematic before the placeholder", () => {
+  const schematic = "/devices/attackshark-x3.svg";
+  const candidates = deviceImageCandidates(null, "Attack Shark X3");
+  assert.equal(candidates[0], CDN + "attackshark-x3.png");
+  assert.deepEqual(candidates.slice(-2), [schematic, placeholderImage()]);
+  for (const name of ["Attack Shark X3 Pro", "Attack Shark mouse (2.4 GHz receiver)", "PRO X3 SUPERSTRIKE"]) {
+    assert.ok(!deviceImageCandidates(null, name).includes(schematic));
+  }
+});
+
 test("Attack Shark X3 / X3 Pro resolve by name", () => {
   assert.equal(deviceImage(null, "Attack Shark X3"), CDN + "attackshark-x3.png");
   assert.equal(deviceImage(null, "Attack Shark X3 Pro"), CDN + "attackshark-x3.png");

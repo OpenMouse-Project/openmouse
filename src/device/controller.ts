@@ -1,3 +1,4 @@
+import { checkWrite, liveTarget, targetChanged, readUnavailable, readingKey, workspaceDevice, type WorkspaceFeedback, type WriteResult } from "./workspace-feedback.ts";
 import { emptyKeyboardWorkspace } from "./keyboard-workspace.ts";
 import { detachedM484Drafts, existingM484DraftSession } from "./m484-draft-session.ts";
 import {
@@ -486,6 +487,7 @@ let gameProfileDraft: {
   owner: GameProfileOwner;
   stash: PendingStash;
   touched: Set<string>;
+  keys: Set<string>;
   rates: { wireless?: number; wired?: number };
   held: Pick<MouseStatus, "hostButtons" | "hostBunnyHopMs">;
 } | null = null;
@@ -504,6 +506,7 @@ function recordDeviceStatus(device: HIDDevice, status: MouseStatus, displayName 
 let latestDiagnosticsSnapshot: Record<string, unknown> | null = null;
 let latestDiagnosticStatus: MouseStatus | null = null;
 let latestDeviceStatus: MouseStatus | null = null;
+let workspaceFeedback: WorkspaceFeedback | undefined;
 let lastDiagnosticCommand: string | null = null;
 let lastDiagnosticError: string | null = null;
 let reconnectInFlight = false;
@@ -799,6 +802,8 @@ function buildSnapshot(): ControlSnapshot {
     : sidebarDevices;
   return {
     deviceStatus: effectiveDeviceStatus,
+    workspaceFeedback: changes.length && targetChanged(changes, deviceStatus)
+      ? { ...workspaceFeedback, results: workspaceFeedback?.results ?? [], conflict: true } : workspaceFeedback,
     status,
     selectedDeviceModel,
     profileDeviceName: deviceStatus?.name ?? null,
@@ -910,16 +915,15 @@ function buildSnapshot(): ControlSnapshot {
     eggPollingDivider,
     pending: {
       count: changes.length,
-      // Labels render only in the bar, which returns early while suppressed;
-      // keys stay live — GameProfilePanel and staged-state cards read them
-      // during instant-flash and game-draft windows.
-      labels: suppressedPending ? EMPTY_PENDING_LABELS : changes.map((change) => change.label),
+      // The workspace can still show Review after a failed instant write.
+      labels: suppressedPending && !workspaceDevice(deviceStatus) ? EMPTY_PENDING_LABELS : changes.map((change) => change.label),
       busy: pendingBusy,
       statusText: pendingStatusText,
       suppressed: suppressedPending || gameProfileDraft !== null,
-      keys: changes.map((change) => change.key),
+      keys: changes.map(change => change.liveDpiStage == null ? change.key : readingKey(change.key, change.liveDpiStage)),
     },
     gameProfileDraft: gameProfileDraft !== null,
+    gameProfileKeys: gameProfileDraft ? [...gameProfileDraft.keys] : undefined,
     gameProfileRates: { ...gameProfileDraft?.rates },
     diagnostics: { ...diagnosticsView, downloadStatus: diagnosticDownloadStatus },
     diagnosticsOpen,
@@ -2130,12 +2134,27 @@ function stageChange(change: PendingChange, { force = false } = {}): void {
         return;
       }
       for (const field of fields) gameProfileDraft.touched.add(field);
+      gameProfileDraft.keys.add(change.key);
+    }
+    if (!gameProfileDraft && !gameProfileWriting && workspaceDevice(latestDeviceStatus)) {
+      change.liveTarget = liveTarget(latestDeviceStatus);
+      // A profile import and the stage editor can address the same slot.
+      // Keep only the latest proposal, including a return to the live value.
+      if (change.liveDpiStage != null) dropPendingChange(readingKey(change.key, change.liveDpiStage));
+      else if (change.key.startsWith("dpi-stage-")) {
+        const dpi = pendingChanges().find(c => c.liveDpiStage != null);
+        if (dpi && change.key === readingKey(dpi.key, dpi.liveDpiStage)) dropPendingChange(dpi.key);
+      }
+      if (workspaceFeedback) workspaceFeedback = { ...workspaceFeedback, results: [] };
     }
     // Reset repairs the profile cache too, so it must run even when the current
     // hardware snapshot already appears to match the factory mapping.
     // Neither does a match count while a backup that may change the value is staged.
     if (!force && change.key !== "ksnake-button-reset" && change.key !== "button-defaults"
       && !isPendingChange(SAVED_SETTINGS_KEY)
+      && !(change.liveTarget && change.key.startsWith("button-") && isPendingChange("button-defaults"))
+      && !(latestDeviceStatus && change.liveTarget
+        && readUnavailable(latestDeviceStatus, workspaceFeedback, readingKey(change.key, change.liveDpiStage)))
       && matchesDeviceStatus(change)) {
       dropPendingChange(change.key);
       setReadStatus(st("ctl.alreadyMatches", { label: change.label }));
@@ -2154,7 +2173,9 @@ function stageChange(change: PendingChange, { force = false } = {}): void {
       emit();
       return;
     }
-    setReadStatus(st(latestDeviceStatus?.ui?.receiverOnly ? "ctl.stagedFlashReceiver" : "ctl.stagedFlash", { label: change.label }));
+    const message = isAnyPreview ? "ctl.previewLabel"
+      : latestDeviceStatus?.ui?.receiverOnly ? "ctl.stagedFlashReceiver" : "ctl.stagedFlash";
+    setReadStatus(st(message, { label: change.label }));
   });
 }
 
@@ -2194,6 +2215,7 @@ export function revertPendingChanges(): void {
     // already drops stale nape assignments — but belt-and-braces here so a
     // reverted select can never linger even if that listener ever moves.
     dropStaleNapeAssignments();
+    if (workspaceFeedback) workspaceFeedback = { ...workspaceFeedback, results: [] };
     setReadStatus(st("ctl.discarded"));
   });
   flushPendingDeviceModel();
@@ -2283,7 +2305,7 @@ export function beginGameProfileDraft(initial: GameProfileSnapshot): boolean {
   if (gameProfileDraft) endGameProfileDraft();
   const owner = getGameProfileOwner();
   if (gameProfileDraft || settingInProgress || !latestDeviceStatus || !owner) return false;
-  gameProfileDraft = { owner, stash: stashEverything(), touched: new Set(), rates: {}, held: {} };
+  gameProfileDraft = { owner, stash: stashEverything(), touched: new Set(), keys: new Set(), rates: {}, held: {} };
   setStatusOverlay(overlayHeldValues);
   openGameProfileDraft(initial);
   emit();
@@ -2339,7 +2361,8 @@ export function gameProfileDraftSnapshot(): GameProfileSnapshot {
 export function resetGameProfileDraft(snapshot: GameProfileSnapshot): void {
   if (!gameProfileDraft) return;
   clearPendingChanges();
-  gameProfileDraft.touched = new Set();
+  gameProfileDraft.touched.clear();
+  gameProfileDraft.keys.clear();
   gameProfileDraft.rates = {};
   gameProfileDraft.held = {};
   openGameProfileDraft(snapshot);
@@ -3728,7 +3751,6 @@ export async function flashHardwareTestSetting(owner: GameProfileOwner | null, l
   isCancelled?: () => boolean;
 }): Promise<"cancelled" | "changed" | "writeNotSent" | "writeUnconfirmed" | "restoreUnconfirmed" | "readbackMismatch" | "restored" | { writeFailed: string }> {
   if (leg.isCancelled?.()) return "cancelled";
-  const readVerified = (): unknown => leg.read(verifiedDeviceSettings(latestDeviceStatus));
   const baselineMatches = (): boolean => {
     const status = verifiedDeviceSettings(latestDeviceStatus);
     return status !== null && status.ui?.settingsReady !== false && leg.read(status) === leg.currentRaw;
@@ -3738,11 +3760,16 @@ export async function flashHardwareTestSetting(owner: GameProfileOwner | null, l
   leg.stageTarget();
   const [temporary] = pendingChanges();
   if (!temporary) return "writeNotSent";
+  const unconfirmed = () => !!workspaceFeedback && !!latestDeviceStatus
+    && readUnavailable(latestDeviceStatus, workspaceFeedback, temporary.key);
+  const readVerified = () => unconfirmed() ? undefined : leg.read(verifiedDeviceSettings(latestDeviceStatus));
 
   let targetDispatched = false;
-  const written = await flashStagedChanges(() => {
-    targetDispatched = !leg.isCancelled?.() && baselineMatches();
-    return targetDispatched;
+  const written = await flashStagedChanges({
+    canWrite: () => {
+      targetDispatched = !leg.isCancelled?.() && baselineMatches() && !unconfirmed();
+      return targetDispatched;
+    },
   }).catch(() => "failed" as const);
   const failure = written === "failed" ? pendingStatusText : null;
   if (!targetDispatched) {
@@ -3755,11 +3782,12 @@ export async function flashHardwareTestSetting(owner: GameProfileOwner | null, l
     if (isGameProfileOwner(owner)) setReadStatus(st("hw.testSettingsChanged"));
     return "changed";
   }
+  const targetUnconfirmed = unconfirmed();
   const targetRead = readVerified() === leg.targetRaw;
   if (!isGameProfileOwner(owner) || settingInProgress) return "restoreUnconfirmed";
   // The failed target may still be staged. Replace only this test's own edit.
   const staged = pendingChanges();
-  if (gameProfileDraft || staged.some((change) => change !== temporary)) {
+  if (gameProfileDraft || targetChanged([temporary], latestDeviceStatus) || staged.some((change) => change !== temporary)) {
     if (staged.includes(temporary)) dropPendingChange(temporary.key);
     return "restoreUnconfirmed";
   }
@@ -3770,7 +3798,7 @@ export async function flashHardwareTestSetting(owner: GameProfileOwner | null, l
     return "restoreUnconfirmed";
   }
   const statusBeforeRestore = latestDeviceStatus;
-  const restored = await flashPendingChanges().catch(() => "failed" as const);
+  const restored = await flashStagedChanges({ hardwareRestore: restore }).catch(() => "failed" as const);
   if (failure && !targetRead && restored === "failed" && isGameProfileOwner(owner)
     && latestDeviceStatus !== statusBeforeRestore && readVerified() === leg.currentRaw) {
     if (pendingChanges().includes(restore)) dropPendingChange(restore.key);
@@ -3779,12 +3807,15 @@ export async function flashHardwareTestSetting(owner: GameProfileOwner | null, l
   if (restored !== "written" || !isGameProfileOwner(owner) || readVerified() !== leg.currentRaw) {
     return "restoreUnconfirmed";
   }
-  if (written !== "written") return failure ? { writeFailed: failure } : "writeUnconfirmed";
+  if (written !== "written" || targetUnconfirmed) return failure ? { writeFailed: failure } : "writeUnconfirmed";
   return targetRead ? "restored" : "readbackMismatch";
 }
 
 /** Writes every staged change. "Apply now" calls it directly to write a game profile draft. */
-async function flashStagedChanges(canWrite?: () => boolean): Promise<FlashResult> {
+async function flashStagedChanges({ canWrite, hardwareRestore }: {
+  canWrite?: () => boolean;
+  hardwareRestore?: PendingChange;
+} = {}): Promise<FlashResult> {
   const owner = getGameProfileOwner();
   if (!owner) return "stale";
   const batches = pendingChangeBatches();
@@ -3796,6 +3827,9 @@ async function flashStagedChanges(canWrite?: () => boolean): Promise<FlashResult
   }
   settingInProgress = true;
   pendingBusy = true;
+  const previous = !gameProfileWriting && workspaceDevice(latestDeviceStatus) ? latestDeviceStatus : null;
+  const wanted = previous ? withPendingChanges(previous) : null;
+  const targets = batches.flat();
   emit();
   let written = 0;
   let skipped = false;
@@ -3844,13 +3878,30 @@ async function flashStagedChanges(canWrite?: () => boolean): Promise<FlashResult
         for (const change of group) recordDiagnosticCommand(change.command);
       });
       if (!isGameProfileOwner(owner)) break;
+      if (targetChanged(targets, latestDeviceStatus)) throw new Error(st("ws.profileChanged"));
+      // A missing test readback must not prevent restoring the captured baseline.
+      // Only the exact, single restore may proceed through stale feedback.
+      const restoring = targets.length === 1 && writer === hardwareRestore;
+      if (wanted && ((!restoring && workspaceFeedback?.stale) || !verifiedDeviceSettings(latestDeviceStatus))) {
+        throw new Error(st("ws.stale"));
+      }
+      if (writer.liveDpiStage != null && !(restoring && clientHasMethod("setDpiStageValue"))) {
+        // Polling pauses during Apply. Check the driver's latest stage after
+        // any earlier selection or count reduction. An explicit slot restore
+        // can still undo a hardware test when the readback failed.
+        const current = await requireSettingsClient().readStatus();
+        if (!isGameProfileOwner(owner)) break;
+        if (targetChanged([writer], current) || !verifiedDeviceSettings(current)
+          || (writer.retryFromStage != null && !clientHasMethod("setDpiStageValue"))) throw new Error(st("ws.stale"));
+      }
       if (canWrite?.() === false) {
         skipped = true;
         break;
       }
       await writer.apply();
       if (!isGameProfileOwner(owner)) break;
-      batch(() => {
+      // Keep workspace edits in staging order until readback decides which to remove.
+      if (!wanted) batch(() => {
         for (const change of group) dropPendingChange(change.key);
       });
       written += group.length;
@@ -3861,8 +3912,55 @@ async function flashStagedChanges(canWrite?: () => boolean): Promise<FlashResult
   }
   if (written || !skipped) await flashPause(FLASH_SETTLE_MS);
   const client = !skipped && isGameProfileOwner(owner) ? activeSettingsClient() : null;
-  const status = client ? await statusAfterWrite(client).catch(() => null) : null;
+  const freshX3 = workspaceDevice(latestDeviceStatus) === "attack-shark-x3" && !!client && hasX3Readback(client);
+  const status = client ? await (freshX3
+    ? client.readX3Configuration().then(read => reconcileSharedModelAfterRead(client, read))
+    : statusAfterWrite(client)).catch(() => null) : null;
   if (status && isGameProfileOwner(owner)) applyStatus(status);
+  if (wanted && previous && isGameProfileOwner(owner) && !skipped) {
+    const previousUnavailable = targets.map(c => readingKey(c.key, c.liveDpiStage))
+      .filter(key => readUnavailable(previous, workspaceFeedback, key));
+    const uncertain = new Set(workspaceFeedback?.uncertain);
+    const proposedColors = { ...workspaceFeedback?.proposedColors };
+    const results: WriteResult[] = [];
+    let retryDefaults = false;
+    for (const change of targets.slice(0, written)) {
+      const key = change.key;
+      const reading = readingKey(key, change.liveDpiStage);
+      const outcome = isAnyPreview ? "preview" : checkWrite(change, wanted, status, freshX3);
+      if (outcome === "different") {
+        if (key === "button-defaults") retryDefaults = true;
+        // Retrying a rejected slot must not undo a later, confirmed selection.
+        if (change.liveDpiStage != null && status?.activeDpiStage != null
+          && status.activeDpiStage !== change.liveDpiStage && status.activeDpiStage === wanted.activeDpiStage
+          && clientHasMethod("setDpiStageValue")) {
+          change.retryFromStage = status.activeDpiStage;
+        }
+        manualFlashBatch = true;
+        failure ??= st("ws.different");
+        written--;
+      } else if (!retryDefaults || !key.startsWith("button-")) {
+        // Replaying defaults would erase even a confirmed remap staged after it.
+        dropPendingChange(key);
+      }
+      const affected = key === "button-defaults"
+        ? [key, ...Object.keys(wanted.defaultButtonMappings ?? {}).map(button => `button-${button}`)]
+        : [reading];
+      for (const field of affected) {
+        if (outcome === "sent") uncertain.add(field);
+        else uncertain.delete(field);
+      }
+      if (key.startsWith("dpi-stage-color-")) {
+        const color = wanted.dpiStageColors?.[Number(key.split("-").at(-1))];
+        if (outcome === "sent" && color) proposedColors[key] = color;
+        else delete proposedColors[key];
+      }
+      results.push({ key, reading, outcome });
+    }
+    const failed = targets[results.length];
+    if (failure && failed) results.push({ key: failed.key, reading: readingKey(failed.key, failed.liveDpiStage), outcome: "failed" });
+    workspaceFeedback = { results, previous, proposed: wanted, previousUnavailable, stale: !status, uncertain: [...uncertain], proposedColors };
+  }
   endDeviceWrite();
   pendingBusy = false;
   if (!isGameProfileOwner(owner)) {
@@ -3891,6 +3989,12 @@ async function flashStagedChanges(canWrite?: () => boolean): Promise<FlashResult
   }
   pendingStatusText = null;
   const receiverOnly = latestDeviceStatus?.ui?.receiverOnly === true;
+  if (wanted) {
+    const sent = workspaceFeedback?.results.some(r => r.outcome === "sent");
+    setReadStatus(st(isAnyPreview ? "ws.preview" : sent ? "ws.sent" : "ws.applied"));
+    track("pending_changes_applied", { change_count: written });
+    return "written";
+  }
   const flashed = written === 1
     ? st(receiverOnly ? "ctl.flashedOneReceiver" : "ctl.flashedOne")
     : st(receiverOnly ? "ctl.flashedManyReceiver" : "ctl.flashedMany", { n: written });
@@ -4478,6 +4582,7 @@ function applyStatus(deviceStatus: MouseStatus, statusKey?: string): void {
 }
 
 function applyStatusInner(deviceStatus: MouseStatus, statusKey?: string): void {
+  if (workspaceFeedback && workspaceDevice(deviceStatus) !== workspaceDevice(latestDeviceStatus)) workspaceFeedback = undefined;
   if (isNativeAttackSharkX11(deviceStatus)) {
     // The firmware has no read-back command for polling rate, so show the
     // last value this app told Bridge to apply instead of the driver's 0.
@@ -5246,6 +5351,7 @@ function clearActiveClients(): void {
     clearPendingChanges();
   }
   pendingChangesStashed = false;
+  workspaceFeedback = undefined;
   gameProfileOwner = null;
   active = null;
   appliedSharedModel = null;
@@ -6404,21 +6510,36 @@ export function applyDpiValue(dpi: number, options?: { force?: boolean }, fullRa
     label: `DPI ${dpi.toLocaleString()}`,
     command: `Set DPI to ${dpi.toLocaleString()}`,
     progress: `Setting ${dpi.toLocaleString()} DPI…`,
+    ...dpiValueWrite(dpi),
+  }, options);
+  return true;
+}
+
+function dpiValueWrite(dpi: number): Pick<PendingChange, "liveDpiStage" | "preview" | "apply"> {
+  const liveDpiStage = latestDeviceStatus && workspaceDevice(latestDeviceStatus)
+    ? withPendingChanges(latestDeviceStatus).activeDpiStage : undefined;
+  return {
+    liveDpiStage,
     preview: (status) => {
-      status.dpi = dpi;
-      if (status.dpiY !== undefined) status.dpiY = dpi;
-      // Stage-aware mice: presets write the active stage; keep the table in sync.
-      if (status.dpiStages && status.activeDpiStage != null && status.activeDpiStage < status.dpiStages.length) {
-        status.dpiStages = status.dpiStages.map((value, index) => (
-          index === status.activeDpiStage ? dpi : value
-        ));
+      const stage = liveDpiStage ?? status.activeDpiStage;
+      if (stage === status.activeDpiStage) {
+        status.dpi = dpi;
+        if (status.dpiY !== undefined) status.dpiY = dpi;
+      }
+      if (status.dpiStages && stage != null && stage < status.dpiStages.length) {
+        status.dpiStages = status.dpiStages.map((value, index) => index === stage ? dpi : value);
       }
     },
     apply: async () => {
-      await requireClientMethod("setDpi", "DPI").setDpi(dpi);
+      // Pin the slot even if another notification arrives during the driver's async write.
+      if (liveDpiStage != null && clientHasMethod("setDpiStageValue")) {
+        const client = requireClientMethod("setDpiStageValue", "DPI stage value") as NumericDpiStageClient;
+        await client.setDpiStageValue(liveDpiStage, dpi);
+      } else {
+        await requireClientMethod("setDpi", "DPI").setDpi(dpi);
+      }
     },
-  }, options);
-  return true;
+  };
 }
 
 export function applyDpiStageCount(count: number): void {
@@ -6441,11 +6562,15 @@ export function applyDpiStageCount(count: number): void {
   // Also when only a staged increase is taken back: the stage will not exist.
   for (const change of pendingChanges()) {
     const match = /^dpi-stage(?:-color)?-(\d+)$/.exec(change.key);
-    if (match && Number(match[1]) >= count) dropPendingChange(change.key);
+    if ((match && Number(match[1]) >= count) || (change.liveDpiStage != null && change.liveDpiStage >= count)) {
+      dropPendingChange(change.key);
+    }
   }
   stageChange({
     key: "dpi-stage-count",
-    priority: count > currentCount ? -1 : count < currentCount ? 1 : 0,
+    // An X3 reduction can change the active slot. Keep it ahead of a
+    // subsequent generic DPI import, matching the order in the preview.
+    priority: count > currentCount ? -1 : count < currentCount && !workspaceDevice(latestDeviceStatus) ? 1 : 0,
     label: `${count} DPI stage${count === 1 ? "" : "s"}`,
     command: `Set DPI stage count to ${count}`,
     progress: `Setting ${count} DPI stages…`,
@@ -8429,7 +8554,7 @@ export function toggleSleep(enabled: boolean): void {
 }
 
 export function applyDeepSleep(minutes: number): void {
-  if (latestDeviceStatus?.deepSleepMinutes == null) return;
+  if (latestDeviceStatus?.deepSleepMinutes == null || !Number.isInteger(minutes) || minutes < 1 || minutes > 60) return;
   const label = `${st("x11.deepSleep")} ${sleepLabel(minutes * 60, interfacePreferences.locale)}`;
   stageChange({
     key: "deep-sleep",
@@ -8499,7 +8624,7 @@ export function loadX11Settings(): Promise<boolean> {
   if (!client || !("readX11Configuration" in client) || !latestDeviceStatus?.ui?.x11ConfigurationAvailable
     || settingInProgress || activationInProgress || hasPendingChanges() || gameProfileDraft) return Promise.resolve(false);
   const device = activeDevice;
-  const label = st("x11.loadSettings");
+  const label = st(latestDeviceStatus.name === "Attack Shark X11" ? "x11.loadSettings" : "localApps.refresh");
   const stillActive = (): boolean => x11SettingsRead === result && activeSettingsClient() === client && activeDevice === device;
   const show = async (status: MouseStatus): Promise<boolean> => {
     const options = await client.getDpiOptions();
@@ -10261,7 +10386,8 @@ export function applyX11Macro(
   playback: number,
   repeats: number,
 ): void {
-  if (!latestDeviceStatus?.ui?.x11MacroBindings || !activeDevice || gameProfileDraft) return;
+  if (!latestDeviceStatus?.ui?.x11MacroBindings || (!activeDevice && !isAnyPreview) || gameProfileDraft
+    || latestDeviceStatus.fixedButtons?.includes(button)) return;
   const device = activeDevice;
   const steps = events.map((event) => ({ ...event }));
   const label = `${displayText(interfacePreferences.locale, button)} → ${name}`;
@@ -10279,7 +10405,8 @@ export function applyX11Macro(
 }
 
 export function applyX11Shortcut(button: string, modifiers: number, usage: number, shortcut: string): void {
-  if (!latestDeviceStatus?.ui?.x11MacroBindings || !activeDevice || gameProfileDraft) return;
+  if (!latestDeviceStatus?.ui?.x11MacroBindings || (!activeDevice && !isAnyPreview) || gameProfileDraft
+    || latestDeviceStatus.fixedButtons?.includes(button)) return;
   const device = activeDevice;
   const label = `${button}: ${shortcut}`;
   stageChange({
@@ -10651,7 +10778,11 @@ function startAutomaticRefresh(): void {
   }, interval);
 }
 
-async function refreshStatus(): Promise<MouseStatus | null> {
+function hasX3Readback(client: SupportedClient): client is SupportedClient & { readX3Configuration(): Promise<MouseStatus> } {
+  return "readX3Configuration" in client && typeof client.readX3Configuration === "function";
+}
+
+async function refreshStatus(manual = false): Promise<MouseStatus | null> {
   const client = activeSettingsClient();
   if (!client || refreshInProgress || settingInProgress || activationInProgress) return null;
   if ("pollIntervalMs" in client && Number((client as { pollIntervalMs: number }).pollIntervalMs) <= 0) return null;
@@ -10659,37 +10790,51 @@ async function refreshStatus(): Promise<MouseStatus | null> {
   snapshot = null;
   markHidActivity(BACKGROUND, { transient: true });
   let result: MouseStatus | null = null;
-  let publishError = false;
+  let publishRefresh = false;
   try {
     const dm = dmClient();
-    let status = dm && client === dm ? await dm.readStatus(true) : await client.readStatus();
+    const fresh = manual && workspaceDevice(latestDeviceStatus) === "attack-shark-x3"
+      && hasX3Readback(client) && latestDeviceStatus?.ui?.settingsReady !== false;
+    let status = fresh
+      ? await client.readX3Configuration()
+      : dm && client === dm ? await dm.readStatus(true) : await client.readStatus();
     const currentClient = activeSettingsClient();
     if (client !== currentClient || client.device !== activeDevice) return null;
     status = await reconcileSharedModelAfterRead(client, status);
     if (client !== activeSettingsClient() || client.device !== activeDevice) return null;
+    if (manual && workspaceFeedback && status.ui?.valuesVerified && workspaceDevice(status)) {
+      workspaceFeedback = fresh ? { results: [] } : { ...workspaceFeedback, stale: false };
+      publishRefresh = true;
+    }
     const key = JSON.stringify(status);
     if (key !== lastRenderedStatusKey) {
       if ((isA(client, CM()?.MchoseHidClient)
           && (status.name !== latestDeviceStatus?.name
             || status.supportsSeparateDpiAxes !== latestDeviceStatus?.supportsSeparateDpiAxes))
+        || (status.ui?.family === "attackshark" && status.name !== latestDeviceStatus?.name)
         || status.ui?.family !== latestDeviceStatus?.ui?.family
         || status.ui?.settingsReady !== latestDeviceStatus?.ui?.settingsReady) {
+        const options = await client.getDpiOptions();
+        if (client !== activeSettingsClient() || client.device !== activeDevice) return null;
         capabilities = readCapabilities(status);
-        dpiOptions = await client.getDpiOptions();
+        dpiOptions = options;
       }
       applyStatus(status, key);
     }
     result = status;
   } catch (error) {
+    if (manual && workspaceDevice(latestDeviceStatus) && client === activeSettingsClient()) {
+      workspaceFeedback = { results: [], ...workspaceFeedback, stale: true };
+    }
     lastRenderedStatusKey = null;
     deviceStatusText = st("ctl.waitingRefresh");
     readStatus = error instanceof Error ? error.message : st("ctl.unableRefresh");
-    publishError = true;
+    publishRefresh = true;
   } finally {
     refreshInProgress = false;
     // Drop the cached busy flag without redrawing the page a second time.
     snapshot = null;
-    if (publishError) emit();
+    if (publishRefresh) emit();
     flushPendingDeviceModel();
   }
   maybeLoadX11ConnectionSettings();
@@ -10698,7 +10843,7 @@ async function refreshStatus(): Promise<MouseStatus | null> {
 
 /** Re-reads the active device on demand, used by the firmware card's Check button. */
 export async function refreshDeviceStatus(): Promise<MouseStatus | null> {
-  return refreshStatus();
+  return refreshStatus(true);
 }
 
 async function loadPreviewEntries(): Promise<void> {
@@ -11210,6 +11355,10 @@ async function showFixturePreview(name: Exclude<PreviewMode, KeyboardPreviewMode
   sidebarDevices = [previewShelfEntry(0, fixture.status.name, true)];
   dpiOptions = fixture.dpiOptions ?? [100, 200, 400, 800, 1600, 3200, 6400, 12800, 25600, 32000];
   if (name === "g703") showG703PreviewProfiles();
+  if (name === "attack-shark-x3") {
+    const { x3PreviewClient } = await import("./preview/attack-shark-x3");
+    active = x3PreviewClient() as unknown as SupportedClient;
+  }
   if (name === "steelseries-gen2") active = steelseriesStagePreviewClient(fixture.status);
   if (name === "angry-miao-infinity-100") {
     active = angryMiaoPreviewClient(fixture.status);

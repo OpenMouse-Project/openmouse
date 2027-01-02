@@ -1,3 +1,4 @@
+import { x3Fixture } from "./attack-shark-x3.ts";
 import type { MouseLighting, MouseStatus } from "@openmouse/protocol/drivers/mouse-types";
 import { atkDpiOptionsForSensor } from "@openmouse/protocol/atk";
 import { KMART_M802_BUTTON_ACTIONS, KMART_M802_DEFAULT_BUTTONS, KMART_M802_MACRO_MAX_SLOTS } from "@openmouse/protocol/kmart";
@@ -1357,6 +1358,7 @@ export const PREVIEW_FIXTURES: Record<FixturePreviewMode, PreviewFixture> = {
   wlmouse: { label: "WLMouse BEAST X", status: WLMOUSE },
   lamzu: { label: "Lamzu Atlantis OG V2", status: LAMZU },
   lunafury: { label: "LunaFury LUNA33 (synthetic)", status: LUNAFURY },
+  "attack-shark-x3": x3Fixture,
   "attack-shark": { label: "Attack Shark R5 Ultra", status: ATTACKSHARK },
   kilonova: { label: "Cosmic Byte Kilonova 3335IC", status: KILONOVA },
   crdrako: { label: "CRDRAKO KO-ONE", status: CRDRAKO },

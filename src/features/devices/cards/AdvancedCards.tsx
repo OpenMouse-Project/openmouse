@@ -91,6 +91,7 @@ import {
 } from "../../../device/leobog-macro-timing.ts";
 import { PULSAR_SLEEP_OPTIONS } from "../../../device/controller";
 import { selectableValues, sleepLabel, sleepParts, sleepTotalSeconds, snapCpiToDevice, valuesWithCurrent, KEYCHRON_SLEEP_MAX_HOURS, KEYCHRON_SLEEP_MAX_SECONDS, KEYCHRON_SLEEP_MIN_SECONDS, type CpiLimits } from "../../../device/options";
+import { unreported } from "../../../device/workspace-feedback";
 import type { ControlSnapshot } from "../../../device/types";
 import { t, tp } from "../../../i18n/index";
 import type { InterfaceLocale } from "../../settings/interface-preferences";
@@ -368,11 +369,13 @@ export function DebounceCard({ snapshot }: { snapshot: ControlSnapshot }): React
   const status = snapshot.status;
   if (!status) return null;
   const locale = snapshot.preferences.locale;
+  // Use an unselected menu for an echo so the same delay can be selected again.
+  const unknown = unreported(snapshot, "debounce");
   // F1 Ultimate mirrors the vendor HUB: on/off plus a 0-20 ms slider. The HUB
   // lists 0/1/2/4/8/15/20; the driver accepts the full range and the
   // read-back rejects anything the firmware refuses. The F1 Pro Max driver
   // accepts only the HUB's values, so it uses the menu below.
-  if (status.atkSensorMode != null && status.debounceMs != null && atkDebounceIsRange(snapshot.capabilities?.debounceOptions)) {
+  if (!unknown && status.atkSensorMode != null && status.debounceMs != null && atkDebounceIsRange(snapshot.capabilities?.debounceOptions)) {
     const ms = status.debounceMs;
     const minMs = atkDebounceMinMs(status.atkCatalogFeatures);
     const staged = snapshot.pending.keys.includes("debounce");
@@ -421,7 +424,7 @@ export function DebounceCard({ snapshot }: { snapshot: ControlSnapshot }): React
     && status.debounceMs != null
     && status.debounceMs >= offered[0]
     && status.debounceMs <= offered[offered.length - 1];
-  if (isUniformRange && offered && status.debounceMs != null) {
+  if (!unknown && isUniformRange && offered && status.debounceMs != null) {
     const minMs = offered[0];
     const maxMs = offered[offered.length - 1];
     const midMs = minMs + Math.round((maxMs - minMs) / (2 * uniformStep)) * uniformStep;
@@ -455,7 +458,7 @@ export function DebounceCard({ snapshot }: { snapshot: ControlSnapshot }): React
           label: `${ms} ms`,
           disabled: offered != null && !offered.includes(ms),
         }))}
-        value={status.debounceMs}
+        value={unknown ? null : status.debounceMs}
         disabled={status.debounceMs === null || status.debounceMs === undefined || snapshot.settingInProgress || snapshot.settingsPending}
         onChange={(next) => control.applyPulsarValue("debounce", next)}
       />
@@ -513,7 +516,7 @@ export function SleepCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNod
             id="sleep-select"
             ariaLabel={t(locale, "adv.sleepTimeout")}
             options={options.map(([value, label]) => ({ value, label }))}
-            value={status.sleepTimeout}
+            value={unreported(snapshot, "sleep") ? null : status.sleepTimeout}
             disabled={!asleep || snapshot.settingsPending}
             onChange={(next) => control.applyPulsarValue("sleep", next)}
           />
@@ -527,7 +530,7 @@ export function SleepCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNod
             id="deep-sleep-select"
             ariaLabel={t(locale, "x11.deepSleep")}
             options={Array.from({ length: 60 }, (_, i) => ({ value: i + 1, label: sleepLabel((i + 1) * 60, locale) }))}
-            value={deepSleep}
+            value={unreported(snapshot, "deep-sleep") ? null : deepSleep}
             disabled={snapshot.settingsPending}
             onChange={control.applyDeepSleep}
           />
@@ -561,7 +564,7 @@ export function SleepCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNod
           id="sleep-select"
           ariaLabel={t(locale, "adv.sleepTimeout")}
           options={options.map(([value, label]) => ({ value, label }))}
-          value={status.sleepTimeout}
+          value={unreported(snapshot, "sleep") ? null : status.sleepTimeout}
           disabled={!asleep || snapshot.settingsPending}
           onChange={(next) => control.applyPulsarValue("sleep", next)}
         />
@@ -4582,7 +4585,8 @@ export function ButtonMappingCard({ snapshot }: { snapshot: ControlSnapshot }): 
                   const activeMacroId = pendingMacroId ?? savedMacroId;
                   const hasActiveMacro = !snapshot.gameProfileDraft
                     && Boolean(activeMacroId && aresonStore?.macros.some((macro) => macro.id === activeMacroId));
-                  const selectValue = hasActiveMacro
+                  const unknown = !showingDefaults && unreported(snapshot, `button-${button}`);
+                  const selectValue = unknown ? "" : hasActiveMacro
                     ? `redragon-macro:${activeMacroId}`
                     : (options.includes(assigned) ? assigned : "");
                   return (
@@ -4644,7 +4648,8 @@ export function ButtonMappingCard({ snapshot }: { snapshot: ControlSnapshot }): 
                         control.applyDeviceButtonMapping(button, nextValue);
                       }}
                     >
-                      {!hasActiveMacro && !options.includes(assigned) && (
+                      {unknown ? <option value="" disabled>{t(locale, "diag.notReported")}</option>
+                        : !hasActiveMacro && !options.includes(assigned) && (
                         <option value="">
                           {isRival650 ? t(locale, assigned === RIVAL650_CUSTOM_ASSIGNMENT ? "common.custom" : "diag.unknown")
                             : status.ui?.x11ConfigurationAvailable && assigned === "Unknown" ? "–" : displayText(locale, assigned)}

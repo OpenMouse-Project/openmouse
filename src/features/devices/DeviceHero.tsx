@@ -106,7 +106,7 @@ export function DeviceHero({
           <button type="button" className="om-btn is-sm"
             disabled={snapshot.settingInProgress || snapshot.pending.busy || snapshot.pending.count > 0
               || snapshot.gameProfileDraft}
-            onClick={() => void control.loadX11Settings()}>{t(locale, "x11.loadSettings")}</button>
+            onClick={() => void control.loadX11Settings()}>{t(locale, status.name === "Attack Shark X11" ? "x11.loadSettings" : "localApps.refresh")}</button>
         ) : null}
         {image ? (
           <div className={`om-device-art${wideArt ? " is-keyboard" : ""}`}>

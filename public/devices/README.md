@@ -490,3 +490,7 @@ de-haloing, trimmed and scaled to a transparent 1068×421 canvas matching the
 other keyboard artwork. **Needs a maintainer upload** to the `openmouse-devices`
 R2 bucket. Vendor product art: confirm redistribution terms before publishing
 it in R2.
+
+`attackshark-x3.svg` is an original top-down schematic for the base X3.
+It appears when the hosted artwork is unavailable. The X3 Pro and other
+models that share the receiver do not use this schematic.

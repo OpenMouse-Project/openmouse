@@ -1,13 +1,12 @@
 import { useRef, useState, type ReactNode } from "react";
 import { applyX11Shortcut } from "../../../device/controller";
-import { x11MacroKeyboardUsage, x11MacroUsageName } from "../../../device/x11-macros";
+import { x11AssignableButtons, x11MacroKeyboardUsage, x11MacroUsageName } from "../../../device/x11-macros";
 import type { ControlSnapshot } from "../../../device/types";
 import { displayText, t } from "../../../i18n/index";
 
 export function X11ShortcutCard({ snapshot }: { snapshot: ControlSnapshot }): ReactNode {
   const { locale } = snapshot.preferences;
-  const mappings = snapshot.status?.buttonMappings;
-  const buttons = Object.keys(mappings ?? {}).filter((name) => name !== "Left" && mappings?.[name] !== "Unknown");
+  const buttons = x11AssignableButtons(snapshot.status);
   const [button, setButton] = useState("Forward");
   const selectedButton = buttons.includes(button) ? button : buttons[0] ?? "";
   const [shortcut, setShortcut] = useState<{ name: string; modifiers: number; usage: number } | null>(null);

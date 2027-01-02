@@ -9,6 +9,12 @@ export interface PendingChange {
   // Without this, two changes to one byte cost two writes and the second is
   // built from a device read the first has already invalidated.
   group?: string;
+  /** Where a live edit was made, independent of the profile open for editing. */
+  liveTarget?: string;
+  /** Active slot addressed by an X3 DPI edit, including any earlier staged selection. */
+  liveDpiStage?: number;
+  /** A later selection in this batch succeeded. Retry the original slot from this selection. */
+  retryFromStage?: number;
   label: string;
   command: string;
   progress: string;

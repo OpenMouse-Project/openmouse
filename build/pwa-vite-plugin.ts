@@ -7,6 +7,7 @@ import type { Plugin } from "vite";
  */
 const STATIC_PRECACHE = [
   "/manifest.webmanifest",
+  "/devices/attackshark-x3.svg",
   "/theme-init.js",
   "/favicon.ico",
   "/favicon-32.png",
@@ -18,6 +19,7 @@ const STATIC_PRECACHE = [
 // These panels used to ship with the device view. Keep first use offline
 // possible without eagerly executing their code.
 const OFFLINE_PANELS = new Set([
+  "MouseWorkspace",
   "ArbiterKeyboardPanel", "LogitechKeyboardPanel", "KochiKeyboardPanel", "WootingKeyboardPanel",
 ]);
 
