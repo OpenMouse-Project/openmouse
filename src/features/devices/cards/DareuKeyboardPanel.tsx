@@ -2420,21 +2420,60 @@ function KeymapEditor({
 
   return (
     <div className="dareu-stack">
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "14px", alignItems: "stretch" }}>
-        <article className="setting-card" style={{ flex: "1 1 460px", minWidth: 0 }}>
-          <div className="setting-heading dareu-toolbar">
-            <div>
-              <h2>{t(locale, "kb.dareu.ek75ProKeymap")}</h2>
-              <small className="setting-note">
-                {loadedCount > 0
-                  ? `Loaded ${loadedCount}/${DAREU_EK75_KEYS.length} keys from keyboard (${layer === 0 ? "Standard" : "Fn Mode"}).`
-                  : `Showing factory defaults. Click "Read from keyboard" to load live bindings (~9s over 2.4G).`}
-              </small>
-            </div>
-            <span className="dareu-badge">
-              {loadedCount > 0 ? `${loadedCount}/${DAREU_EK75_KEYS.length}` : t(locale, "kb.dareu.standard")}
-            </span>
+      <article className="setting-card">
+        <div className="setting-heading dareu-toolbar">
+          <div>
+            <h2>{t(locale, "kb.dareu.ek75ProKeymap")}</h2>
+            <small className="setting-note">
+              {loadedCount > 0
+                ? `Loaded ${loadedCount}/${DAREU_EK75_KEYS.length} keys from keyboard (${layer === 0 ? "Standard" : "Fn Mode"}).`
+                : `Showing factory defaults. Click "Read from keyboard" to load live bindings (~9s over 2.4G).`}
+            </small>
           </div>
+          <div className="dareu-inline-controls">
+            <div className="dareu-segmented" role="group" aria-label="OS keycap legends">
+              <button
+                type="button"
+                className={`dareu-seg-btn${!isMac ? " is-active" : ""}`}
+                onClick={() => setPreviewOs("win")}
+              >
+                {t(locale, "kb.dareu.win")}</button>
+              <button
+                type="button"
+                className={`dareu-seg-btn${isMac ? " is-active" : ""}`}
+                onClick={() => setPreviewOs("mac")}
+              >
+                {t(locale, "kb.dareu.mac")}</button>
+            </div>
+            <div className="dareu-segmented" role="group" aria-label="Keymap layer">
+              <button
+                type="button"
+                className={`dareu-seg-btn${layer === 0 ? " is-active" : ""}`}
+                disabled={busy}
+                onClick={() => setLayer(0)}
+              >
+                {t(locale, "kb.dareu.standard")}</button>
+              <button
+                type="button"
+                className={`dareu-seg-btn${layer === 1 ? " is-active" : ""}`}
+                disabled={busy}
+                onClick={() => setLayer(1)}
+              >
+                {t(locale, "kb.dareu.fnMode")}</button>
+            </div>
+            <button
+              type="button"
+              className="om-btn"
+              disabled={busy}
+              onClick={async () => {
+                await control.applyKeyboardCommand({ kind: "refresh" });
+                setPreviewOs("auto");
+                await control.applyKeyboardCommand({ kind: "dareuReadKeymap", layer });
+              }}
+            >
+              {t(locale, "kb.dareu.readFromKeyboard")}</button>
+          </div>
+        </div>
 
         <div className="dareu-board-shell">
           <div className="dareu-board" role="group" aria-label="EK75 PRO keyboard layout">
@@ -2518,107 +2557,6 @@ function KeymapEditor({
           </div>
         </div>
       </article>
-
-        <article
-          className="setting-card"
-          style={{
-            flex: "0 1 250px",
-            minWidth: "230px",
-            display: "flex",
-            flexDirection: "column",
-            justifyContent: "space-between",
-            gap: "14px",
-          }}
-        >
-          <div style={{ display: "grid", gap: "14px" }}>
-            <div style={{ display: "grid", gap: "6px" }}>
-              <small className="setting-note">{t(locale, "kb.dareu.osMode")}</small>
-              <div
-                className="dareu-segmented"
-                role="group"
-                aria-label="OS keycap legends"
-                style={{ display: "grid", gridTemplateColumns: "1fr 1fr", width: "100%" }}
-              >
-                <button
-                  type="button"
-                  className={`dareu-seg-btn${!isMac ? " is-active" : ""}`}
-                  onClick={() => setPreviewOs("win")}
-                >
-                  {t(locale, "kb.dareu.win")}
-                </button>
-                <button
-                  type="button"
-                  className={`dareu-seg-btn${isMac ? " is-active" : ""}`}
-                  onClick={() => setPreviewOs("mac")}
-                >
-                  {t(locale, "kb.dareu.mac")}
-                </button>
-              </div>
-            </div>
-
-            <div style={{ display: "grid", gap: "6px" }}>
-              <small className="setting-note">{t(locale, "kb.dareu.fnMode")}</small>
-              <div
-                className="dareu-segmented"
-                role="group"
-                aria-label="Keymap layer"
-                style={{ display: "grid", gridTemplateColumns: "1fr 1fr", width: "100%" }}
-              >
-                <button
-                  type="button"
-                  className={`dareu-seg-btn${layer === 0 ? " is-active" : ""}`}
-                  disabled={busy}
-                  onClick={() => setLayer(0)}
-                >
-                  {t(locale, "kb.dareu.standard")}
-                </button>
-                <button
-                  type="button"
-                  className={`dareu-seg-btn${layer === 1 ? " is-active" : ""}`}
-                  disabled={busy}
-                  onClick={() => setLayer(1)}
-                >
-                  {t(locale, "kb.dareu.fnMode")}
-                </button>
-              </div>
-            </div>
-
-            {selectedKey ? (
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "10px",
-                  paddingTop: "8px",
-                  borderTop: "1px solid var(--line-1)",
-                }}
-              >
-                <span className="dareu-badge">{formatKeyLabel(selectedKey, isMac)}</span>
-                <small className="setting-note">
-                  {t(locale, "kb.dareu.key")} · {t(locale, "kb.dareu.id")} {selectedKey.id}
-                </small>
-              </div>
-            ) : null}
-          </div>
-
-          <div style={{ display: "grid", gap: "8px" }}>
-            <button
-              type="button"
-              className="om-btn is-primary"
-              style={{ width: "100%" }}
-              disabled={busy}
-              onClick={async () => {
-                await control.applyKeyboardCommand({ kind: "refresh" });
-                setPreviewOs("auto");
-                await control.applyKeyboardCommand({ kind: "dareuReadKeymap", layer });
-              }}
-            >
-              {t(locale, "kb.dareu.readFromKeyboard")}
-            </button>
-            <small className="setting-note">{t(locale, "kb.dareu.holdFnF123s")}</small>
-          </div>
-        </article>
-      </div>
 
       {selectedKey && effectiveBinding ? (
         <article className="setting-card">
