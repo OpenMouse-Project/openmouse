@@ -875,20 +875,21 @@ const CODE_TO_CELL: Readonly<Record<string, readonly [number, number]>> = {
 };
 
 const VIVID_SWATCHES = [
-  "#ff0022",
-  "#ff6600",
-  "#ffcc00",
-  "#00ff44",
-  "#00eeff",
-  "#0055ff",
-  "#aa00ff",
-  "#ff00aa",
-  "#ffffff",
+  "#d90429",
+  "#e85d04",
+  "#e09f00",
+  "#00a838",
+  "#0096c7",
+  "#0035c5",
+  "#7209b7",
+  "#c9184a",
+  "#d8dee9",
 ] as const;
 
-function richRgb(r: number, g: number, b: number): readonly [number, number, number] {
+function richRgb(r: number, g: number, b: number, colorDepth = 35): readonly [number, number, number] {
+  const gamma = 1.0 + (Math.max(0, Math.min(100, colorDepth)) / 100) * 0.9;
   const lift = (v: number, scale = 1) =>
-    Math.round(Math.pow(Math.max(0, Math.min(255, v)) / 255, 0.92) * 255 * scale);
+    Math.round(Math.pow(Math.max(0, Math.min(255, v)) / 255, gamma) * 255 * scale);
   return [lift(r, 0.82), lift(g), lift(b)];
 }
 
@@ -921,10 +922,11 @@ function PerKeyPainterCard({
   locale: ControlSnapshot["preferences"]["locale"];
   onBridgeActiveChange?: (active: boolean) => void;
 }) {
-  const [brushHex, setBrushHex] = useState("#ff0044");
+  const [brushHex, setBrushHex] = useState("#d90429");
   const [softMode, setSoftMode] = useState<SoftEffectMode>("manual");
   const [softSpeed, setSoftSpeed] = useState<number>(2);
   const [softBrightness, setSoftBrightness] = useState<number>(100);
+  const [colorDepth, setColorDepth] = useState<number>(35);
   const [bridgeOnline, setBridgeOnline] = useState<boolean | null>(null);
   const [bridgeActiveMode, setBridgeActiveMode] = useState<string>("off");
   useEffect(() => {
@@ -993,8 +995,8 @@ function PerKeyPainterCard({
   const [timelineFade, setTimelineFade] = useState<boolean>(false);
   const ripplesRef = useRef<Array<{ r: number; c: number; t0: number; color: readonly [number, number, number] }>>([]);
   const rainDropsRef = useRef<number[]>(Array.from({ length: 15 }, (_, c) => -((c * 2) % 7)));
-  const stateRef = useRef({ brushHex, softSpeed, softBrightness, customGrid, timelineFrames, timelineFade });
-  stateRef.current = { brushHex, softSpeed, softBrightness, customGrid, timelineFrames, timelineFade };
+  const stateRef = useRef({ brushHex, softSpeed, softBrightness, colorDepth, customGrid, timelineFrames, timelineFade });
+  stateRef.current = { brushHex, softSpeed, softBrightness, colorDepth, customGrid, timelineFrames, timelineFade };
 
   useEffect(() => {
     try {
@@ -1124,10 +1126,11 @@ function PerKeyPainterCard({
   const scaleGrid = (
     rawGrid: readonly (readonly [number, number, number])[][],
     brightnessPct: number,
+    depthPct = colorDepth,
   ): (readonly [number, number, number])[][] => {
     const scale = Math.max(0.1, Math.min(1, brightnessPct / 100));
     return rawGrid.map((row) =>
-      row.map(([r, g, b]) => [Math.round(r * scale), Math.round(g * scale), Math.round(b * scale)] as const),
+      row.map(([r, g, b]) => richRgb(Math.round(r * scale), Math.round(g * scale), Math.round(b * scale), depthPct)),
     );
   };
 
@@ -1461,7 +1464,7 @@ function PerKeyPainterCard({
 
       try {
         if (!cancelled) {
-          const richNext = next.map((row) => row.map(([r, g, b]) => richRgb(r, g, b)));
+          const richNext = next.map((row) => row.map(([r, g, b]) => richRgb(r, g, b, curState.colorDepth)));
           if (typeof document === "undefined" || !document.hidden) {
             setGrid(richNext);
           }
@@ -1746,91 +1749,94 @@ function PerKeyPainterCard({
             {t(locale, "kb.dareu.perKeyRgbDesc")}
           </small>
         </div>
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end", gap: "10px" }}>
-          <label
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "8px",
-              cursor: "pointer",
-              marginRight: "4px",
-            }}
-            title={`Pick brush color (${brushHex})`}
-          >
-            <span>{t(locale, "kb.dareu.color")}</span>
-            <span
-              style={{
-                width: "28px",
-                height: "28px",
-                borderRadius: "999px",
-                background: brushHex,
-                border: "2px solid rgba(255, 255, 255, 0.35)",
-                boxShadow: `0 0 10px ${brushHex}66`,
-                display: "inline-block",
-                position: "relative",
-                overflow: "hidden",
-              }}
-            >
-              <input
-                type="color"
-                value={brushHex}
-                onChange={(e) => setBrushHex(e.currentTarget.value)}
-                style={{
-                  position: "absolute",
-                  inset: 0,
-                  width: "100%",
-                  height: "100%",
-                  opacity: 0,
-                  cursor: "pointer",
-                }}
-              />
-            </span>
-          </label>
-          <div style={{ display: "inline-flex", alignItems: "center", gap: "5px", marginRight: "4px" }}>
-            {VIVID_SWATCHES.map((hex) => (
-              <button
-                key={hex}
-                type="button"
-                title={hex}
-                aria-label={`Color ${hex}`}
-                onClick={() => setBrushHex(hex)}
-                style={{
-                  width: "18px",
-                  height: "18px",
-                  borderRadius: "999px",
-                  padding: 0,
-                  background: hex,
-                  border: brushHex.toLowerCase() === hex ? "2px solid #fff" : "1px solid rgba(255,255,255,0.28)",
-                  boxShadow: brushHex.toLowerCase() === hex ? `0 0 8px ${hex}` : "none",
-                  cursor: "pointer",
-                }}
-              />
-            ))}
-          </div>
-          <button type="button" className="om-btn" disabled={busy} onClick={() => { setSoftMode("manual"); applyFill(); }}>
-            {t(locale, "kb.dareu.presetFill")}
-          </button>
-          <button type="button" className="om-btn" disabled={busy} onClick={() => { setSoftMode("manual"); applyOff(); }}>
-            {t(locale, "kb.dareu.presetOff")}
-          </button>
-          {softMode !== "manual" ? (
-            <button
-              type="button"
-              className="om-btn"
-              onClick={() => {
-                bridgeSyncEpochRef.current += 1;
-                setSoftMode("manual");
-                setAppliedLiveSig(null);
-                const blank = makeBlankGrid();
-                sendManualGrid(blank, false);
-                void applyToBridge("manual").then(() => {
-                  void control.applyKeyboardCommand({ kind: "dareuRestorePerKeyLighting" });
-                });
-              }}
-            >
-              {t(locale, "kb.dareu.stopEffect")}
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "10px", width: "100%" }}>
+          <div style={{ display: "inline-flex", flexWrap: "wrap", alignItems: "center", gap: "8px" }}>
+            <button type="button" className="om-btn" disabled={busy} onClick={() => { setSoftMode("manual"); applyFill(); }}>
+              {t(locale, "kb.dareu.presetFill")}
             </button>
-          ) : null}
+            <button type="button" className="om-btn" disabled={busy} onClick={() => { setSoftMode("manual"); applyOff(); }}>
+              {t(locale, "kb.dareu.presetOff")}
+            </button>
+            {softMode !== "manual" ? (
+              <button
+                type="button"
+                className="om-btn"
+                onClick={() => {
+                  bridgeSyncEpochRef.current += 1;
+                  setSoftMode("manual");
+                  setAppliedLiveSig(null);
+                  const blank = makeBlankGrid();
+                  sendManualGrid(blank, false);
+                  void applyToBridge("manual").then(() => {
+                    void control.applyKeyboardCommand({ kind: "dareuRestorePerKeyLighting" });
+                  });
+                }}
+              >
+                {t(locale, "kb.dareu.stopEffect")}
+              </button>
+            ) : null}
+          </div>
+          <div style={{ display: "inline-flex", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end", gap: "8px", marginLeft: "auto" }}>
+            <div style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+              {VIVID_SWATCHES.map((hex) => (
+                <button
+                  key={hex}
+                  type="button"
+                  title={hex}
+                  aria-label={`Color ${hex}`}
+                  onClick={() => setBrushHex(hex)}
+                  style={{
+                    width: "18px",
+                    height: "18px",
+                    borderRadius: "999px",
+                    padding: 0,
+                    background: hex,
+                    border: brushHex.toLowerCase() === hex ? "2px solid #fff" : "1px solid rgba(255,255,255,0.28)",
+                    boxShadow: brushHex.toLowerCase() === hex ? `0 0 8px ${hex}` : "none",
+                    cursor: "pointer",
+                  }}
+                />
+              ))}
+            </div>
+            <label
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "8px",
+                cursor: "pointer",
+              }}
+              title={`Pick brush color (${brushHex})`}
+            >
+              <span>{t(locale, "kb.dareu.color")}</span>
+              <span
+                style={{
+                  width: "28px",
+                  height: "28px",
+                  borderRadius: "999px",
+                  background: brushHex,
+                  border: "2px solid rgba(255, 255, 255, 0.35)",
+                  boxShadow: `0 0 10px ${brushHex}66`,
+                  display: "inline-block",
+                  position: "relative",
+                  overflow: "hidden",
+                }}
+              >
+                <input
+                  type="color"
+                  value={brushHex}
+                  onChange={(e) => setBrushHex(e.currentTarget.value)}
+                  style={{
+                    position: "absolute",
+                    inset: 0,
+                    width: "100%",
+                    height: "100%",
+                    opacity: 0,
+                    cursor: "pointer",
+                  }}
+                />
+              </span>
+            </label>
+          </div>
         </div>
       </div>
 
@@ -1985,6 +1991,31 @@ function PerKeyPainterCard({
             step={5}
             value={softBrightness}
             onChange={(e) => setSoftBrightness(Number(e.currentTarget.value))}
+          />
+        </div>
+
+        <div className="dareu-control-row" style={{ width: "100%" }}>
+          <div className="dareu-control-head">
+            <span>{t(locale, "kb.dareu.colorDepth")}</span>
+            <span className="dareu-control-val">{colorDepth}%</span>
+          </div>
+          <input
+            type="range"
+            className="dareu-range"
+            style={{ "--fill": `${colorDepth}%`, width: "100%" } as CSSProperties}
+            min={0}
+            max={100}
+            step={5}
+            value={colorDepth}
+            onChange={(e) => {
+              const nextDepth = Number(e.currentTarget.value);
+              setColorDepth(nextDepth);
+              if (softMode === "manual") {
+                const scaled = scaleGrid(customGrid, softBrightness, nextDepth);
+                setGrid(scaled);
+                void control.streamDareuPerKeyFrame(scaled);
+              }
+            }}
           />
         </div>
 
