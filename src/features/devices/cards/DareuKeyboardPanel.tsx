@@ -1670,173 +1670,118 @@ function PerKeyPainterCard({
     sendManualGrid(next);
   };
 
-  const softModeLabel = t(
-    locale,
-    (
-      {
-        manual: "kb.dareu.fxManual",
-        custom_timeline: "kb.dareu.fxCustomStudio",
-        custom_sparkle: "kb.dareu.fxCustomSparkle",
-        aurora: "kb.dareu.fxAurora",
-        fire: "kb.dareu.fxCampfire",
-        cyberpunk: "kb.dareu.fxCyberpunk",
-        plasma: "kb.dareu.fxPlasma",
-        heartbeat: "kb.dareu.fxHeartbeat",
-        breathing: "kb.dareu.fxBreathing",
-        wave: "kb.dareu.fxRainbowWave",
-        scanner: "kb.dareu.fxScanner",
-        rain: "kb.dareu.fxMatrixRain",
-        mario: "kb.dareu.fxMarioRun",
-        ripple: "kb.dareu.fxRipple",
-      } as const
-    )[softMode],
-  );
-
   return (
-    <div className="dareu-stack">
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "14px", alignItems: "stretch" }}>
-        <article className="setting-card" style={{ flex: "1.45 1 420px", minWidth: 0, display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "12px" }}>
-          <div className="setting-heading dareu-toolbar" style={{ width: "100%", justifyContent: "space-between", alignItems: "center", gap: "10px" }}>
-            <div>
-              <h2>{t(locale, "kb.dareu.perKeyRgbTitle")}</h2>
-              <small className="setting-note">{t(locale, "kb.dareu.perKeyRgbDesc")}</small>
-            </div>
-            <span className="dareu-badge">{softModeLabel}</span>
-          </div>
-
-          <div
-            className="dareu-keymap-board"
+    <article className="setting-card">
+      <div className="setting-heading dareu-toolbar" style={{ width: "100%", justifyContent: "space-between", alignItems: "center", gap: "12px" }}>
+        <div>
+          <h2>{t(locale, "kb.dareu.perKeyRgbTitle")}</h2>
+          <small className="setting-note">
+            {t(locale, "kb.dareu.perKeyRgbDesc")}
+          </small>
+        </div>
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end", gap: "10px" }}>
+          <label
             style={{
-              position: "relative",
-              width: "100%",
-              aspectRatio: `${DAREU_EK75_CANVAS_WIDTH} / ${DAREU_EK75_CANVAS_HEIGHT}`,
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "8px",
+              cursor: "pointer",
+              marginRight: "4px",
             }}
+            title={`Pick brush color (${brushHex})`}
           >
-            {DAREU_EK75_KEYS.filter((k) => !KNOB_IDS.has(k.id)).map((key) => {
-              const cells = getKeyLedCells(key.id);
-              const first = cells[0];
-              const [r, g, b] = first ? grid[first[0]][first[1]] : [0, 0, 0];
-              const isLit = r > 0 || g > 0 || b > 0;
-              const lum = r * 0.299 + g * 0.587 + b * 0.114;
-              const displayLabel = formatKeyLabel(key, winMacMode === 1);
-              return (
-                <button
-                  key={key.id}
-                  type="button"
-                  disabled={!cells.length}
-                  onClick={() => paintKey(key.id)}
-                  title={`${displayLabel} (ID ${key.id}${first ? ` -> R${first[0]}C${first[1]}` : ""})`}
-                  style={{
-                    position: "absolute",
-                    left: `${(key.x / DAREU_EK75_CANVAS_WIDTH) * 100}%`,
-                    top: `${(key.y / DAREU_EK75_CANVAS_HEIGHT) * 100}%`,
-                    width: `${((key.w - 3) / DAREU_EK75_CANVAS_WIDTH) * 100}%`,
-                    height: `${((key.h - 3) / DAREU_EK75_CANVAS_HEIGHT) * 100}%`,
-                    backgroundColor: isLit ? `rgb(${r}, ${g}, ${b})` : "var(--surface-2, #1e222a)",
-                    color: isLit ? (lum > 140 ? "#111" : "#fff") : "var(--text-2, #c8d0dc)",
-                    border: "1px solid var(--border-1, rgba(255,255,255,0.14))",
-                    borderRadius: "6px",
-                    fontSize: "10px",
-                    fontWeight: 600,
-                    cursor: cells.length ? "pointer" : "not-allowed",
-                    boxShadow: isLit ? `0 0 8px rgba(${r}, ${g}, ${b}, 0.55)` : "none",
-                  }}
-                >
-                  {displayLabel}
-                </button>
-              );
-            })}
-          </div>
-
-          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "10px", paddingTop: "4px" }}>
-            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px" }}>
-              <label
+            <span>{t(locale, "kb.dareu.color")}</span>
+            <span
+              style={{
+                width: "28px",
+                height: "28px",
+                borderRadius: "999px",
+                background: brushHex,
+                border: "2px solid rgba(255, 255, 255, 0.35)",
+                boxShadow: `0 0 10px ${brushHex}66`,
+                display: "inline-block",
+                position: "relative",
+                overflow: "hidden",
+              }}
+            >
+              <input
+                type="color"
+                value={brushHex}
+                onChange={(e) => setBrushHex(e.currentTarget.value)}
                 style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "6px",
+                  position: "absolute",
+                  inset: 0,
+                  width: "100%",
+                  height: "100%",
+                  opacity: 0,
                   cursor: "pointer",
                 }}
-                title={`Pick brush color (${brushHex})`}
-              >
-                <small className="setting-note">{t(locale, "kb.dareu.color")}</small>
-                <span
-                  style={{
-                    width: "24px",
-                    height: "24px",
-                    borderRadius: "999px",
-                    background: brushHex,
-                    border: "2px solid rgba(255, 255, 255, 0.35)",
-                    boxShadow: `0 0 10px ${brushHex}66`,
-                    display: "inline-block",
-                    position: "relative",
-                    overflow: "hidden",
-                  }}
-                >
-                  <input
-                    type="color"
-                    value={brushHex}
-                    onChange={(e) => setBrushHex(e.currentTarget.value)}
-                    style={{
-                      position: "absolute",
-                      inset: 0,
-                      width: "100%",
-                      height: "100%",
-                      opacity: 0,
-                      cursor: "pointer",
-                    }}
-                  />
-                </span>
-              </label>
-              <div style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
-                {VIVID_SWATCHES.map((hex) => (
-                  <button
-                    key={hex}
-                    type="button"
-                    title={hex}
-                    aria-label={`Color ${hex}`}
-                    onClick={() => setBrushHex(hex)}
-                    style={{
-                      width: "17px",
-                      height: "17px",
-                      borderRadius: "999px",
-                      padding: 0,
-                      background: hex,
-                      border: brushHex.toLowerCase() === hex ? "2px solid #fff" : "1px solid rgba(255,255,255,0.28)",
-                      boxShadow: brushHex.toLowerCase() === hex ? `0 0 8px ${hex}` : "none",
-                      cursor: "pointer",
-                    }}
-                  />
-                ))}
-              </div>
-            </div>
-            <div style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
-              <button type="button" className="om-btn" disabled={busy} onClick={() => { setSoftMode("manual"); applyFill(); }}>
-                {t(locale, "kb.dareu.presetFill")}
-              </button>
-              <button type="button" className="om-btn" disabled={busy} onClick={() => { setSoftMode("manual"); applyOff(); }}>
-                {t(locale, "kb.dareu.presetOff")}
-              </button>
-            </div>
+              />
+            </span>
+          </label>
+          <div style={{ display: "inline-flex", alignItems: "center", gap: "5px", marginRight: "4px" }}>
+            {VIVID_SWATCHES.map((hex) => (
+              <button
+                key={hex}
+                type="button"
+                title={hex}
+                aria-label={`Color ${hex}`}
+                onClick={() => setBrushHex(hex)}
+                style={{
+                  width: "18px",
+                  height: "18px",
+                  borderRadius: "999px",
+                  padding: 0,
+                  background: hex,
+                  border: brushHex.toLowerCase() === hex ? "2px solid #fff" : "1px solid rgba(255,255,255,0.28)",
+                  boxShadow: brushHex.toLowerCase() === hex ? `0 0 8px ${hex}` : "none",
+                  cursor: "pointer",
+                }}
+              />
+            ))}
           </div>
-        </article>
+          <button type="button" className="om-btn" disabled={busy} onClick={() => { setSoftMode("manual"); applyFill(); }}>
+            {t(locale, "kb.dareu.presetFill")}
+          </button>
+          <button type="button" className="om-btn" disabled={busy} onClick={() => { setSoftMode("manual"); applyOff(); }}>
+            {t(locale, "kb.dareu.presetOff")}
+          </button>
+          {softMode !== "manual" ? (
+            <button
+              type="button"
+              className="om-btn"
+              onClick={() => {
+                bridgeSyncEpochRef.current += 1;
+                setSoftMode("manual");
+                setAppliedLiveSig(null);
+                const blank = makeBlankGrid();
+                sendManualGrid(blank, false);
+                void applyToBridge("manual").then(() => {
+                  void control.applyKeyboardCommand({ kind: "dareuRestorePerKeyLighting" });
+                });
+              }}
+            >
+              {t(locale, "kb.dareu.stopEffect")}
+            </button>
+          ) : null}
+        </div>
+      </div>
 
-        <article className="setting-card" style={{ flex: "1 1 250px", minWidth: "240px", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "12px" }}>
-          <div className="dareu-control-row" style={{ marginTop: 0 }}>
-            <div className="dareu-control-head">
-              <span>{t(locale, "kb.dareu.liveEffectsTitle")}</span>
-              <span className="dareu-control-val">
-                {softMode === "manual"
-                  ? t(locale, "kb.dareu.statusManual")
-                  : softMode === "ripple"
-                    ? t(locale, "kb.dareu.statusBrowserFocus")
-                    : bridgeOnline
-                      ? bridgeActiveMode === softMode
-                        ? t(locale, "kb.dareu.statusBridgeActive")
-                        : t(locale, "kb.dareu.statusBridgeSyncing")
-                      : t(locale, "kb.dareu.statusBridgeOffline")}
-              </span>
-            </div>
+      <div className="dareu-control-row" style={{ marginTop: "14px" }}>
+        <div className="dareu-control-head">
+          <span>{t(locale, "kb.dareu.liveEffectsTitle")}</span>
+          <span className="dareu-control-val">
+            {softMode === "manual"
+              ? t(locale, "kb.dareu.statusManual")
+              : softMode === "ripple"
+                ? t(locale, "kb.dareu.statusBrowserFocus")
+                : bridgeOnline
+                  ? bridgeActiveMode === softMode
+                    ? t(locale, "kb.dareu.statusBridgeActive")
+                    : t(locale, "kb.dareu.statusBridgeSyncing")
+                  : t(locale, "kb.dareu.statusBridgeOffline")}
+          </span>
+        </div>
         <div
           role="note"
           style={{
@@ -1992,31 +1937,22 @@ function PerKeyPainterCard({
             </div>
           </div>
         ) : null}
-        {softMode !== "manual" ? (
-          <button
-            type="button"
-            className="om-btn"
-            style={{ width: "100%" }}
-            onClick={() => {
-              bridgeSyncEpochRef.current += 1;
-              setSoftMode("manual");
-              setAppliedLiveSig(null);
-              const blank = makeBlankGrid();
-              sendManualGrid(blank, false);
-              void applyToBridge("manual").then(() => {
-                void control.applyKeyboardCommand({ kind: "dareuRestorePerKeyLighting" });
-              });
-            }}
-          >
-            {t(locale, "kb.dareu.stopEffect")}
-          </button>
-        ) : null}
-      </div>
-        </article>
       </div>
 
       {softMode === "custom_timeline" ? (
-        <article className="setting-card" style={{ display: "grid", gap: "8px", width: "100%", minWidth: 0 }}>
+        <div
+          style={{
+            marginTop: "12px",
+            padding: "10px 12px",
+            borderRadius: "10px",
+            border: "1px solid var(--border-1, rgba(255,255,255,0.12))",
+            background: "var(--surface-2, rgba(255,255,255,0.03))",
+            display: "grid",
+            gap: "8px",
+            width: "100%",
+            minWidth: 0,
+          }}
+        >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <div style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
               <span style={{ fontSize: "12px", fontWeight: 600 }}>{t(locale, "kb.dareu.customStudioTitle")}</span>
@@ -2144,7 +2080,7 @@ function PerKeyPainterCard({
               <span>{t(locale, "kb.dareu.smoothCrossfade")}</span>
             </label>
           </div>
-        </article>
+        </div>
       ) : null}
 
       <FloatingApplyBar
@@ -2210,7 +2146,67 @@ function PerKeyPainterCard({
         }}
       />
 
-      <article className="setting-card" style={{ display: "grid", gap: "10px", width: "100%" }}>
+      {softMode === "manual" ? (
+        <small className="setting-note" style={{ display: "block", marginTop: "12px", textAlign: "center" }}>
+          {t(locale, "kb.dareu.paintHint")}
+        </small>
+      ) : null}
+
+      <div
+        className="dareu-keymap-board"
+        style={{
+          position: "relative",
+          width: "100%",
+          aspectRatio: `${DAREU_EK75_CANVAS_WIDTH} / ${DAREU_EK75_CANVAS_HEIGHT}`,
+          marginTop: "16px",
+        }}
+      >
+        {DAREU_EK75_KEYS.filter((k) => !KNOB_IDS.has(k.id)).map((key) => {
+          const cells = getKeyLedCells(key.id);
+          const first = cells[0];
+          const [r, g, b] = first ? grid[first[0]][first[1]] : [0, 0, 0];
+          const isLit = r > 0 || g > 0 || b > 0;
+          const lum = r * 0.299 + g * 0.587 + b * 0.114;
+          const displayLabel = formatKeyLabel(key, winMacMode === 1);
+          return (
+            <button
+              key={key.id}
+              type="button"
+              disabled={!cells.length}
+              onClick={() => paintKey(key.id)}
+              title={`${displayLabel} (ID ${key.id}${first ? ` -> R${first[0]}C${first[1]}` : ""})`}
+              style={{
+                position: "absolute",
+                left: `${(key.x / DAREU_EK75_CANVAS_WIDTH) * 100}%`,
+                top: `${(key.y / DAREU_EK75_CANVAS_HEIGHT) * 100}%`,
+                width: `${((key.w - 3) / DAREU_EK75_CANVAS_WIDTH) * 100}%`,
+                height: `${((key.h - 3) / DAREU_EK75_CANVAS_HEIGHT) * 100}%`,
+                backgroundColor: isLit ? `rgb(${r}, ${g}, ${b})` : "var(--surface-2, #1e222a)",
+                color: isLit ? (lum > 140 ? "#111" : "#fff") : "var(--text-2, #c8d0dc)",
+                border: "1px solid var(--border-1, rgba(255,255,255,0.14))",
+                borderRadius: "6px",
+                fontSize: "10px",
+                fontWeight: 600,
+                cursor: cells.length ? "pointer" : "not-allowed",
+                boxShadow: isLit ? `0 0 8px rgba(${r}, ${g}, ${b}, 0.55)` : "none",
+              }}
+            >
+              {displayLabel}
+            </button>
+          );
+        })}
+      </div>
+
+      <div
+        style={{
+          marginTop: "14px",
+          paddingTop: "12px",
+          borderTop: "1px solid var(--border-1, rgba(255,255,255,0.12))",
+          display: "grid",
+          gap: "10px",
+          width: "100%",
+        }}
+      >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
           <button
             type="button"
@@ -2283,8 +2279,8 @@ function PerKeyPainterCard({
             </div>
           </>
         ) : null}
-      </article>
-    </div>
+      </div>
+    </article>
   );
 }
 
@@ -3438,25 +3434,16 @@ export function DareuKeyboardPanel({ snapshot }: { snapshot: ControlSnapshot }):
           onBridgeActiveChange={setBridgeLiveRunning}
         />
         {dareu?.regions.length ? (
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))",
-              gap: "14px",
-              alignItems: "start",
-            }}
-          >
-            {dareu.regions.map((region) => (
-              <RegionCard
-                key={region.regionId}
-                region={region}
-                title={region.regionId === 1 ? "Key Backlight" : region.regionId === 4 ? "Side LED" : `LED Region ${region.regionId}`}
-                busy={busy}
-                locale={locale}
-                onApplied={() => setSoftStopEpoch((n) => n + 1)}
-              />
-            ))}
-          </div>
+          dareu.regions.map((region) => (
+            <RegionCard
+              key={region.regionId}
+              region={region}
+              title={region.regionId === 1 ? "Key Backlight" : region.regionId === 4 ? "Side LED" : `LED Region ${region.regionId}`}
+              busy={busy}
+              locale={locale}
+              onApplied={() => setSoftStopEpoch((n) => n + 1)}
+            />
+          ))
         ) : (
           <article className="setting-card">
             <p className="setting-note">{t(locale, "kb.dareu.noLedRegionsReportedYetClickRe")}</p>
