@@ -825,7 +825,30 @@ type SoftEffectMode =
   | "scanner"
   | "rain"
   | "mario"
+  | "ocean"
+  | "sunset"
+  | "disco"
   | "ripple";
+
+const SOFT_MODE_I18N_KEY = {
+  manual: "kb.dareu.fxManual",
+  custom_timeline: "kb.dareu.fxCustomStudio",
+  custom_sparkle: "kb.dareu.fxCustomSparkle",
+  aurora: "kb.dareu.fxAurora",
+  fire: "kb.dareu.fxCampfire",
+  cyberpunk: "kb.dareu.fxCyberpunk",
+  plasma: "kb.dareu.fxPlasma",
+  heartbeat: "kb.dareu.fxHeartbeat",
+  breathing: "kb.dareu.fxBreathing",
+  wave: "kb.dareu.fxRainbowWave",
+  scanner: "kb.dareu.fxScanner",
+  rain: "kb.dareu.fxMatrixRain",
+  mario: "kb.dareu.fxMarioRun",
+  ocean: "kb.dareu.fxOceanWave",
+  sunset: "kb.dareu.fxSunsetGlow",
+  disco: "kb.dareu.fxDiscoParty",
+  ripple: "kb.dareu.fxRipple",
+} as const satisfies Record<SoftEffectMode, string>;
 
 type CustomTimelineFrame = {
   durationMs: number;
@@ -1370,6 +1393,44 @@ function PerKeyPainterCard({
             ] as const;
           }),
         );
+      } else if (softMode === "ocean") {
+        next = Array.from({ length: 6 }, (_, r) =>
+          Array.from({ length: 15 }, (_, c) => {
+            const swell = (Math.sin(c * 0.45 - elapsedSec * 2.3 + Math.sin(r * 0.55) * 1.1) + 1) * 0.5;
+            const crest = Math.max(0, swell - 0.65) / 0.35;
+            return [
+              Math.min(255, Math.round(crest * 145 * brightScale)),
+              Math.min(255, Math.round((65 + swell * 145 + crest * 45) * brightScale)),
+              Math.min(255, Math.round((155 + swell * 100) * brightScale)),
+            ] as const;
+          }),
+        );
+      } else if (softMode === "sunset") {
+        next = Array.from({ length: 6 }, (_, r) =>
+          Array.from({ length: 15 }, (_, c) => {
+            const horizon = r / 5;
+            const shimmer = (Math.sin(c * 0.35 + elapsedSec * 1.4) + 1) * 0.5;
+            return [
+              Math.min(255, Math.round((120 + horizon * 135) * brightScale)),
+              Math.min(255, Math.round((22 + horizon * 115 + shimmer * 35) * brightScale)),
+              Math.min(255, Math.round((155 * (1 - horizon) + shimmer * 40) * brightScale)),
+            ] as const;
+          }),
+        );
+      } else if (softMode === "disco") {
+        const beat = Math.floor(elapsedSec * 3.2);
+        const pulse = 0.35 + 0.65 * Math.pow(1 - ((elapsedSec * 3.2) % 1), 1.5);
+        next = Array.from({ length: 6 }, (_, r) =>
+          Array.from({ length: 15 }, (_, c) => {
+            const hue = (((c * 53 + r * 97 + beat * 137) % 360) + 360) % 360;
+            const [dr, dg, db] = hslToRgbTuple(hue);
+            return [
+              Math.round(dr * pulse * brightScale),
+              Math.round(dg * pulse * brightScale),
+              Math.round(db * pulse * brightScale),
+            ] as const;
+          }),
+        );
       } else {
         // ripple
         ripplesRef.current = ripplesRef.current.filter((rp) => now - rp.t0 < 1200);
@@ -1823,6 +1884,9 @@ function PerKeyPainterCard({
               ["scanner", t(locale, "kb.dareu.fxScanner")],
               ["rain", t(locale, "kb.dareu.fxMatrixRain")],
               ["mario", t(locale, "kb.dareu.fxMarioRun")],
+              ["ocean", t(locale, "kb.dareu.fxOceanWave")],
+              ["sunset", t(locale, "kb.dareu.fxSunsetGlow")],
+              ["disco", t(locale, "kb.dareu.fxDiscoParty")],
               ["ripple", t(locale, "kb.dareu.fxRipple")],
             ] as const
           ).map(([mode, label]) => (
@@ -2085,52 +2149,12 @@ function PerKeyPainterCard({
 
       <FloatingApplyBar
         visible={liveDirty}
-        label={`${t(locale, "kb.dareu.liveEffectsTitle")} · ${t(
-          locale,
-          (
-            {
-              manual: "kb.dareu.fxManual",
-              custom_timeline: "kb.dareu.fxCustomStudio",
-              custom_sparkle: "kb.dareu.fxCustomSparkle",
-              aurora: "kb.dareu.fxAurora",
-              fire: "kb.dareu.fxCampfire",
-              cyberpunk: "kb.dareu.fxCyberpunk",
-              plasma: "kb.dareu.fxPlasma",
-              heartbeat: "kb.dareu.fxHeartbeat",
-              breathing: "kb.dareu.fxBreathing",
-              wave: "kb.dareu.fxRainbowWave",
-              scanner: "kb.dareu.fxScanner",
-              rain: "kb.dareu.fxMatrixRain",
-              mario: "kb.dareu.fxMarioRun",
-              ripple: "kb.dareu.fxRipple",
-            } as const
-          )[softMode],
-        )}`}
+        label={`${t(locale, "kb.dareu.liveEffectsTitle")} · ${t(locale, SOFT_MODE_I18N_KEY[softMode])}`}
         applyLabel={t(locale, "kb.dareu.applyLiveEffect")}
         busy={busy}
         onApply={() => {
           setAppliedLiveSig(currentLiveSig);
-          const modeLabel = t(
-            locale,
-            (
-              {
-                manual: "kb.dareu.fxManual",
-                custom_timeline: "kb.dareu.fxCustomStudio",
-                custom_sparkle: "kb.dareu.fxCustomSparkle",
-                aurora: "kb.dareu.fxAurora",
-                fire: "kb.dareu.fxCampfire",
-                cyberpunk: "kb.dareu.fxCyberpunk",
-                plasma: "kb.dareu.fxPlasma",
-                heartbeat: "kb.dareu.fxHeartbeat",
-                breathing: "kb.dareu.fxBreathing",
-                wave: "kb.dareu.fxRainbowWave",
-                scanner: "kb.dareu.fxScanner",
-                rain: "kb.dareu.fxMatrixRain",
-                mario: "kb.dareu.fxMarioRun",
-                ripple: "kb.dareu.fxRipple",
-              } as const
-            )[softMode],
-          );
+          const modeLabel = t(locale, SOFT_MODE_I18N_KEY[softMode]);
           void applyToBridge(softMode).then((ok) => {
             setShareStatus(
               ok
