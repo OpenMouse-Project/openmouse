@@ -1397,11 +1397,11 @@ function PerKeyPainterCard({
         next = Array.from({ length: 6 }, (_, r) =>
           Array.from({ length: 15 }, (_, c) => {
             const swell = (Math.sin(c * 0.45 - elapsedSec * 2.3 + Math.sin(r * 0.55) * 1.1) + 1) * 0.5;
-            const crest = Math.max(0, swell - 0.65) / 0.35;
+            const crest = Math.pow(Math.max(0, swell - 0.58) / 0.42, 0.85);
             return [
-              Math.min(255, Math.round(crest * 145 * brightScale)),
-              Math.min(255, Math.round((65 + swell * 145 + crest * 45) * brightScale)),
-              Math.min(255, Math.round((155 + swell * 100) * brightScale)),
+              0,
+              Math.min(255, Math.round((8 + crest * 247) * brightScale)),
+              Math.min(255, Math.round((140 + swell * 115) * brightScale)),
             ] as const;
           }),
         );
@@ -1409,17 +1409,17 @@ function PerKeyPainterCard({
         next = Array.from({ length: 6 }, (_, r) =>
           Array.from({ length: 15 }, (_, c) => {
             const horizon = r / 5;
-            const shimmer = (Math.sin(c * 0.35 + elapsedSec * 1.4) + 1) * 0.5;
+            const shimmer = (Math.sin(c * 0.4 + elapsedSec * 1.6) + 1) * 0.5;
             return [
-              Math.min(255, Math.round((120 + horizon * 135) * brightScale)),
-              Math.min(255, Math.round((22 + horizon * 115 + shimmer * 35) * brightScale)),
-              Math.min(255, Math.round((155 * (1 - horizon) + shimmer * 40) * brightScale)),
+              Math.min(255, Math.round((155 + horizon * 100) * brightScale)),
+              Math.min(255, Math.round((Math.pow(horizon, 1.35) * 155 + shimmer * 18) * brightScale)),
+              Math.min(255, Math.round(Math.pow(1 - horizon, 1.4) * 255 * brightScale)),
             ] as const;
           }),
         );
       } else if (softMode === "disco") {
         const beat = Math.floor(elapsedSec * 3.2);
-        const pulse = 0.35 + 0.65 * Math.pow(1 - ((elapsedSec * 3.2) % 1), 1.5);
+        const pulse = 0.06 + 0.94 * Math.pow(1 - ((elapsedSec * 3.2) % 1), 2.0);
         next = Array.from({ length: 6 }, (_, r) =>
           Array.from({ length: 15 }, (_, c) => {
             const hue = (((c * 53 + r * 97 + beat * 137) % 360) + 360) % 360;
