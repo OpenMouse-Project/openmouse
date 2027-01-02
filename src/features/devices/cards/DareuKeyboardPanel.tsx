@@ -824,10 +824,12 @@ type SoftEffectMode =
   | "wave"
   | "scanner"
   | "rain"
-  | "mario"
   | "ocean"
   | "sunset"
   | "disco"
+  | "meteor"
+  | "volcano"
+  | "neon_matrix"
   | "ripple";
 
 const SOFT_MODE_I18N_KEY = {
@@ -843,10 +845,12 @@ const SOFT_MODE_I18N_KEY = {
   wave: "kb.dareu.fxRainbowWave",
   scanner: "kb.dareu.fxScanner",
   rain: "kb.dareu.fxMatrixRain",
-  mario: "kb.dareu.fxMarioRun",
   ocean: "kb.dareu.fxOceanWave",
   sunset: "kb.dareu.fxSunsetGlow",
   disco: "kb.dareu.fxDiscoParty",
+  meteor: "kb.dareu.fxMeteorShower",
+  volcano: "kb.dareu.fxLavaFlow",
+  neon_matrix: "kb.dareu.fxNeonMatrix",
   ripple: "kb.dareu.fxRipple",
 } as const satisfies Record<SoftEffectMode, string>;
 
@@ -1353,43 +1357,45 @@ function PerKeyPainterCard({
             ] as const;
           }),
         );
-      } else if (softMode === "mario") {
-        const cycle = elapsedSec * 0.75;
-        const phase = cycle % 1;
-        const marioX = phase * 15;
-        const jumpPhase = (phase * 3) % 1;
-        const jumpH = Math.max(0, Math.sin(jumpPhase * Math.PI)) * 1.8;
-        const marioY = 4 - jumpH;
-        const cloudX = ((elapsedSec * 1.2) % 18) - 2;
+      } else if (softMode === "meteor") {
         next = Array.from({ length: 6 }, (_, r) =>
           Array.from({ length: 15 }, (_, c) => {
-            const dx = Math.abs(c - marioX);
-            const bodyW = Math.max(0, 1 - dx / 1.35) * Math.max(0, 1 - Math.abs(r - marioY) / 1.1);
-            const capW = Math.max(0, 1 - dx / 1.25) * Math.max(0, 1 - Math.abs(r - (marioY - 1)) / 1.0);
-            const coin1 = Math.max(0, 1 - Math.abs(c - 4) / 1.1) * Math.max(0, 1 - Math.abs(r - 1.5) / 1.1);
-            const coin2 = Math.max(0, 1 - Math.abs(c - 10) / 1.1) * Math.max(0, 1 - Math.abs(r - 1.5) / 1.1);
-            const coinGlow = Math.min(1, coin1 + coin2) * (0.65 + 0.35 * Math.sin(elapsedSec * 5));
-            const cloudW = r === 0 ? Math.max(0, 1 - Math.abs(c - cloudX) / 2.2) * 0.75 : 0;
-
-            let rr = 0;
-            let gg = r === 5 ? 185 : 85;
-            let bb = r === 5 ? 30 : 235;
-            rr = rr * (1 - cloudW) + 235 * cloudW;
-            gg = gg * (1 - cloudW) + 245 * cloudW;
-            bb = bb * (1 - cloudW) + 255 * cloudW;
-            rr = rr * (1 - coinGlow) + 255 * coinGlow;
-            gg = gg * (1 - coinGlow) + 205 * coinGlow;
-            bb = bb * (1 - coinGlow) + 0 * coinGlow;
-            rr = rr * (1 - bodyW) + 25 * bodyW;
-            gg = gg * (1 - bodyW) + 95 * bodyW;
-            bb = bb * (1 - bodyW) + 255 * bodyW;
-            rr = rr * (1 - capW) + 255 * capW;
-            gg = gg * (1 - capW) + 20 * capW;
-            bb = bb * (1 - capW) + 20 * capW;
+            const diag = c + r * 1.4;
+            const phase = (((diag - elapsedSec * 9.5) % 9.0) + 9.0) % 9.0;
+            const head = Math.max(0, 1 - phase / 1.1);
+            const tail = phase < 4.5 ? Math.pow(1 - phase / 4.5, 1.8) : 0;
             return [
-              Math.round(Math.min(255, Math.max(0, rr)) * brightScale),
-              Math.round(Math.min(255, Math.max(0, gg)) * brightScale),
-              Math.round(Math.min(255, Math.max(0, bb)) * brightScale),
+              Math.min(255, Math.round((tail * 90 + head * 165) * brightScale)),
+              Math.min(255, Math.round((tail * 170 + head * 85) * brightScale)),
+              Math.min(255, Math.round((tail * 255 + head * 255) * brightScale)),
+            ] as const;
+          }),
+        );
+      } else if (softMode === "volcano") {
+        next = Array.from({ length: 6 }, (_, r) =>
+          Array.from({ length: 15 }, (_, c) => {
+            const v1 = Math.sin(c * 0.65 + elapsedSec * 1.1 + Math.sin(r * 0.9 - elapsedSec * 0.8));
+            const v2 = Math.cos(r * 1.2 - elapsedSec * 1.4 + Math.cos(c * 0.5));
+            const heat = Math.pow((v1 * v2 + 1) * 0.5, 1.9);
+            return [
+              Math.min(255, Math.round((35 + heat * 220) * brightScale)),
+              Math.min(255, Math.round(Math.pow(heat, 1.7) * 145 * brightScale)),
+              0,
+            ] as const;
+          }),
+        );
+      } else if (softMode === "neon_matrix") {
+        next = Array.from({ length: 6 }, (_, r) =>
+          Array.from({ length: 15 }, (_, c) => {
+            const colSpeed = 3.5 + ((c * 37) % 5) * 0.7;
+            const colOffset = (c * 73) % 11;
+            const stream = (((r - (elapsedSec * colSpeed + colOffset)) % 7.5) + 7.5) % 7.5;
+            const head = Math.max(0, 1 - stream / 1.1);
+            const tail = stream < 4.2 ? Math.pow(1 - stream / 4.2, 1.6) : 0;
+            return [
+              Math.min(255, Math.round(head * 130 * brightScale)),
+              Math.min(255, Math.round(tail * 255 * brightScale)),
+              Math.min(255, Math.round((tail * (c % 2 === 0 ? 160 : 40) + head * 180) * brightScale)),
             ] as const;
           }),
         );
@@ -1883,10 +1889,12 @@ function PerKeyPainterCard({
               ["wave", t(locale, "kb.dareu.fxRainbowWave")],
               ["scanner", t(locale, "kb.dareu.fxScanner")],
               ["rain", t(locale, "kb.dareu.fxMatrixRain")],
-              ["mario", t(locale, "kb.dareu.fxMarioRun")],
               ["ocean", t(locale, "kb.dareu.fxOceanWave")],
               ["sunset", t(locale, "kb.dareu.fxSunsetGlow")],
               ["disco", t(locale, "kb.dareu.fxDiscoParty")],
+              ["meteor", t(locale, "kb.dareu.fxMeteorShower")],
+              ["volcano", t(locale, "kb.dareu.fxLavaFlow")],
+              ["neon_matrix", t(locale, "kb.dareu.fxNeonMatrix")],
               ["ripple", t(locale, "kb.dareu.fxRipple")],
             ] as const
           ).map(([mode, label]) => (
