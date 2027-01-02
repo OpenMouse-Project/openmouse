@@ -5018,11 +5018,22 @@ export async function paintLogitechZones(session: unknown, colors: Extract<Keybo
   await client.command({ kind: "logitechLiveZones", colors, wake });
 }
 
+export async function streamDareuPerKeyFrame(rows: readonly (readonly [number, number, number])[][]): Promise<void> {
+  const client = activeKeyboard;
+  if (client?.family !== "dareu" || keyboardBusy) return;
+  keyboardBusy = true;
+  try {
+    await client.command({ kind: "dareuSetPerKeyFrame", rows });
+  } finally {
+    if (activeKeyboard === client) keyboardBusy = false;
+  }
+}
+
 /** Runs a command on the active keyboard; with `session`, only while that keyboard is still the active one. */
 export async function runKeyboardCommand(command: KeyboardCommand, session?: unknown): Promise<boolean> {
   const client = activeKeyboard;
   if (!client || keyboardBusy || (session !== undefined && client !== session)) return false;
-  const telemetry = command.kind === "keychronKeyTravel" || command.kind === "m484Travel" || command.kind === "m484RawHall" || command.kind === "m484CalibrateAll";
+  const telemetry = command.kind === "keychronKeyTravel" || command.kind === "m484Travel" || command.kind === "m484RawHall" || command.kind === "m484CalibrateAll" || command.kind === "dareuPollStatus";
   keyboardBusy = true;
   const polled = telemetry && command.kind !== "m484CalibrateAll";
   if (!telemetry) keyboardStatusText = st("kb.applying");
@@ -6045,8 +6056,9 @@ function handleHidDisconnect(event: HIDConnectionEvent): void {
     void refreshSidebar();
     return;
   }
+  const wasKeyboard = activeKeyboard !== null;
   showDisconnectedState();
-  pushToast("info", st("ctl.mouseGone"), event.device.productName || st("ctl.deviceRemoved"));
+  pushToast("info", st(wasKeyboard ? "kb.dareu.keyboardGone" : "ctl.mouseGone"), event.device.productName || st("ctl.deviceRemoved"));
   void (async () => {
     const devices = (await navigator.hid?.getDevices() ?? [])
       .filter((device) => device !== event.device);

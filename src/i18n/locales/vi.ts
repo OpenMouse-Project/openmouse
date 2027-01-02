@@ -1110,6 +1110,7 @@ export const vi: Record<I18nKey, string> = {
   "ctl.previewLabel": "Xem trước: {label}. Không có gì được ghi.",
   "ctl.connectedTo": "Đã kết nối với {name}",
   "ctl.mouseGone": "Chuột đã ngắt kết nối",
+  "kb.dareu.keyboardGone": "Bàn phím đã ngắt kết nối",
   "ctl.linuxOpenTitle": "Linux đã chặn thiết bị",
   "ctl.linuxOpenBody": "Trình duyệt đã thấy chuột nhưng không mở được; thường là do quyền truy cập thiết bị. Cấp quyền đọc và ghi cho người dùng của bạn trên các mục hidraw của chuột, ví dụ: sudo setfacl -m u:$USER:rw /dev/hidraw3 (lặp lại cho mọi chỉ số hidraw mà chuột dùng), rồi kết nối lại. Các bước đầy đủ có trong bảng trợ giúp.",
   "ctl.deviceRemoved": "Thiết bị đã bị ngắt.",
